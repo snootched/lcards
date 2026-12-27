@@ -1628,6 +1628,17 @@ export function getSliderSchema(options = {}) {
                             selector: { boolean: {} }
                         }
                     },
+                    position: {
+                        type: 'string',
+                        enum: ['below', 'above'],
+                        default: 'below',
+                        description: 'On a level slider: the badge under the track (below) or over it (above). Leave room for it on that side of the card. An upright slider has it beside the track and a ring in its centre. Default: below',
+                        'x-ui-hints': {
+                            label: 'Badge position',
+                            helper: 'Under or over a level track',
+                            selector: { select: { mode: 'dropdown', options: [{ value: 'below', label: 'Below the track' }, { value: 'above', label: 'Above the track' }] } }
+                        }
+                    },
                     format: {
                         type: 'object',
                         description: 'Number formatting for the badge text',

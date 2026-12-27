@@ -256,6 +256,11 @@ export class LCARdSSlider extends LCARdSButton {
                     transform: translate(-50%, 8px);
                 }
 
+                /* drag_badge.position: above (over a level track) */
+                .drag-badge.horizontal-above {
+                    transform: translate(-50%, calc(-100% - 8px));
+                }
+
                 .drag-badge.vertical-right {
                     transform: translate(8px, -50%);
                 }
@@ -3975,7 +3980,7 @@ export class LCARdSSlider extends LCARdSButton {
         // matching the anchor math in _updateDragBadgePosition().
         const isRing = this._mode === 'ring';
         const placementClass = isRing ? 'center'
-            : isVertical ? (isPicard ? 'vertical-left' : 'vertical-right') : 'horizontal';
+            : isVertical ? (isPicard ? 'vertical-left' : 'vertical-right') : cfg.position === 'above' ? 'horizontal-above' : 'horizontal';
         const textColor = this._resolveEntityStateColor(cfg.color, 'var(--lcars-text-light, #ffffff)');
         const bgEnabled = cfg.background?.enabled !== false;
         const bgColor = bgEnabled
@@ -4084,7 +4089,8 @@ export class LCARdSSlider extends LCARdSButton {
         } else {
             const p = this._invertFill ? (1 - percent) : percent;
             x = zone.x + p * zone.width;
-            y = zone.y + zone.height;
+            // (drag_badge.position: above stands on the track's top edge)
+            y = cfg.position === 'above' ? zone.y : zone.y + zone.height;
         }
 
         el.textContent = this._formatDragBadgeValue();

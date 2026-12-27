@@ -223,7 +223,7 @@ style:
 
 **A small badge shows the value you are dragging to, like Home Assistant's own sliders.** It is off by default; turn it on with `drag_badge.enabled: true`.
 
-- The badge sits below a flat track, beside an upright one (to the left on the Picard gauge), and in the centre of a ring. It draws outside the track, so leave room below or beside the card.
+- The badge sits below a flat track (or above it with `position: above`), beside an upright one (to the left on the Picard gauge), and in the centre of a ring. It draws outside the track, so leave room below or beside the card.
 - It shows only while you drag, never for changes from elsewhere, and only on a slider you can drag.
 - With `always: true` it stays on the handle: a callout that names the value wherever it stands, and follows it when something else moves it. On a flat track it is held inside the card at the ends.
 - On a [timeline](/core/console-state#a-slider-on-a-key) it reads as a time: the day and hour the handle is on and how far from now that is (`MON 28 04:00 · +21 H`), `NOW` at zero.
@@ -250,6 +250,7 @@ drag_badge:
 |-----|------|---------|-------------|
 | `enabled` | boolean | `false` | Show the badge while dragging |
 | `always` | boolean | `false` | Keep the badge on the handle while the slider is not dragged |
+| `position` | string | `below` | On a flat track: `below` it or `above` it |
 | `format.decimals` | number | locale default | Decimal places, 0 to 4 |
 | `format.show_unit` | boolean | `true` | Show the unit |
 | `format.unit` | string | the track's unit | Unit to show instead |

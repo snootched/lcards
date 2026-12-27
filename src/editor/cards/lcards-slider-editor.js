@@ -817,6 +817,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
 
                 ${enabled ? html`
                     ${FormField.renderField(this, 'drag_badge.always')}
+                    ${FormField.renderField(this, 'drag_badge.position')}
                     <lcards-grid-layout columns="2">
                         ${FormField.renderField(this, 'drag_badge.format.decimals', {
                             label: 'Decimal Places',

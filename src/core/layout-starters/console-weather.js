@@ -33,6 +33,22 @@ const PLAY_INTERVAL = 250;
 const PLAY_RATE = 4;
 const ON = 'theme:colors.card.buttonOn';
 const OFF = 'theme:colors.card.buttonOff';
+/** A count's cell beside a block's name, and a dark control (a step, a switch that is off) */
+const DARK = 'theme:colors.card.topColor';
+/** What asks for attention: an alert in force */
+const ALERT = 'theme:colors.status.error';
+/**
+ * The spans a wide console's timeline offers, in hours from now [back, ahead], and the ruler's
+ * marks for each (hours between the named marks, and between the small ones). The buttons write
+ * the span's name to `time.span`; the timeline's range, the chart's window and PLAY follow it.
+ */
+export const SPANS = /** @type {const} */ ({
+  '24h': { label: '24 H', from: -6, to: 18, major: 3, minor: 1 },
+  '3d': { label: '3 D', from: -24, to: 48, major: 24, minor: 6 },
+  '10d': { label: '10 D', from: -48, to: 192, major: 24, minor: 12 }
+});
+/** The span a console opens on */
+export const SPAN = '3d';
 
 /** A catalogue layer id as written: lowercase, hyphens as underscores @param {any} id @returns {string} */
 const clean = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
@@ -158,7 +174,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alerts?: boolean, lightning?: boolean, drawers?: string[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
+ * @param {{ alerts?: boolean, lightning?: boolean, drawers?: string[], span?: boolean, point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -191,6 +207,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   // how PLAY runs: hours a second, and whether it starts over at the end
   keys['time.offset_h.rate'] = { type: 'number', default: PLAY_RATE };
   keys['time.offset_h.loop'] = { type: 'boolean', default: false };
+  // the timeline's span (a wide console's span buttons): never saved, a display opens on the default
+  if (extras.span) keys['time.span'] = { type: 'string', default: SPAN, saved: false };
   return { scope: ['device', 'user', 'shared'].includes(scope) ? scope : 'device', keys };
 }
 
@@ -212,20 +230,21 @@ const TEXT = /** @type {const} */ ({
 });
 
 /**
- * The wide arrangement's grid: the map in the middle, a rail of controls at its right, and three
- * drawers that open as tracks of the grid (the layers at the left, the selected place's deck
- * below as wide as the timeline, an alert at the right), so the map is resized and never covered. Every track is sized by
- * the room there is (clamp and fr), not for one screen. Without an alert feed there is no alert
- * column.
+ * The wide arrangement's grid: a rail of controls at the left, the map as the main viewer, and three
+ * drawers that open as tracks of the grid (the layers beside the rail, the selected place's deck
+ * below as wide as the timeline, the alerts at the right), so the map is resized and never covered.
+ * A band for an alert over the selected place stands over the map and pushes it down. Every track is
+ * sized by the room there is (clamp and fr), not for one screen. Without an alert feed there is no
+ * alert column and no band.
  * @param {{ row: number }} text @param {boolean} alert @param {boolean} deck - a place to show (without one there is no deck)
  */
 const wideGrid = (text, alert, deck) => {
-  const across = (/** @type {string} */ name) => `"${Array(alert ? 4 : 3).fill(name).join(' ')}"`;
+  const across = (/** @type {string} */ name) => `"rail ${Array(alert ? 3 : 2).fill(name).join(' ')}"`;
   return {
-    'grid-template-columns': `clamp(190px, 19%, 300px) minmax(0, 1fr) clamp(96px, 9%, 132px)${alert ? ' clamp(260px, 26%, 420px)' : ''}`,
-    'grid-template-rows': `${text.row + 8}px minmax(0, 1fr)${deck ? ' clamp(190px, 34%, 360px)' : ''} clamp(64px, 9%, 88px)`,
+    'grid-template-columns': `clamp(96px, 9%, 132px) clamp(190px, 19%, 300px) minmax(0, 1fr)${alert ? ' clamp(260px, 26%, 420px)' : ''}`,
+    'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(190px, 34%, 360px)' : ''} clamp(104px, 15%, 132px)`,
     // (the deck is as wide as the timeline under it: its chart lies over the timeline's own hours)
-    'grid-template-areas': [across('header'), `"layers globe rail${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time')].join('\n')
+    'grid-template-areas': [across('header'), ...(alert ? ['"rail layers band alert"'] : []), `"rail layers globe${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time')].join('\n')
   };
 };
 
@@ -309,7 +328,7 @@ export default {
     const T = TEXT[params.text_size === 'large' ? 'large' : 'standard'];
     /** The drawers of the wide arrangement: each an area of the layout that follows `drawer.<name>` */
     const drawers = wide ? ['layers', ...(places.length ? ['place'] : []), ...(feed ? ['alert'] : [])] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, drawers, point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, drawers, span: wide, point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -358,7 +377,8 @@ export default {
     const extras = [
       ...(fields.length ? [['field_none', button('field_none', 'No field', { key: 'field', ...Object.fromEntries(fields.map((l) => [l.id, OFF])), default: ON }, { key: 'field', value: null })]] : []),
       ...(feed ? [['alerts', button('alerts', 'Alerts', { key: 'alerts.on', active: ON, inactive: OFF, default: ON }, { key: 'alerts.on', toggle: true, default: true })]] : []),
-      ...(sources.length ? [['lightning', button('lightning', 'Lightning', { key: 'lightning.on', active: ON, inactive: OFF, default: ON }, { key: 'lightning.on', toggle: true, default: true })]] : [])
+      // (on a wide console the events' switch is on the rail)
+      ...(sources.length && !wide ? [['lightning', button('lightning', 'Lightning', { key: 'lightning.on', active: ON, inactive: OFF, default: ON }, { key: 'lightning.on', toggle: true, default: true })]] : [])
     ].map(([name, card]) => ({ .../** @type {any} */ (card), view_layout: { 'grid-area': `x_${name}` } }));
     const layerAreas = [...rows.flatMap((r) => [`b_${r.id}`, `s_${r.id}`, `o_${r.id}`]), ...extras.map((c) => c.view_layout['grid-area'])];
     /** A row's height by what stands in it: a button a finger high, a slider half of that, a status line its text */
@@ -482,51 +502,83 @@ export default {
       }] : [])]
     };
 
-    // ── The zoom control: a slider over the named levels (control.options), with a step either side.
-    // On a phone, a row of buttons under the globe ──
+    // ── The level: a block for each stop (the highest on top), and a step either side. On a phone, a
+    // row of buttons under the globe ──
     const levelNames = ['Orbit', 'Region', 'Local'].slice(0, levels + 1);
+    const levelOn = (/** @type {number} */ n) => (n === 0 ? { key: 'view.level', zero: ON, default: OFF } : { key: 'view.level', [String(n)]: ON, default: OFF });
     const levelRow = levels && !wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_levels`, ...place('levels'),
       layout: { 'grid-gap': '6px', 'grid-template-columns': `repeat(${levelNames.length}, minmax(0, 1fr))`, 'grid-template-rows': 'minmax(0, 1fr)' },
-      cards: levelNames.map((name, n) => button(`level_${name.toLowerCase()}`, name, n === 0 ? { key: 'view.level', zero: ON, default: OFF } : { key: 'view.level', [String(n)]: ON, default: OFF }, { key: 'view.level', value: n }))
+      cards: levelNames.map((name, n) => button(`level_${name.toLowerCase()}`, name, levelOn(n), { key: 'view.level', value: n }))
     } : null;
+    /**
+     * A block of the wide console (the references' number blocks): square, its name at the bottom
+     * right. `follow` colours it by a key's state; without one it is a dark control.
+     */
+    const block = (/** @type {string} */ name, /** @type {string} */ text, /** @type {Record<string, any> | null} */ follow, /** @type {Record<string, any>} */ action, /** @type {string} */ area) => ({
+      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': area },
+      text: { label: { content: text.toUpperCase(), show: true, position: 'bottom-right', font_size: T.control } },
+      style: { card: { color: { background: follow ? { map_range: follow } : DARK } } },
+      tap_action: { action: 'set-state', ...action }
+    });
     /** A step of the level: one in or one out, held inside the levels there are */
     const step = (/** @type {string} */ name, /** @type {string} */ text, /** @type {number} */ by, /** @type {string} */ area) => ({
-      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, preset: 'lozenge', min_height: 0, view_layout: { 'grid-area': area },
-      text: label(text), style: { card: { color: { background: OFF } } },
-      tap_action: { action: 'set-state', key: 'view.level', step: by, min: 0, max: levels, default: 0 }
+      ...block(name, text, null, { key: 'view.level', step: by, min: 0, max: levels, default: 0 }, area),
+      text: { label: { content: text, show: true, position: 'center', font_size: T.control } }
     });
     const zoom = levels ? [
+      ...levelNames.map((name, n) => block(`level_${name.toLowerCase()}`, name, levelOn(n), { key: 'view.level', value: n }, `l_${n}`)),
       step('zoom_in', '+', 1, 'zin'),
-      {
-        type: 'custom:lcards-slider', id: `${id}_zoom`, console: id, preset: 'gauge-basic', min_height: 0, view_layout: { 'grid-area': 'zoom' },
-        style: { track: { orientation: 'vertical' }, gauge: { scale: { labels: { font_size: T.fine } } } },
-        control: { key: 'view.level', default: 0, options: levelNames.map((name, n) => ({ value: n, label: name.toUpperCase() })) }
-      },
       step('zoom_out', '-', -1, 'zout')
     ] : [];
 
-    // ── The rail beside the map: a button for each drawer (lit while it is open), and the zoom control ──
-    const drawerButton = (/** @type {string} */ name, /** @type {string} */ text) => {
-      const b = button(`drawer_${name}`, text, { key: `drawer.${name}`, active: ON, inactive: OFF, default: OFF }, { key: `drawer.${name}`, toggle: true, default: false });
-      return {
-        ...b,
-        // (the alert button also says how many alerts are in force: the areas object counts them)
-        ...(name === 'alert' ? { text: { ...b.text, count: { content: '{console:alert.count}', show: true, position: 'top-right', font_size: T.fine } } } : {}),
-        view_layout: { 'grid-area': `d_${name}` }
-      };
+    // ── The rail at the left of the map: a block for each drawer with its count in a cell of its own
+    // (lit while the drawer is open), a switch for the events, and the level ──
+    /** @type {Record<string, { text: string, count: string }>} */
+    const drawerNames = {
+      layers: { text: 'Layers', count: String(layers.length) },
+      place: { text: 'Place', count: String(places.length) },
+      // (how many alerts are in force: the areas object counts them)
+      alert: { text: 'Alerts', count: '{console:alert.count}' }
     };
-    // (the steps stand beside the slider, one over the other, so the rail still fits a short map)
-    const railRows = [...drawers.map((d) => [`d_${d} d_${d}`, `${T.row + 8}px`]), ['. .', 'minmax(0, 1fr)'], ...(levels ? [['zin zoom', 'minmax(44px, 2fr)'], ['zout zoom', 'minmax(44px, 2fr)']] : [])];
+    const drawerBlocks = (/** @type {string} */ name) => {
+      const toggle = { key: `drawer.${name}`, toggle: true, default: false };
+      const open = { key: `drawer.${name}`, active: ON, inactive: OFF, default: OFF };
+      return [
+        {
+          // the count's cell: for the alerts, in the alert colour while any is in force
+          ...block(`drawer_${name}_count`, '', name === 'alert' ? { key: 'alert.count', non_zero: ALERT, default: DARK } : null, toggle, `c_${name}`),
+          text: { label: { content: drawerNames[name].count, show: true, position: 'center', font_size: T.value } }
+        },
+        block(`drawer_${name}`, drawerNames[name].text, open, toggle, `d_${name}`)
+      ];
+    };
+    // (the events' switch: a dark tab whose line says on or off)
+    const eventsSwitch = sources.length ? [{
+      type: 'custom:lcards-button', id: `${id}_events`, console: id, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': 'events' },
+      text: { label: { content: 'EVENTS', show: true, position: 'bottom-right', font_size: T.fine } },
+      style: { border: { color: { map_range: { key: 'lightning.on', active: ON, inactive: OFF, default: ON } } } },
+      tap_action: { action: 'set-state', key: 'lightning.on', toggle: true, default: true }
+    }] : [];
+    // (six columns: a count takes two and its name four; the two steps take three each)
+    const six = (/** @type {string} */ a, /** @type {string} */ b = a, /** @type {number} */ first = 2) => `${Array(first).fill(a).join(' ')} ${Array(6 - first).fill(b).join(' ')}`;
+    const railRows = [
+      ...drawers.map((d) => [six(`c_${d}`, `d_${d}`), `${T.row + 8}px`]),
+      ...(eventsSwitch.length ? [[six('events'), `${T.row - 4}px`]] : []),
+      [six('.'), 'minmax(0, 1fr)'],
+      // (the highest level on top, as the view goes down to the ground)
+      ...levelNames.map((_, n) => [six(`l_${n}`), `${T.row - 4}px`]).reverse(),
+      ...(levels ? [[six('zin', 'zout', 3), `${T.row - 8}px`]] : [])
+    ];
     const rail = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_rail`, ...place('rail'),
       layout: {
-        'grid-gap': '6px',
-        'grid-template-columns': 'minmax(0, 1fr) minmax(0, 2fr)',
+        'grid-gap': '4px',
+        'grid-template-columns': 'repeat(6, minmax(0, 1fr))',
         'grid-template-rows': railRows.map(([, size]) => size).join(' '),
         'grid-template-areas': railRows.map(([areas]) => `"${areas}"`).join('\n')
       },
-      cards: [...drawers.map((d) => drawerButton(d, d === 'layers' ? 'Layers' : d === 'place' ? 'Place' : 'Alert')), ...zoom]
+      cards: [...drawers.flatMap(drawerBlocks), ...eventsSwitch, ...zoom]
     } : null;
 
     // ── Header: the title, and what the map shows now (the place, the level, the time) ──
@@ -575,11 +627,10 @@ export default {
       layout: {
         height: 'auto', 'grid-gap': '0px',
         'grid-template-columns': `clamp(${T.glance * 2}px, 30vw, ${T.glance * 4}px)`,
-        'grid-template-rows': `${Math.round(T.place * 1.3)}px${anyWeather ? ` ${Math.round(T.glance * 1.15)}px` : ''}${feed ? ` ${Math.round(T.place * 1.3)}px` : ''}`,
-        'grid-template-areas': `"name"${anyWeather ? '\n"reading"' : ''}${feed ? '\n"warning"' : ''}`,
-        // (drawn while the place deck is closed: open, the deck has the readings and the map is smaller;
-        // an alert over the place stays, whatever is open)
-        areas: { name: atRest, ...(anyWeather ? { reading: atRest } : {}), ...(feed ? { warning: { visible: { when: { key: 'alert.place.count', above: 0, default: false } } } } : {}) }
+        'grid-template-rows': `${Math.round(T.place * 1.3)}px${anyWeather ? ` ${Math.round(T.glance * 1.15)}px` : ''}`,
+        'grid-template-areas': `"name"${anyWeather ? '\n"reading"' : ''}`,
+        // (drawn while the place deck is closed: open, the deck has the readings and the map is smaller)
+        areas: { name: atRest, ...(anyWeather ? { reading: atRest } : {}) }
       },
       cards: [
         {
@@ -594,11 +645,6 @@ export default {
           type: 'custom:lcards-button', id: `${id}_glance_temperature`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'reading' },
           text: { value: { content: '{entity.attributes.temperature}', show: true, position: 'center-left', font_size: T.glance } }
         }] : []),
-        // the most severe alert in force over the selected place, in its severity's colour (the areas object reports it)
-        ...(feed ? [{
-          type: 'custom:lcards-button', id: `${id}_glance_alert`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'warning' },
-          text: { value: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.place, color: { map_range: { key: 'alert.place.severity', 'above:1': 'theme:colors.status.error', default: 'theme:colors.status.warning' } } } }
-        }] : [])
       ]
     } : null;
 
@@ -616,6 +662,14 @@ export default {
     // the timeline's span: a day back and, where a layer has a forecast, two days ahead (the same hours as the chart)
     const from = -24;
     const to = ahead ? Math.min(ahead, 48) : 24;
+    // A wide console has a span control: buttons write the span's name to `time.span`, and the
+    // timeline's range, its marks, the chart's window and PLAY follow it. Ten days only where a layer
+    // reaches past two.
+    const spans = /** @type {(keyof typeof SPANS)[]} */ (wide ? ['24h', '3d', ...(ahead > 48 ? ['10d'] : [])] : []);
+    /** A setting with a value for each span (it steps: `smooth: 0`), or `fixed` without a span control */
+    const bySpan = (/** @type {(span: typeof SPANS[keyof typeof SPANS]) => number | string} */ pick, /** @type {number | string} */ fixed, /** @type {boolean} */ glides = false) => (spans.length
+      ? { map_range: { key: 'time.span', ...Object.fromEntries(spans.map((n) => [n, pick(SPANS[n])])), default: pick(SPANS[SPAN]), ...(glides ? {} : { smooth: 0 }) } }
+      : fixed);
     // the selected place's temperature: the last day as it was recorded, the days ahead as forecast,
     // and a line at the timeline's hour (the cursor follows the timeline's key; it moves alone)
     const chart = {
@@ -623,7 +677,7 @@ export default {
       // left, 16 px from the right. The timeline below takes the same margins, so an hour is at one x in both)
       type: 'custom:lcards-chart', id: `${id}_forecast`, console: id, height: '100%', sync_group: `${id}_time`,
       // (the timeline's own hours: a rolling window from `from` to `to` hours from now)
-      chart_type: 'line', graph_span: `${to - from}h`, span: { offset: `+${to}h` },
+      chart_type: 'line', graph_span: bySpan((sp) => `${sp.to - sp.from}h`, `${to - from}h`), span: { offset: bySpan((sp) => `+${sp.to}h`, `+${to}h`) },
       cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
       style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } } },
       sources: [
@@ -644,12 +698,13 @@ export default {
       cards: [
         {
           type: 'custom:lcards-layout-card', id: `${id}_readings`,
-          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.fine + 12}px${readings.length ? ` repeat(${readings.length}, minmax(0, 1fr))` : ' minmax(0, 1fr)'} ${T.row}px` },
+          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.fine + 12}px${readings.length ? ` repeat(${readings.length}, minmax(0, 1fr))` : ' minmax(0, 1fr)'}${wide ? '' : ` ${T.row}px`}` },
           cards: [
             status, ...readings,
             ...(readings.length ? [] : [{ type: 'custom:lcards-button', id: `${id}_deck_rest`, preset: 'text-only', min_height: 0 }]),
-            // how PLAY runs: LOOP starts it over at the end, and the slider sets its speed (keys beside the timeline's own)
-            {
+            // how PLAY runs: LOOP starts it over at the end, and the slider sets its speed (keys beside the timeline's own).
+            // (a wide console has both in the timeline's own cluster)
+            ...(wide ? [] : [{
               type: 'custom:lcards-layout-card', id: `${id}_play_options`,
               layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 2fr) minmax(0, 5fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
               cards: [
@@ -660,7 +715,7 @@ export default {
                   control: { key: 'time.offset_h.rate', default: PLAY_RATE, options: [1, 4, 12].map((rate) => ({ value: rate, label: `${rate} H/S` })) }
                 }
               ]
-            }
+            }])
           ]
         },
         ...(anyWeather ? [chart] : [])
@@ -721,47 +776,126 @@ export default {
       ]
     } : null;
 
-    // ── The timeline: NOW and PLAY, then the hours, with a row for what was recorded and one for the forecast ──
+    // ── The timeline: NOW, PLAY, LOOP, the span and the rate in one cluster, then the hours, with a
+    // named lane for what was recorded, one for the forecast and one for an alert ──
+    const play = (/** @type {number} */ low, /** @type {number} */ high) => ({ key: 'time.offset_h', play: 'toggle', step: 1, interval: PLAY_INTERVAL, min: low, max: ahead ? high : 0, default: 0 });
+    const playLit = { key: 'time.offset_h.playing', active: ON, inactive: OFF, default: OFF };
+    const nowButton = button('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 });
+    /** One of several cards in a row of which the key's state shows one: each in a track that closes */
+    const oneOf = (/** @type {string} */ key, /** @type {[string | number, Record<string, any>][]} */ byState, /** @type {string | number} */ first) => ({
+      'grid-gap': '0px',
+      'grid-template-columns': byState.map(() => 'minmax(0, 1fr)').join(' '),
+      'grid-template-rows': 'minmax(0, 1fr)',
+      'grid-template-areas': `"${byState.map(([state]) => `s_${state}`).join(' ')}"`,
+      areas: Object.fromEntries(byState.map(([state]) => [`s_${state}`, { visible: { when: { key, state, default: state === first } } }]))
+    });
+    // PLAY runs to the end of the span that is chosen: a button for each span, of which the one in use shows
+    const playButton = spans.length ? {
+      type: 'custom:lcards-layout-card', id: `${id}_play_spans`, console: id,
+      layout: oneOf('time.span', spans.map((n) => [n, {}]), SPAN),
+      cards: spans.map((n) => ({ ...button(`play_${n}`, 'Play', playLit, play(SPANS[n].from, SPANS[n].to)), view_layout: { 'grid-area': `s_${n}` } }))
+    } : button('play', 'Play', playLit, play(from, to));
+    /** A small block of the transport: its text centred, in the fine size */
+    const small = (/** @type {Record<string, any>} */ card) => ({ ...card, text: { label: { ...card.text.label, position: 'center', font_size: T.fine } } });
+    // the rate steps on a tap: 1, 4 and 12 hours a second, a block for each of which the one in use shows
+    const RATES = [1, 4, 12];
+    const rateButton = {
+      type: 'custom:lcards-layout-card', id: `${id}_rates`, console: id,
+      layout: oneOf('time.offset_h.rate', RATES.map((r) => [r, {}]), PLAY_RATE),
+      cards: RATES.map((r, n) => small(block(`rate_${r}`, `${r} H/S`, null, { key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }, `s_${r}`)))
+    };
+    const loopSwitch = {
+      type: 'custom:lcards-button', id: `${id}_loop`, console: id, preset: 'toggle-tab', min_height: 0,
+      text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.fine } },
+      style: { border: { color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: OFF, default: OFF } } } },
+      tap_action: { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false }
+    };
+    const spanButtons = spans.map((n) => small(block(`span_${n}`, SPANS[n].label, { key: 'time.span', [n]: ON, default: n === SPAN ? ON : DARK, ...Object.fromEntries(spans.filter((o) => o !== n).map((o) => [o, DARK])) }, { key: 'time.span', value: n }, `span_${n}`)));
+    const transport = spans.length ? {
+      type: 'custom:lcards-layout-card', id: `${id}_transport`,
+      // (twelve columns: NOW, PLAY and LOOP over the spans and the rate)
+      layout: {
+        'grid-gap': '4px',
+        'grid-template-columns': 'repeat(12, minmax(0, 1fr))',
+        'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)',
+        'grid-template-areas': [
+          `"${[...Array(4).fill('now'), ...Array(5).fill('play'), ...Array(3).fill('loop')].join(' ')}"`,
+          `"${[...spans.flatMap((n) => Array(spans.length === 3 ? 3 : 4).fill(`span_${n}`)), ...Array(spans.length === 3 ? 3 : 4).fill('rate')].join(' ')}"`
+        ].join('\n')
+      },
+      cards: [
+        { ...nowButton, view_layout: { 'grid-area': 'now' } },
+        { ...playButton, view_layout: { 'grid-area': 'play' } },
+        { ...loopSwitch, view_layout: { 'grid-area': 'loop' } },
+        ...spanButtons,
+        { ...rateButton, view_layout: { 'grid-area': 'rate' } }
+      ]
+    } : {
+      type: 'custom:lcards-layout-card', id: `${id}_transport`,
+      layout: { 'grid-gap': '6px', 'grid-template-columns': 'repeat(2, minmax(0, 1fr))', 'grid-template-rows': 'minmax(0, 1fr)' },
+      // NOW is lit while the timeline is away from now
+      cards: [nowButton, playButton]
+    };
+    /** The height of a lane of the timeline, px: its name is written in it */
+    const LANE = T.fine - 2;
     const time = {
       type: 'custom:lcards-layout-card', id: `${id}_time`, ...place('time'),
       layout: { 'grid-gap': '8px', 'grid-template-columns': `${wide ? TIME_SIDE : '160px'} minmax(0, 1fr)`, 'grid-template-rows': 'minmax(0, 1fr)' },
       cards: [
-        {
-          type: 'custom:lcards-layout-card', id: `${id}_transport`,
-          layout: { 'grid-gap': '6px', 'grid-template-columns': 'repeat(2, minmax(0, 1fr))', 'grid-template-rows': 'minmax(0, 1fr)' },
-          cards: [
-            // NOW is lit while the timeline is away from now
-            button('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 }),
-            button('play', 'Play', { key: 'time.offset_h.playing', active: ON, inactive: OFF, default: OFF }, { key: 'time.offset_h', play: 'toggle', step: 1, interval: PLAY_INTERVAL, min: from, max: ahead ? to : 0, default: 0 })
-          ]
-        },
+        transport,
         {
           type: 'custom:lcards-slider', id: `${id}_timeline`, console: id, preset: 'timeline', min_height: 0,
           // (the deck's chart plots between these edges: the timeline's hours stand under the chart's)
-          ...(wide && anyWeather ? { view_layout: { margin: `0 16px 0 ${CHART_AXIS + 8}px` } } : {}),
-          control: { key: 'time.offset_h', min: from, max: to, step: 1, default: 0, detent: 0, reset_after: 300 },
+          // (and over it there is room for the cursor's callout)
+          ...(wide ? { view_layout: { margin: `${T.fine + 18}px ${anyWeather ? 16 : 0}px 0 ${anyWeather ? CHART_AXIS + 8 : 0}px` } } : {}),
+          // (with a span control the ends follow the span, and glide to their new hours)
+          control: { key: 'time.offset_h', min: bySpan((sp) => sp.from, from, true), max: bySpan((sp) => sp.to, to, true), step: 1, default: 0, detent: 0, reset_after: 300 },
+          // the time the cursor is on, written on it: the day and hour and how far from now
+          ...(wide ? { drag_badge: { enabled: true, always: true, position: 'above', font_size: T.fine } } : {}),
           style: {
-            gauge: { scale: { labels: { font_size: T.fine } } },
+            gauge: {
+              scale: {
+                labels: { font_size: T.fine },
+                // (a mark every three hours on the day's span, a day on the others)
+                ...(spans.length ? { tick_marks: { major: { interval: bySpan((sp) => sp.major, 24) }, minor: { interval: bySpan((sp) => sp.minor, 6) } } } : {})
+              },
+              // thin lanes under the marks, each with its name
+              ...(wide ? { lanes: { height: LANE, gap: 2 } } : {})
+            },
+            // (a band stops at the track's ends, so each lane reaches as far as its data does on any span)
             ranges: [
-              { min: from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5 },
-              ...(ahead ? [{ min: 0, max: to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5 }] : []),
+              { min: wide ? -back : from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
+              ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5, ...(wide ? { label: { text: 'FORECAST' } } : {}) }] : []),
               // the tapped alert, from the hour it starts (or now) to the hour it ends
-              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: 'theme:colors.status.error', opacity: 0.7 }] : [])
+              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: ALERT, opacity: 0.7, ...(wide ? { label: { text: 'ALERT' } } : {}) }] : [])
             ]
           }
         }
       ]
     };
 
+    // ── The alert band: the most severe alert in force over the selected place, across the top of the
+    // map, which it pushes down. A tap opens the alert drawer ──
+    const band = wide && feed ? {
+      type: 'custom:lcards-button', id: `${id}_band`, console: id, preset: 'filled', min_height: 0, ...place('band'),
+      text: {
+        label: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.value },
+        more: { content: '{console:alert.place.count} OVER {console:place.name}', show: true, position: 'center-right', font_size: T.fine }
+      },
+      style: { card: { color: { background: { map_range: { key: 'alert.place.severity', 'above:1': ALERT, default: 'theme:colors.status.warning' } } } } },
+      tap_action: { action: 'set-state', key: 'drawer.alert', value: true }
+    } : null;
+
     const cards = wide
-      ? [header, layerColumn, globe, ...(glance ? [glance] : []), .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time]
+      ? [header, layerColumn, ...(band ? [band] : []), globe, ...(glance ? [glance] : []), .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time]
       : [header, globe, ...(levelRow ? [levelRow] : []), time, layerColumn, ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : [])];
     const open = (/** @type {string} */ name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     const layout = {
       padding: '8px', 'grid-gap': '8px',
       ...(wide ? wideGrid(T, !!feed, !!deck) : phoneGrid(!!levelRow, !!feed, !!deck)),
       // the drawers: each an area that follows its key, opened from the rail
-      ...(wide ? { areas: { layers: open('layers'), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert') } : {}) } } : {})
+      // (and the band, while an alert is in force over the selected place)
+      ...(wide ? { areas: { layers: open('layers'), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: { key: 'alert.place.count', above: 0, default: false } } } } : {}) } } : {})
     };
     return {
       console: id,

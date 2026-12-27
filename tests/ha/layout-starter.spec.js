@@ -131,7 +131,7 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     // Replace puts the console into the Studio; Cancel there still changes nothing
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await confirm.locator('ha-button:has-text("Replace")').click();
-    // (the wide arrangement: title, layers, map, glance, rail, deck, timeline, and an alert drawer where a feed covers this home)
+    // (the wide arrangement: title, layers, map, glance, rail, deck, timeline, and a band and an alert drawer where a feed covers this home)
     await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
     await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
     await expect(studio).toHaveCount(0);
@@ -252,8 +252,8 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     expect(globe.objects.filter((o) => o.type === 'sphere' || o.type === 'map').map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'streets']]);
     expect(globe.objects.find((o) => o.type === 'map').latlon).toEqual({ point_key: 'place.point', point: onGlobe[0].id });
     expect(globe.points.filter((p) => p.zone_radius).map((p) => p.latlon)).toEqual([{ entity: 'zone.home' }]);
-    // the zoom control: a slider over the three named levels
-    expect(cards.find((c) => /_zoom$/.test(c.id ?? '')).control.options).toEqual([{ value: 0, label: 'ORBIT' }, { value: 1, label: 'REGION' }, { value: 2, label: 'LOCAL' }]);
+    // the level: a block for each of the three named stops
+    expect(cards.filter((c) => /_level_(orbit|region|local)$/.test(c.id ?? '')).map((c) => [c.text.label.content, c.tap_action.value])).toEqual([['ORBIT', 0], ['REGION', 1], ['LOCAL', 2]]);
     // the panel's title reads the selected place's name
     expect(JSON.stringify(cards)).toContain('{console:place.name}');
     expect(errors).toEqual([]);

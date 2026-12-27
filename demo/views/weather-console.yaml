@@ -13,14 +13,15 @@ layout:
   height: calc(100dvh - var(--header-height, 56px))
   padding: 8px
   grid-gap: 8px
-  grid-template-columns: clamp(190px, 19%, 300px) minmax(0, 1fr) clamp(96px, 9%, 132px) clamp(260px, 26%, 420px)
-  grid-template-rows: 48px 56px minmax(0, 1fr) clamp(190px, 34%, 360px) clamp(64px, 9%, 88px)
+  grid-template-columns: clamp(96px, 9%, 132px) clamp(190px, 19%, 300px) minmax(0, 1fr) clamp(260px, 26%, 420px)
+  grid-template-rows: 48px 56px 48px minmax(0, 1fr) clamp(190px, 34%, 360px) clamp(104px, 15%, 132px)
   grid-template-areas: |-
     "head head head head"
-    "header header header header"
-    "layers globe rail alert"
-    "deck deck deck deck"
-    "time time time time"
+    "rail header header header"
+    "rail layers band alert"
+    "rail layers globe alert"
+    "rail deck deck deck"
+    "rail time time time"
   areas:
     layers:
       visible:
@@ -39,6 +40,12 @@ layout:
         when:
           key: drawer.alert
           state: true
+          default: false
+    band:
+      visible:
+        when:
+          key: alert.place.count
+          above: 0
           default: false
   min-height: 640px
 cards:
@@ -132,7 +139,7 @@ cards:
     layout:
       grid-gap: 4px
       grid-template-columns: minmax(0, 1fr)
-      grid-template-rows: 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 48px 48px minmax(0, 1fr)
+      grid-template-rows: 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 48px minmax(0, 1fr)
       grid-template-areas: |-
         "b_clouds"
         "s_clouds"
@@ -148,7 +155,6 @@ cards:
         "o_air_temperature"
         "x_field_none"
         "x_alerts"
-        "x_lightning"
         "."
       areas:
         s_clouds:
@@ -460,33 +466,36 @@ cards:
           default: true
         view_layout:
           grid-area: x_alerts
-      - type: custom:lcards-button
-        id: weather_console_lightning
-        console: weather_console
-        preset: lozenge
-        min_height: 0
-        text:
-          label:
-            content: LIGHTNING
-            show: true
-            position: center
-            font_size: 20
-        style:
-          card:
-            color:
-              background:
-                map_range:
-                  key: lightning.on
-                  active: theme:colors.card.buttonOn
-                  inactive: theme:colors.card.buttonOff
-                  default: theme:colors.card.buttonOn
-        tap_action:
-          action: set-state
-          key: lightning.on
-          toggle: true
-          default: true
-        view_layout:
-          grid-area: x_lightning
+  - type: custom:lcards-button
+    id: weather_console_band
+    console: weather_console
+    preset: filled
+    min_height: 0
+    view_layout:
+      grid-area: band
+    text:
+      label:
+        content: '{console:alert.place.title}'
+        show: true
+        position: center-left
+        font_size: 32
+      more:
+        content: '{console:alert.place.count} OVER {console:place.name}'
+        show: true
+        position: center-right
+        font_size: 16
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: alert.place.severity
+              above:1: theme:colors.status.error
+              default: theme:colors.status.warning
+    tap_action:
+      action: set-state
+      key: drawer.alert
+      value: true
   - type: custom:lcards-astrometrics-card
     id: weather_console_globe
     console: weather_console
@@ -1200,11 +1209,10 @@ cards:
       height: auto
       grid-gap: 0px
       grid-template-columns: clamp(192px, 30vw, 384px)
-      grid-template-rows: 52px 110px 52px
+      grid-template-rows: 52px 110px
       grid-template-areas: |-
         "name"
         "reading"
-        "warning"
       areas:
         name:
           visible:
@@ -1218,12 +1226,6 @@ cards:
               key: drawer.place
               state: false
               default: true
-        warning:
-          visible:
-            when:
-              key: alert.place.count
-              above: 0
-              default: false
     cards:
       - type: custom:lcards-button
         id: weather_console_place
@@ -1268,50 +1270,59 @@ cards:
             show: true
             position: center-left
             font_size: 96
-      - type: custom:lcards-button
-        id: weather_console_glance_alert
-        console: weather_console
-        preset: text-only
-        min_height: 0
-        view_layout:
-          grid-area: warning
-        text:
-          value:
-            content: '{console:alert.place.title}'
-            show: true
-            position: center-left
-            font_size: 40
-            color:
-              map_range:
-                key: alert.place.severity
-                above:1: theme:colors.status.error
-                default: theme:colors.status.warning
   - type: custom:lcards-layout-card
     id: weather_console_rail
     view_layout:
       grid-area: rail
     layout:
-      grid-gap: 6px
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr)
-      grid-template-rows: 56px 56px 56px minmax(0, 1fr) minmax(44px, 2fr) minmax(44px, 2fr)
+      grid-gap: 4px
+      grid-template-columns: repeat(6, minmax(0, 1fr))
+      grid-template-rows: 56px 56px 56px 44px minmax(0, 1fr) 44px 44px 44px 40px
       grid-template-areas: |-
-        "d_layers d_layers"
-        "d_place d_place"
-        "d_alert d_alert"
-        ". ."
-        "zin zoom"
-        "zout zoom"
+        "c_layers c_layers d_layers d_layers d_layers d_layers"
+        "c_place c_place d_place d_place d_place d_place"
+        "c_alert c_alert d_alert d_alert d_alert d_alert"
+        "events events events events events events"
+        ". . . . . ."
+        "l_2 l_2 l_2 l_2 l_2 l_2"
+        "l_1 l_1 l_1 l_1 l_1 l_1"
+        "l_0 l_0 l_0 l_0 l_0 l_0"
+        "zin zin zin zout zout zout"
     cards:
+      - type: custom:lcards-button
+        id: weather_console_drawer_layers_count
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: c_layers
+        text:
+          label:
+            content: '4'
+            show: true
+            position: center
+            font_size: 32
+        style:
+          card:
+            color:
+              background: theme:colors.card.topColor
+        tap_action:
+          action: set-state
+          key: drawer.layers
+          toggle: true
+          default: false
       - type: custom:lcards-button
         id: weather_console_drawer_layers
         console: weather_console
-        preset: lozenge
+        preset: filled
         min_height: 0
+        view_layout:
+          grid-area: d_layers
         text:
           label:
             content: LAYERS
             show: true
-            position: center
+            position: bottom-right
             font_size: 20
         style:
           card:
@@ -1327,18 +1338,40 @@ cards:
           key: drawer.layers
           toggle: true
           default: false
+      - type: custom:lcards-button
+        id: weather_console_drawer_place_count
+        console: weather_console
+        preset: filled
+        min_height: 0
         view_layout:
-          grid-area: d_layers
+          grid-area: c_place
+        text:
+          label:
+            content: '3'
+            show: true
+            position: center
+            font_size: 32
+        style:
+          card:
+            color:
+              background: theme:colors.card.topColor
+        tap_action:
+          action: set-state
+          key: drawer.place
+          toggle: true
+          default: false
       - type: custom:lcards-button
         id: weather_console_drawer_place
         console: weather_console
-        preset: lozenge
+        preset: filled
         min_height: 0
+        view_layout:
+          grid-area: d_place
         text:
           label:
             content: PLACE
             show: true
-            position: center
+            position: bottom-right
             font_size: 20
         style:
           card:
@@ -1354,24 +1387,45 @@ cards:
           key: drawer.place
           toggle: true
           default: false
+      - type: custom:lcards-button
+        id: weather_console_drawer_alert_count
+        console: weather_console
+        preset: filled
+        min_height: 0
         view_layout:
-          grid-area: d_place
+          grid-area: c_alert
+        text:
+          label:
+            content: '{console:alert.count}'
+            show: true
+            position: center
+            font_size: 32
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alert.count
+                  non_zero: theme:colors.status.error
+                  default: theme:colors.card.topColor
+        tap_action:
+          action: set-state
+          key: drawer.alert
+          toggle: true
+          default: false
       - type: custom:lcards-button
         id: weather_console_drawer_alert
         console: weather_console
-        preset: lozenge
+        preset: filled
         min_height: 0
+        view_layout:
+          grid-area: d_alert
         text:
           label:
-            content: ALERT
+            content: ALERTS
             show: true
-            position: center
+            position: bottom-right
             font_size: 20
-          count:
-            content: '{console:alert.count}'
-            show: true
-            position: top-right
-            font_size: 16
         style:
           card:
             color:
@@ -1386,12 +1440,111 @@ cards:
           key: drawer.alert
           toggle: true
           default: false
+      - type: custom:lcards-button
+        id: weather_console_events
+        console: weather_console
+        preset: toggle-tab
+        min_height: 0
         view_layout:
-          grid-area: d_alert
+          grid-area: events
+        text:
+          label:
+            content: EVENTS
+            show: true
+            position: bottom-right
+            font_size: 16
+        style:
+          border:
+            color:
+              map_range:
+                key: lightning.on
+                active: theme:colors.card.buttonOn
+                inactive: theme:colors.card.buttonOff
+                default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: lightning.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_level_orbit
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: l_0
+        text:
+          label:
+            content: ORBIT
+            show: true
+            position: bottom-right
+            font_size: 20
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: view.level
+                  zero: theme:colors.card.buttonOn
+                  default: theme:colors.card.buttonOff
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 0
+      - type: custom:lcards-button
+        id: weather_console_level_region
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: l_1
+        text:
+          label:
+            content: REGION
+            show: true
+            position: bottom-right
+            font_size: 20
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  '1': theme:colors.card.buttonOn
+                  key: view.level
+                  default: theme:colors.card.buttonOff
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 1
+      - type: custom:lcards-button
+        id: weather_console_level_local
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: l_2
+        text:
+          label:
+            content: LOCAL
+            show: true
+            position: bottom-right
+            font_size: 20
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  '2': theme:colors.card.buttonOn
+                  key: view.level
+                  default: theme:colors.card.buttonOff
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 2
       - type: custom:lcards-button
         id: weather_console_zoom_in
         console: weather_console
-        preset: lozenge
+        preset: filled
         min_height: 0
         view_layout:
           grid-area: zin
@@ -1404,7 +1557,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOff
+              background: theme:colors.card.topColor
         tap_action:
           action: set-state
           key: view.level
@@ -1412,34 +1565,10 @@ cards:
           min: 0
           max: 2
           default: 0
-      - type: custom:lcards-slider
-        id: weather_console_zoom
-        console: weather_console
-        preset: gauge-basic
-        min_height: 0
-        view_layout:
-          grid-area: zoom
-        style:
-          track:
-            orientation: vertical
-          gauge:
-            scale:
-              labels:
-                font_size: 16
-        control:
-          key: view.level
-          default: 0
-          options:
-            - value: 0
-              label: ORBIT
-            - value: 1
-              label: REGION
-            - value: 2
-              label: LOCAL
       - type: custom:lcards-button
         id: weather_console_zoom_out
         console: weather_console
-        preset: lozenge
+        preset: filled
         min_height: 0
         view_layout:
           grid-area: zout
@@ -1452,7 +1581,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOff
+              background: theme:colors.card.topColor
         tap_action:
           action: set-state
           key: view.level
@@ -1474,7 +1603,7 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: 28px repeat(4, minmax(0, 1fr)) 48px
+          grid-template-rows: 28px repeat(4, minmax(0, 1fr))
         cards:
           - type: custom:lcards-button
             id: weather_console_place_status
@@ -1602,67 +1731,29 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 32
-          - type: custom:lcards-layout-card
-            id: weather_console_play_options
-            layout:
-              grid-gap: 6px
-              grid-template-columns: minmax(0, 2fr) minmax(0, 5fr)
-              grid-template-rows: minmax(0, 1fr)
-            cards:
-              - type: custom:lcards-button
-                id: weather_console_loop
-                console: weather_console
-                preset: lozenge
-                min_height: 0
-                text:
-                  label:
-                    content: LOOP
-                    show: true
-                    position: center
-                    font_size: 20
-                style:
-                  card:
-                    color:
-                      background:
-                        map_range:
-                          key: time.offset_h.loop
-                          active: theme:colors.card.buttonOn
-                          inactive: theme:colors.card.buttonOff
-                          default: theme:colors.card.buttonOff
-                tap_action:
-                  action: set-state
-                  key: time.offset_h.loop
-                  toggle: true
-                  default: false
-              - type: custom:lcards-slider
-                id: weather_console_rate
-                console: weather_console
-                preset: gauge-basic
-                min_height: 0
-                style:
-                  gauge:
-                    scale:
-                      labels:
-                        font_size: 16
-                control:
-                  key: time.offset_h.rate
-                  default: 4
-                  options:
-                    - value: 1
-                      label: 1 H/S
-                    - value: 4
-                      label: 4 H/S
-                    - value: 12
-                      label: 12 H/S
       - type: custom:lcards-chart
         id: weather_console_forecast
         console: weather_console
         height: 100%
         sync_group: weather_console_time
         chart_type: line
-        graph_span: 72h
+        graph_span:
+          map_range:
+            key: time.span
+            24h: 24h
+            3d: 72h
+            10d: 240h
+            default: 72h
+            smooth: 0
         span:
-          offset: +48h
+          offset:
+            map_range:
+              key: time.span
+              24h: +18h
+              3d: +48h
+              10d: +192h
+              default: +48h
+              smooth: 0
         cursor:
           offset:
             map_range:
@@ -1859,9 +1950,12 @@ cards:
       - type: custom:lcards-layout-card
         id: weather_console_transport
         layout:
-          grid-gap: 6px
-          grid-template-columns: repeat(2, minmax(0, 1fr))
-          grid-template-rows: minmax(0, 1fr)
+          grid-gap: 4px
+          grid-template-columns: repeat(12, minmax(0, 1fr))
+          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-areas: |-
+            "now now now now play play play play play loop loop loop"
+            "span_24h span_24h span_24h span_3d span_3d span_3d span_10d span_10d span_10d rate rate rate"
         cards:
           - type: custom:lcards-button
             id: weather_console_now
@@ -1887,68 +1981,409 @@ cards:
               action: set-state
               key: time.offset_h
               value: 0
-          - type: custom:lcards-button
-            id: weather_console_play
+            view_layout:
+              grid-area: now
+          - type: custom:lcards-layout-card
+            id: weather_console_play_spans
             console: weather_console
-            preset: lozenge
+            layout:
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+              grid-template-areas: '"s_24h s_3d s_10d"'
+              areas:
+                s_24h:
+                  visible:
+                    when:
+                      key: time.span
+                      state: 24h
+                      default: false
+                s_3d:
+                  visible:
+                    when:
+                      key: time.span
+                      state: 3d
+                      default: true
+                s_10d:
+                  visible:
+                    when:
+                      key: time.span
+                      state: 10d
+                      default: false
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_play_24h
+                console: weather_console
+                preset: lozenge
+                min_height: 0
+                text:
+                  label:
+                    content: PLAY
+                    show: true
+                    position: center
+                    font_size: 20
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: time.offset_h.playing
+                          active: theme:colors.card.buttonOn
+                          inactive: theme:colors.card.buttonOff
+                          default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -6
+                  max: 18
+                  default: 0
+                view_layout:
+                  grid-area: s_24h
+              - type: custom:lcards-button
+                id: weather_console_play_3d
+                console: weather_console
+                preset: lozenge
+                min_height: 0
+                text:
+                  label:
+                    content: PLAY
+                    show: true
+                    position: center
+                    font_size: 20
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: time.offset_h.playing
+                          active: theme:colors.card.buttonOn
+                          inactive: theme:colors.card.buttonOff
+                          default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -24
+                  max: 48
+                  default: 0
+                view_layout:
+                  grid-area: s_3d
+              - type: custom:lcards-button
+                id: weather_console_play_10d
+                console: weather_console
+                preset: lozenge
+                min_height: 0
+                text:
+                  label:
+                    content: PLAY
+                    show: true
+                    position: center
+                    font_size: 20
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: time.offset_h.playing
+                          active: theme:colors.card.buttonOn
+                          inactive: theme:colors.card.buttonOff
+                          default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -48
+                  max: 192
+                  default: 0
+                view_layout:
+                  grid-area: s_10d
+            view_layout:
+              grid-area: play
+          - type: custom:lcards-button
+            id: weather_console_loop
+            console: weather_console
+            preset: toggle-tab
             min_height: 0
             text:
               label:
-                content: PLAY
+                content: LOOP
+                show: true
+                position: bottom-right
+                font_size: 16
+            style:
+              border:
+                color:
+                  map_range:
+                    key: time.offset_h.loop
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+            tap_action:
+              action: set-state
+              key: time.offset_h.loop
+              toggle: true
+              default: false
+            view_layout:
+              grid-area: loop
+          - type: custom:lcards-button
+            id: weather_console_span_24h
+            console: weather_console
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: span_24h
+            text:
+              label:
+                content: 24 H
                 show: true
                 position: center
-                font_size: 20
+                font_size: 16
             style:
               card:
                 color:
                   background:
                     map_range:
-                      key: time.offset_h.playing
-                      active: theme:colors.card.buttonOn
-                      inactive: theme:colors.card.buttonOff
-                      default: theme:colors.card.buttonOff
+                      key: time.span
+                      24h: theme:colors.card.buttonOn
+                      default: theme:colors.card.topColor
+                      3d: theme:colors.card.topColor
+                      10d: theme:colors.card.topColor
             tap_action:
               action: set-state
-              key: time.offset_h
-              play: toggle
-              step: 1
-              interval: 250
-              min: -24
-              max: 48
-              default: 0
+              key: time.span
+              value: 24h
+          - type: custom:lcards-button
+            id: weather_console_span_3d
+            console: weather_console
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: span_3d
+            text:
+              label:
+                content: 3 D
+                show: true
+                position: center
+                font_size: 16
+            style:
+              card:
+                color:
+                  background:
+                    map_range:
+                      key: time.span
+                      3d: theme:colors.card.buttonOn
+                      default: theme:colors.card.buttonOn
+                      24h: theme:colors.card.topColor
+                      10d: theme:colors.card.topColor
+            tap_action:
+              action: set-state
+              key: time.span
+              value: 3d
+          - type: custom:lcards-button
+            id: weather_console_span_10d
+            console: weather_console
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: span_10d
+            text:
+              label:
+                content: 10 D
+                show: true
+                position: center
+                font_size: 16
+            style:
+              card:
+                color:
+                  background:
+                    map_range:
+                      key: time.span
+                      10d: theme:colors.card.buttonOn
+                      default: theme:colors.card.topColor
+                      24h: theme:colors.card.topColor
+                      3d: theme:colors.card.topColor
+            tap_action:
+              action: set-state
+              key: time.span
+              value: 10d
+          - type: custom:lcards-layout-card
+            id: weather_console_rates
+            console: weather_console
+            layout:
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+              grid-template-areas: '"s_1 s_4 s_12"'
+              areas:
+                s_1:
+                  visible:
+                    when:
+                      key: time.offset_h.rate
+                      state: 1
+                      default: false
+                s_4:
+                  visible:
+                    when:
+                      key: time.offset_h.rate
+                      state: 4
+                      default: true
+                s_12:
+                  visible:
+                    when:
+                      key: time.offset_h.rate
+                      state: 12
+                      default: false
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_rate_1
+                console: weather_console
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: s_1
+                text:
+                  label:
+                    content: 1 H/S
+                    show: true
+                    position: center
+                    font_size: 16
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: time.offset_h.rate
+                  value: 4
+              - type: custom:lcards-button
+                id: weather_console_rate_4
+                console: weather_console
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: s_4
+                text:
+                  label:
+                    content: 4 H/S
+                    show: true
+                    position: center
+                    font_size: 16
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: time.offset_h.rate
+                  value: 12
+              - type: custom:lcards-button
+                id: weather_console_rate_12
+                console: weather_console
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: s_12
+                text:
+                  label:
+                    content: 12 H/S
+                    show: true
+                    position: center
+                    font_size: 16
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: time.offset_h.rate
+                  value: 1
+            view_layout:
+              grid-area: rate
       - type: custom:lcards-slider
         id: weather_console_timeline
         console: weather_console
         preset: timeline
         min_height: 0
         view_layout:
-          margin: 0 16px 0 52px
+          margin: 34px 16px 0 52px
         control:
           key: time.offset_h
-          min: -24
-          max: 48
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
           step: 1
           default: 0
           detent: 0
           reset_after: 300
+        drag_badge:
+          enabled: true
+          always: true
+          position: above
+          font_size: 16
         style:
           gauge:
             scale:
               labels:
                 font_size: 16
+              tick_marks:
+                major:
+                  interval:
+                    map_range:
+                      key: time.span
+                      24h: 3
+                      3d: 24
+                      10d: 24
+                      default: 24
+                      smooth: 0
+                minor:
+                  interval:
+                    map_range:
+                      key: time.span
+                      24h: 1
+                      3d: 6
+                      10d: 12
+                      default: 6
+                      smooth: 0
+            lanes:
+              height: 14
+              gap: 2
           ranges:
-            - min: -24
+            - min: -72
               max: 0
               lane: 1
               color: theme:colors.ui.secondary
               opacity: 0.5
+              label:
+                text: OBSERVED
             - min: 0
-              max: 48
+              max: 240
               lane: 2
               color: theme:colors.ui.tertiary
               opacity: 0.5
+              label:
+                text: FORECAST
             - min: '{console:alert.from_h}'
               max: '{console:alert.until_h}'
               lane: 3
               color: theme:colors.status.error
               opacity: 0.7
+              label:
+                text: ALERT

@@ -181,6 +181,8 @@ test('a span control: the range follows a console key; the value stays where the
     await expect(badge).toHaveText('MON 28 01:00 · +18 H');
     const edge = await badge.boundingBox(), host = await card.boundingBox();
     expect(edge.x + edge.width).toBeLessThanOrEqual(host.x + host.width + 1);
+    // position: above puts it over the track, not under it
+    expect(edge.y + edge.height).toBeLessThanOrEqual(track.y + 1);
     await set({ 'time.offset_h': 10 });
     await expect(badge).toHaveText('SUN 27 17:00 · +10 H');
     // thin lanes under the marks, each named at its band's start; a band stops at the track's ends

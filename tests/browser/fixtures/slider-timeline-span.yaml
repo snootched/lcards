@@ -26,6 +26,7 @@ control:
 drag_badge:
   enabled: true
   always: true
+  position: above
 style:
   gauge:
     lanes:
