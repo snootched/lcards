@@ -122,8 +122,9 @@ export class LCARdSLayoutCard extends LitElement {
 
     /** Follow what the areas' `visible` reads; every area is open in the picker, a preview and the Layout Studio. */
     _syncAreaVisible() {
-        this._areaVisible.sync(this._config?.layout, this._config?.console,
-            this.isConnected && !this._inPicker && !this.preview && !this.editing);
+        const live = this.isConnected && !this._inPicker && !this.preview && !this.editing;
+        this._areaVisible.sync(this._config?.layout, this._config?.console, live);
+        this._areaVisible.setReset(this, live ? this._config?.reset_after : 0);
     }
 
     /**

@@ -680,8 +680,9 @@ export default {
       declaration,
       layers,
       places,
-      view: { type: 'custom:lcards-layout-view', title: 'Weather', path: id, console: id, layout: { height: 'calc(100dvh - var(--header-height, 56px))', ...layout }, cards },
-      card: { type: 'custom:lcards-layout-card', id: `${id}_console`, console: id, layout: { height: '720px', ...layout }, cards }
+      // (left alone for five minutes the console is at rest again: the drawers close, as the timeline returns to now)
+      view: { type: 'custom:lcards-layout-view', title: 'Weather', path: id, console: id, ...(wide ? { reset_after: 300 } : {}), layout: { height: 'calc(100dvh - var(--header-height, 56px))', ...layout }, cards },
+      card: { type: 'custom:lcards-layout-card', id: `${id}_console`, console: id, ...(wide ? { reset_after: 300 } : {}), layout: { height: '720px', ...layout }, cards }
     };
   }
 };

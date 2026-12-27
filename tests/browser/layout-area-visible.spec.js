@@ -196,3 +196,27 @@ test('a chart in a closed area draws once the area opens (its data arrived while
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('drawers_chart', { 'drawer.deck': true }));
     await expect.poll(async () => (await chartBox()).canvas?.[1], { timeout: 5000 }).toBe(200);
 });
+
+for (const kind of ['view', 'card']) {
+    test(`${kind}: reset_after returns the areas' keys to their defaults once the layout is left alone, and a touch starts the wait again`, async ({ page }) => {
+        await mount(page, kind);
+        await page.evaluate(async () => {
+            const host = window.__host;
+            const config = JSON.parse(JSON.stringify(host._config));
+            host.setConfig({ ...config, reset_after: 1.2 });
+            await host.updateComplete;
+            await new Promise((r) => setTimeout(r, 300));
+        });
+        await write(page, { 'drawer.layers': true, 'drawer.alert': false, 'view.level': 1 });
+        await settle(page);
+        expect((await measure(page)).drawn).toBe('layers deck');
+        // touched before the time is up: still open
+        await page.waitForTimeout(700);
+        await page.mouse.click(500, 300);
+        await page.waitForTimeout(700);
+        expect((await measure(page)).drawn).toBe('layers deck');
+        // left alone: every key the areas follow is at its default again (layers closed, the alert open by its own default)
+        await expect.poll(async () => (await measure(page)).drawn, { timeout: 5000 }).toBe('alert');
+        expect(await page.evaluate(() => { const s = window.lcards.core.consoleStateService; return [s.get('drawers_test', 'drawer.layers'), s.get('drawers_test', 'drawer.alert'), s.get('drawers_test', 'view.level')]; })).toEqual([undefined, undefined, undefined]);
+    });
+}

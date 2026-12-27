@@ -13,6 +13,10 @@
  * area's cards keep their open size and are uncovered or covered by the moving edge
  * (areaWipe): text and charts in a drawer are not squeezed on the way.
  *
+ * `reset_after` on the layout (seconds) returns every console key its areas follow to its
+ * default once the layout has not been touched for that long: drawers opened by hand close
+ * again, and a display on a wall goes back to its resting state.
+ *
  * Shared by the layout view and the layout card. Every area is open while editing.
  */
 import { css } from 'lit';
@@ -21,6 +25,8 @@ import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { getAreaBounds } from './layout-grid-utils.js';
 
+/** What counts as a touch on the layout for `reset_after` */
+const RESET_EVENTS = /** @type {const} */ (['pointerdown', 'keydown', 'wheel']);
 /** On a card or surface of a closed area */
 const CLOSED = 'data-lcards-area-closed';
 /** On the grid while its tracks glide */
@@ -126,6 +132,13 @@ export class LayoutAreaVisible {
         this._tracks = null;
         /** @type {Map<HTMLElement, { styles: Record<string, string>, animation: Animation | null }>} cards held at their open size while a track moves */
         this._held = new Map();
+        /** `reset_after`: seconds without a touch before the keys return to their defaults (0: never) */
+        this._resetAfter = 0;
+        /** @type {any} */
+        this._resetTimer = null;
+        /** @type {HTMLElement | null} the layout whose touches count */
+        this._resetHost = null;
+        this._onTouch = () => this._armReset();
     }
 
     /** True when the layout has an area that can close. */
@@ -160,8 +173,51 @@ export class LayoutAreaVisible {
             if (!byConsole.has(s.console)) byConsole.set(s.console, new Set());
             byConsole.get(s.console)?.add(s.when.key);
         }
-        if (service) this._offs = [...byConsole].map(([id, keys]) => service.subscribe(id, [...keys], () => this._onChange()));
+        // (a key that changes, by a button here or from elsewhere, also starts the idle time again)
+        if (service) this._offs = [...byConsole].map(([id, keys]) => service.subscribe(id, [...keys], () => { this._armReset(); this._onChange(); }));
         this._entityStates = this._readEntityStates();
+    }
+
+    /**
+     * `reset_after`: return the keys the areas follow to their defaults once the layout has not been
+     * touched (a press, a key, the wheel) for that many seconds. Call with the layout's own element
+     * after `sync()`; 0 or no keys followed turns it off.
+     * @param {HTMLElement} host
+     * @param {any} seconds
+     */
+    setReset(host, seconds) {
+        const n = Number(seconds);
+        const after = this._specs.some((s) => s.console && s.when) && Number.isFinite(n) && n > 0 ? n : 0;
+        if (this._resetHost && (this._resetHost !== host || !after)) {
+            for (const type of RESET_EVENTS) this._resetHost.removeEventListener(type, this._onTouch, true);
+            this._resetHost = null;
+        }
+        this._resetAfter = after;
+        if (!after) { clearTimeout(this._resetTimer); this._resetTimer = null; return; }
+        if (!this._resetHost) {
+            this._resetHost = host;
+            for (const type of RESET_EVENTS) host.addEventListener(type, this._onTouch, { capture: true, passive: true });
+        }
+        this._armReset();
+    }
+
+    /** Count the idle time again from now (a touch, or one of the keys changed). @private */
+    _armReset() {
+        clearTimeout(this._resetTimer);
+        this._resetTimer = null;
+        if (!this._resetAfter) return;
+        this._resetTimer = setTimeout(() => {
+            this._resetTimer = null;
+            const service = /** @type {any} */ (window).lcards?.core?.consoleStateService;
+            /** @type {Map<string, Record<string, null>>} */
+            const byConsole = new Map();
+            for (const s of this._specs) {
+                if (!s.console || !s.when) continue;
+                byConsole.set(s.console, { ...(byConsole.get(s.console) ?? {}), [s.when.key]: null });
+            }
+            // (no value: each key is at its default again, declared or the `when`'s own)
+            for (const [id, values] of byConsole) service?.set(id, values);
+        }, this._resetAfter * 1000);
     }
 
     /** @param {any} hass - an entity a `when` reads changed: the host writes its tracks again */
@@ -330,5 +386,9 @@ export class LayoutAreaVisible {
         clearTimeout(this._timer);
         this._timer = null;
         this._release();
+        if (this._resetHost) for (const type of RESET_EVENTS) this._resetHost.removeEventListener(type, this._onTouch, true);
+        this._resetHost = null;
+        clearTimeout(this._resetTimer);
+        this._resetTimer = null;
     }
 }

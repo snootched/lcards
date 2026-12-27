@@ -64,7 +64,11 @@ export function layoutStarterParams(starter, typed = {}, context) {
  */
 export function applyLayoutStarter(current, built, target) {
   const from = target === 'view' ? built.view : built.card;
-  // (the console the starter's own layout reads, for areas that follow a key, comes and goes with its grid)
-  const { layout: _layout, cards: _cards, console: _console, ...own } = current ?? {};
-  return { ...(target === 'card' && from.id && !own.id ? { id: from.id } : {}), ...own, type: own.type ?? from.type, ...(from.console ? { console: from.console } : {}), layout: from.layout, cards: from.cards };
+  // (the console the starter's own layout reads, for areas that follow a key, and its return to rest come and go with its grid)
+  const { layout: _layout, cards: _cards, console: _console, reset_after: _reset, ...own } = current ?? {};
+  return {
+    ...(target === 'card' && from.id && !own.id ? { id: from.id } : {}), ...own, type: own.type ?? from.type,
+    ...(from.console ? { console: from.console } : {}), ...(from.reset_after ? { reset_after: from.reset_after } : {}),
+    layout: from.layout, cards: from.cards
+  };
 }

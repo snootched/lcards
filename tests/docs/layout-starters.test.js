@@ -94,6 +94,7 @@ test('applying: the starter replaces the grid and the cards; what the card or vi
     // the console the grid's own settings read (the drawers) comes with the grid, on a card and on a view;
     // a frame, which has none, takes the old one away
     assert.deepEqual([card.console, view.console], [built.console, built.console]);
+    assert.deepEqual([card.reset_after, view.reset_after], [300, 300]);
     assert.equal(applyLayoutStarter({ type: 'custom:lcards-layout-card', console: 'old' }, { view: { layout: {}, cards: [] }, card: { layout: {}, cards: [] } }, 'card').console, undefined);
     assert.deepEqual(applyLayoutStarter({ id: 'kept' }, built, 'card').id, 'kept');
 });
@@ -397,6 +398,8 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     const open = (name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     assert.deepEqual(out.view.layout.areas, { layers: open('layers'), deck: open('place') });
     assert.deepEqual([out.view.console, out.card.console], ['wx', 'wx']);
+    // left alone for five minutes the drawers close (the timeline has the same wait for now)
+    assert.deepEqual([out.view.reset_after, out.card.reset_after, timeline.control.reset_after], [300, 300, 300]);
     for (const name of ['layers', 'place']) {
         assert.deepEqual(out.declaration.keys[`drawer.${name}`], { type: 'boolean', default: false, saved: false });
         assert.deepEqual(cards.find((c) => c.id === `wx_drawer_${name}`).tap_action, { action: 'set-state', key: `drawer.${name}`, toggle: true, default: false });

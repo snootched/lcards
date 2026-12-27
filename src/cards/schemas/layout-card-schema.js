@@ -179,6 +179,7 @@ export const layoutCardSchema = {
         },
         layout: layoutSchema,
         console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'The console whose keys the layout\'s own settings read (an area\'s visible). The cards in the layout name their console themselves.' },
+        reset_after: { type: 'number', minimum: 1, description: 'Seconds without a touch on the layout before every console key its areas follow (visible) returns to its default: drawers opened by hand close again. Left out: they stay as they were left.', examples: [300] },
         // The card itself may carry view_layout when placed inside a layout view.
         view_layout: viewLayoutSchema,
         cards: childCardsSchema,
@@ -203,6 +204,7 @@ export const layoutViewSchema = {
         },
         layout: layoutSchema,
         console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'The console whose keys the layout\'s own settings read (an area\'s visible). The cards in the layout name their console themselves.' },
+        reset_after: { type: 'number', minimum: 1, description: 'Seconds without a touch on the layout before every console key its areas follow (visible) returns to its default: drawers opened by hand close again. Left out: they stay as they were left.', examples: [300] },
         cards: childCardsSchema,
     },
 };

@@ -8,6 +8,7 @@ type: custom:lcards-layout-view
 title: Weather console
 path: weather-console
 console: weather_console
+reset_after: 300
 layout:
   height: calc(100dvh - var(--header-height, 56px))
   padding: 8px

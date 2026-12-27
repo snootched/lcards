@@ -768,7 +768,9 @@ export class LCARdSLayoutView extends LitElement {
 
     /** Follow what the areas' `visible` reads; every area is open while editing. */
     _syncAreaVisible() {
-        this._areaVisible.sync(this._config?.layout, this._config?.console, this.isConnected && !this._editMode);
+        const live = this.isConnected && !this._editMode;
+        this._areaVisible.sync(this._config?.layout, this._config?.console, live);
+        this._areaVisible.setReset(this, live ? this._config?.reset_after : 0);
     }
 
     /**
