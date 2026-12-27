@@ -161,7 +161,10 @@ export function fieldKind(s, key) {
   if (isPointRef(s)) return 'pointRef';
   // a number that can follow an entity or a template (R4b): a number field with a bind button
   if (settingNumber(s)) return 'number';
-  const all = s.oneOf ?? s.anyOf;
+  // (branches that only say which keys are required are not alternatives: "a point or a point_key"
+  // on an object stays that object's own form)
+  const any = s.oneOf ?? s.anyOf;
+  const all = Array.isArray(any) && any.every((/** @type {any} */ b) => isObj(b) && Object.keys(b).every((k) => k === 'required')) ? undefined : any;
   if (Array.isArray(all)) {
     // a view name, or a guided tour ({ entity, views }): text; a tour is edited as YAML
     if (all.length === 2 && all.some((b) => hasType(b, 'string') && !b.enum) && all.some(isBindingSchema)) return 'text';

@@ -73,6 +73,25 @@ test('choice fields (R4a): words plus true/false or numbers, committed with thei
   assert.equal(choiceOptions({ oneOf: [{ type: 'string' }, { type: 'number' }] }), null, 'no words: not a choice');
 });
 
+test('the keys of a point marker, the selected point, the source tags and an areas object\'s place have fields', () => {
+  const point = astrometricsSchema.properties.points.items.properties;
+  // a built-in name, or { shape, size } / { src, size, tint }
+  assert.equal(fieldKind(point.marker, 'marker'), 'valueOrObject');
+  assert.equal(fieldKind(point.selected, 'selected'), 'boolean');
+  assert.equal(fieldKind(point.leader, 'leader'), 'boolOrObject');
+  assert.equal(fieldKind(astrometricsSchema.properties.labels.properties.selected, 'selected'), 'object');
+  const tags = astrometricsSchema.properties.source_tags;
+  assert.equal(fieldKind(tags, 'source_tags'), 'boolOrObject');
+  const inTags = tags.anyOf.find((/** @type {any} */ b) => b.type === 'object').properties;
+  assert.deepEqual(Object.fromEntries(Object.entries(inTags).map(([key, s]) => [key, fieldKind(s, key)])),
+    { position: 'enum', mode: 'enum', max: 'number', font_size: 'number', credits: 'boolOrObject', state_key: 'text' });
+  // "a point or a point_key" is one object with its own form, not a choice between two
+  const areas = objectBranch(objectSchema, 'areas');
+  assert.equal(fieldKind(areas.own.place, 'place'), 'object');
+  assert.equal(fieldKind(areas.own.select_key, 'select_key'), 'text');
+  assert.equal(fieldKind({ type: 'object', anyOf: [{ required: ['a'] }, { required: ['b'] }], properties: { a: { type: 'string' }, b: { type: 'string' } } }, 'x'), 'object');
+});
+
 test('field kinds for the shapes the schema uses', () => {
   const grid = objectBranch(objectSchema, 'grid');
   const props = { ...grid.common, ...grid.own };
