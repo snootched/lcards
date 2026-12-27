@@ -1145,6 +1145,11 @@ export class LCARdSSlider extends LCARdSButton {
         const take = () => {
             if (this._isDragging || this._liveSender?.holding()) return;
             const value = this._keyValue();
+            // away from its default by anyone's hand (a button, play, another display, a saved value on
+            // a page that opens): the return is due from this change on, not only after a touch here
+            const home = Number(this.config?.control?.default);
+            if (Number.isFinite(home) && value !== home) this._armKeyReset();
+            else { clearTimeout(this._keyResetTimer); this._keyResetTimer = null; }
             if (value === this._sliderValue) return;
             this._sliderValue = value;
             if (!this._valueTween) this._displayValue = value;
@@ -1156,8 +1161,9 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * `control.reset_after`: that many seconds after the last write, the key returns to
-     * `control.default` (a timeline left in the past goes back to now).
+     * `control.reset_after`: that many seconds after the key last changed (by this slider or by
+     * anything else), it returns to `control.default` (a timeline left in the past goes back to
+     * now). Never while the key is being played.
      * @private
      */
     _armKeyReset() {
@@ -1173,9 +1179,10 @@ export class LCARdSSlider extends LCARdSButton {
         this._keyResetTimer = setTimeout(() => {
             this._keyResetTimer = null;
             const target = this._keyTarget();
-            // still in hand: wait again
-            if (this._isDragging || this._liveSender?.holding()) { this._armKeyReset(); return; }
-            if (target) window.lcards?.core?.consoleStateService?.set(target.console, { [target.key]: home });
+            // still in hand, or being played (a write would stop the play): wait again
+            const consoles = window.lcards?.core?.consoleStateService;
+            if (this._isDragging || this._liveSender?.holding() || (target && consoles?.isPlaying(target.console, target.key))) { this._armKeyReset(); return; }
+            if (target) consoles?.set(target.console, { [target.key]: home });
         }, seconds * 1000);
     }
 

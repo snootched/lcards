@@ -267,11 +267,11 @@ export function getSliderSchema(options = {}) {
                     reset_after: scoped({ key: 'key', set: true }, {
                         type: 'number',
                         minimum: 1,
-                        description: 'With key and default: this many seconds after the slider was last moved, the key returns to default.',
+                        description: 'With key and default: this many seconds after the key last changed (by this slider, a button, play or another display), it returns to default. Never while the key is being played.',
                         examples: [300],
                         'x-ui-hints': {
                             label: 'Return after',
-                            helper: 'Seconds without a touch before the key returns to Default. Empty: it stays where it was left.',
+                            helper: 'Seconds without a change before the key returns to Default. Empty: it stays where it was left.',
                             selector: { number: { mode: 'box', min: 1, unit_of_measurement: 's' } }
                         }
                     }),

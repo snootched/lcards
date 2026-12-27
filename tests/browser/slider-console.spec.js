@@ -75,6 +75,30 @@ test('reset_after returns the key to its default once the slider has been left a
     await expectNoErrors(page);
 });
 
+test('reset_after counts from any change of the key (a button, play), and never returns a key while it plays', async ({ page }) => {
+    const card = await mountCase(page, 'slider-console', { width: '400', height: '80' });
+    await page.evaluate(() => window.__reconfigure({
+        type: 'custom:lcards-slider', console: 'bridge', preset: 'pills-basic',
+        control: { key: 'time.offset', min: -20, max: 20, step: 1, default: 0, reset_after: 1 },
+    }));
+    const service = (fn) => page.evaluate(`(${fn})(window.lcards.core.consoleStateService)`);
+    // written by something else (a button's set-state): the slider was never touched, the key still returns
+    await service((s) => s.set('bridge', { 'time.offset': 7 }));
+    await expect.poll(() => key(page)).toBe(7);
+    await expect.poll(() => key(page), { timeout: 4000 }).toBe(0);
+    // played for longer than reset_after: it is not returned on the way, and the play is not stopped
+    await service((s) => s.play('bridge', 'time.offset', { step: 1, interval: 250, min: -20, max: 10, start: 0 }, true));
+    await page.waitForTimeout(1900);
+    expect(await service((s) => s.isPlaying('bridge', 'time.offset'))).toBe(true);
+    expect(await key(page)).toBeGreaterThanOrEqual(6);
+    // play ends at the end of its range and leaves the key there; after reset_after it returns
+    await expect.poll(() => service((s) => s.isPlaying('bridge', 'time.offset')), { timeout: 4000 }).toBe(false);
+    expect(await key(page)).toBe(10);
+    await expect.poll(() => key(page), { timeout: 4000 }).toBe(0);
+    await expect.poll(() => now(card)).toBe(0);
+    await expectNoErrors(page);
+});
+
 test('reset_after still returns the key when its slider has left the page (another view was opened)', async ({ page }) => {
     const card = await mountCase(page, 'slider-console', { width: '400', height: '80' });
     await page.evaluate(() => window.__reconfigure({

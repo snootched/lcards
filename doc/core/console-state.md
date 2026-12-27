@@ -184,7 +184,7 @@ hold_action:
 - The card needs `console` and no `entity`. Both together is a config error.
 - No entity supplies the range, so give `min`, `max` and `step`.
 - The key follows the handle while it is dragged, so the cards that follow it move with your finger.
-- `reset_after` returns the key to `default` once the slider has been left alone for that many seconds, so a display left in the past goes back to now.
+- `reset_after` returns the key to `default` once it has not changed for that many seconds, so a display left in the past goes back to now. It counts from any change (this slider, a button, another display), and a key that is being [played](#playing-a-key) is left alone until the play ends.
 - In the slider editor these are in the Console key section of the Slider Track tab; the card's `console` is under Card Identification, as on every card.
 
 ```yaml live
@@ -213,7 +213,7 @@ control:
 | `control.max` | number | `100` | Highest value |
 | `control.step` | number | `1` | Step between values |
 | `control.default` | number | `control.min` | The value shown while the key has no value, and where `reset_after` returns to |
-| `control.reset_after` | number | - | Seconds without a touch before the key returns to `control.default`. Needs `control.default` |
+| `control.reset_after` | number | - | Seconds without a change before the key returns to `control.default`; never while the key plays. Needs `control.default` |
 | `control.detent` | number / object | - | A value the slider settles on: a release within two steps of it lands on it. A number, or the two keys below |
 | `control.detent.value` | number | required | The value it settles on |
 | `control.detent.steps` | number | `2` | How many steps either side still land on it |
