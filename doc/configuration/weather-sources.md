@@ -118,9 +118,9 @@ objects:
 **The Your own layers sub-tab adds a weather layer from a source of your own: map tiles, a WMS or a single picture.** Use it for a radar of your country, a local model or your own map server. Your Home Assistant server fetches it like a built-in layer, and a dashboard names it like one.
 
 - Your own layers are off until an administrator switches on **Allow your own layers**. Only administrators see the sub-tab.
-- **Add layer** opens a form: a name, the address, what the layer covers, how often it changes and the credit its source asks for.
+- **Add layer** opens a form in groups: Source (a name and the address), Area (what the layer covers), Time (how often it changes), Use and credit, and Key. On a wide page the groups stand side by side.
 - **Fill in an example** puts a working source in the form (NASA's Earth at night, as map tiles), so you can see what each field takes.
-- **Test** fetches one picture from the source as the form has it and shows it under the buttons, with its size, how many requests it took and how long. Nothing is stored and no layer is added, so you can try an address before you keep it. A source that fails says why.
+- **Test** fetches one picture from the source as the form has it and shows it in the form's Test group, with its size, how many requests it took and how long. Nothing is stored and no layer is added, so you can try an address before you keep it. A source that fails says why.
 - A layer's address is for administrators only. Other users of your Home Assistant see the layer's name, its credit and its pictures, never where they come from.
 - You are responsible for what you point LCARdS at. The form asks you to confirm that you may use the source; many sources allow personal use and ask for a credit.
 - A layer of your own gets an id that starts with `user_`, made from its name. Use that id wherever a layer is named: `layer: user_my_radar`.

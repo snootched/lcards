@@ -806,6 +806,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                         <ha-button appearance="plain" data-action="example-layer" @click=${() => { this._draft = exampleDraft(); this._tried = false; this._trial = null; }}>Fill in an example</ha-button>
                         <span class="hint">NASA's Earth at night, as map tiles. Fill it in, confirm at the bottom, then Test.</span>
                     </div>`}
+                <div class="form-groups">
+                <lcards-form-section header="Source" icon="mdi:web" nested ?outlined=${true} ?expanded=${true} data-form-group="source">
                 ${field('name', 'Name', { text: {} }, d.id ? `Id: ${d.id}` : `Dashboards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
                 ${field('kind', 'Kind', pick([['overlay', 'Overlay (mostly see-through: clouds, rain, radar)'], ['field', 'Field (covers the planet: temperature, pressure)']]))}
                 ${field('type', 'Source type', pick([['xyz', 'Map tiles (XYZ)'], ['wms', 'WMS'], ['image', 'A single picture']]))}
@@ -814,19 +816,27 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     ${field('wmsLayers', 'WMS layer name', { text: {} }, 'The LAYERS value of the request.')}
                     ${field('version', 'WMS version', pick([['1.3.0', '1.3.0'], ['1.1.1', '1.1.1']]))}` : nothing}
                 ${d.type === 'xyz' ? nothing : field('projection', 'Projection of the picture', pick([['equirectangular', 'Latitude and longitude (equirectangular, EPSG:4326)'], ['web_mercator', 'Web Mercator (EPSG:3857)']]))}
-                ${field('box', 'Covers a region, not the whole globe', { boolean: {} })}
+                </lcards-form-section>
+                <lcards-form-section header="Area" icon="mdi:map-marker-radius-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="area">
+                ${field('box', 'Covers a region, not the whole globe', { boolean: {} }, d.box ? '' : 'Off: the picture covers the whole globe.')}
                 ${d.box ? html`
                     <div class="box">
                         ${field('west', 'West', degrees(180))}${field('south', 'South', degrees(90))}${field('east', 'East', degrees(180))}${field('north', 'North', degrees(90))}
                     </div>
                     ${problems.box ? html`<lcards-message type="error" .message=${problems.box}></lcards-message>` : nothing}` : nothing}
+                </lcards-form-section>
+                <lcards-form-section header="Time" icon="mdi:clock-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="time">
                 ${field('mode', 'Time', pick([['latest', 'Only the newest picture'], ['dated', 'A picture for each time']]))}
                 ${field('step', d.mode === 'dated' ? 'A new picture every' : 'The source changes about every', pick(STEP_CHOICES))}
                 ${field('history', 'History kept', pick(USER_HISTORY), 'How far back pictures are kept for a timeline.')}
                 ${field('refresh', 'Check for a new picture every', { number: { min: MIN_REFRESH_MINUTES, max: 1440, step: 1, mode: 'box', unit_of_measurement: 'min' } }, `At least ${MIN_REFRESH_MINUTES} minutes. A layer is only checked while a display shows it.`)}
+                </lcards-form-section>
+                <lcards-form-section header="Use and credit" icon="mdi:copyright" nested ?outlined=${true} ?expanded=${true} data-form-group="credit">
                 ${field('replaces', 'Use it for', pick([['', '(A layer of its own)'], ...builtIn.map(([id, l]) => [id, `${l.name} (in place of its built-in source)`])]), 'A layer of its own appears in layer lists under its id. In place of a built-in layer, dashboards that show that layer show yours without a change.')}
                 ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show. The source tag on a card shows them.')}
                 ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
+                </lcards-form-section>
+                <lcards-form-section header="Key" icon="mdi:key-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="key">
                 ${field('needsKey', 'The source needs a key', { boolean: {} }, 'The key is kept apart from the address, sent only to this source and never shown again.')}
                 ${d.needsKey ? html`
                     ${field('keyIn', 'The key is sent', pick([['query', 'In the address, as a parameter'], ['header', 'As a request header']]))}
@@ -834,13 +844,17 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     ${field('key', 'Key', { text: { type: 'password', autocomplete: 'off' } }, d.id && this._settings?.keys?.[d.id]?.has_key
                         ? 'A key is stored. Leave this empty to keep it: a test then sends the stored key, and only to the address it was stored for.'
                         : 'Test sends it without storing it. It is stored when you add the layer.')}` : nothing}
+                </lcards-form-section>
+                <lcards-form-section header="Test" icon="mdi:image-search-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="test">
+                    ${this._renderTrial()}
+                </lcards-form-section>
+                </div>
                 ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms: many allow personal use and ask for a credit.')}
                 <div class="actions start">
                     <ha-button variant="brand" data-action="save-layer" ?loading=${this._busy === 'user:save'} @click=${this._saveDraft}>${d.id ? 'Save' : 'Add layer'}</ha-button>
                     <ha-button data-action="test-layer" ?loading=${!!this._trial?.busy} @click=${this._testDraft}>Test</ha-button>
                     <ha-button appearance="plain" @click=${() => { this._draft = null; this._tried = false; this._trial = null; }}>Cancel</ha-button>
                 </div>
-                ${this._renderTrial()}
             </lcards-form-section>
         `;
     }
@@ -1205,6 +1219,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .left-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ha-space-3); padding-block: var(--ha-space-1); }
         lcards-weather-use-chart { margin-block: var(--ha-space-2); }
         .user-form ha-selector { display: block; max-width: 560px; }
+        /* The form's groups stand side by side while there is room (two columns on a desktop), the test picture among them */
+        .form-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--ha-space-3); align-items: start; margin: var(--ha-space-3) 0; }
+        .form-groups ha-selector { max-width: none; }
+        .form-groups .box, .form-groups .trial { max-width: none; }
         .area-body { display: contents; }
         .layer[data-area-feed] ha-selector { display: block; max-width: 320px; margin-top: var(--ha-space-2); }
         .trial { margin-top: var(--ha-space-3); max-width: 560px; }
