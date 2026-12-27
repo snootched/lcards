@@ -494,7 +494,7 @@ export default {
       type: 'custom:lcards-layout-card', id: `${id}_rail`, ...place('rail'),
       layout: {
         'grid-gap': '6px',
-        'grid-template-columns': 'minmax(0, 2fr) minmax(0, 3fr)',
+        'grid-template-columns': 'minmax(0, 1fr) minmax(0, 2fr)',
         'grid-template-rows': railRows.map(([, size]) => size).join(' '),
         'grid-template-areas': railRows.map(([areas]) => `"${areas}"`).join('\n')
       },
@@ -539,25 +539,31 @@ export default {
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: template, show: true, position: 'bottom-right', font_size: T.value } }
     });
-    const atRest = { when: { key: 'drawer.place', state: false, default: true } };
+    const atRest = { visible: { when: { key: 'drawer.place', state: false, default: true } } };
     const glance = wide && places.length ? {
-      type: 'custom:lcards-layout-card', id: `${id}_glance`,
+      type: 'custom:lcards-layout-card', id: `${id}_glance`, console: id,
       // over the map's top left corner, as wide as its text needs and no wider than a third of the map
       view_layout: { 'grid-area': 'globe', 'place-self': 'start', 'z-index': 2, margin: '8px' },
       layout: {
         height: 'auto', 'grid-gap': '0px',
         'grid-template-columns': `clamp(${T.glance * 2}px, 30vw, ${T.glance * 4}px)`,
-        'grid-template-rows': `${Math.round(T.place * 1.3)}px${anyWeather ? ` ${Math.round(T.glance * 1.15)}px` : ''}`
+        'grid-template-rows': `${Math.round(T.place * 1.3)}px${anyWeather ? ` ${Math.round(T.glance * 1.15)}px` : ''}`,
+        'grid-template-areas': `"name"${anyWeather ? '\n"reading"' : ''}`,
+        // (drawn while the place deck is closed: open, the deck has the readings and the map is smaller)
+        areas: { name: atRest, ...(anyWeather ? { reading: atRest } : {}) }
       },
       cards: [
         {
-          type: 'custom:lcards-button', id: `${id}_place`, console: id, preset: 'text-only', min_height: 0,
-          // (shown while the place deck is closed: open, the deck has the readings and the map is smaller)
-          text: { value: { content: '{console:place.name}', position: 'center-left', font_size: T.place, show: atRest } }
+          type: 'custom:lcards-button', id: `${id}_place`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'name' },
+          text: {
+            value: { content: '{console:place.name}', show: true, position: 'center-left', font_size: T.place },
+            // (no place selected yet on a console with no declaration: the first place's name)
+            ...(first ? { first: { content: first.name.toUpperCase(), position: 'center-left', font_size: T.place, show: { when: { key: 'place', state: '', default: true } } } } : {})
+          }
         },
         ...(anyWeather ? [{
-          type: 'custom:lcards-button', id: `${id}_glance_temperature`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
-          text: { value: { content: '{entity.attributes.temperature}', position: 'center-left', font_size: T.glance, show: atRest } }
+          type: 'custom:lcards-button', id: `${id}_glance_temperature`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'reading' },
+          text: { value: { content: '{entity.attributes.temperature}', show: true, position: 'center-left', font_size: T.glance } }
         }] : [])
       ]
     } : null;
@@ -619,7 +625,7 @@ export default {
     });
     const alertDrawer = feed ? {
       type: 'custom:lcards-layout-card', id: `${id}_alert`, ...place('alert'),
-      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row * 2}px ${T.row * 2}px ${Math.round(T.row * 1.4)}px minmax(0, 1fr)` },
+      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row * 2}px ${Math.round(T.row * 1.4)}px ${Math.round(T.row * 1.4)}px minmax(0, 1fr)` },
       cards: [
         {
           type: 'custom:lcards-button', id: `${id}_alert_title`, console: id, preset: 'text-only', min_height: 0,
@@ -631,7 +637,14 @@ export default {
           }
         },
         alertLine('area', 'AREA', 'alert.area'),
-        alertLine('until', 'UNTIL', 'alert.until')
+        alertLine('until', 'UNTIL', 'alert.until'),
+        // the alert's own words, as they were received, in the room that is left: a data grid of one cell
+        // wraps the text and scrolls it
+        {
+          type: 'custom:lcards-data-grid', id: `${id}_alert_text`, console: id, data_mode: 'data',
+          grid: { 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
+          rows: [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: T.control, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', overflow_y: 'auto' } }]]
+        }
       ]
     } : null;
 
@@ -658,7 +671,9 @@ export default {
             gauge: { scale: { labels: { font_size: T.fine } } },
             ranges: [
               { min: from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5 },
-              ...(ahead ? [{ min: 0, max: to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5 }] : [])
+              ...(ahead ? [{ min: 0, max: to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5 }] : []),
+              // the tapped alert, from the hour it starts (or now) to the hour it ends
+              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: 'theme:colors.status.error', opacity: 0.7 }] : [])
             ]
           }
         }

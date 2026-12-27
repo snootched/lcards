@@ -1736,8 +1736,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
 
     /**
      * An areas object was tapped (`select_key`): the area under the tap goes to the console as
-     * `<key>.id`, `.title`, `.area`, `.kind`, `.severity`, `.text`, `.until` (in words) and
-     * `.until_time` (ISO 8601), so any card can show it; a tap on none clears them.
+     * `<key>.id`, `.title`, `.area`, `.kind`, `.severity`, `.text`, `.until` (in words),
+     * `.until_time` (ISO 8601) and, in hours from now when it was tapped, `.from_h` and `.until_h`
+     * (a band on a timeline), so any card can show it; a tap on none clears them.
      * The values stay on this page: another display on the console keeps its own selection,
      * and an alert's text is longer than a saved value may be.
      * @param {{ object: string, config: any, area: any | null }} tap
@@ -1750,6 +1751,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const a = tap.area;
         const language = this.hass?.locale?.language ?? this.hass?.language ?? 'en';
         const until = a?.until ? new Date(a.until) : null;
+        // (hours from now, to a tenth: an alert in force since before now starts at 0 or earlier)
+        const hoursFromNow = (/** @type {any} */ iso) => {
+            const ms = iso ? Date.parse(iso) : NaN;
+            return Number.isFinite(ms) ? Math.round(((ms - Date.now()) / 3600000) * 10) / 10 : null;
+        };
         if (a) this._playSound('card_tap');
         consoles.set(consoleId, {
             [`${key}.id`]: a ? String(a.id) : null,
@@ -1760,6 +1766,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             [`${key}.text`]: a?.text || null,
             [`${key}.until`]: until && !Number.isNaN(until.getTime()) ? until.toLocaleString(language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null,
             [`${key}.until_time`]: a?.until ?? null,
+            [`${key}.from_h`]: a ? hoursFromNow(a.from) : null,
+            [`${key}.until_h`]: a ? hoursFromNow(a.until) : null,
         }, { local: true });
     }
 

@@ -3121,7 +3121,8 @@ export class LCARdSSlider extends LCARdSButton {
                         const labelLeftEdge = x - estimatedLabelWidth - labelPadding;
 
                         // Ensure label doesn't extend past left edge
-                        const shouldRenderLabel = isFirstTick || labelLeftEdge >= edgeClearance;
+                        // (a list of values names every stop, whatever room there is)
+                        const shouldRenderLabel = listed || isFirstTick || labelLeftEdge >= edgeClearance;
 
                         if (shouldRenderLabel) {
                             svg += `
@@ -3248,9 +3249,10 @@ export class LCARdSSlider extends LCARdSButton {
                         // Ensure label doesn't extend past left edge (or, beside the ticks, the right edge)
                         // Position labels below tick line for better readability
                         const labelVerticalOffset = labelFontSizeVertical + 2; // Position below tick, not at tick
-                        const shouldRenderLabel = labelsAtStart
+                        // (a list of values names every stop, whatever room there is)
+                        const shouldRenderLabel = listed || (labelsAtStart
                             ? labelX + estimatedLabelWidth <= trackWidth
-                            : labelLeftEdge >= edgeClearance;
+                            : labelLeftEdge >= edgeClearance);
 
                         if (shouldRenderLabel) {
                             svg += `

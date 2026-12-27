@@ -76,6 +76,12 @@ test('a tap selects the area under it: it is marked, and its details go to the c
     expect((await held()).local).toEqual(expect.arrayContaining(['alert.id', 'alert.title', 'alert.text', 'alert.until_time']));
     expect(await value('alert.until')).toBeTruthy();
     expect(await value('alert.until_time')).toMatch(/^\d{4}-\d\d-\d\dT/);
+    // its end in hours from now, as a number a timeline's band can stand on (and its start, when the feed gives one)
+    const untilH = await value('alert.until_h');
+    expect(typeof untilH).toBe('number');
+    expect(Math.abs(untilH - (Date.parse(await value('alert.until_time')) - Date.now()) / 3600000)).toBeLessThan(0.2);
+    const fromH = await value('alert.from_h');
+    expect(fromH === undefined || typeof fromH === 'number').toBe(true);
     expect((await info(page, 'alerts')).selected).toBe('tor.SSV');
     // another area, then a tap on open map: nothing is selected and the keys are cleared
     const other = await page.locator('#mount > *').getByText('BLIZZARD WATCH', { exact: true }).boundingBox();

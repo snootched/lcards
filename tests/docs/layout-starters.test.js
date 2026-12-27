@@ -200,10 +200,14 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // room, shown while the place deck is closed
     const glance = out.view.cards.find((c) => c.id === 'wx_glance');
     assert.deepEqual(glance.view_layout, { 'grid-area': 'globe', 'place-self': 'start', 'z-index': 2, margin: '8px' });
-    const atRest = { when: { key: 'drawer.place', state: false, default: true } };
-    assert.deepEqual(glance.cards.map((c) => [c.id, c.text.value.content, c.text.value.font_size, c.text.value.show]), [
-        ['wx_place', '{console:place.name}', 40, atRest], ['wx_glance_temperature', '{entity.attributes.temperature}', 96, atRest]
+    // (its two lines are areas of its own grid that close while the deck is open)
+    const atRest = { visible: { when: { key: 'drawer.place', state: false, default: true } } };
+    assert.deepEqual([glance.console, glance.layout.areas], ['wx', { name: atRest, reading: atRest }]);
+    assert.deepEqual(glance.cards.map((c) => [c.id, c.view_layout['grid-area'], c.text.value.content, c.text.value.font_size]), [
+        ['wx_place', 'name', '{console:place.name}', 40], ['wx_glance_temperature', 'reading', '{entity.attributes.temperature}', 96]
     ]);
+    // and the name is the first place's until one is tapped (a console pasted with no declaration)
+    assert.deepEqual(glance.cards[0].text.first, { content: 'HOME', position: 'center-left', font_size: 40, show: { when: { key: 'place', state: '', default: true } } });
     assert.deepEqual([glance.cards[1].entity_key, glance.cards[1].entity], ['place.weather', 'weather.home']);
     // the chart follows the selected place too: a day as recorded and the forecast, on the timeline's own hours
     const chart = cards.find((c) => c.type === 'custom:lcards-chart');
@@ -468,7 +472,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const order = globe.objects.map((o) => o.id);
     assert.ok(order.indexOf('wx_alerts_earth') > order.indexOf('wx_earth') && order.indexOf('wx_alerts_region') > order.indexOf('wx_region'));
     // the panel: the tapped alert's title, area and end, from the keys the tap writes; a line while nothing is tapped
-    const panel = cards.filter((c) => String(c.id).startsWith('wx_alert_'));
+    const panel = cards.filter((c) => String(c.id).startsWith('wx_alert_') && c.type === 'custom:lcards-button');
     assert.deepEqual(panel.map((c) => [c.id, c.text.label.content, c.text.value.content]), [
         ['wx_alert_title', 'ALERT', '{console:alert.title}'], ['wx_alert_area', 'AREA', '{console:alert.area}'], ['wx_alert_until', 'UNTIL', '{console:alert.until}'],
     ]);
@@ -476,7 +480,13 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     for (const c of panel) assert.equal(c.console, 'wx');
     const drawer = out.view.cards.find((c) => c.id === 'wx_alert');
     assert.equal(drawer.view_layout['grid-area'], 'alert');
-    assert.equal(drawer.layout['grid-template-rows'].replace('minmax(0, 1fr)', 'rest').split(' ').length, drawer.cards.length + 1, 'a row for each line, and the rest');
+    assert.equal(drawer.layout['grid-template-rows'].replace('minmax(0, 1fr)', 'rest').split(' ').length, drawer.cards.length, 'a row for each line, and the rest for the text');
+    // the alert's own words, in the room that is left: one cell of a data grid, wrapped and scrolling, at a control's size
+    const words = drawer.cards.at(-1);
+    assert.deepEqual([words.id, words.type, words.console, words.data_mode], ['wx_alert_text', 'custom:lcards-data-grid', 'wx', 'data']);
+    assert.deepEqual(words.rows, [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: 20, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', overflow_y: 'auto' } }]]);
+    // and a row of its own on the timeline, from the hour it starts to the hour it ends
+    assert.deepEqual(cards.find((c) => c.preset === 'timeline').style.ranges.at(-1), { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 3, color: 'theme:colors.status.error', opacity: 0.7 });
     // every other key a control writes or a display follows is declared
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
     for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('alert.'), `${key} is declared`);
@@ -488,7 +498,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(alone.map((o) => [o.type, o.opacity]), [['sphere', undefined], ['areas', undefined], ['geo_locations', undefined]], 'with no map there is one of each, always shown');
     // with no place there is still a drawer for the tapped alert (and no deck)
     const bare = build({ console_id: 'wx', places: [], alerts: 'alerts_canada' });
-    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_alert').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until']);
+    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_alert').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until', 'wx_alert_text']);
     assert.deepEqual(Object.keys(bare.view.layout.areas), ['layers', 'alert']);
     assert.doesNotMatch(bare.view.layout['grid-template-areas'], /deck/);
     assert.deepEqual(issues({ views: [bare.view] }), []);
