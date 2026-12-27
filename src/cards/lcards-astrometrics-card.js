@@ -571,6 +571,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     font-size: 14px;
                     opacity: 0.8;
                 }
+                :host([credits-open]) { position: relative; z-index: 8; }
                 /* Source tags: each visible weather layer's credit line, name and data time */
                 .astro-tags {
                     position: absolute;
@@ -602,6 +603,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 .astro-tags[data-pos='center'] { translate: -50% -50%; }
                 .astro-tags span[data-state='loading'], .astro-tags span[data-state='nodata'], .astro-tags span[data-state='noservice'], .astro-tags span[data-state='off'] { opacity: 0.7; }
                 .astro-tags span[data-stale], .astro-tags span[data-state='failing'] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                .astro-tags .sources { display: block; }
+                .astro-tags .more { width: 1.1em; height: 1.1em; margin-inline-start: 0.4em; vertical-align: -0.2em; filter: drop-shadow(0 0 2px var(--primary-background-color, black)); }
+                .astro-tags .more[data-trouble] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
                 /* The field legend: the active field layer's colour scale and unit */
                 .astro-legend {
                     position: absolute;
@@ -629,10 +633,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     position: absolute;
                     inset: var(--ha-space-3);
                     margin: auto;
-                    max-width: 480px;
+                    max-width: 40em;
                     height: fit-content;
                     max-height: calc(100% - var(--ha-space-6));
-                    overflow: auto;
+                    box-sizing: border-box;
+                    overflow: hidden;
                     display: flex;
                     flex-direction: column;
                     gap: var(--ha-space-3);
@@ -645,9 +650,14 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     color: var(--lcards-moonlight);
                     user-select: text;
                 }
-                .astro-credits .title { font-size: var(--ha-font-size-l); letter-spacing: 1px; color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                .astro-credits .title { font-size: 1.35em; letter-spacing: 1px; color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                /* (the title and CLOSE stay; the sources scroll between them) */
+                .astro-credits .list { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--ha-space-3); }
+                .astro-credits .title, .astro-credits > button { flex: none; }
+                .astro-credits .layer { letter-spacing: 0.5px; }
+                .astro-credits .layer[data-stale], .astro-credits .layer[data-state='failing'] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
                 .astro-credits .source { display: flex; flex-direction: column; gap: var(--ha-space-1); }
-                .astro-credits .note { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
+                .astro-credits .note { color: var(--secondary-text-color); }
                 .astro-credits .name { color: var(--lcars-orange, var(--lcards-orange-medium)); }
                 .astro-credits a { color: inherit; overflow-wrap: anywhere; }
                 .astro-credits button {
@@ -670,6 +680,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._scene = null;
         /** @type {(import('../core/astrometrics/layers/frames.js').LayerTag & { line: string })[]} */
         this._layerTags = [];
+        /** Console keys the source tags wrote (`source_tags.state_key`) @type {string[]} */
+        this._tagKeys = [];
+        /** What the tags last wrote there, to write only a change */
+        this._tagsSaid = '';
         this._creditsOpen = false;
         this._legend = null;
         this._tagsQueued = false;
@@ -1007,7 +1021,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._scene?.dispose();
         this._scene = null;
         this._layerTags = [];
-        this._creditsOpen = false;
+        this._writeTagStates([]);
+        this._showCredits(false);
         this._sceneKey = '';
         this._backgroundRenderer?.destroy();
         this._backgroundRenderer = null;
@@ -1901,6 +1916,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     /** @protected */
     _onConfigUpdated() {
         this._syncConfig();
+        // (a state_key that is new, or another console: the tags there are go to it)
+        this._writeTagStates(this._layerTags ?? []);
     }
 
     /** @protected */
@@ -1950,7 +1967,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             const tags = this._scene?.layerTags() ?? [];
             if (JSON.stringify(tags.map((t) => [t.line, t.state, t.stale])) === JSON.stringify((this._layerTags ?? []).map((t) => [t.line, t.state, t.stale]))) return;
             this._layerTags = tags;
-            if (!tags.length) this._creditsOpen = false;
+            if (!tags.length) this._showCredits(false);
+            this._writeTagStates(tags);
             this._refreshLegend(tags);
         });
     }
@@ -1993,7 +2011,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
 
     /**
      * The source tags: one line per visible weather layer (its credit line, name and data
-     * time), and the credits panel a tap opens. Plain HTML over the scene, so the text is sharp.
+     * time), or one line of the sources' short credits (`mode: sources`), and the credits panel
+     * a tap opens. Plain HTML over the scene, so the text is sharp.
      * @private
      */
     _renderSourceTags() {
@@ -2001,31 +2020,92 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const raw = this.config?.source_tags;
         if (!tags.length || raw === false) return '';
         const o = raw && typeof raw === 'object' ? raw : {};
-        const max = Math.max(1, Math.round(Number.isFinite(o.max) ? o.max : 4));
-        const shown = tags.length > max ? tags.slice(0, max - 1) : tags;
-        const lines = html`
-            ${shown.map((t) => html`<span data-state=${t.state} ?data-stale=${t.stale}>${t.line}</span>`)}
-            ${tags.length > shown.length ? html`<span>${`+ ${tags.length - shown.length} MORE`}</span>` : ''}`;
+        const px = (/** @type {any} */ v) => (Number.isFinite(v) ? `font-size: ${Math.min(48, Math.max(8, v))}px` : '');
+        const credits = o.credits !== false;
+        let lines;
+        if (o.mode === 'sources') {
+            // each source's short credit once, in the tags' order (the map's leads), and a mark that says there is more
+            const names = [...new Set(tags.map((t) => t.credit).filter(Boolean))];
+            // (held and loading are part of a normal day; these are not)
+            const trouble = tags.some((t) => t.stale || t.state === 'failing' || t.state === 'nodata' || t.state === 'noservice' || t.state === 'off');
+            lines = html`<span class="sources">${names.join(' · ').toUpperCase()}${credits ? svg`<svg class="more" ?data-trouble=${trouble} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7.5" r="1.5" fill="currentColor"/><rect x="10.75" y="10.5" width="2.5" height="7.5" rx="1" fill="currentColor"/></svg>` : ''}</span>`;
+        } else {
+            const max = Math.max(1, Math.round(Number.isFinite(o.max) ? o.max : 4));
+            const shown = tags.length > max ? tags.slice(0, max - 1) : tags;
+            lines = html`
+                ${shown.map((t) => html`<span data-state=${t.state} ?data-stale=${t.stale}>${t.line}</span>`)}
+                ${tags.length > shown.length ? html`<span>${`+ ${tags.length - shown.length} MORE`}</span>` : ''}`;
+        }
         const position = typeof o.position === 'string' ? o.position : 'bottom-left';
-        if (o.credits === false) return html`<div class="astro-tags" data-pos=${position}>${lines}</div>`;
-        // one entry per source, however many layers it feeds
-        const sources = [...new Map(tags.filter((t) => t.source).map((t) => [t.source.name, t])).values()];
+        if (!credits) return html`<div class="astro-tags" data-pos=${position} style=${px(o.font_size)}>${lines}</div>`;
+        // one entry per source, however many layers it feeds: its layers first (what a user knows them by), then whose they are
+        const same = (/** @type {any} */ x, /** @type {any} */ y) => x?.name === y?.name && x?.credit === y?.credit;
+        /** @type {any[]} */
+        const sources = [];
+        for (const t of tags) if (t.source && !sources.some((x) => same(x, t.source))) sources.push(t.source);
+        const panel = o.credits && typeof o.credits === 'object' ? o.credits : {};
         return html`
-            <button type="button" class="astro-tags" data-pos=${position} aria-label="Data sources and credits"
-                @click=${() => { this._creditsOpen = true; }}>${lines}</button>
+            <button type="button" class="astro-tags" data-pos=${position} style=${px(o.font_size)} aria-label="Data sources and credits"
+                @click=${() => this._showCredits(true)}>${lines}</button>
             ${this._creditsOpen ? html`
-                <div class="astro-credits" role="dialog" aria-label="Data sources">
+                <div class="astro-credits" role="dialog" aria-label="Data sources" style=${px(panel.font_size)}>
                     <div class="title">DATA SOURCES</div>
-                    ${sources.map((t) => html`
-                        <div class="source">
-                            <span class="name">${t.source.name}: ${tags.filter((x) => x.source?.name === t.source.name && x.source?.credit === t.source.credit).map((x) => x.name).join(', ')}</span>
-                            <span>${t.source.credit}</span>
-                            ${[t.source.url, t.source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
-                        </div>`)}
-                    <div class="note">Shown as received from each source: it can be late, incomplete or wrong. For interest only, not for decisions about safety.</div>
-                    <button type="button" @click=${() => { this._creditsOpen = false; }}>CLOSE</button>
+                    <div class="list">
+                        ${sources.map((source) => html`
+                            <div class="source">
+                                ${tags.filter((x) => same(x.source, source)).map((x) => html`<span class="layer" data-state=${x.state} ?data-stale=${x.stale}>${[x.name, x.status].filter(Boolean).join(' · ').toUpperCase()}</span>`)}
+                                <span class="name">${source.name}</span>
+                                <span>${source.credit}</span>
+                                ${[source.url, source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
+                            </div>`)}
+                        <div class="note">Shown as received from each source: it can be late, incomplete or wrong. For interest only, not for decisions about safety.</div>
+                    </div>
+                    <button type="button" @click=${() => this._showCredits(false)}>CLOSE</button>
                 </div>` : ''}
         `;
+    }
+
+    /**
+     * Open or close the credits panel. While it is open the card stands over its neighbours
+     * (`:host([credits-open])`): in a layout another card may lie over the map, and the panel
+     * must not be read through it.
+     * @private
+     * @param {boolean} open
+     */
+    _showCredits(open) {
+        this._creditsOpen = open;
+        this.toggleAttribute('credits-open', open);
+    }
+
+    /**
+     * `source_tags.state_key`: what each tag says about its layer goes to the card's console,
+     * as `<key>.<layer id>.state` (ok, loading, held, nodata, stale, failing, noservice, off) and
+     * `<key>.<layer id>.status` (the words the tag shows: the time of the data, and its state).
+     * A layer that stops showing loses its keys. On this page only, as the tags are.
+     * @private
+     * @param {any[]} tags
+     */
+    _writeTagStates(tags) {
+        const o = this.config?.source_tags;
+        const key = o && typeof o === 'object' ? o.state_key : null;
+        const consoleId = typeof this.config?.console === 'string' ? this.config.console : null;
+        const consoles = window.lcards?.core?.consoleStateService;
+        if (typeof key !== 'string' || !consoleId || !consoles) return;
+        /** @type {Record<string, any>} */
+        const next = {};
+        for (const t of tags) {
+            if (!t.id) continue;
+            next[`${key}.${t.id}.state`] = t.state === 'ok' && t.stale ? 'stale' : t.state;
+            next[`${key}.${t.id}.status`] = t.status || null;
+        }
+        const now = Object.keys(next);
+        for (const gone of this._tagKeys ?? []) if (!(gone in next)) next[gone] = null;
+        this._tagKeys = now;
+        // (the same words as last time: nothing to say)
+        const said = `${consoleId}|${JSON.stringify(next)}`;
+        if (said === this._tagsSaid) return;
+        this._tagsSaid = said;
+        if (Object.keys(next).length) consoles.set(consoleId, next, { local: true });
     }
 
     /** @protected */

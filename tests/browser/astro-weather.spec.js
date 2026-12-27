@@ -232,7 +232,12 @@ test('source tags: the credit line, the name and the data time of each visible l
     const panel = root.locator('.astro-credits');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.source')).toHaveCount(1);
-    await expect(panel.locator('.source .name')).toHaveText('Sample satellite: Clouds, Precipitation rate');
+    // (its layers first, each with what its tag says, then whose they are)
+    await expect(panel.locator('.source .name')).toHaveText('Sample satellite');
+    const listed = await panel.locator('.source .layer').allTextContents();
+    expect(listed[0]).toMatch(/^CLOUDS · RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/);
+    expect(listed[1]).toMatch(/^PRECIPITATION RATE · \d+ [A-Z]{3} \d\d:\d\d$/);
+    expect(await panel.locator('.source > *').evaluateAll((els) => els.map((el) => el.className || el.tagName))).toEqual(['layer', 'layer', 'name', 'SPAN', 'A']);
     await expect(panel.locator('.source')).toContainText('standing in for a satellite source');
     await expect(panel.locator('a')).toHaveText(['https://lcards.unimatrix01.ca']);
     await panel.locator('button').click();
@@ -246,6 +251,59 @@ test('source tags: the credit line, the name and the data time of each visible l
     await expect(root.locator('button.astro-tags')).toHaveCount(0);
     await page.evaluate((c) => /** @type {any} */ (window).__reconfigure({ ...c, source_tags: false }), config);
     await expect(root.locator('.astro-tags')).toHaveCount(0);
+    await expectNoErrors(page);
+});
+
+test('source tags in one line: each source once with a mark, sizes of your own, and each layer\'s state on the console', async ({ page }) => {
+    await mountCase(page, 'astro-weather', { weather: '1' });
+    await expect.poll(async () => (await layers(page))?.layers.clouds.state, { timeout: 25_000 }).toBe('ok');
+    const value = (key) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('weather_test', k), key);
+    const config = await page.evaluate(() => JSON.parse(JSON.stringify(/** @type {any} */ (window).__card.config)));
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure({ ...c, source_tags: { mode: 'sources', font_size: 16, credits: { font_size: 20 }, state_key: 'layer' } }), config);
+    // two layers of one source: its credit once, however many layers it feeds
+    await expect.poll(async () => tags(page), { timeout: 15_000 }).toEqual(['SAMPLE SATELLITE']);
+    const root = page.locator('#mount > *');
+    const line = root.locator('button.astro-tags');
+    await expect(line.locator('svg.more')).toHaveCount(1);
+    expect(await line.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
+    expect(await line.locator('svg.more').getAttribute('data-trouble')).toBeNull();
+
+    // what each tag says is on the console, by the layer's id
+    await expect.poll(() => value('layer.clouds.state'), { timeout: 5000 }).toBe('ok');
+    expect(await value('layer.clouds.status')).toMatch(/^RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/);
+    expect(await value('layer.rain.status')).toMatch(/^\d+ [A-Z]{3} \d\d:\d\d$/);
+    expect(await value('layer.air.state')).toBeUndefined();
+    expect(await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('weather_test').local)).toEqual(expect.arrayContaining(['layer.clouds.state', 'layer.clouds.status']));
+
+    // a layer that fails to update: the mark says something is up, and so does the layer's key
+    await page.evaluate(() => /** @type {any} */ (window).__weather.setLayerFailing('clouds', true));
+    await expect.poll(() => value('layer.clouds.state'), { timeout: 5000 }).toBe('failing');
+    expect(await value('layer.clouds.status')).toMatch(/ · UPDATE FAILED$/);
+    await expect(line.locator('svg.more[data-trouble]')).toHaveCount(1);
+    await page.evaluate(() => /** @type {any} */ (window).__weather.setLayerFailing('clouds', false));
+    await expect.poll(() => value('layer.clouds.state'), { timeout: 5000 }).toBe('ok');
+
+    // a layer comes on: its keys appear; it goes off: they go
+    await write(page, { 'air.on': true });
+    await expect.poll(() => value('layer.air.state'), { timeout: 15_000 }).toBe('ok');
+    await write(page, { 'air.on': false });
+    await expect.poll(() => value('layer.air.state'), { timeout: 15_000 }).toBeFalsy();
+    expect(await value('layer.air.status')).toBeFalsy();
+
+    // the panel, in the size asked for
+    await line.click();
+    const panel = root.locator('.astro-credits');
+    await expect(panel.locator('.source .layer')).toHaveCount(2);
+    expect(await panel.evaluate((el) => getComputedStyle(el).fontSize)).toBe('20px');
+    // while it is open the card stands over its neighbours (in a layout another card may lie over the map)
+    expect(await root.evaluate((el) => getComputedStyle(el).zIndex)).toBe('8');
+    await panel.locator('button').click();
+    expect(await root.evaluate((el) => getComputedStyle(el).zIndex)).toBe('auto');
+
+    // plain text has no mark: there is nothing to open
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure({ ...c, source_tags: { mode: 'sources', credits: false } }), config);
+    await expect(root.locator('div.astro-tags')).toHaveCount(1);
+    await expect(root.locator('.astro-tags svg.more')).toHaveCount(0);
     await expectNoErrors(page);
 });
 

@@ -22,7 +22,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { parseLayerLiveKey } from '../names.js';
 import { layerMaterial, blankTexture } from './layer-material.js';
 import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, detailWidth, boxUv, WHOLE_BOX, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
-import { pickFrame, renewal, aheadWant, isStale, tagLine, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER, RENEW_AFTER } from './frames.js';
+import { pickFrame, renewal, aheadWant, isStale, tagLine, tagStatus, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER, RENEW_AFTER } from './frames.js';
 
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
 export const layerBudget = new TextureBudget();
@@ -667,7 +667,7 @@ export function sphereLayers(cfg, ctx, o) {
           stale, source: info?.credit ?? null,
           kind: info?.kind, unit: info?.unit, legend: !!info?.legend?.image
         };
-        out.push({ ...tag, line: tagLine(tag) });
+        out.push({ ...tag, line: tagLine(tag), status: tagStatus(tag) });
       }
       return out;
     },

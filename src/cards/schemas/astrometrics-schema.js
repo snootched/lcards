@@ -2029,8 +2029,26 @@ export const astrometricsSchema = {
                             default: 'bottom-left',
                             description: 'Where the tags sit on the card.'
                         },
-                        max: { type: 'number', minimum: 1, maximum: 12, default: 4, description: 'How many lines show; with more layers the last line counts the rest.' },
-                        credits: { type: 'boolean', default: true, description: 'A tap on the tags opens a panel on the card with each source\'s full credit, its page and its licence. false: the tags are plain text.' }
+                        mode: {
+                            type: 'string', enum: ['layers', 'sources'], default: 'layers',
+                            enumDescriptions: { layers: 'A line for each layer: credit, name, time of its data', sources: 'One line: each source\'s credit once, and a mark for the panel' },
+                            description: 'What the tags list. layers: a line for each layer. sources: one line with each source\'s credit once and a mark that a tap opens the panel, where each layer\'s time and state are; for a card with many layers, or a console that shows them elsewhere (state_key).'
+                        },
+                        max: { type: 'number', minimum: 1, maximum: 12, default: 4, description: 'How many lines show; with more layers the last line counts the rest.', 'x-ui-hints': { when: { key: 'mode', not_in: ['sources'] } } },
+                        font_size: { type: 'number', minimum: 8, maximum: 48, description: 'Text size of the tags, px. Default 12.' },
+                        credits: {
+                            default: true,
+                            description: 'A tap on the tags opens a panel on the card with each source\'s layers, its full credit, its page and its licence. false: the tags are plain text. An object sets the panel\'s text size.',
+                            anyOf: [
+                                { type: 'boolean' },
+                                {
+                                    type: 'object',
+                                    additionalProperties: false,
+                                    properties: { font_size: { type: 'number', minimum: 8, maximum: 48, description: 'Text size of the panel, px. Default 12.' } }
+                                }
+                            ]
+                        },
+                        state_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['layer'], description: 'Writes what each tag says to the card\'s console, so other cards can show it: <key>.<layer id>.state (ok, loading, held, nodata, stale, failing, noservice, off) and <key>.<layer id>.status (the words of the tag: the time of the data, and its state). On this display only; a layer that stops showing loses its keys.' }
                     }
                 }
             ]

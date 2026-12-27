@@ -15,7 +15,7 @@ import { Group, LineSegments, Mesh, BufferGeometry, Float32BufferAttribute, Line
 import { built, num } from '../objects/common.js';
 import { latlonToLocal } from '../placements.js';
 import { AREA_SEVERITIES } from '../names.js';
-import { tagLine } from '../layers/frames.js';
+import { tagLine, tagStatus } from '../layers/frames.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 /** Severity colours: none, then 1 to 3 (yellow, orange and red in the Canadian scheme; minor to extreme elsewhere) */
@@ -278,7 +278,7 @@ export function buildAreas(cfg, ctx) {
       id, layer: feed, name: set.name ?? feed.replace(/_/g, ' '), credit: set.credit?.credit_short ?? '', state: at.state,
       dataTime: set.fetched ?? null, basis: 'fetched', run: null, stale: at.stale, source: set.credit ?? null
     };
-    return [{ ...tag, line: tagLine(tag) }];
+    return [{ ...tag, line: tagLine(tag), status: tagStatus(tag) }];
   };
   /** @type {any} */ (out).areasInfo = () => ({ feed, status, selected, shown: shown.map((a) => a.id), on: placedOn?.id ?? null, lines: lines.map((l) => (l.geometry.getAttribute('position')?.count ?? 0) / 2), triangles: fills.map((f) => (f.geometry.getAttribute('position')?.count ?? 0) / 3), labels: named ? named.split('|').length : 0 });
   const near = new Vector3(), far = new Vector3(), toHost = new Matrix4();

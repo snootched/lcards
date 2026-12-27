@@ -424,14 +424,19 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     // the layers drawer: a button a finger high for each layer, and under it an opacity slider whose row is an
     // area that shows only while the layer is on (a field: while it is the one chosen)
     const column = out.view.cards.find((c) => c.id === 'wx_layers');
-    assert.deepEqual(column.layout.areas, {
-        o_clouds: { visible: { when: { key: 'layer.clouds.on', state: true, default: true } } },
-        o_precipitation: { visible: { when: { key: 'layer.precipitation.on', state: true, default: false } } },
-        o_radar_north_america: { visible: { when: { key: 'layer.radar_north_america.on', state: true, default: false } } },
-        o_air_temperature: { visible: { when: { key: 'field', state: 'air_temperature' } } }
-    });
+    const shows = {
+        clouds: { visible: { when: { key: 'layer.clouds.on', state: true, default: true } } },
+        precipitation: { visible: { when: { key: 'layer.precipitation.on', state: true, default: false } } },
+        radar_north_america: { visible: { when: { key: 'layer.radar_north_america.on', state: true, default: false } } },
+        air_temperature: { visible: { when: { key: 'field', state: 'air_temperature' } } }
+    };
+    // (and over the slider what the layer's source tag says: the time of its data and its state)
+    assert.deepEqual(column.layout.areas, Object.fromEntries(Object.entries(shows).flatMap(([layer, v]) => [[`s_${layer}`, v], [`o_${layer}`, v]])));
     assert.equal(column.console, 'wx');
-    assert.equal(column.layout['grid-template-rows'], '48px 26px 48px 26px 48px 26px 48px 26px 48px minmax(0, 1fr)');
+    assert.equal(column.layout['grid-template-rows'], '48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px minmax(0, 1fr)');
+    assert.deepEqual(column.cards.find((c) => c.id === 'wx_status_clouds').text.status, { content: '{console:layer.clouds.status}', show: true, position: 'center-left', font_size: 16 });
+    // the globe's credits: one line of the sources' own words, a panel in the size of a control, each layer's state on the console
+    assert.deepEqual(out.view.cards.find((c) => c.id === 'wx_globe').source_tags, { mode: 'sources', font_size: 16, credits: { font_size: 20 }, state_key: 'layer' });
     assert.equal(column.layout['grid-template-areas'].split('\n').length, column.cards.length + 1, 'an area for each card, and the rest');
     // large text: taller rows, larger marks and readings
     const large = flat(build({ console_id: 'wx', places: PLACES, text_size: 'large' }).view.cards);

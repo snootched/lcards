@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickFrame, renewal, isoDuration, layerTime, isStale, tagLine, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
+import { pickFrame, renewal, isoDuration, layerTime, isStale, tagLine, tagStatus, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
 import { normalizeLayers } from '../../src/core/astrometrics/layers/layer-list.js';
 import { layerIds, catalogueLayers, catalogueLayerId } from '../../src/core/astrometrics/names.js';
 import { WeatherLayerService, cleanLayerId } from '../../src/core/services/WeatherLayerService.js';
@@ -107,6 +107,11 @@ test('source tags: the contract\'s lines', () => {
     // held: the last picture's own time, and HELD
     assert.match(tagLine({ ...rain, state: 'held' }, true), /^NASA GIBS · RAIN · .+ · HELD$/);
     assert.equal(tagLine({ ...rain, state: 'noservice', credit: '' }, true), 'RAIN · NO SERVICE');
+    // what a tag says about its data alone (a console key, the credits panel): the line without the credit and the name
+    assert.equal(tagStatus({ ...rain, state: 'ok' }, true), '23 DEC 14:30');
+    assert.equal(tagStatus({ ...rain, state: 'held' }, true), '23 DEC 14:30 · HELD');
+    assert.equal(tagStatus({ ...rain, state: 'loading', dataTime: null }, true), 'LOADING');
+    assert.equal(tagStatus({ ...rain, state: 'ok', dataTime: null }, true), '');
     assert.equal(tagLine({ ...rain, state: 'off' }, true), 'NASA GIBS · RAIN · NOT ENABLED');
     assert.equal(tagTime('nope'), '');
     assert.equal(tagRun('2026-12-24T12:00:00Z'), '24 DEC 12Z');

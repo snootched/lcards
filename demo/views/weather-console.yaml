@@ -132,31 +132,53 @@ cards:
     layout:
       grid-gap: 4px
       grid-template-columns: minmax(0, 1fr)
-      grid-template-rows: 48px 26px 48px 26px 48px 26px 48px 26px 48px 48px 48px minmax(0, 1fr)
+      grid-template-rows: 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 48px 48px minmax(0, 1fr)
       grid-template-areas: |-
         "b_clouds"
+        "s_clouds"
         "o_clouds"
         "b_precipitation"
+        "s_precipitation"
         "o_precipitation"
         "b_radar_north_america"
+        "s_radar_north_america"
         "o_radar_north_america"
         "b_air_temperature"
+        "s_air_temperature"
         "o_air_temperature"
         "x_field_none"
         "x_alerts"
         "x_lightning"
         "."
       areas:
+        s_clouds:
+          visible:
+            when:
+              key: layer.clouds.on
+              state: true
+              default: true
         o_clouds:
           visible:
             when:
               key: layer.clouds.on
               state: true
               default: true
+        s_precipitation:
+          visible:
+            when:
+              key: layer.precipitation.on
+              state: true
+              default: false
         o_precipitation:
           visible:
             when:
               key: layer.precipitation.on
+              state: true
+              default: false
+        s_radar_north_america:
+          visible:
+            when:
+              key: layer.radar_north_america.on
               state: true
               default: false
         o_radar_north_america:
@@ -165,6 +187,11 @@ cards:
               key: layer.radar_north_america.on
               state: true
               default: false
+        s_air_temperature:
+          visible:
+            when:
+              key: field
+              state: air_temperature
         o_air_temperature:
           visible:
             when:
@@ -198,6 +225,19 @@ cards:
           default: true
         view_layout:
           grid-area: b_clouds
+      - type: custom:lcards-button
+        id: weather_console_status_clouds
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        text:
+          status:
+            content: '{console:layer.clouds.status}'
+            show: true
+            position: center-left
+            font_size: 16
+        view_layout:
+          grid-area: s_clouds
       - type: custom:lcards-slider
         id: weather_console_opacity_clouds
         console: weather_console
@@ -238,6 +278,19 @@ cards:
           default: false
         view_layout:
           grid-area: b_precipitation
+      - type: custom:lcards-button
+        id: weather_console_status_precipitation
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        text:
+          status:
+            content: '{console:layer.precipitation.status}'
+            show: true
+            position: center-left
+            font_size: 16
+        view_layout:
+          grid-area: s_precipitation
       - type: custom:lcards-slider
         id: weather_console_opacity_precipitation
         console: weather_console
@@ -278,6 +331,19 @@ cards:
           default: false
         view_layout:
           grid-area: b_radar_north_america
+      - type: custom:lcards-button
+        id: weather_console_status_radar_north_america
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        text:
+          status:
+            content: '{console:layer.radar_north_america.status}'
+            show: true
+            position: center-left
+            font_size: 16
+        view_layout:
+          grid-area: s_radar_north_america
       - type: custom:lcards-slider
         id: weather_console_opacity_radar_north_america
         console: weather_console
@@ -316,6 +382,19 @@ cards:
           value: air_temperature
         view_layout:
           grid-area: b_air_temperature
+      - type: custom:lcards-button
+        id: weather_console_status_air_temperature
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        text:
+          status:
+            content: '{console:layer.air_temperature.status}'
+            show: true
+            position: center-left
+            font_size: 16
+        view_layout:
+          grid-area: s_air_temperature
       - type: custom:lcards-slider
         id: weather_console_opacity_air_temperature
         console: weather_console
@@ -465,6 +544,12 @@ cards:
     backdrop:
       stars:
         count: 1000
+    source_tags:
+      mode: sources
+      font_size: 16
+      credits:
+        font_size: 20
+      state_key: layer
     labels:
       selected:
         scale: 1.3

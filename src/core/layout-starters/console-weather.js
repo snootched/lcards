@@ -322,8 +322,9 @@ export default {
       tap_action: { action: 'set-state', ...action }
     });
 
-    // ── The layers drawer: a button for each layer, and under it an opacity slider that shows only
-    // while the layer is on (its row is an area of the drawer's own grid that follows the layer's key) ──
+    // ── The layers drawer: a button for each layer, and under it, only while the layer is on, what
+    // its source tag says (the time of its data, and its state: the globe writes it to `layer.<id>.status`)
+    // and an opacity slider (their rows are areas of the drawer's own grid that follow the layer's key) ──
     const fields = layers.filter((l) => l.kind === 'field');
     const rows = layers.map((l) => {
       const short = l.name.split(',')[0];
@@ -336,6 +337,11 @@ export default {
             ? button(`layer_${l.id}`, short, { key: 'field', [l.id]: ON, default: OFF }, { key: 'field', value: l.id })
             : button(`layer_${l.id}`, short, { key: `layer.${l.id}.on`, active: ON, inactive: OFF, default: l.id === 'clouds' ? ON : OFF }, { key: `layer.${l.id}.on`, toggle: true, default: l.id === 'clouds' })),
           view_layout: { 'grid-area': `b_${l.id}` }
+        },
+        status: {
+          type: 'custom:lcards-button', id: `${id}_status_${l.id}`, console: id, preset: 'text-only', min_height: 0,
+          text: { status: { content: `{console:layer.${l.id}.status}`, show: true, position: 'center-left', font_size: T.fine } },
+          view_layout: { 'grid-area': `s_${l.id}` }
         },
         slider: {
           type: 'custom:lcards-slider', id: `${id}_opacity_${l.id}`, console: id, preset: 'pills-basic', min_height: 0,
@@ -350,18 +356,20 @@ export default {
       ...(feed ? [['alerts', button('alerts', 'Alerts', { key: 'alerts.on', active: ON, inactive: OFF, default: ON }, { key: 'alerts.on', toggle: true, default: true })]] : []),
       ...(sources.length ? [['lightning', button('lightning', 'Lightning', { key: 'lightning.on', active: ON, inactive: OFF, default: ON }, { key: 'lightning.on', toggle: true, default: true })]] : [])
     ].map(([name, card]) => ({ .../** @type {any} */ (card), view_layout: { 'grid-area': `x_${name}` } }));
-    const layerAreas = [...rows.flatMap((r) => [`b_${r.id}`, `o_${r.id}`]), ...extras.map((c) => c.view_layout['grid-area'])];
+    const layerAreas = [...rows.flatMap((r) => [`b_${r.id}`, `s_${r.id}`, `o_${r.id}`]), ...extras.map((c) => c.view_layout['grid-area'])];
+    /** A row's height by what stands in it: a button a finger high, a slider half of that, a status line its text */
+    const rowHeight = (/** @type {string} */ a) => (a.startsWith('o_') ? Math.round(T.row * 0.55) : a.startsWith('s_') ? T.fine + 6 : T.row);
     const layerColumn = {
       type: 'custom:lcards-layout-card', id: `${id}_layers`, console: id, view_layout: { 'grid-area': 'layers', 'overflow-y': 'auto' },
       layout: {
         'grid-gap': '4px',
         'grid-template-columns': 'minmax(0, 1fr)',
-        // a button's row is a finger high; a slider's row is half of it, and closes while its layer is off
-        'grid-template-rows': `${layerAreas.map((a) => (a.startsWith('o_') ? `${Math.round(T.row * 0.55)}px` : `${T.row}px`)).join(' ')} minmax(0, 1fr)`,
+        // (the status and slider rows close while their layer is off)
+        'grid-template-rows': `${layerAreas.map((a) => `${rowHeight(a)}px`).join(' ')} minmax(0, 1fr)`,
         'grid-template-areas': [...layerAreas, '.'].map((a) => `"${a}"`).join('\n'),
-        areas: Object.fromEntries(rows.map((r) => [`o_${r.id}`, { visible: { when: r.on } }]))
+        areas: Object.fromEntries(rows.flatMap((r) => [[`s_${r.id}`, { visible: { when: r.on } }], [`o_${r.id}`, { visible: { when: r.on } }]]))
       },
-      cards: [...rows.flatMap((r) => [r.toggle, r.slider]), ...extras]
+      cards: [...rows.flatMap((r) => [r.toggle, r.status, r.slider]), ...extras]
     };
     // An object that stands on the globe or on the regional map shows with it: the same opacity on the level
     const onGlobe = levels ? { opacity: { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } } } : {};
@@ -409,6 +417,9 @@ export default {
         }
       },
       backdrop: { stars: { count: 1000 } },
+      // the credits: one line of the sources' own words with a mark, and a panel in the size of a control;
+      // each layer's time and state go to `layer.<id>.status`, which the layers drawer shows on the layer's row
+      source_tags: { mode: 'sources', font_size: T.fine, credits: { font_size: T.control }, state_key: 'layer' },
       // the selected place: its reticle larger, in its selected colour, with hairlines through it;
       // the places' names in the size of a control
       labels: { selected: { scale: 1.3, hairlines: true }, styles: { place: { font_size: T.control } } },

@@ -201,17 +201,18 @@ export function tagRun(iso) {
  * @property {string} [kind] - `field` or `overlay`
  * @property {string} [unit] - a field's unit
  * @property {boolean} [legend] - the layer has a legend picture
+ * @property {string} [status] - what the tag says about its data (`tagStatus`): the card writes it to a console key
  * @property {boolean} [first] - it leads the tags, so a short list never leaves it out (a map's credit)
  */
 
 /**
- * One source tag line: the credit line, the layer's name, the time of its data and its state.
- * `NASA GIBS · PRECIPITATION RATE · 23 DEC 14:30`
+ * What a tag says about its layer's data: the time of it, and its state when that is not plain.
+ * `23 DEC 14:30`, `23 DEC 12:00 · HELD`, `LOADING`
  * @param {LayerTag} tag @param {boolean} [utc] - tests
  * @returns {string}
  */
-export function tagLine(tag, utc = false) {
-  const parts = [tag.credit, tag.name].filter(Boolean);
+export function tagStatus(tag, utc = false) {
+  const parts = [];
   if (tag.dataTime && tag.state !== 'noservice' && tag.state !== 'off') {
     parts.push(`${tag.basis === 'fetched' ? 'RECEIVED ' : ''}${tagTime(tag.dataTime, utc)}`);
     if (tag.run) parts.push(`RUN ${tagRun(tag.run)}`);
@@ -225,4 +226,14 @@ export function tagLine(tag, utc = false) {
   else if (tag.state === 'failing') parts.push('UPDATE FAILED');
   else if (tag.stale) parts.push('STALE');
   return parts.join(' · ').toUpperCase();
+}
+
+/**
+ * One source tag line: the credit line, the layer's name, the time of its data and its state.
+ * `NASA GIBS · PRECIPITATION RATE · 23 DEC 14:30`
+ * @param {LayerTag} tag @param {boolean} [utc] - tests
+ * @returns {string}
+ */
+export function tagLine(tag, utc = false) {
+  return [tag.credit, tag.name, tagStatus(tag, utc)].filter(Boolean).join(' · ').toUpperCase();
 }
