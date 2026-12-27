@@ -224,6 +224,48 @@ test('the slider: a console key, its default and return timer', async () => {
     expect(value).toBe(6);
 });
 
+test('the slider: a list of values with their labels, and a band\'s lane', async () => {
+    await openDialog(page, {
+        type: 'custom:lcards-slider', console: CONSOLE, preset: 'gauge-basic',
+        control: { key: 'view.level', min: 0, max: 2, default: 0 },
+        style: { ranges: [{ min: 0, max: 1, color: 'var(--lcars-orange)' }] },
+    });
+    await dialogTab(page, 'Slider Track');
+    const section = 'lcards-form-section[data-section="options"]';
+    // Add a list: two rows, from the range's ends; the dialog holds them as plain values
+    await clickOn(page, `${section} ha-button[data-action="add-option"]`);
+    expect(await saved('control.options')).toEqual([0, 2]);
+    // a value typed as a number stays a number, a text a text; a label makes the row an object
+    const row = (/** @type {number} */ i, /** @type {string} */ key) => `${section} .option-row[data-option="${i}"] ha-input[data-option-field="${key}"]`;
+    await typeInto(page, row(0, 'label'), 'ORBIT');
+    await typeInto(page, row(1, 'value'), '1');
+    await typeInto(page, row(1, 'label'), 'REGION');
+    expect(await saved('control.options')).toEqual([{ value: 0, label: 'ORBIT' }, { value: 1, label: 'REGION' }]);
+    await clickOn(page, `${section} ha-button[data-action="add-option"]`);
+    await typeInto(page, row(2, 'value'), 'street');
+    expect(await saved('control.options')).toEqual([{ value: 0, label: 'ORBIT' }, { value: 1, label: 'REGION' }, 'street']);
+    // the preview slider is a list slider now: three stops
+    const stops = await page.evaluate(async () => {
+        const w = /** @type {any} */ (window);
+        await w.__sleep(600);
+        const card = w.__deepIn(w.__dialog().shadowRoot, 'lcards-slider').find((el) => el.getClientRects().length);
+        return card?._options?.map((o) => o.label) ?? null;
+    });
+    expect(stops).toEqual(['ORBIT', 'REGION', 'street']);
+    // remove the first two: one value is not a list, and the editor says so; removing the last takes the key out
+    await clickOn(page, `${section} .option-row[data-option="0"] ha-icon-button[data-action="remove-option"]`);
+    await clickOn(page, `${section} .option-row[data-option="0"] ha-icon-button[data-action="remove-option"]`);
+    expect(await saved('control.options')).toEqual(['street']);
+    await expect(page.locator(`${section} [data-options-note="one"] >> visible=true`)).toHaveCount(1);
+    await clickOn(page, `${section} .option-row[data-option="0"] ha-icon-button[data-action="remove-option"]`);
+    expect((await saved('control')).options).toBeUndefined();
+
+    // a band's lane: its row is opened by a click, then the field is typed into
+    await clickOn(page, '.range-item .range-header');
+    await typeInto(page, 'ha-selector[data-field="style.ranges.0.lane"]', 2);
+    expect((await saved('style.ranges'))[0]).toEqual({ min: 0, max: 1, color: 'var(--lcars-orange)', lane: 2 });
+});
+
 test('the Astrometrics Studio: a setting follows a console key', async () => {
     await openDialog(page, {
         type: 'custom:lcards-astrometrics-card', console: CONSOLE, height: 300,

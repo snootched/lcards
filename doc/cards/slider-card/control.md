@@ -94,6 +94,7 @@ control:
 - A gauge or ring scale shows one tick per option with its label.
 - With a [console key](../../core/console-state#a-slider-on-a-key) the slider writes the option's value to the key. With a number entity it sets that number.
 - A `select` or `input_select` entity brings its own options, so `control.options` is only needed to choose, order or label them. The slider then selects the option.
+- In the editor the list is on the Slider Track tab under **A list of values**: a row for each value with its label.
 
 ```yaml live
 # Three named stops on a console key: drag, tap a stop, or use the arrow keys

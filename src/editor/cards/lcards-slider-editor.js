@@ -6,7 +6,7 @@
  *
  */
 
-import { html } from 'lit';
+import { html, css } from 'lit';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { LCARdSBaseEditor } from '../base/LCARdSBaseEditor.js';
 import { deepMerge } from '../../utils/deepMerge.js';
@@ -113,6 +113,15 @@ class SliderConfigState {
 }
 
 export class LCARdSSliderEditor extends LCARdSBaseEditor {
+
+    static get styles() {
+        return [...super.styles, css`
+            /* A list of values: a row for each, its value and its label side by side */
+            .option-row { display: flex; align-items: center; gap: var(--ha-space-2); margin-bottom: var(--ha-space-2); }
+            .option-row ha-input { flex: 1 1 0; min-width: 0; }
+            .option-actions { display: flex; justify-content: flex-start; }
+        `];
+    }
 
     constructor() {
         super();
@@ -651,6 +660,8 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     : FormField.renderField(this, 'control.detent')}
             </lcards-form-section>
 
+            ${this._renderOptionsSection()}
+
             <!-- Visual Range & Direction Configurator -->
             <lcards-form-section
                 header="Range & Direction"
@@ -1010,6 +1021,56 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
     }
 
     /**
+     * A list of values in place of a range (`control.options`): a row for each, its value and the
+     * text at its stop. The list needs two values to be one; a select entity brings its own.
+     * @private
+     */
+    _renderOptionsSection() {
+        const raw = this.config?.control?.options;
+        const list = Array.isArray(raw) ? raw : [];
+        const rows = list.map((item) => (item !== null && typeof item === 'object' ? { value: item.value ?? '', label: item.label ?? '' } : { value: item ?? '', label: '' }));
+        /** A row as the config writes it: a plain value, or a value with its label; a number where the text is one */
+        const entry = (/** @type {{ value: any, label: any }} */ row) => {
+            const text = String(row.value ?? '').trim();
+            const value = text !== '' && Number.isFinite(Number(text)) ? Number(text) : text;
+            const label = String(row.label ?? '').trim();
+            return label ? { value, label } : value;
+        };
+        const write = (/** @type {{ value: any, label: any }[]} */ next) => this._setConfigExact('control.options', next.length ? next.map(entry) : undefined);
+        const change = (/** @type {number} */ i, /** @type {'value' | 'label'} */ key, /** @type {string} */ v) => write(rows.map((row, n) => (n === i ? { ...row, [key]: v } : row)));
+        const selectEntity = ['select', 'input_select'].includes(String(this.config?.entity ?? '').split('.')[0]);
+        return html`
+            <lcards-form-section
+                header="A list of values"
+                description="Named stops in place of a range: the handle moves between them and the slider writes the one it rests on"
+                icon="mdi:format-list-numbered"
+                ?expanded=${rows.length > 0}
+                ?outlined=${true}
+                headerLevel="4"
+                data-section="options">
+                ${selectEntity && !rows.length ? html`<lcards-message type="info" .message=${'This entity brings its own list of options. A list here replaces it.'}></lcards-message>` : ''}
+                ${rows.length === 1 ? html`<lcards-message type="warning" data-options-note="one" .message=${'A list needs at least two values.'}></lcards-message>` : ''}
+                ${rows.map((row, i) => html`
+                    <div class="option-row" data-option=${i}>
+                        <ha-input label="Value" .value=${String(row.value)} data-option-field="value"
+                            @change=${(/** @type {any} */ e) => change(i, 'value', e.target.value)}></ha-input>
+                        <ha-input label="Label" .value=${String(row.label)} hint="Empty: the value" data-option-field="label"
+                            @change=${(/** @type {any} */ e) => change(i, 'label', e.target.value)}></ha-input>
+                        <ha-icon-button .label=${'Remove this value'} data-action="remove-option" @click=${() => write(rows.filter((_, n) => n !== i))}>
+                            <ha-icon icon="mdi:delete-outline"></ha-icon>
+                        </ha-icon-button>
+                    </div>`)}
+                <div class="option-actions">
+                    <ha-button appearance="plain" data-action="add-option"
+                        @click=${() => write(rows.length ? [...rows, { value: '', label: '' }] : [{ value: this.config?.control?.min ?? 0, label: '' }, { value: this.config?.control?.max ?? 100, label: '' }])}>
+                        <ha-icon icon="mdi:plus" slot="start"></ha-icon>${rows.length ? 'Add value' : 'Add a list'}
+                    </ha-button>
+                </div>
+            </lcards-form-section>
+        `;
+    }
+
+    /**
      * Render expanded content for band ranges (min/max/color/opacity)
      * @private
      */
@@ -1046,6 +1107,10 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 label: 'Opacity',
                 helper: opacityHelper
             })}
+            ${trackType === 'gauge' ? FormField.renderField(this, `${basePath}.lane`, {
+                label: 'Lane',
+                helper: 'A row across the track for this band, 1 the first: bands in lanes stand one over the other. Empty: the whole track.'
+            }) : ''}
         `;
     }
 
