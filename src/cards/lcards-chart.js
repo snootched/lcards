@@ -253,6 +253,8 @@ export class LCARdSChart extends LCARdSCard {
     this._chartOptions = null;
     this._error = null;
     this._chartInitialized = false; // Track if we've tried to initialize
+    /** @type {ResizeObserver | null} waits for a size while the card is not drawn (updated()) */
+    this._sizeWait = null;
     this._chartGeneration = 0; // Bumped on every init/teardown so a stale async init is dropped
     /** @type {import('../charts/chart-sources.js').ChartSeries[]} */
     this._series = [];
@@ -661,8 +663,27 @@ export class LCARdSChart extends LCARdSCard {
 
     // Only initialize once the container has real dimensions
     if (container.offsetWidth > 0 && container.offsetHeight > 0) {
+      this._sizeWait?.disconnect();
+      this._sizeWait = null;
       this._chartInitialized = true;
       this._initializeChart();
+    } else if (!this._sizeWait && typeof ResizeObserver !== 'undefined') {
+      // Not drawn yet (a closed layout area, a hidden tab): nothing renders the card
+      // again when it gets its size, so wait for it here
+      this._sizeWait = new ResizeObserver(() => {
+        if (!container.offsetWidth || !container.offsetHeight) return;
+        this._sizeWait?.disconnect();
+        this._sizeWait = null;
+        this.requestUpdate();
+      });
+      this._sizeWait.observe(container);
+      // ...and have the chart code loaded by then, so opening is not held up by it
+      import('../charts/chart-options-builder.js').then((m) => { chartBuilder ??= m; }).catch(() => {});
+      ChartHost.preload({
+        chartType: chartTypeOf(this.config),
+        variant: chartVariantOf(this.config),
+        renderer: this.config.style?.renderer === 'svg' ? 'svg' : 'canvas'
+      }).catch(() => {});
     }
   }
 
@@ -1268,6 +1289,8 @@ export class LCARdSChart extends LCARdSCard {
     this._stopLoading();
     this._resizeObserverChart?.disconnect();
     this._resizeObserverChart = null;
+    this._sizeWait?.disconnect();
+    this._sizeWait = null;
 
     this._chart?.dispose();
     this._chart = null;

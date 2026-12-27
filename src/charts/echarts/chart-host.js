@@ -67,6 +67,17 @@ export async function loadChartFont(fontFamily, timeout = 1500) {
 
 export class ChartHost {
   /**
+   * Load what a chart of this type needs (the ECharts chunks and its font) before there is
+   * an element to draw in: a chart that waits for its size (a closed layout area) then starts
+   * without the load in the way.
+   * @param {{chartType?: string, variant?: string, renderer?: 'canvas'|'svg', fontFamily?: string}} [options]
+   * @returns {Promise<void>}
+   */
+  static async preload({ chartType, variant, renderer = 'canvas', fontFamily } = {}) {
+    await Promise.all([loadECharts(chartType, { renderer, variant }), loadChartFont(fontFamily)]);
+  }
+
+  /**
    * Load ECharts (and the modules the chart type needs) and create a chart in `el`.
    * @param {HTMLElement} el
    * The caller's `isCurrent()` is asked after the code loads: a caller that has
