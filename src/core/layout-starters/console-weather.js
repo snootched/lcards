@@ -702,7 +702,8 @@ export default {
             // the place the key names is the selected one, on every level and every display that shares the console
             selected: { when: { key: 'place', state: p.id, default: p === first } },
             // (default is also what a place gets while another one is selected)
-            opacity: { map_range: { key: 'place', [p.id]: 1, default: p === first ? 1 : 0.6 } },
+            // (every other place is named: `default` alone would also be what the first place gets while another is selected)
+            opacity: { map_range: { key: 'place', [p.id]: 1, ...Object.fromEntries(places.filter((o) => o !== p).map((o) => [o.id, 0.6])), default: p === first ? 1 : 0.6 } },
             tap_action: { action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p) } }
           } : { selected: true };
           const colours = { color: { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' } };
@@ -744,7 +745,8 @@ export default {
           }] : []);
           return [
             // on the globe (with zoom levels: while the globe shows)
-            { id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...select, ...hold(0), ...(levels ? { visible: { when: { key: 'view.level', below: 0.5, default: true } } } : {}) },
+            // (the globe turns to the selected place, so another one can leave the frame of a short card: it has a pointer too)
+            { id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...select, ...hold(0), ...(places.length > 1 ? { pointer: true } : {}), ...(levels ? { visible: { when: { key: 'view.level', below: 0.5, default: true } } } : {}) },
             // the same place on the regional map and the street map, each while its map shows. On the street map it
             // is a position mark with its zone's radius and no name: the map names the town itself, larger than a
             // reticle's label, and a reticle over streets hides what it marks
@@ -958,9 +960,11 @@ export default {
     // templates show it; with no forecast for that time the entity reads as unavailable.
     const forecast = { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } };
     // While the key has no value (a console pasted with no declaration, before a reticle is tapped) a card
-    // stays on its own entity: the first place's weather, which is also the key's declared default. A place
-    // with no weather entity writes NO_WEATHER, which is a value, so its readouts are empty.
-    const own = first?.weather ? { entity: first.weather } : {};
+    // stays on its own entity: the first place's weather, which is also the key's declared default. A key
+    // that names no entity leaves a card on its own entity too, and a place with no weather entity writes
+    // NO_WEATHER: so the cards have an entity of their own only when every place has weather. With a place
+    // that has none they have none, and that place's readouts are empty, not the first place's.
+    const own = first?.weather && places.every((p) => p.weather) ? { entity: first.weather } : {};
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: template, show: true, position: 'bottom-right', font_size: T.value } }

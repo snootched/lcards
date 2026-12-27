@@ -883,6 +883,8 @@ cards:
           map_range:
             key: place
             toronto: 1
+            vancouver: 0.6
+            halifax: 0.6
             default: 1
         tap_action:
           action: set-state
@@ -895,6 +897,7 @@ cards:
           action: set-state
           key: view.level
           value: 1
+        pointer: true
         visible:
           when:
             key: view.level
@@ -928,6 +931,8 @@ cards:
           map_range:
             key: place
             toronto: 1
+            vancouver: 0.6
+            halifax: 0.6
             default: 1
         tap_action:
           action: set-state
@@ -968,6 +973,8 @@ cards:
           map_range:
             key: place
             toronto: 1
+            vancouver: 0.6
+            halifax: 0.6
             default: 1
         tap_action:
           action: set-state
@@ -1252,6 +1259,8 @@ cards:
           map_range:
             key: place
             vancouver: 1
+            toronto: 0.6
+            halifax: 0.6
             default: 0.6
         tap_action:
           action: set-state
@@ -1264,6 +1273,7 @@ cards:
           action: set-state
           key: view.level
           value: 1
+        pointer: true
         visible:
           when:
             key: view.level
@@ -1297,6 +1307,8 @@ cards:
           map_range:
             key: place
             vancouver: 1
+            toronto: 0.6
+            halifax: 0.6
             default: 0.6
         tap_action:
           action: set-state
@@ -1337,6 +1349,8 @@ cards:
           map_range:
             key: place
             vancouver: 1
+            toronto: 0.6
+            halifax: 0.6
             default: 0.6
         tap_action:
           action: set-state
@@ -1621,6 +1635,8 @@ cards:
           map_range:
             key: place
             halifax: 1
+            toronto: 0.6
+            vancouver: 0.6
             default: 0.6
         tap_action:
           action: set-state
@@ -1633,6 +1649,7 @@ cards:
           action: set-state
           key: view.level
           value: 1
+        pointer: true
         visible:
           when:
             key: view.level
@@ -1666,6 +1683,8 @@ cards:
           map_range:
             key: place
             halifax: 1
+            toronto: 0.6
+            vancouver: 0.6
             default: 0.6
         tap_action:
           action: set-state
@@ -1706,6 +1725,8 @@ cards:
           map_range:
             key: place
             halifax: 1
+            toronto: 0.6
+            vancouver: 0.6
             default: 0.6
         tap_action:
           action: set-state
@@ -4068,7 +4089,6 @@ cards:
           - type: custom:lcards-button
             id: weather_console_place_status
             console: weather_console
-            entity: weather.toronto
             entity_key: place.weather
             forecast:
               offset:
@@ -4100,7 +4120,6 @@ cards:
           - type: custom:lcards-button
             id: weather_console_temperature
             console: weather_console
-            entity: weather.toronto
             entity_key: place.weather
             forecast:
               offset:
@@ -4152,7 +4171,6 @@ cards:
           - type: custom:lcards-button
             id: weather_console_precipitation
             console: weather_console
-            entity: weather.toronto
             entity_key: place.weather
             forecast:
               offset:
@@ -4204,7 +4222,6 @@ cards:
           - type: custom:lcards-button
             id: weather_console_wind
             console: weather_console
-            entity: weather.toronto
             entity_key: place.weather
             forecast:
               offset:
@@ -4256,7 +4273,6 @@ cards:
           - type: custom:lcards-button
             id: weather_console_humidity
             console: weather_console
-            entity: weather.toronto
             entity_key: place.weather
             forecast:
               offset:
@@ -4308,7 +4324,6 @@ cards:
           - type: custom:lcards-button
             id: weather_console_pressure
             console: weather_console
-            entity: weather.toronto
             entity_key: place.weather
             forecast:
               offset:
@@ -4360,7 +4375,6 @@ cards:
           - type: custom:lcards-button
             id: weather_console_cloud
             console: weather_console
-            entity: weather.toronto
             entity_key: place.weather
             forecast:
               offset:
@@ -4504,8 +4518,7 @@ cards:
                 labels:
                   show: false
             sources:
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 forecast:
                   type: daily
                 name: DAYS
@@ -4553,13 +4566,11 @@ cards:
                 show: true
                 position: inside
             sources:
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: temperature
                 name: TEMPERATURE
                 color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: temperature
                 forecast:
                   type: hourly
@@ -4608,8 +4619,7 @@ cards:
                 show: true
                 position: inside
             sources:
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: precipitation
                 forecast:
                   type: hourly
@@ -4658,13 +4668,11 @@ cards:
                 show: true
                 position: inside
             sources:
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: wind_speed
                 name: WIND
                 color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: wind_speed
                 forecast:
                   type: hourly
@@ -4713,13 +4721,11 @@ cards:
                 show: true
                 position: inside
             sources:
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: humidity
                 name: HUMIDITY
                 color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: humidity
                 forecast:
                   type: hourly
@@ -4768,13 +4774,11 @@ cards:
                 show: true
                 position: inside
             sources:
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: pressure
                 name: PRESSURE
                 color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: pressure
                 forecast:
                   type: hourly
@@ -4823,13 +4827,11 @@ cards:
                 show: true
                 position: inside
             sources:
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: cloud_coverage
                 name: CLOUD
                 color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
+              - entity_key: place.weather
                 attribute: cloud_coverage
                 forecast:
                   type: hourly
