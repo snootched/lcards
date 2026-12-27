@@ -74,3 +74,25 @@ test('a dot goes when it reaches max_age, and its fade is drawn in steps: the sc
     expect(Date.now() - at).toBeGreaterThan(5500);
     await expectNoErrors(page);
 });
+
+test('the dots are for now: with the scene\'s clock away from now (a timeline moved) they and their names go, and come back at now', async ({ page }) => {
+    await mountCase(page, 'astro-geo');
+    await expect.poll(async () => (await info(page, 'strikes'))?.shown, { timeout: 30_000 }).toBe(60);
+    await expect.poll(async () => (await labels(page)).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    expect((await info(page, 'strikes')).away).toBe(false);
+    const clock = (offset) => page.evaluate((offset) => {
+        const w = /** @type {any} */ (window);
+        w.__reconfigure({ ...JSON.parse(JSON.stringify(w.__card._rawConfig)), clock: { offset } });
+    }, offset);
+    // six hours back: Home Assistant holds no strikes for then
+    await clock(-6);
+    await expect.poll(async () => (await info(page, 'strikes'))?.away, { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => (await info(page, 'strikes')).shown, { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => (await info(page, 'quakes')).shown, { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => (await labels(page)).length, { timeout: 10_000 }).toBe(0);
+    // the list is still held: back at now the dots are there again
+    expect((await info(page, 'strikes')).listed).toBe(60);
+    await clock(0);
+    await expect.poll(async () => (await info(page, 'strikes'))?.shown, { timeout: 30_000 }).toBe(60);
+    await expect.poll(async () => (await labels(page)).length, { timeout: 10_000 }).toBeGreaterThan(0);
+});

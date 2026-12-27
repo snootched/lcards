@@ -1752,7 +1752,7 @@ const geoLocationsObject = {
     title: 'geo_locations',
     required: ['type', 'object'],
     allOf: [objectCommonSchema],
-    description: 'Events from Home Assistant on a globe or a map: a dot for every geo_location entity of a source, such as lightning strikes (Blitzortung) or earthquakes (USGS, GDACS). The dots come and go with the entities, with nothing set up per entity; LCARdS contacts no provider, it draws what your integrations hold. A new one flashes; with max_age a dot fades as it ages. For one place with a marker, a card or actions of its own, use a point with latlon. at, rotation, spin and face do not apply.',
+    description: 'Events from Home Assistant on a globe or a map: a dot for every geo_location entity of a source, such as lightning strikes (Blitzortung) or earthquakes (USGS, GDACS). The dots come and go with the entities, with nothing set up per entity; LCARdS contacts no provider, it draws what your integrations hold. A new one flashes; with max_age a dot fades as it ages. The dots are for now: while the card\'s clock is away from now (a timeline moved) none are drawn. For one place with a marker, a card or actions of its own, use a point with latlon. at, rotation, spin and face do not apply.',
     properties: {
         // they stand on their object: the object keys that place or turn it do not apply
         at: scoped({ key: 'type', not_in: ['geo_locations'] }, objectCommon.at),

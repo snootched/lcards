@@ -17,6 +17,11 @@ import { prefersReducedMotion } from '../../../utils/reduced-motion.js';
 
 /** How long a new dot flashes, seconds */
 export const FLASH_SECONDS = 2.5;
+/**
+ * How far the scene's clock may be from now, ms, before the dots go: Home Assistant holds what
+ * happens now, not what happened then or will, so a timeline in the past or the future shows none
+ */
+export const NOW_ONLY_MS = 5 * 60 * 1000;
 /** With `max_age` a still scene is drawn again this many times over a dot's life, so its fade shows */
 const FADE_STEPS = 20;
 /** How far a dot stands off a sphere, in radii (clear of its layers and atmosphere shell) */
@@ -111,13 +116,20 @@ export function buildGeoLocations(cfg, ctx) {
   const local = new Vector3(), inverse = new Matrix4();
 
   const host = () => ctx.objects?.().get(String(cfg.object ?? '')) ?? null;
+  /** The scene's clock is away from now (a timeline moved, a clock that runs fast): no dots, no names */
+  let away = false;
+  const awayNow = () => {
+    const at = /** @type {any} */ (ctx.date?.());
+    const ms = at instanceof Date ? at.getTime() : Number(at);
+    return Number.isFinite(ms) && Math.abs(ms - Date.now()) > NOW_ONLY_MS;
+  };
 
   /** Fill the points from the list: where each entity is on the host now */
   const fill = () => {
     due = false;
     const h = /** @type {any} */ (host());
     const now = Date.now() / 1000;
-    const { drawn, named: toName } = chooseGeo(list, { max, maxAge, labels, now });
+    const { drawn, named: toName } = away ? { drawn: [], named: [] } : chooseGeo(list, { max, maxAge, labels, now });
     expires = maxAge > 0 && drawn.length ? drawn[drawn.length - 1].time + maxAge : Infinity;
     let n = 0;
     if (h) {
@@ -181,6 +193,7 @@ export function buildGeoLocations(cfg, ctx) {
     const info = h?.mapInfo?.();
     const key = info ? `${info.centre}|${info.span}|${info.known}` : '';
     const now = Date.now() / 1000;
+    if (awayNow() !== away) { away = !away; due = true; }
     if (due || h !== placedOn || key !== placedKey || now > expires) { placedKey = key; fill(); }
     material.uniforms.uNow.value = now - t0;
     material.uniforms.uSize.value = size * (dpr || 1);
@@ -189,7 +202,7 @@ export function buildGeoLocations(cfg, ctx) {
   };
   /** What a scene that stands still is woken for: a dot that goes, and the fade of the others */
   out.nextChange = () => (expires === Infinity ? null : { at: Math.min(expires * 1000 + 1, Date.now() + (maxAge / FADE_STEPS) * 1000) });
-  /** @type {any} */ (out).geoInfo = () => ({ listed: list.length, shown, labels: named ? named.split('|').length : 0, on: placedOn?.id ?? null, flashing: Date.now() / 1000 < flashUntil });
+  /** @type {any} */ (out).geoInfo = () => ({ listed: list.length, away, shown, labels: named ? named.split('|').length : 0, on: placedOn?.id ?? null, flashing: Date.now() / 1000 < flashUntil });
   out.dispose = () => { stop?.(); geometry.dispose(); material.dispose(); };
   return out;
 }

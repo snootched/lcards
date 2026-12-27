@@ -1073,6 +1073,7 @@ objects:
 - **New and old:** a dot that arrives flashes. With `max_age` a dot fades as it ages and goes at that age, counted from the time the event happened.
 - **Names for the newest:** `label: true` gives the newest few a label with the entity's name (an earthquake's magnitude and place). A tap on a label opens the entity.
 - **On a map** a dot outside the map's edge is not drawn. On a sphere with `body: earth` the dots sit over the real places.
+- The dots are for now. With the card's clock away from now (a timeline moved into the past or the future, a clock that runs fast) they and their names are not drawn: Home Assistant holds what is happening, not what happened then.
 
 ```yaml live
 type: custom:lcards-astrometrics-card
