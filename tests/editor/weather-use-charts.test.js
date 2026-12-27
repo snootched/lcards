@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slots, slotLabel, requestChart, downloadChart, cacheChart, METRICS, SPANS } from '../../src/panels/components/weather-use-charts.js';
+import { slots, slotLabel, requestChart, downloadChart, cacheChart, feedChart, METRICS, SPANS } from '../../src/panels/components/weather-use-charts.js';
 
 const NOW = '2026-12-26T14:30:00Z';
 const HOUR = Date.parse('2026-12-26T14:00:00Z') / 1000;
@@ -118,4 +118,21 @@ test('the cache: each layer now and when full, all of them against the cache\'s 
     assert.equal(option._rows, 4);
     assert.equal(option.tooltip.valueFormatter(null), 'not known yet');
     assert.equal(cacheChart({ ...stats, cache: [{ layer: 'wind', source: 'eccc', bytes: 0, needs_bytes: null }] }), null);
+});
+
+test('one feed alone: its megabytes or its requests as bars over the span, with no legend', () => {
+    const sent = feedChart(stats, 'radar|eccc', 'bytes', 'hours');
+    assert.equal(sent.series.length, 1);
+    assert.equal(sent.series[0].type, 'bar');
+    assert.equal(sent.series[0].data.length, 48);
+    assert.equal(sent.series[0].data.at(-1), 2, 'megabytes as megabytes');
+    assert.equal(sent.legend.show, false);
+    assert.equal(sent.tooltip.valueFormatter(2), '2 MB');
+    const asked = feedChart(stats, 'radar|eccc', 'requests', 'days');
+    assert.equal(asked.xAxis.data.length, 30);
+    assert.equal(asked.series[0].data.at(-2), 240);
+    assert.notEqual(asked.series[0].itemStyle.color, sent.series[0].itemStyle.color);
+    assert.equal(feedChart(stats, 'radar|eccc', 'unchanged', 'hours'), null, 'nothing of that kind in the span');
+    assert.equal(feedChart(stats, 'nope|x', 'bytes', 'hours'), null);
+    assert.equal(feedChart(stats, 'radar|eccc', 'nope', 'hours'), null);
 });

@@ -814,6 +814,8 @@ async def main():
         from custom_components.lcards.weather_layers import stats as stats_module  # noqa: PLC0415
         seen = await manager.async_stats()
         host = policy.host_of(base)
+        # (the source last asked there; one that is gone since leaves its id, and the page then shows the address)
+        check("the counters say whose a host is, for hosts they count", bool(seen["host_sources"].get(host)) and all(isinstance(v, str) and h in seen["hosts"] for h, v in seen["host_sources"].items()), json.dumps(seen.get("host_sources")))
         asked = {kind: sum(1 for r in source.requests if r[0] == kind) for kind in ("wms", "clouds", "legend", "tile", "mercator", "away", "alerts", "keyed")}
         counted = seen["hosts"][host]["last_day"]
         check("every request sent is counted against its host", counted[0] == sum(asked.values()), f"{counted} {asked}")

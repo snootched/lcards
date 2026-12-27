@@ -1,8 +1,9 @@
 /**
- * @fileoverview What the Weather sources page shows under Use, worked out from the
- * integration's `lcards/weather/stats` answer: a line per feed (its cache now, what it
- * needs when full, what it asked for in the last 24 hours), a line per provider host
- * against the limits, and the limits in words. Pure, so it is tested without a browser.
+ * @fileoverview What the Weather sources page shows under Usage, worked out from the
+ * integration's `lcards/weather/stats` answer: four totals, a tile per provider host
+ * against the limits, a tile per feed (what it was sent, its requests, its cache now and
+ * when full), a line per feed in words, and the limits in words. Pure, so it is tested
+ * without a browser.
  *
  * @module panels/components/weather-use-view
  */
@@ -119,4 +120,74 @@ export function limitLines(limits) {
         `Your own layers, to one host: at most ${n(limits.user_frames_per_hour)} pictures and ${n(limits.user_requests_per_hour)} requests an hour, each checked every ${Math.round(limits.user_min_refresh / 60)} minutes at the most, up to ${n(limits.tiles_per_frame)} tiles a picture.`,
         `A picture is at most ${sizeText(limits.picture_bytes)}; the cache holds ${n(limits.cache_max_mb)} MB.`
     ];
+}
+
+/** What the feed tiles sort by: megabytes received, requests, the cache, failures */
+export const USE_SORTS = /** @type {const} */ ([['bytes', 'Megabytes'], ['requests', 'Requests'], ['cache', 'Cache'], ['failed', 'Failed']]);
+
+/**
+ * The four totals at the top of Usage, over the last 24 hours.
+ * @param {any} stats @param {any} [catalogue]
+ * @returns {{ requests: number, bytes: number, stored: number, failed: number, closest: { host: string, name: string, requests: number, limit: number } | null }}
+ */
+export function useTotals(stats, catalogue) {
+    const fields = stats?.feed_fields ?? ['requests', 'bytes', 'stored', 'unchanged', 'failed'];
+    const sum = (/** @type {string} */ name) => {
+        const at = fields.indexOf(name);
+        return at < 0 ? 0 : Object.values(stats?.feeds ?? {}).reduce((/** @type {number} */ total, /** @type {any} */ entry) => total + (Number(entry?.last_day?.[at]) || 0), 0);
+    };
+    const hosts = hostTiles(stats, catalogue);
+    const first = hosts[0];
+    return {
+        // (a host is asked for more than its feeds' pictures: capabilities, legends. The hosts' own count is the whole)
+        requests: hosts.reduce((total, h) => total + h.requests, 0),
+        bytes: sum('bytes'), stored: sum('stored'), failed: sum('failed'),
+        closest: first && first.requests > 0 ? { host: first.host, name: first.name, requests: first.requests, limit: first.limit } : null
+    };
+}
+
+/**
+ * A tile per provider host the counters know, the most asked first: its requests of the last
+ * 24 hours against the limit, as a share for a bar. Named after its source when the server says whose it is.
+ * @param {any} stats @param {any} [catalogue]
+ * @returns {{ host: string, name: string, requests: number, alerts: number, limit: number, alertLimit: number, share: number, near: boolean, line: string, alertLine: string }[]}
+ */
+export function hostTiles(stats, catalogue) {
+    const limit = stats?.limits?.requests_per_day ?? 0, alertLimit = stats?.limits?.alert_checks_per_day ?? 0;
+    const n = (/** @type {number} */ v) => v.toLocaleString('en');
+    return Object.entries(stats?.hosts ?? {}).map(([host, entry]) => {
+        const [requests = 0, alerts = 0] = /** @type {any} */ (entry).last_day ?? [];
+        const source = stats?.host_sources?.[host];
+        return {
+            host, name: catalogue?.sources?.[source]?.name ?? host, requests, alerts, limit, alertLimit,
+            share: limit > 0 ? Math.min(1, requests / limit) : 0, near: limit > 0 && requests >= limit * 0.9,
+            line: requests ? `${n(requests)} of ${n(limit)} requests` : 'None',
+            alertLine: alerts ? `Alert checks ${n(alerts)} of ${n(alertLimit)}` : ''
+        };
+    }).sort((a, b) => b.requests - a.requests || a.host.localeCompare(b.host));
+}
+
+/**
+ * A tile per feed that holds pictures or was asked for anything, sorted by the chip picked
+ * (the largest first; the name settles a tie).
+ * @param {any} stats @param {any} catalogue @param {Record<string, any>} [areaFeeds] @param {'bytes' | 'requests' | 'cache' | 'failed'} [sort]
+ * @returns {{ key: string, layer: string, source: string, area: boolean, name: string, inUse: boolean, bytes: number, requests: number, failed: number, frames: number, now: number, full: number | null, line: string }[]}
+ *   `now` and `full`: its cache in bytes, now and when its history is full (null: not known)
+ */
+export function useTiles(stats, catalogue, areaFeeds = {}, sort = 'bytes') {
+    const fields = stats?.feed_fields ?? ['requests', 'bytes', 'stored', 'unchanged', 'failed'];
+    const held = new Map((stats?.cache ?? []).map((/** @type {any} */ c) => [`${c.layer}|${c.source}`, c]));
+    const tiles = useRows(stats, catalogue, areaFeeds).map((row) => {
+        const day = stats.feeds?.[row.key]?.last_day ?? [];
+        const value = (/** @type {string} */ name) => Number(day[fields.indexOf(name)]) || 0;
+        const c = held.get(row.key);
+        const bytes = value('bytes'), requests = value('requests');
+        return {
+            key: row.key, layer: row.layer, source: row.source, area: row.area, name: row.name, inUse: row.inUse,
+            bytes, requests, failed: value('failed'), frames: row.frames, now: c?.bytes ?? 0, full: c?.needs_bytes ?? null,
+            line: `${sizeText(bytes)} · ${count(requests, 'request')}`
+        };
+    });
+    const by = (/** @type {any} */ t) => (sort === 'cache' ? Math.max(t.now, t.full ?? 0) : t[sort] ?? 0);
+    return tiles.sort((a, b) => by(b) - by(a) || a.name.localeCompare(b.name));
 }

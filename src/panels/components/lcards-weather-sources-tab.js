@@ -37,8 +37,8 @@ import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
-import { useRows, hostRows, limitLines, sizeText } from './weather-use-view.js';
-import { requestChart, downloadChart, cacheChart, layerChart, METRICS, SPANS } from './weather-use-charts.js';
+import { hostTiles, useTiles, useTotals, limitLines, sizeText, USE_SORTS } from './weather-use-view.js';
+import { requestChart, downloadChart, cacheChart, layerChart, feedChart, SPANS } from './weather-use-charts.js';
 import { layerTiles, layerFacts, layerLine, feedOf, durationText, areaPicture, LAYER_FILTERS, SAMPLE_PICTURES } from './weather-layer-gallery.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
 import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
@@ -91,8 +91,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _areaTried: { type: Boolean, state: true },
             _stats: { type: Object, state: true },
             _useSpan: { type: String, state: true },
-            _useMetric: { type: String, state: true },
-            _useHost: { type: String, state: true },
+            _useSort: { type: String, state: true },
+            _usePick: { type: String, state: true },
+            _useAll: { type: Boolean, state: true },
             _subTab: { type: String, state: true },
             _search: { type: String, state: true },
             _filter: { type: String, state: true },
@@ -137,8 +138,12 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         /** @type {'hours' | 'days'} */
         this._useSpan = 'hours';
         /** @type {'bytes' | 'requests' | 'stored' | 'failed'} */
-        this._useMetric = 'bytes';
-        this._useHost = '';
+        /** @type {'bytes' | 'requests' | 'cache' | 'failed'} what the feed tiles of Usage sort by */
+        this._useSort = 'bytes';
+        /** The tile picked in Usage: `host:<address>`, `feed:<key>`, or '' for all layers together */
+        this._usePick = '';
+        /** Whether Usage shows every feed tile, or the first few */
+        this._useAll = false;
         /** The open sub-tab: layers, areas, own, use or settings (`?tab=weather&sub=use` opens on one) */
         // (older links: Your own layers and Settings and credits are Sources now, Use is Usage)
         const sub = new URLSearchParams(window.location.search).get('sub') ?? 'layers';
@@ -1188,89 +1193,120 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     }
 
     /**
-     * Use: charts of what was asked of each provider (with the limits as lines), what each layer was
-     * sent and what the cache holds against its size; then a line per layer and feed with Clear, the
-     * limits in words, and cache folders that belong to no layer. Live: the integration sends the
-     * numbers again whenever they change. Administrators.
+     * Usage: four totals (the cache with its size and Clear all, requests, megabytes, failures),
+     * a tile per provider against its limit, a tile per layer and feed sorted by a chip, and the
+     * picked tile's charts beside them (nothing picked: all layers stacked). Then the limits in
+     * words and cache folders that belong to no layer. Live: the integration sends the numbers
+     * again whenever they change. Administrators.
      * @param {boolean} admin
      */
     _renderUse(admin) {
         const stats = this._stats;
         if (!admin || !stats) return nothing;
-        const rows = useRows(stats, this._catalogue, this._areaFeeds);
-        const hosts = hostRows(stats);
+        const hosts = hostTiles(stats, this._catalogue);
+        const sort = this._useSort;
+        const tiles = useTiles(stats, this._catalogue, this._areaFeeds, sort);
+        const totals = useTotals(stats, this._catalogue);
         const left = /** @type {any[]} */ (stats.left_over ?? []);
-        const theme = this._chartTheme();
-        const span = this._useSpan, metric = this._useMetric;
-        const host = hosts.some((h) => h.host === this._useHost) ? this._useHost : hosts[0]?.host ?? Object.keys(stats.hosts ?? {})[0] ?? '';
-        const names = { catalogue: this._catalogue, areaFeeds: this._areaFeeds };
-        const requests = host ? requestChart(stats, host, span, theme) : null;
-        const downloads = downloadChart(stats, metric, span, names, theme);
-        const held = cacheChart(stats, names, theme);
-        const hostNow = hosts.find((h) => h.host === host);
+        const span = this._useSpan;
+        // (a pick that is gone, a layer cleared away or a host forgotten, is no pick)
+        const pick = this._usePick.startsWith('host:') ? (hosts.some((h) => `host:${h.host}` === this._usePick) ? this._usePick : '')
+            : tiles.some((t) => `feed:${t.key}` === this._usePick) ? this._usePick : '';
+        const toggle = (/** @type {string} */ id) => { this._usePick = pick === id ? '' : id; };
+        const keys = (/** @type {string} */ id) => (/** @type {KeyboardEvent} */ e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(id); } };
+        const cap = (this._status?.cache_max_mb ?? stats.limits?.cache_max_mb ?? 500) * MB;
+        const bar = (/** @type {number} */ share, /** @type {number} */ more = 0, /** @type {boolean} */ warn = false) => html`
+            <div class="meter" ?data-warn=${warn}><span class="meter-more" style=${`width: ${Math.min(100, Math.max(share, more) * 100)}%`}></span><span class="meter-now" style=${`width: ${Math.min(100, share * 100)}%`}></span></div>`;
+        const FIRST = 6;
+        const shown = this._useAll ? tiles : tiles.slice(0, FIRST);
+        const thumb = (/** @type {any} */ t) => {
+            const drawn = t.area ? this._areaPictures[t.source] : null;
+            const picture = t.area ? null : this._pictures.get(`${t.layer}|512`) ?? (SAMPLE_PICTURES.includes(t.layer) ? bundleUrl(`/lcards/images/weather-layers/${t.layer}.webp`) : null);
+            return html`
+                <div class="thumb" style=${`background-image: url("${GROUND_PICTURE}")${drawn ? `; background-size: ${drawn.size}; background-position: ${drawn.position}` : ''}`}>
+                    ${picture ? html`<img src=${picture} alt="">` : nothing}
+                    ${drawn ? html`<svg class="areas-drawn" viewBox=${drawn.viewBox} preserveAspectRatio="none" aria-hidden="true">${drawn.paths.map((/** @type {string} */ path, /** @type {number} */ step) => (path ? svg`<path d=${path} data-severity=${step}></path>` : nothing))}</svg>` : nothing}
+                    ${!picture && !drawn ? html`<ha-icon icon=${t.area ? 'mdi:vector-polygon' : 'mdi:layers-outline'}></ha-icon>` : nothing}
+                </div>`;
+        };
         return html`
-            <lcards-form-section header="Usage" icon="mdi:chart-box-outline" data-section="use"
-                description="What was asked of each provider, what each layer was sent and what the cache holds, against the limits LCARdS keeps. Counted on your Home Assistant server, kept for 30 days and shown live."
-                ?expanded=${true} ?outlined=${true}>
-                <div class="use-stack">
-                ${this._renderCache(admin)}
+            <div class="usage" data-section="use">
                 <div class="use-bar">
                     ${renderFilterChips({ options: SPANS.map(([value, label]) => ({ value, label })), selected: span, onSelect: (v) => { this._useSpan = /** @type {any} */ (v); }, className: 'use-span' })}
-                    <span class="hint" data-use-now>Live · ${whenText(stats.now)}</span>
+                    <span class="hint" data-use-now>Counted on your Home Assistant server, kept for 30 days · live ${whenText(stats.now)}</span>
                 </div>
 
-                <lcards-form-section header="Requests to providers" icon="mdi:server-network" nested ?outlined=${true} ?expanded=${true} data-section="use-requests"
-                    description=${span === 'hours' ? 'Lines: the requests of the 24 hours up to each hour, which is what the limit is measured on. Bars: each hour on its own.' : 'Requests on each day, against the limit for a day.'}>
-                    ${hosts.length > 1 ? renderFilterChips({ options: hosts.map((h) => ({ value: h.host, label: h.host })), selected: host, onSelect: (v) => { this._useHost = v; }, className: 'use-hosts' }) : nothing}
-                    ${requests ? html`<lcards-weather-use-chart data-chart="requests" .hass=${this.hass} .option=${requests} .fontFamily=${theme.fontFamily} .height=${280}></lcards-weather-use-chart>`
-                        : html`<div class="hint">No provider has been asked anything in this time.</div>`}
-                    ${hostNow ? html`
-                        <div class="facts" data-use-host=${hostNow.host}><code>${hostNow.host}</code> · ${hostNow.text}</div>
-                        ${hostNow.near ? html`<lcards-message type="warning" message="Close to the limit: pictures wait until earlier requests are a day old. Alert checks still go."></lcards-message>` : nothing}` : nothing}
-                </lcards-form-section>
-
-                <lcards-form-section header="By layer" icon="mdi:layers-triple-outline" nested ?outlined=${true} ?expanded=${true} data-section="use-layers"
-                    description="What each layer and feed was sent, stacked.">
-                    ${renderFilterChips({ options: METRICS.map(([value, label]) => ({ value, label })), selected: metric, onSelect: (v) => { this._useMetric = /** @type {any} */ (v); }, className: 'use-metric' })}
-                    ${downloads ? html`<lcards-weather-use-chart data-chart="layers" .hass=${this.hass} .option=${downloads} .fontFamily=${theme.fontFamily} .height=${280}></lcards-weather-use-chart>`
-                        : html`<div class="hint">Nothing of this kind in this time.</div>`}
-                </lcards-form-section>
-
-                <lcards-form-section header="Cache by layer" icon="mdi:database-outline" nested ?outlined=${true} ?expanded=${true} data-section="use-cache"
-                    description="What each layer holds now and about what it holds once its history is full. All layers together stand against the cache's size.">
-                    ${held ? html`<lcards-weather-use-chart data-chart="cache" .hass=${this.hass} .option=${held} .fontFamily=${theme.fontFamily} .height=${70 + held._rows * 34}></lcards-weather-use-chart>`
-                        : html`<div class="hint">The cache is empty.</div>`}
-                </lcards-form-section>
-
-                <lcards-form-section header="Layers and feeds" icon="mdi:format-list-bulleted" nested ?outlined=${true} ?expanded=${false} data-section="use-list"
-                    description="The same in numbers, for the last 24 hours. Clear deletes the pictures of that source alone.">
-                    ${rows.length ? nothing : html`<div class="hint">Nothing has been fetched yet. The numbers fill in as displays show their layers.</div>`}
-                    <div class="layers">
-                        ${rows.map((row) => html`
-                            <div class="layer" data-use=${row.key}>
-                                <span class="name">${row.name}</span>
-                                <div class="facts">${[row.held, row.needs, row.inUse ? '' : 'not the source in use'].filter(Boolean).join(' · ')}</div>
-                                <div class="facts" data-use-day>${row.day}</div>
-                                ${row.area || !row.frames ? nothing : html`
-                                    <div class="controls"><div class="actions">
-                                        <ha-button appearance="plain" data-action="clear-feed" ?loading=${this._busy === `clear:${row.key}`} @click=${() => this._clearFeed(row.layer, row.source)}>Clear</ha-button>
-                                    </div></div>`}
-                            </div>`)}
+                <div class="totals">
+                    ${this._renderCache(admin)}
+                    <div class="total" data-total="requests">
+                        <span class="total-label">Requests, 24 hours</span>
+                        <span class="total-value">${totals.requests.toLocaleString('en')}</span>
+                        <span class="hint">${totals.closest ? `Closest to a limit: ${totals.closest.name}, ${totals.closest.requests.toLocaleString('en')} of ${totals.closest.limit.toLocaleString('en')}` : 'No provider was asked anything.'}</span>
                     </div>
-                </lcards-form-section>
+                    <div class="total" data-total="received">
+                        <span class="total-label">Received, 24 hours</span>
+                        <span class="total-value">${sizeText(totals.bytes)}</span>
+                        <span class="hint">${totals.stored.toLocaleString('en')} new ${totals.stored === 1 ? 'picture' : 'pictures'}</span>
+                    </div>
+                    <div class="total" data-total="failed">
+                        <span class="total-label">Failed, 24 hours</span>
+                        <span class="total-value" ?data-warn=${totals.failed > 0}>${totals.failed.toLocaleString('en')}</span>
+                        <span class="hint">The reason is written to Home Assistant's log once, when a layer or feed starts to fail.</span>
+                        <ha-button appearance="plain" size="s" href=${LOG_LINK} data-action="open-log"><ha-icon slot="start" icon="mdi:text-box-search-outline"></ha-icon>Open the log</ha-button>
+                    </div>
+                </div>
 
-                <lcards-form-section header="Limits" icon="mdi:speedometer" nested ?outlined=${true} ?expanded=${false} data-section="limits"
+                <div class="gallery" ?data-wide=${this._wide}>
+                    <div class="gallery-main">
+                        <div class="group-head" data-group-head="hosts">Sources · ${hosts.length}</div>
+                        ${hosts.length ? nothing : html`<div class="hint">No provider has been asked anything yet.</div>`}
+                        <div class="use-tiles" data-group="hosts">
+                            ${hosts.map((h) => html`
+                                <div class="use-tile" role="button" tabindex="0" data-use-host=${h.host} ?data-picked=${pick === `host:${h.host}`} aria-pressed=${pick === `host:${h.host}` ? 'true' : 'false'}
+                                    @click=${() => toggle(`host:${h.host}`)} @keydown=${keys(`host:${h.host}`)}>
+                                    <div class="use-text">
+                                        <span class="name">${h.name}</span>
+                                        ${h.name === h.host ? nothing : html`<span class="facts"><code>${h.host}</code></span>`}
+                                        <div class="use-line"><span class="facts">${h.line}</span><span class="facts">${h.alertLine}</span></div>
+                                        ${bar(h.share, 0, h.near)}
+                                    </div>
+                                </div>`)}
+                        </div>
+
+                        <div class="use-bar tiles-bar">
+                            <div class="group-head" data-group-head="feeds">Layers and feeds · ${tiles.length}</div>
+                            ${renderFilterChips({ options: USE_SORTS.map(([value, label]) => ({ value, label })), selected: sort, onSelect: (v) => { this._useSort = /** @type {any} */ (v); }, className: 'use-sort' })}
+                        </div>
+                        ${tiles.length ? nothing : html`<div class="hint">Nothing has been fetched yet. The numbers fill in as displays show their layers.</div>`}
+                        <div class="use-tiles" data-group="feeds">
+                            ${shown.map((t) => html`
+                                <div class="use-tile" role="button" tabindex="0" data-use=${t.key} ?data-picked=${pick === `feed:${t.key}`} aria-pressed=${pick === `feed:${t.key}` ? 'true' : 'false'}
+                                    @click=${() => toggle(`feed:${t.key}`)} @keydown=${keys(`feed:${t.key}`)}>
+                                    ${thumb(t)}
+                                    <div class="use-text">
+                                        <span class="name">${t.name}</span>
+                                        <div class="use-line"><span class="facts" data-use-day>${t.line}${t.failed ? ` · ${t.failed.toLocaleString('en')} failed` : ''}</span><span class="facts">${t.area ? '' : 'cache'}</span></div>
+                                        ${t.area ? html`<div class="meter" data-none></div>` : bar(cap ? t.now / cap : 0, cap && t.full ? t.full / cap : 0)}
+                                    </div>
+                                </div>`)}
+                        </div>
+                        ${tiles.length > FIRST ? html`
+                            <ha-button appearance="plain" size="s" data-action="use-more" @click=${() => { this._useAll = !this._useAll; }}>
+                                ${this._useAll ? 'Show fewer' : `${tiles.length - FIRST} more`}<ha-icon slot="end" icon=${this._useAll ? 'mdi:chevron-up' : 'mdi:chevron-down'}></ha-icon>
+                            </ha-button>` : nothing}
+                    </div>
+                    <div class="detail ${this._wide ? 'side' : ''}" data-use-detail=${pick || 'all'}>
+                        ${this._renderUseDetail(pick, { hosts, tiles, cap })}
+                    </div>
+                </div>
+
+                <lcards-form-section header="Limits" icon="mdi:speedometer" ?outlined=${true} ?expanded=${false} data-section="limits"
                     description="The limits LCARdS holds itself to, so that no installation is a burden on a provider. They are fixed, and are the lines in the charts.">
                     ${limitLines(stats.limits).map((line) => html`<div class="facts">${line}</div>`)}
                 </lcards-form-section>
 
-                <div class="use-bar" data-use-log>
-                    <span class="hint">When a layer or feed starts to fail, the reason is written to Home Assistant's log once. Nothing is logged for each request.</span>
-                    <ha-button appearance="plain" href=${LOG_LINK} data-action="open-log"><ha-icon slot="start" icon="mdi:text-box-search-outline"></ha-icon>Open the log</ha-button>
-                </div>
-
                 ${left.length ? html`
-                    <lcards-form-section header="Left over" icon="mdi:folder-alert-outline" nested ?outlined=${true} ?expanded=${true} data-section="left-over"
+                    <lcards-form-section header="Left over" icon="mdi:folder-alert-outline" ?outlined=${true} ?expanded=${true} data-section="left-over"
                         description="Folders in the weather cache that belong to no layer any more.">
                         ${left.map((folder) => html`
                             <div class="left-row" data-left-over=${`${folder.layer}|${folder.source}`}>
@@ -1281,29 +1317,97 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                 <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `left:${folder.layer}|${folder.source}`} @click=${() => this._deleteLeftOver(folder)}>Delete</ha-button>
                             </div>`)}
                     </lcards-form-section>` : nothing}
-                </div>
-            </lcards-form-section>
+            </div>
         `;
     }
 
-    /** @param {boolean} admin */
+    /**
+     * Beside Usage's tiles: the picked provider's requests against its limits, the picked layer's
+     * own charts and cache, or with nothing picked all layers stacked and the cache by layer.
+     * @param {string} pick - `host:<address>`, `feed:<key>` or ''
+     * @param {{ hosts: any[], tiles: any[], cap: number }} lists
+     */
+    _renderUseDetail(pick, { hosts, tiles, cap }) {
+        const stats = this._stats;
+        const theme = this._chartTheme();
+        const span = this._useSpan;
+        const spanWords = SPANS.find(([value]) => value === span)?.[1] ?? '';
+        const names = { catalogue: this._catalogue, areaFeeds: this._areaFeeds };
+        const chart = (/** @type {string} */ name, /** @type {any} */ option, /** @type {number} */ height, /** @type {string} */ none) => (option
+            ? html`<lcards-weather-use-chart data-chart=${name} .hass=${this.hass} .option=${option} .fontFamily=${theme.fontFamily} .height=${height}></lcards-weather-use-chart>`
+            : html`<div class="hint">${none}</div>`);
+        if (pick.startsWith('host:')) {
+            const h = hosts.find((x) => `host:${x.host}` === pick);
+            return html`
+                <div class="detail-head"><span class="detail-name">${h.name}</span>${h.near ? html`<span class="chip" data-tone="warn">Near the limit</span>` : nothing}</div>
+                <div class="facts" data-use-host-line><code>${h.host}</code> · ${h.line}${h.alertLine ? ` · ${h.alertLine}` : ''} in the last 24 hours</div>
+                ${h.near ? html`<lcards-message type="warning" message="Close to the limit: pictures wait until earlier requests are a day old. Alert checks still go."></lcards-message>` : nothing}
+                <div class="panel">
+                    <div class="panel-head">Requests, ${spanWords}</div>
+                    ${chart('requests', requestChart(stats, h.host, span, theme), 280, 'This provider was asked nothing in this time.')}
+                    <span class="hint">${span === 'hours' ? 'Lines: the requests of the 24 hours up to each hour, which is what the limit is measured on. Bars: each hour on its own.' : 'Requests on each day, against the limit for a day.'}</span>
+                </div>`;
+        }
+        if (pick.startsWith('feed:')) {
+            const t = tiles.find((x) => `feed:${x.key}` === pick);
+            const source = t.area ? this._areaFeeds?.[t.source]?.credit?.name ?? this._catalogue?.sources?.[this._areaFeeds?.[t.source]?.source]?.name : this._catalogue?.sources?.[t.source]?.name ?? t.source;
+            const open = (/** @type {Event} */ e) => { e.preventDefault(); if (t.area) { this._pickedArea = t.source; this._subTab = 'areas'; } else { this._picked = t.layer; this._subTab = 'layers'; } };
+            return html`
+                <div class="detail-head"><span class="detail-name">${t.name}</span>${t.inUse ? nothing : html`<span class="chip" data-tone="idle">Not the source in use</span>`}</div>
+                <div class="facts">${source ?? ''}${source ? ' · ' : ''}<a href="#" data-action="use-open" @click=${open}>${t.area ? 'Open in Area feeds' : 'Open in Layers'}</a></div>
+                <div class="panel">
+                    <div class="panel-head">Received, ${spanWords}</div>
+                    ${chart('feed-bytes', feedChart(stats, t.key, 'bytes', span, theme), 170, 'Nothing received in this time.')}
+                </div>
+                <div class="panel">
+                    <div class="panel-head">Requests, ${spanWords}</div>
+                    ${chart('feed-requests', feedChart(stats, t.key, 'requests', span, theme), 150, 'Nothing asked for in this time.')}
+                </div>
+                ${t.area ? nothing : html`
+                    <div class="panel" data-use-cache=${t.key}>
+                        <div class="panel-head">Cache</div>
+                        <div class="use-line"><span data-use-held>${t.frames.toLocaleString('en')} ${t.frames === 1 ? 'picture' : 'pictures'}, ${sizeText(t.now)} now</span><span class="facts">${t.full ? `about ${sizeText(t.full)} when its history is full` : 'its size when full is not known yet'}</span></div>
+                        <div class="meter"><span class="meter-more" style=${`width: ${Math.min(100, cap && t.full ? t.full / cap * 100 : 0)}%`}></span><span class="meter-now" style=${`width: ${Math.min(100, cap ? t.now / cap * 100 : 0)}%`}></span></div>
+                        <span class="hint">Bars are parts of the cache's size (${Math.round(cap / MB).toLocaleString('en')} MB): bright is now, grey is when full.</span>
+                        ${t.frames ? html`<div class="actions"><ha-button appearance="plain" data-action="clear-feed" ?loading=${this._busy === `clear:${t.key}`} @click=${() => this._clearFeed(t.layer, t.source)}>Clear</ha-button></div>` : nothing}
+                    </div>`}`;
+        }
+        const metric = this._useSort === 'cache' ? 'bytes' : this._useSort;
+        const metricWords = USE_SORTS.find(([value]) => value === metric)?.[1] ?? '';
+        const held = cacheChart(stats, names, theme);
+        return html`
+            <div class="detail-head"><span class="detail-name">All layers and feeds</span></div>
+            <div class="facts">Pick a source or a layer to see it alone.</div>
+            <div class="panel">
+                <div class="panel-head">${metricWords} by layer, ${spanWords}</div>
+                ${chart('layers', downloadChart(stats, metric, span, names, theme), 280, 'Nothing of this kind in this time.')}
+            </div>
+            <div class="panel">
+                <div class="panel-head">Cache by layer</div>
+                ${held ? chart('cache', held, 70 + held._rows * 34, '') : html`<div class="hint">The cache is empty.</div>`}
+                <span class="hint">What each layer holds now and about what it holds once its history is full. All layers together stand against the cache's size.</span>
+            </div>`;
+    }
+
+    /** The cache's own total of Usage: what is held of its size, the size itself, Clear all. @param {boolean} admin */
     _renderCache(admin) {
         const used = this._status?.bytes ?? 0;
         const cap = this._status?.cache_max_mb ?? 500;
         return html`
-            <lcards-form-section header="Cache on disk" icon="mdi:database-outline" nested data-section="cache"
-                description="Weather pictures are kept in the Home Assistant cache folder, which backups leave out. When the cache is full the oldest pictures go first."
-                ?expanded=${true} ?outlined=${true}>
-                <div class="facts">${sizeText(used)} of ${cap} MB used.</div>
+            <div class="total cache" data-section="cache" data-total="cache">
+                <span class="total-label">Cache on disk</span>
+                <span><span class="total-value">${sizeText(used)}</span> <span class="facts">of ${cap.toLocaleString('en')} MB</span></span>
+                <div class="meter" ?data-warn=${used > cap * MB * 0.9}><span class="meter-now" style=${`width: ${Math.min(100, cap ? used / (cap * MB) * 100 : 0)}%`}></span></div>
                 ${used > cap * MB * 0.9 ? html`<lcards-message type="warning" message="The cache is nearly full, so layers may keep less history than they are set to. Raise the size, or keep less history."></lcards-message>` : nothing}
-                <div class="controls">
+                <div class="cache-row">
                     <ha-selector .hass=${this.hass} .required=${false} .label=${'Largest size (MB)'} .value=${cap} ?disabled=${!admin}
                         .selector=${{ number: { min: 10, max: 10000, step: 10, mode: 'box' } }}
                         @value-changed=${(/** @type {CustomEvent} */ e) => { const v = Number(e.detail.value); if (Number.isFinite(v) && v >= 10 && v !== cap) this._set({ cache_max_mb: v }); }}>
                     </ha-selector>
-                    ${admin ? html`<div class="actions"><ha-button variant="danger" appearance="plain" ?disabled=${!used} @click=${this._clearAll}>Clear all</ha-button></div>` : nothing}
+                    ${admin ? html`<ha-button variant="danger" appearance="plain" ?disabled=${!used} @click=${this._clearAll}>Clear all</ha-button>` : nothing}
+                    <span class="hint">In the Home Assistant cache folder; backups leave it out. When it is full the oldest pictures go first.</span>
                 </div>
-            </lcards-form-section>
+            </div>
         `;
     }
 
@@ -1484,10 +1588,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .gallery-bar .search { flex: 1 1 220px; max-width: 320px; }
         .group-head { margin: var(--ha-space-3) 0 var(--ha-space-2); color: var(--secondary-text-color); font-size: var(--ha-font-size-s); text-transform: uppercase; letter-spacing: 0.5px; }
         /* (dense: the tiles after a picked one fill its row, so the detail stands under that row) */
+        /* (boxes, tiles and panels are outlined in the colour an outlined form section uses: the divider colour is too faint on HA-LCARS) */
         .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-flow: row dense; gap: var(--ha-space-3); }
         .tile {
             display: flex; flex-direction: column; gap: var(--ha-space-1); min-width: 0; padding-bottom: var(--ha-space-2); overflow: hidden; cursor: pointer;
-            border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
+            border: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
         }
         .tile:hover, .tile:focus-visible { border-color: var(--primary-color); outline: none; }
         .tile[data-picked] { border-color: var(--primary-color); box-shadow: 0 0 0 var(--ha-border-width-sm) var(--primary-color); }
@@ -1500,7 +1605,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .chip { padding: 0 var(--ha-space-2); font-size: var(--ha-font-size-s); line-height: 1.7; white-space: nowrap; border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-border-radius-pill); color: var(--secondary-text-color); }
         .chip[data-tone='ok'] { color: var(--success-color); border-color: var(--success-color); }
         .chip[data-tone='warn'] { color: var(--warning-color); border-color: var(--warning-color); }
-        .detail { min-width: 0; padding: var(--ha-space-3); border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); }
+        .detail { min-width: 0; padding: var(--ha-space-3); border: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); }
         /* (it stays in view while the tiles scroll, and scrolls itself when it is taller than the page) */
         .detail.side { position: sticky; top: 0; max-height: calc(100vh - var(--ha-space-20) * 3); overflow-y: auto; }
         .detail.in-grid { grid-column: 1 / -1; }
@@ -1514,7 +1619,33 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .detail-body .legend { align-self: flex-start; max-width: 100%; max-height: 96px; object-fit: contain; border-radius: var(--ha-border-radius-sm); }
         .detail-head { display: flex; align-items: center; gap: var(--ha-space-2); margin-top: var(--ha-space-1); }
         .detail-name { flex: 1 1 auto; min-width: 0; font-size: var(--ha-font-size-xl); font-weight: var(--ha-font-weight-medium); }
-        .use-stack { display: flex; flex-direction: column; gap: var(--ha-space-4); }
+        .usage { display: flex; flex-direction: column; gap: var(--ha-space-4); }
+        .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--ha-space-3); }
+        .total { display: flex; flex-direction: column; gap: var(--ha-space-1); min-width: 0; padding: var(--ha-space-3); border: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); }
+        .total.cache { grid-column: span 2; }
+        .total-label { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); text-transform: uppercase; letter-spacing: 0.5px; }
+        .total-value { font-size: var(--ha-font-size-3xl); line-height: 1.2; }
+        .total-value[data-warn] { color: var(--warning-color); }
+        .total ha-button { align-self: flex-start; }
+        .cache-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-3); margin-top: var(--ha-space-2); }
+        .cache-row ha-selector { flex: 0 1 150px; }
+        .cache-row .hint { flex: 1 1 160px; }
+        .use-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--ha-space-2); }
+        .use-tile { display: flex; min-width: 0; overflow: hidden; cursor: pointer; border: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); }
+        .use-tile:hover, .use-tile:focus-visible { border-color: var(--primary-color); outline: none; }
+        .use-tile[data-picked] { border-color: var(--primary-color); box-shadow: 0 0 0 var(--ha-border-width-sm) var(--primary-color); }
+        .use-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--ha-space-1); padding: var(--ha-space-2) var(--ha-space-3); }
+        .use-text .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .use-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ha-space-2); min-width: 0; }
+        .use-line .facts { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .thumb { position: relative; flex: 0 0 64px; align-self: stretch; min-height: 64px; display: flex; align-items: center; justify-content: center; overflow: hidden; background-color: black; background-size: 100% 100%; }
+        .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .thumb .areas-drawn { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .thumb ha-icon { color: var(--secondary-text-color); filter: drop-shadow(0 0 var(--ha-space-1) black); }
+        .use-bar.tiles-bar { margin: var(--ha-space-4) 0 var(--ha-space-2); justify-content: flex-start; gap: var(--ha-space-3); }
+        .use-bar.tiles-bar .group-head { margin: 0; }
+        .usage .detail { display: flex; flex-direction: column; gap: var(--ha-space-2); }
+        .usage [data-action='use-more'] { margin-top: var(--ha-space-2); }
         .picture.mosaic { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 0; }
         .picture.mosaic[data-count='1'], .picture.mosaic[data-count='0'] { grid-template-columns: 1fr; }
         .picture.mosaic img { position: static; width: 100%; height: 100%; object-fit: cover; min-height: 0; }
@@ -1527,7 +1658,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .tile.add { justify-content: center; align-items: center; text-align: center; border-style: dashed; border-color: color-mix(in srgb, var(--primary-color) 55%, transparent); color: var(--primary-color); min-height: 140px; padding: var(--ha-space-3); }
         .own-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-4); }
         .permit { display: inline-flex; align-items: center; gap: var(--ha-space-2); text-transform: none; letter-spacing: normal; color: var(--primary-text-color); }
-        .panel { border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); padding: var(--ha-space-3); margin-top: var(--ha-space-3); display: flex; flex-direction: column; gap: var(--ha-space-2); }
+        .panel { border: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); padding: var(--ha-space-3); margin-top: var(--ha-space-3); display: flex; flex-direction: column; gap: var(--ha-space-2); }
         .panel-head { font-size: var(--ha-font-size-l); }
         .feed-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: 'thumb name act' 'thumb facts act'; column-gap: var(--ha-space-3); align-items: center; padding: var(--ha-space-1) 0; }
         .feed-row + .feed-row { border-top: var(--ha-border-width-sm) solid var(--divider-color); }
@@ -1557,6 +1688,12 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--ha-space-3); }
         .meter { height: 6px; border-radius: var(--ha-border-radius-pill); background: color-mix(in srgb, var(--secondary-background-color) 50%, color-mix(in srgb, var(--primary-background-color) 25%, transparent)); overflow: hidden; }
         .meter > span { display: block; height: 100%; background: var(--primary-color); }
+        /* (two bars in one: what is now, bright, over what it comes to when full, grey) */
+        .meter { position: relative; }
+        .meter > .meter-now, .meter > .meter-more { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--ha-border-radius-pill); }
+        .meter > .meter-more { background: var(--secondary-text-color); opacity: 0.45; }
+        .meter[data-warn] > .meter-now { background: var(--warning-color); }
+        .meter[data-none] { visibility: hidden; }
         .fact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ha-space-3); margin: var(--ha-space-2) 0; }
         .fact { display: flex; flex-direction: column; min-width: 0; }
         .fact-label { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }

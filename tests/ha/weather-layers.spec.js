@@ -459,7 +459,7 @@ test('the Layers sub-tab: tiles with the layers that are on first; a pick shows 
     await expect(tab.locator('.detail.in-grid')).toHaveCount(0);
 });
 
-test('the Use section: charts with the limits as lines, drawn from the counters and kept up to date without a reload', async ({ page }) => {
+test('Usage: totals, a tile per provider and per layer, the picked tile\'s charts with the limits as lines, kept up to date without a reload', async ({ page }) => {
     test.setTimeout(150_000);
     const probe = await admin.call({ type: 'lcards/weather/stats' }).catch((e) => e);
     test.skip(probe?.code === 'unknown_command', 'this Home Assistant runs the integration from before the counters: restart it');
@@ -483,25 +483,34 @@ test('the Use section: charts with the limits as lines, drawn from the counters 
     const subTab = page.locator('lcards-weather-sources-tab ha-tab-group-tab[data-sub-tab="usage"]');
     await expect(subTab).toBeVisible({ timeout: 40_000 });
     await subTab.click();
-    const use = page.locator('lcards-weather-sources-tab lcards-form-section[data-section="use"]');
+    // (Usage is totals, a tile per provider, a tile per layer and feed, and the picked tile's charts beside them)
+    const use = page.locator('lcards-weather-sources-tab [data-section="use"]');
     await expect(use).toBeVisible({ timeout: 40_000 });
     const drawn = (name) => use.locator(`lcards-weather-use-chart[data-chart="${name}"]`).evaluate((el) => {
         const o = /** @type {any} */ (el).drawn;
         return o ? { series: o.series.map((s) => ({ name: s.name, type: s.type, last: s.data.at(-1), mark: s.markLine?.data?.[0] ?? null, label: s.markLine?.label?.formatter ?? null })), slots: (o.xAxis?.data ?? o.yAxis?.data ?? []).length } : null;
     });
+    // nothing picked: all layers stacked, and the cache against its size
+    await expect(use.locator('[data-use-detail="all"]')).toBeVisible({ timeout: 40_000 });
+    await expect.poll(() => drawn('layers'), { timeout: 40_000 }).not.toBeNull();
+    expect((await drawn('layers')).series.some((s) => s.name === 'Test clouds')).toBe(true);
+    const cache = await drawn('cache');
+    expect(cache.series.map((s) => s.name)).toEqual(['Now', 'When full']);
+    expect(cache.series[1].label).toMatch(/^Cache size: [\d,]+ MB$/);
+    // the totals: the cache with its size, the day's requests, megabytes and failures
+    await expect(use.locator('[data-total="cache"]')).toContainText(/of [\d,]+ MB/);
+    await expect(use.locator('[data-total="requests"] .total-value')).toHaveText(/^[\d,]+$/);
+    await expect(use.locator('[data-total="received"] .total-value')).toHaveText(/ (MB|KB)$/);
+    // requests to the suite's own provider (its tile picked): the last 24 hours as a line against the limit, on one scale with the bars
+    const host = use.locator(`[data-use-host$=":${FIXTURE_PORT}"]`);
+    await expect(host.locator('.facts').filter({ hasText: 'requests' })).toHaveText(/^[\d,]+ of 2,000 requests$/);
+    await host.click();
     await expect.poll(() => drawn('requests'), { timeout: 40_000 }).not.toBeNull();
-    // requests to the suite's own provider: the last 24 hours as a line against the limit, on one scale with the bars
-    await use.locator('.use-hosts ha-button', { hasText: String(FIXTURE_PORT) }).click().catch(() => {});
     await expect.poll(async () => (await drawn('requests')).series.find((s) => s.name === 'Last 24 hours')?.last ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
     const requests = await drawn('requests');
     expect(requests.slots).toBe(48);
     expect(requests.series.find((s) => s.name === 'Last 24 hours')).toMatchObject({ type: 'line', mark: { yAxis: 2000 }, label: 'Limit: 2,000 in 24 hours' });
     expect(requests.series.find((s) => s.name === 'Alert checks, last 24 hours').mark).toEqual({ yAxis: 600 });
-    // by layer, and the cache against its size
-    expect((await drawn('layers')).series.some((s) => s.name === 'Test clouds')).toBe(true);
-    const cache = await drawn('cache');
-    expect(cache.series.map((s) => s.name)).toEqual(['Now', 'When full']);
-    expect(cache.series[1].label).toMatch(/^Cache size: [\d,]+ MB$/);
     await page.screenshot({ path: 'test-results/weather-use.png', fullPage: true });
     // 30 days: a day's bar against the day's limit
     await use.locator('.use-span ha-button', { hasText: '30 days' }).click();
@@ -509,27 +518,39 @@ test('the Use section: charts with the limits as lines, drawn from the counters 
     expect((await drawn('requests')).series[0].label).toBe('Limit: 2,000 a day');
     await use.locator('.use-span ha-button', { hasText: '48 hours' }).click();
     await expect.poll(async () => (await drawn('requests')).slots, { timeout: 10_000 }).toBe(48);
-    // the limits in words, and a line per layer with Clear
+    // the limits in words, and a tile per layer: picked, its own charts and its cache with Clear
     await use.locator('lcards-form-section[data-section="limits"]').getByText('Limits', { exact: true }).first().click();
     await expect(use.locator('lcards-form-section[data-section="limits"]')).toContainText('at most 2,000 requests in 24 hours');
-    await use.locator('lcards-form-section[data-section="use-list"]').getByText('Layers and feeds', { exact: true }).first().click();
+    const more = use.locator('[data-action="use-more"]');
+    if (await more.count()) await more.click();
     const row = use.locator('[data-use="test_clouds|test_source"]');
-    await expect(row.locator('.facts').first()).toContainText(/\d+ pictures?, .* now/);
-    await expect(row.locator('[data-use-day]')).toContainText(/last 24 hours: [\d,]+ requests?, /);
+    await expect(row.locator('[data-use-day]')).toContainText(/(MB|KB) · [\d,]+ requests?/);
+    await row.click();
+    const heldLine = use.locator('[data-use-cache="test_clouds|test_source"] [data-use-held]');
+    await expect(heldLine).toContainText(/\d+ pictures?, .* now/);
+    await expect.poll(() => drawn('feed-requests'), { timeout: 15_000 }).not.toBeNull();
+    expect((await drawn('feed-requests')).slots).toBe(48);
+    await use.locator('a[data-action="use-open"]').click();
+    await expect(page.locator('lcards-weather-sources-tab [data-detail="test_clouds"]')).toBeVisible({ timeout: 10_000 });
+    await subTab.click();
+    await expect(use).toBeVisible();
 
     // the log is Home Assistant's own, opened filtered to LCARdS
     await expect(use.locator('ha-button[data-action="open-log"]')).toHaveAttribute('href', '/config/logs?integration=lcards');
 
     // Live: another request is counted on the page with no reload and nothing pressed
     test.skip(!live, 'this Home Assistant runs the integration from before the live counters: restart it');
+    await host.click();
+    await expect.poll(() => drawn('requests'), { timeout: 15_000 }).not.toBeNull();
     const total = async () => (await drawn('requests')).series.find((s) => s.name === 'Last 24 hours').last;
     const before = await total();
     await admin.callService('lcards', 'weather_refresh', { layer: 'test_rain' });
     await expect.poll(total, { timeout: 20_000 }).toBeGreaterThan(before);
-    // Clear on a layer's line empties that source alone, and its line follows by itself
-    await row.locator('ha-button[data-action="clear-feed"]').click();
+    // Clear in a picked layer's cache panel empties that source alone, and the panel follows by itself
+    await row.click();
+    await use.locator('[data-use-cache="test_clouds|test_source"] ha-button[data-action="clear-feed"]').click();
     await expect.poll(async () => (await frames('test_clouds')).length, { timeout: 15_000 }).toBe(0);
-    await expect(row.locator('.facts').first()).toContainText('0 pictures', { timeout: 15_000 });
+    await expect(heldLine).toContainText('0 pictures', { timeout: 15_000 });
     expect(errors).toEqual([]);
     // and the link lands on Home Assistant's log page with its filter
     await use.locator('ha-button[data-action="open-log"]').click();

@@ -126,6 +126,7 @@ class WeatherManager:
         self._subs: dict = {}          # layer -> open subscriptions naming it
         self._released: dict = {}      # layer -> when its last subscription closed
         self._budget: dict = {}        # host -> request times
+        self._host_sources: dict = {}  # host -> the source last asked there (since the start: for the Usage page's names)
         self._alert_checks: dict = {}  # host -> times of its area feed checks, which do not wait for that budget
         self._busy: set = set()        # layers with a check running
         self._pending: dict = {}       # (layer, time) -> task of an on-demand fetch
@@ -528,6 +529,11 @@ class WeatherManager:
         stats.add_host(self.stats, policy.host_of(request["url"]), now, requests=1, alerts=1 if mark and mark["key"].startswith(f"{stats.AREAS}|") else 0)
         if mark:
             mark["requests"] += 1
+            # (whose host this is, for the page: a layer's key names its source, an area feed has one)
+            kind, _, name = mark["key"].partition("|")
+            source = (self.feeds.get(name) or {}).get("source") if kind == stats.AREAS else name
+            if source:
+                self._host_sources[policy.host_of(request["url"])] = source
             stats.add_feed(self.stats, mark["key"], now, requests=1)
         if feed is None or not feed.get("user"):
             reply = await async_get(async_get_clientsession(self.hass), request, limit)
@@ -1155,6 +1161,7 @@ class WeatherManager:
         return {
             "contract": policy.CONTRACT, "now": policy.iso(now), "limits": policy.limits(self.settings),
             **stats.public(stats.roll(self.stats, now), now), "cache": held, "left_over": left,
+            "host_sources": dict(self._host_sources),
         }
 
     async def async_delete_left_over(self, layer: str, source: str) -> bool:

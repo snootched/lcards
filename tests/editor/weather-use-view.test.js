@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useRows, hostRows, limitLines } from '../../src/panels/components/weather-use-view.js';
+import { useRows, hostRows, limitLines, useTotals, hostTiles, useTiles, USE_SORTS } from '../../src/panels/components/weather-use-view.js';
 
 const catalogue = {
     sources: { eccc: { name: 'Environment Canada' }, live: { name: 'Live cloud maps' }, cm: { name: 'Cloudy Marble' } },
@@ -66,4 +66,45 @@ test('a provider\'s requests stand against the limit, and the limits are said in
     assert.match(lines[3], /at most 20\.0 MB; the cache holds 500 MB/);
     assert.deepEqual(limitLines(null), []);
     for (const line of lines) assert.ok(!line.includes('\u2014'));
+});
+
+test('Usage, the totals: the hosts\' requests, what the feeds were sent, and the host closest to a limit', () => {
+    const totals = useTotals({ ...stats, host_sources: { 'geo.weather.gc.ca': 'eccc' } }, catalogue);
+    assert.equal(totals.requests, 1858, 'the hosts\' own count: a host is asked for more than pictures');
+    assert.equal(totals.bytes, 73 * 1024 * 1024);
+    assert.equal(totals.stored, 245);
+    assert.equal(totals.failed, 2);
+    assert.deepEqual(totals.closest, { host: 'geo.weather.gc.ca', name: 'Environment Canada', requests: 1850, limit: 2000 });
+    assert.equal(useTotals(null).closest, null);
+    assert.equal(useTotals({ hosts: { a: { last_day: [0, 0] } } }).closest, null, 'nothing asked: no host is close to anything');
+});
+
+test('Usage, a tile per host: the most asked first, named after its source when the server says whose it is', () => {
+    const tiles = hostTiles({ ...stats, host_sources: { 'geo.weather.gc.ca': 'eccc', 'gone.example.org': 'removed' } }, catalogue);
+    assert.deepEqual(tiles.map((t) => t.host), ['geo.weather.gc.ca', 'clouds.example.org', 'idle.example.org'], 'a host asked nothing still has its tile');
+    assert.equal(tiles[0].name, 'Environment Canada');
+    assert.equal(tiles[0].line, '1,850 of 2,000 requests');
+    assert.equal(tiles[0].alertLine, 'Alert checks 144 of 600');
+    assert.equal(tiles[0].near, true);
+    assert.ok(Math.abs(tiles[0].share - 0.925) < 1e-9);
+    assert.equal(tiles[1].name, 'clouds.example.org', 'a server that does not say whose a host is: its address');
+    assert.equal(tiles[1].alertLine, '');
+    assert.equal(tiles[2].line, 'None');
+    assert.equal(tiles[2].share, 0);
+});
+
+test('Usage, a tile per feed, sorted by the chip picked', () => {
+    const feeds = { alerts_canada: { name: 'Weather alerts, Canada' } };
+    assert.deepEqual(USE_SORTS.map(([value]) => value), ['bytes', 'requests', 'cache', 'failed']);
+    const byBytes = useTiles(stats, catalogue, feeds);
+    assert.deepEqual(byBytes.map((t) => t.key), ['radar|eccc', 'areas|alerts_canada', 'clouds|live', 'clouds|cm']);
+    assert.equal(byBytes[0].line, '40.0 MB · 240 requests');
+    assert.equal(byBytes[0].now, 7 * 1024 * 1024);
+    assert.equal(byBytes[0].full, 6.8 * 1024 * 1024);
+    assert.equal(byBytes[1].area, true);
+    assert.equal(byBytes[3].full, null, 'a feed with no size to go by');
+    assert.deepEqual(useTiles(stats, catalogue, feeds, 'requests').map((t) => t.key).slice(0, 2), ['radar|eccc', 'areas|alerts_canada']);
+    assert.deepEqual(useTiles(stats, catalogue, feeds, 'cache').map((t) => t.key), ['clouds|live', 'radar|eccc', 'clouds|cm', 'areas|alerts_canada'], 'by the larger of now and when full');
+    assert.equal(useTiles(stats, catalogue, feeds, 'failed')[0].key, 'radar|eccc');
+    assert.deepEqual(useTiles(null, catalogue), []);
 });
