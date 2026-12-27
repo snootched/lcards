@@ -223,12 +223,13 @@ test('zoom levels: buttons under the globe, a regional map and a street map of t
     assert.deepEqual(region.layers.map((l) => [l.id, l.opacity, l.visible]), earth.layers.map((l) => [l.id, l.opacity, l.visible]));
     assert.ok(earth.layers.some((l) => l.lit) && !region.layers.some((l) => l.lit));
     assert.equal(streets.layers, undefined);
-    // each place stands on the globe and on both maps, each reticle while its own level shows; a tap also names the point
-    assert.deepEqual(globe.points.filter((p) => p.label === 'HOME').map((p) => [p.id, p.object, p.visible.when, p.zone_radius]), [
-        ['wx_place_home', 'wx_earth', { key: 'view.level', below: 0.5, default: true }, undefined],
-        ['wx_region_home', 'wx_region', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
-        // (home is a zone: its radius is drawn on the street map)
-        ['wx_street_home', 'wx_streets', { key: 'view.level', above: 1.5, default: false }, true]
+    // each place stands on the globe and on both maps, each while its own level shows; a tap also names the point.
+    // On the globe and the regional map it is a named reticle; on the street map a position mark with no name
+    // (the map names the town itself) and, for a zone, its radius
+    assert.deepEqual(globe.points.filter((p) => /_home$/.test(p.id)).map((p) => [p.id, p.object, p.marker, p.label, p.visible.when, p.zone_radius]), [
+        ['wx_place_home', 'wx_earth', 'reticle', 'HOME', { key: 'view.level', below: 0.5, default: true }, undefined],
+        ['wx_region_home', 'wx_region', 'reticle', 'HOME', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
+        ['wx_street_home', 'wx_streets', 'dot', undefined, { key: 'view.level', above: 1.5, default: false }, true]
     ]);
     assert.equal(globe.points.find((p) => p.id === 'wx_street_the_cottage').zone_radius, undefined);
     for (const p of globe.points.filter((x) => x.label === 'THE COTTAGE')) assert.equal(p.tap_action.values['place.point'], 'wx_place_the_cottage');

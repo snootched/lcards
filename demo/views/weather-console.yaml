@@ -363,8 +363,7 @@ cards:
           - 43.7
           - -79.4
         object: weather_console_streets
-        marker: reticle
-        label: TORONTO
+        marker: dot
         overlap: true
         opacity:
           map_range:
@@ -440,8 +439,7 @@ cards:
           - 49.3
           - -123.1
         object: weather_console_streets
-        marker: reticle
-        label: VANCOUVER
+        marker: dot
         overlap: true
         opacity:
           map_range:
@@ -517,8 +515,7 @@ cards:
           - 44.6
           - -63.6
         object: weather_console_streets
-        marker: reticle
-        label: HALIFAX
+        marker: dot
         overlap: true
         opacity:
           map_range:

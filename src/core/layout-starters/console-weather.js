@@ -379,9 +379,11 @@ export default {
           return [
             // on the globe (with zoom levels: while the globe shows)
             { id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...select, ...(levels ? { visible: { when: { key: 'view.level', below: 0.5, default: true } } } : {}) },
-            // the same place on the regional map and the street map, each while its map shows; a zone shows its radius
+            // the same place on the regional map and the street map, each while its map shows. On the street map it
+            // is a position mark with its zone's radius and no name: the map names the town itself, larger than a
+            // reticle's label, and a reticle over streets hides what it marks
             ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, visible: { when: { key: 'view.level', above: 0.5, below: 1.5, default: false } } }] : []),
-            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, ...reticle, ...select, ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : [])
+            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: 'dot', overlap: true, ...select, ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : [])
           ];
         })
       } : {}),
