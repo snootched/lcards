@@ -166,6 +166,9 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
     markerSize: mark.size,
     markerSrc: mark.src,
     markerTint: mark.tint,
+    // `selected`: true or false draws the point selected or not, whatever was tapped (a setting that follows a
+    // console key selects the same place on every card that shows it); left out, a tap selects
+    picked: typeof def.selected === 'boolean' ? def.selected : null,
     fields: spec.fields.map((f) => ({
       name: f.name,
       position: f.position,

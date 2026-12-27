@@ -54,7 +54,7 @@ const DEG = Math.PI / 180;
 /** Point keys that place it: a rule patch on one moves the point */
 const PLACE_KEYS = ['xyz', 'polar', 'latlon', 'altaz', 'sky', 'body', 'center', 'at', 'cell', 'object', 'part', 'alt', 'offset'];
 /** Point keys that shape its label: a rule patch on one rebuilds that label */
-const LABEL_KEYS = ['label', 'text', 'style', 'color', 'marker', 'priority', 'overlap', 'fade', 'min_distance', 'max_distance', 'tap_action', 'card'];
+const LABEL_KEYS = ['label', 'text', 'style', 'color', 'marker', 'selected', 'priority', 'overlap', 'fade', 'min_distance', 'max_distance', 'tap_action', 'card'];
 /** The sun crosses its own width in about 2 minutes: recompute the sky this often */
 const SKY_INTERVAL_MS = 60_000;
 /** A slow scene clock (live, a minute a second) redraws this often, and a fast one under reduced motion */
@@ -1194,6 +1194,7 @@ export function createAstroScene(host, config, options = {}) {
     // a followed point is read afresh in the new world (no jump from the old one)
     if (follow) follow.last = null;
     labels.snap = cfg.labels?.snap === true;
+    labels.setSelectedLook(cfg.labels?.selected);
     labels.setItems(world.labels);
     syncCards();
     for (const it of world.labels) if (it.marker !== 'none') drawMarker(it);

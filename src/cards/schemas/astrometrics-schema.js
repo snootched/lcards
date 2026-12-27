@@ -705,6 +705,7 @@ const pointSchema = {
         },
         color: { ...stateColorSchema, description: 'The point\'s colour: the marker, and the default for its text fields. A colour or a state map by the point\'s entity (a selected key while it is selected). CSS variables stay live, so alert modes recolour. Default by style: moonlight for title and major, the theme text colour for minor and tiny.' },
         visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the label, marker and card (the point still places other things). Rules use it to hide and show points.' },
+        selected: { anyOf: [{ type: 'boolean' }, whenSettingSchema], description: 'Draws the point selected (its selected colour, and the card\'s labels.selected look) or not, whatever was tapped: true, false, or { when } on an entity or a console key, so a key that names the selected place marks it on every card. Left out: the point last tapped is the selected one.' },
         opacity: setting('Opacity of the label and marker, 0 to 1.', { minimum: 0, maximum: 1, default: 1 }),
         priority: setting('Which label wins when two overlap (higher wins; then the nearer one). Default by style: title 100, major 80, minor 40, tiny 10 (labels.styles can set its own).'),
         leader: { type: 'boolean', default: true, description: 'With a model, globe or cube sitting at the point (its at: names the point), the label stands off the object\'s edge on screen; true draws a thin line from the edge to the label, false leaves it out.' },
@@ -1892,7 +1893,16 @@ export const astrometricsSchema = {
                     }
                 },
                 overlap: { type: 'boolean', default: false, description: 'Every label on the card: never hidden when labels overlap (each still moves to a free side of its point when it can). false hides the lower-priority one, which keeps busy scenes readable. A style or a point can set its own.' },
-                snap: { type: 'boolean', default: false, description: 'Round label positions to whole px (crisper text on weak devices; fast motion looks steppier). Default: sub-pixel.' }
+                snap: { type: 'boolean', default: false, description: 'Round label positions to whole px (crisper text on weak devices; fast motion looks steppier). Default: sub-pixel.' },
+                selected: {
+                    type: 'object',
+                    additionalProperties: false,
+                    description: 'How the selected point is drawn, beyond its selected colour.',
+                    properties: {
+                        scale: { type: 'number', minimum: 0.25, maximum: 4, default: 1, description: 'Its marker\'s size, times this. Default 1 (unchanged).' },
+                        hairlines: { type: 'boolean', default: false, description: 'true draws a thin line across and one down the card through the selected point, in its selected colour.' }
+                    }
+                }
             }
         },
         units: unitsSchema('What one scene unit is (m, km, au, ly or pc): positions, sizes and distances are in it. Optional: a scene can use any units of its own (scene units); naming them lets a system (type: system) give its own, models and starter parts start at their real size, and bodies (body: points) sit at real distances. Naming them does not rescale what is already there.', '(Scene units)'),

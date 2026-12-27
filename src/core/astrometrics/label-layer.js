@@ -73,6 +73,7 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {number} alphaScale - 0 to 1 (a sky point below the horizon dims, a rule's opacity)
  * @property {number} [shown] - the alpha as last laid out, eased toward its target (layoutLabels)
  * @property {boolean} selected
+ * @property {boolean | null} [picked] - selected (or not) by the point's own `selected` setting, whatever was tapped; null: a tap decides
  * @property {number} sx - projected position, CSS px
  * @property {number} sy
  * @property {number} depth
@@ -419,7 +420,12 @@ const CSS = `
 .astro-label.fx .cell.c3 { grid-column: 1 !important; align-items: flex-end; text-align: right; }
 .astro-label.fy .cell.r1 { grid-row: 3 !important; justify-content: flex-start; }
 .astro-label.fy .cell.r3 { grid-row: 1 !important; justify-content: flex-end; }
-.astro-label .mk { display: inline-flex; }
+.astro-label .mk { display: inline-flex; transition: transform var(--ha-animation-duration-fast, 150ms); }
+.astro-label.sel .mk { transform: scale(var(--astro-selected-scale, 1)); }
+.astro-hair { position: absolute; left: 0; top: 0; background: currentColor; opacity: 0; pointer-events: none;
+  transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
+.astro-hair.h { width: 100%; height: 1px; }
+.astro-hair.v { width: 1px; height: 100%; }
 .astro-label .mk-img { display: block; }
 .astro-leader { position: absolute; left: 0; top: 0; height: 1px; transform-origin: 0 50%; background: currentColor;
   opacity: 0; transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
@@ -457,6 +463,17 @@ export class LabelLayer {
     const style = document.createElement('style');
     style.textContent = CSS;
     this.root.append(style);
+    // the selected point's hairlines (setSelectedLook): one across and one down, through the point
+    this._hairs = /** @type {const} */ (['h', 'v']).map((axis) => {
+      const line = document.createElement('div');
+      line.className = `astro-hair ${axis}`;
+      this.root.append(line);
+      return line;
+    });
+    this._hairlines = false;
+    this._hairKey = '';
+    /** @type {string | null} the point last tapped as selected */
+    this._tapped = null;
     host.append(this.root);
     this.snap = snap;
     /** @type {LabelItem[]} */
@@ -525,6 +542,8 @@ export class LabelLayer {
 
   /** @param {LabelItem & { color?: string, selectedColor?: string }} it */
   _create(it) {
+    // (its own `selected` setting, else what was tapped)
+    it.selected = it.picked ?? it.id === this._tapped;
     const el = document.createElement('div');
     el.className = 'astro-label';
     el.dataset.id = it.id;
@@ -579,6 +598,7 @@ export class LabelLayer {
     const e = this._els.get(it.id);
     if (!e) return;
     const sel = it.selected;
+    e.el.classList.toggle('sel', sel);
     const main = (sel ? it.selectedColor : it.color) ?? '';
     if (main !== e.color) { e.el.style.color = main; e.ld.style.color = main; e.color = main; }
     for (const f of it.fields) {
@@ -723,6 +743,7 @@ export class LabelLayer {
         e.ldKey = key;
       }
     }
+    this._placeHairs();
   }
 
   /** @param {string} id */
@@ -735,13 +756,44 @@ export class LabelLayer {
     return pickLabel(this.items, x, y);
   }
 
-  /** @param {string | null} id */
+  /**
+   * The point a tap selected (null: none). A point with a `selected` setting of its own
+   * (`picked`) is selected or not by that, whatever was tapped.
+   * @param {string | null} id
+   */
   select(id) {
+    this._tapped = id;
     for (const it of this.items) {
       const was = it.selected;
-      it.selected = it.id === id;
+      it.selected = it.picked ?? it.id === id;
       if (was !== it.selected) this._applyColors(it);
     }
+  }
+
+  /**
+   * How a selected point is drawn, beyond its selected colour (`labels.selected`).
+   * @param {{ scale?: number, hairlines?: boolean }} [look] - scale: its marker's size, times this (1: as it is);
+   *   hairlines: a thin line across and one down the card through the point
+   */
+  setSelectedLook({ scale = 1, hairlines = false } = {}) {
+    const s = Number.isFinite(Number(scale)) ? Math.min(4, Math.max(0.25, Number(scale))) : 1;
+    this.root.style.setProperty('--astro-selected-scale', String(s));
+    this._hairlines = hairlines === true;
+  }
+
+  /** Put the hairlines on the selected point that shows (the first), or take them away. @private */
+  _placeHairs() {
+    const it = this._hairlines ? this.items.find((l) => l.selected && l.visible && l.alpha > 0.02 && Number.isFinite(l.sx)) : undefined;
+    const key = it ? `${Math.round(it.sx)} ${Math.round(it.sy)} ${Math.round(it.alpha * 100)} ${(/** @type {any} */ (it)).selectedColor ?? ''}` : '';
+    if (key === this._hairKey) return;
+    this._hairKey = key;
+    const [across, down] = this._hairs;
+    if (!it) { across.style.opacity = down.style.opacity = '0'; return; }
+    across.style.color = down.style.color = (/** @type {any} */ (it)).selectedColor ?? '';
+    across.style.transform = `translate3d(0, ${Math.round(it.sy)}px, 0)`;
+    down.style.transform = `translate3d(${Math.round(it.sx)}px, 0, 0)`;
+    // fainter than the mark they run through
+    across.style.opacity = down.style.opacity = String(Math.round(it.alpha * 45) / 100);
   }
 
   dispose() {

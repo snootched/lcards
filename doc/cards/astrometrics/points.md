@@ -457,6 +457,73 @@ objects:
 | `marker.tint` | boolean | `true` | With `src`: paint the picture in the point's colour through its shape; `false` keeps its own colours |
 | `color` | colour / state map | by style | The marker's colour, and the default for the text fields. A state map by the point's entity; a `selected` key while it is selected. Built-in styles: `var(--lcards-moonlight)` for `title` and `major`, the theme's text colour for `minor` and `tiny` |
 
+### The selected point
+
+**One point at a time is the selected one: it takes the `selected` key of its colours, and the card can draw its marker larger and run hairlines through it.** A tap selects a point; a point's own `selected` setting selects it by an entity or a [console key](../../core/console-state) in place of the tap, so every card that shows a place marks the same one.
+
+- `labels.selected` on the card sets the look: `scale` enlarges the selected point's marker, `hairlines` draws a thin line across and one down the card through it.
+- A point whose tap runs an action of its own (such as `set-state`) is not selected by the tap. Give it `selected` with a `when` on the key the action writes.
+
+```yaml live
+# Tap a place: its tap writes the key place, and the point whose selected follows the key is marked
+type: custom:lcards-astrometrics-card
+console: docs_selected
+height: 240
+camera:
+  views:
+    top:
+      target: [0, 0, 0]
+      tilt: 70
+      distance: 110
+labels:
+  selected:
+    scale: 1.5
+    hairlines: true
+points:
+  - id: alpha
+    xyz: [-25, 0, 0]
+    marker: corners
+    label: ALPHA
+    color:
+      default: var(--lcars-blue)
+      selected: var(--lcars-orange)
+    selected:
+      when:
+        key: place
+        state: alpha
+        default: true
+    tap_action:
+      action: set-state
+      key: place
+      value: alpha
+  - id: beta
+    xyz: [20, 0, 8]
+    marker: corners
+    label: BETA
+    color:
+      default: var(--lcars-blue)
+      selected: var(--lcars-orange)
+    selected:
+      when:
+        key: place
+        state: beta
+    tap_action:
+      action: set-state
+      key: place
+      value: beta
+objects:
+  - type: grid
+    shape: plane
+    size: 100
+    line_spacing: 10
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `selected` | boolean / `when` | the point last tapped | On a point: `true` or `false` draws it selected or not, whatever was tapped; `when` follows an entity or a console key |
+| `labels.selected.scale` | number | `1` | On the card: the selected point's marker, times this size (0.25 to 4) |
+| `labels.selected.hairlines` | boolean | `false` | On the card: a thin line across and one down the card through the selected point, in its selected colour |
+
 ## Visibility
 
 **A point can hide its label and marker, show them only in one look of the card, fade them, or show them only within a range of camera distances.** Distance ranges show detail as you zoom in, and hide it again as you zoom out.

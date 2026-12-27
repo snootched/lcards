@@ -1,0 +1,53 @@
+# The selected point (astro-selected.spec.js): selected by a console key (selected: { when }), drawn
+# with a larger marker and hairlines (labels.selected)
+type: custom:lcards-astrometrics-card
+console: sel
+height: 320
+camera:
+  controls: false
+  view: top
+  views:
+    top:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 60
+labels:
+  selected:
+    scale: 1.5
+    hairlines: true
+points:
+  - id: toronto
+    xyz: [-15, 0, 0]
+    marker: corners
+    label: TORONTO
+    color:
+      default: var(--lcards-gray-medium)
+      selected: var(--lcards-orange)
+    selected:
+      when:
+        key: place
+        state: toronto
+    tap_action:
+      action: set-state
+      key: place
+      value: toronto
+  - id: halifax
+    xyz: [15, 0, 6]
+    marker: corners
+    label: HALIFAX
+    color:
+      default: var(--lcards-gray-medium)
+      selected: var(--lcards-orange)
+    selected:
+      when:
+        key: place
+        state: halifax
+    tap_action:
+      action: set-state
+      key: place
+      value: halifax
+objects:
+  - type: grid
+    id: floor
+    size: 60
