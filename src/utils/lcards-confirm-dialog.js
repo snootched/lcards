@@ -39,6 +39,8 @@ export function showConfirmDialog({ title, message, confirmText = 'OK', dismissT
         content.style.padding = 'var(--ha-space-4)';
         content.style.lineHeight = '1.5';
         content.style.maxWidth = '360px';
+        // (a message's line breaks are kept: it is set as text, never as markup)
+        content.style.whiteSpace = 'pre-line';
         dialog.appendChild(content);
 
         const cancelButton = document.createElement('ha-button');
