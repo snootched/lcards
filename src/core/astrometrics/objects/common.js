@@ -54,7 +54,7 @@ export const DEFAULT_COLORS = {
  * @property {any} [maps] - the map chunk, when the config has a map object (`usesMap`)
  * @property {any} [mapTiles] - Home Assistant's map tiles (map/map-tiles.js), made with the map chunk
  * @property {(spec: any) => (number[] | null)} [latlonOf] - a map's centre from its `latlon`: [lat, lon] as written, or the place of the point it names; null while not known
- * @property {(config: any, report: { count: number, place: { count: number, title: string, severity: number, id: string } | null }) => void} [areasReport] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
+ * @property {(config: any, report: { count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }) => void} [areasReport] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
  * @property {(objectId: string) => number} [objectAlpha] - how much an object shows now, 0 to 1 (its `opacity`, live or as written)
  * @property {(objectId: string) => { id: string, lat: number, lon: number, metres: number }[]} [zoneRings] - the zone rings of the points on a map
  * @property {(objectId: string, defs: any[]) => void} [objectPoints] - points an object adds after the build (a map's place names): they replace the ones it added before

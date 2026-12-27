@@ -98,19 +98,43 @@ export function areaHolds(area, lon, lat) {
   return (area.shape ?? []).some((/** @type {number[][][]} */ polygon) => polygon.length && inside(polygon[0]) && !polygon.slice(1).some(inside));
 }
 
+/** How many of the areas in force a report lists (a console's alert list) */
+export const AREAS_LIST_MAX = 24;
+
 /**
- * What an areas object reports beside drawing: how many areas are in force, and for a place
- * (`place`) the ones that cover it, the most severe first.
+ * The areas in force in the order a list shows them and a step (`<select_key>.index`) goes through
+ * them: those over the place first, then the rest, each group the most severe first. Without a
+ * place: the most severe first.
+ * @param {any[]} inForce - the areas in force now (chooseAreas: the least severe first)
+ * @param {[number, number] | null} place - [lat, lon], or null
+ * @returns {any[]}
+ */
+export function areasInOrder(inForce, place) {
+  const all = [...inForce].reverse();
+  if (!place) return all;
+  const over = all.filter((a) => areaHolds(a, place[1], place[0]));
+  const held = new Set(over);
+  return [...over, ...all.filter((a) => !held.has(a))];
+}
+
+/**
+ * What an areas object reports beside drawing: how many areas are in force, the first of them as a
+ * list (areasInOrder: a row each), and for a place (`place`) the ones that cover it, the most
+ * severe first, with when that one starts and ends.
  * @param {any[]} inForce - the areas in force now (chooseAreas)
  * @param {[number, number] | null} place - [lat, lon], or null when there is none (or it is not known)
- * @returns {{ count: number, place: { count: number, title: string, severity: number, id: string } | null }}
+ * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }}
  */
 export function areasReport(inForce, place) {
   const count = inForce.length;
-  if (!place) return { count, place: null };
-  const over = inForce.filter((a) => areaHolds(a, place[1], place[0])).sort((a, b) => (b.severity ?? 0) - (a.severity ?? 0) || (a.id < b.id ? -1 : 1));
-  const first = over[0];
-  return { count, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '' } };
+  const over = place ? inForce.filter((a) => areaHolds(a, place[1], place[0])) : [];
+  const held = new Set(over);
+  const list = areasInOrder(inForce, place).slice(0, AREAS_LIST_MAX).map((a) => ({
+    id: String(a.id), title: String(a.short ?? a.title ?? ''), area: String(a.area ?? ''), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a)
+  }));
+  if (!place) return { count, list, place: null };
+  const first = areasInOrder(over, null)[0];
+  return { count, list, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: first?.from ?? null, until: first?.until ?? null } };
 }
 
 /** The middle of an area's box: [lat, lon] (where its label stands) */
@@ -164,6 +188,8 @@ export function buildAreas(cfg, ctx) {
 
   /** What was last reported (areasReport), and where the watched place was then */
   let reported = '', placeWas = '';
+  /** The place it watches, [lat, lon]: its areas lead the list @type {[number, number] | null} */
+  let placeAt = null;
   /** The feed as the service has it now @returns {any} */
   const feedNow = () => ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
   const service = () => !!ctx.weather && ctx.weather.available !== false;
@@ -182,6 +208,7 @@ export function buildAreas(cfg, ctx) {
     if (typeof cfg.select_key === 'string') {
       const at = cfg.place !== undefined ? ctx.latlonOf?.(cfg.place) ?? null : null;
       placeWas = JSON.stringify(at);
+      placeAt = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
       const report = areasReport(inForce, Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
       const told = JSON.stringify(report);
       if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
@@ -316,8 +343,8 @@ export function buildAreas(cfg, ctx) {
     lastTap = key;
     return under[tapTurn];
   };
-  /** The areas in force, the most severe first: the order a tap and a step (`<select_key>.index`) go through them */
-  /** @type {any} */ (out).areasList = () => [...shown].reverse();
+  /** The areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them */
+  /** @type {any} */ (out).areasList = () => areasInOrder(shown, placeAt);
   /** Mark an area as the selected one (null: none) */
   /** @type {any} */ (out).selectArea = (/** @type {string | null} */ areaId) => { if (areaId !== selected) { selected = areaId; due = true; ctx.requestFrame(); } };
   /** The areas that hold a place, the most severe first (a tap) */

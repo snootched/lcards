@@ -560,7 +560,7 @@ export default {
     });
     // (the globe's areas also report on the selected place: which alerts cover it, for the band)
     const overEarth = [...(feed ? [{ ...areasOn('earth', onGlobe), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
-    const overRegion = hasRegion ? [...(feed ? [areasOn('region', onRegion)] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
+    const overRegion = hasRegion ? [...(feed ? [{ ...areasOn('region', onRegion), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
 
     /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
     const weatherLayers = (lit) => [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
@@ -729,9 +729,30 @@ export default {
       // (how many alerts are in force: the areas object counts them)
       alert: { text: 'Alerts', count: '{console:alert.count}' }
     };
-    const drawerBlocks = (/** @type {string} */ name) => {
+    /** @param {string} name @returns {any[]} a drawer's cards on the rail: its count's cell and its block */
+    const drawerBlocks = (name) => {
       const toggle = { key: `drawer.${name}`, toggle: true, default: false };
       const open = { key: `drawer.${name}`, active: ON, inactive: OFF, default: OFF };
+      // The alerts: closing the drawer also puts the alert being read away (its mark on the map, its
+      // band on the timeline), so nothing stays behind. Two blocks, of which the drawer's state shows one
+      if (name === 'alert') {
+        const shut = { values: { 'drawer.alert': false, 'alert.index': null } };
+        const state = (/** @type {boolean} */ isOpen) => ({ visible: { when: { key: 'drawer.alert', state: isOpen, default: !isOpen } } });
+        return [
+          {
+            ...block('drawer_alert_count', '', { key: 'alert.count', non_zero: ALERT, default: DARK }, { key: 'drawer.alert', value: true }, 'c_alert'),
+            text: { label: { content: drawerNames.alert.count, show: true, position: 'center', font_size: T.value } }
+          },
+          {
+            type: 'custom:lcards-layout-card', id: `${id}_drawer_alert_states`, console: id, view_layout: { 'grid-area': 'd_alert' },
+            layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"s_shut s_open"', areas: { s_shut: state(false), s_open: state(true) } },
+            cards: [
+              block('drawer_alert', drawerNames.alert.text, open, { key: 'drawer.alert', value: true }, 's_shut'),
+              block('drawer_alert_close', drawerNames.alert.text, open, shut, 's_open')
+            ]
+          }
+        ];
+      }
       return [
         {
           // the count's cell: for the alerts, in the alert colour while any is in force
@@ -1032,7 +1053,7 @@ export default {
       text: label(text), style: { card: { color: { background: OFF } } },
       tap_action: { action: 'set-state', key: 'alert.index', step: by, min: 0, default: 0 }
     });
-    const alertDrawer = feed ? {
+    const plainAlertDrawer = feed ? {
       type: 'custom:lcards-layout-card', id: `${id}_alert`, ...place('alert'),
       layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row * 2}px ${Math.round(T.row * 1.4)}px ${Math.round(T.row * 1.4)}px minmax(0, 1fr) ${T.row}px` },
       cards: [
@@ -1073,6 +1094,102 @@ export default {
         }
       ]
     } : null;
+
+    // The wide console's alert drawer opens on a list: a row for each alert in force (as the areas
+    // objects list them: those over the selected place first, then the most severe), with its colour,
+    // its title, its area and when it ends. A tap on a row, on an area on the map or on the band shows
+    // that alert's own words, with LIST to go back and BACK and NEXT through the same order.
+    const ROWS = 24;
+    const alertRow = (/** @type {number} */ n) => ({
+      type: 'custom:lcards-button', id: `${id}_alert_row_${n}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `r_${n}` },
+      text: {
+        name: { show: false },
+        label: { content: `{console:alert.list.${n}.title}`, show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: true },
+        // (lit while the alert covers the selected place)
+        where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: true, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } }
+      },
+      // a deep tile with its severity's colour along its left edge
+      style: {
+        card: { color: { background: DEEP } },
+        border: { width: { left: 6, top: 0, right: 0, bottom: 0 }, color: { map_range: { key: `alert.list.${n}.severity`, 'above:1': ALERT, default: 'theme:colors.status.warning' } } }
+      },
+      tap_action: { action: 'set-state', key: 'alert.index', value: n }
+    });
+    const rowNumbers = Array.from({ length: ROWS }, (_, n) => n + 1);
+    const alertList = {
+      type: 'custom:lcards-layout-card', id: `${id}_alert_list`, console: id, view_layout: { 'grid-area': 'list', 'overflow-y': 'auto' },
+      layout: {
+        'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
+        'grid-template-rows': `${T.fine + 12}px ${rowNumbers.map(() => `${Math.round(T.row * 1.15)}px`).join(' ')} minmax(0, 1fr)`,
+        'grid-template-areas': ['"head"', ...rowNumbers.map((n) => `"r_${n}"`), '"."'].join('\n'),
+        // a row is there while the list has that many alerts
+        areas: Object.fromEntries(rowNumbers.map((n) => [`r_${n}`, { visible: { when: { key: `alert.list.${n}.title`, not_state: '', default: false } } }]))
+      },
+      cards: [
+        {
+          type: 'custom:lcards-button', id: `${id}_alert_list_head`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'head' },
+          text: { name: { show: false }, label: { content: first ? '{console:alert.place.count} OVER THE PLACE · THEN THE MOST SEVERE' : '{console:alert.count} IN FORCE · THE MOST SEVERE FIRST', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF } }
+        },
+        ...rowNumbers.map(alertRow)
+      ]
+    };
+    const alertStepBlock = (/** @type {string} */ name, /** @type {string} */ text, /** @type {Record<string, any>} */ action) => ({
+      type: 'custom:lcards-button', id: `${id}_alert_${name}`, console: id, preset: 'filled', min_height: 0,
+      text: { name: { show: false }, label: { content: text, show: true, position: 'bottom-right', font_size: T.fine } },
+      style: { card: { color: { background: OFF } } },
+      tap_action: { action: 'set-state', ...action }
+    });
+    const alertDetail = {
+      type: 'custom:lcards-layout-card', id: `${id}_alert_detail`, console: id, view_layout: { 'grid-area': 'detail' },
+      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row}px ${Math.round(T.row * 1.1)}px minmax(0, 1fr) ${T.row - 8}px` },
+      cards: [
+        {
+          // the alert's title, on its severity's colour
+          type: 'custom:lcards-button', id: `${id}_alert_title`, console: id, preset: 'filled', min_height: 0,
+          text: { name: { show: false }, label: { content: '{console:alert.title}', show: true, position: 'center-left', font_size: T.control, fit: true } },
+          style: { card: { color: { background: { map_range: { key: 'alert.severity', 'above:1': ALERT, default: 'theme:colors.status.warning' } } } } }
+        },
+        {
+          type: 'custom:lcards-button', id: `${id}_alert_where`, console: id, preset: 'text-only', min_height: 0,
+          text: {
+            name: { show: false },
+            area: { content: '{console:alert.area}', show: true, position: 'top-left', font_size: T.fine, color: LIGHT, fit: true },
+            until: { content: 'UNTIL {console:alert.until}', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF }
+          }
+        },
+        // the alert's own words, as they were received, in the room that is left: a data grid of one cell
+        // wraps the text and scrolls it
+        {
+          type: 'custom:lcards-data-grid', id: `${id}_alert_text`, console: id, data_mode: 'data',
+          grid: { 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
+          rows: [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: T.control, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', overflow_y: 'auto' } }]]
+        },
+        {
+          type: 'custom:lcards-layout-card', id: `${id}_alert_steps`,
+          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 3fr) minmax(0, 3fr) minmax(0, 3fr) minmax(0, 3fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
+          cards: [
+            // back to the list: no alert is being read any more
+            alertStepBlock('to_list', '◂ LIST', { key: 'alert.index', value: null }),
+            alertStepBlock('back', 'BACK', { key: 'alert.index', step: -1, min: 0, default: 0 }),
+            {
+              type: 'custom:lcards-button', id: `${id}_alert_which`, console: id, preset: 'text-only', min_height: 0,
+              text: { name: { show: false }, value: { content: '{console:alert.index} / {console:alert.count}', show: true, position: 'center', font_size: T.control, color: ON } }
+            },
+            alertStepBlock('next', 'NEXT', { key: 'alert.index', step: 1, min: 0, default: 0 })
+          ]
+        }
+      ]
+    };
+    const wideAlertDrawer = feed && wide ? {
+      type: 'custom:lcards-layout-card', id: `${id}_alert`, console: id, ...place('alert'),
+      layout: {
+        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"list"\n"detail"',
+        // the list while no alert is being read (`alert.id` has no value), else that alert
+        areas: { list: { visible: { when: { key: 'alert.id', state: '', default: true } } }, detail: { visible: { when: { key: 'alert.id', not_state: '', default: false } } } }
+      },
+      cards: [alertList, alertDetail]
+    } : null;
+    const alertDrawer = wideAlertDrawer ?? plainAlertDrawer;
 
     // ── The timeline: NOW, PLAY, LOOP, the span and the rate in one cluster, then the hours, with a
     // named lane for what was recorded, one for the forecast and one for an alert ──
@@ -1166,8 +1283,10 @@ export default {
             ranges: [
               { min: wide ? -back : from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
               ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
-              // the tapped alert, from the hour it starts (or now) to the hour it ends
-              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: ALERT, opacity: 0.7, ...(wide ? { label: { text: 'ALERT' } } : {}) }] : [])
+              // the most severe alert over the selected place, from the hour it starts (or now) to the hour it ends...
+              ...(feed && wide && first ? [{ min: '{console:alert.place.from_h}', max: '{console:alert.place.until_h}', lane: ahead ? 3 : 2, color: ALERT, opacity: 0.45, label: { text: 'ALERTS' } }] : []),
+              // ...and over it the alert being read (a tap, a row of the list)
+              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: ALERT, opacity: wide ? 0.95 : 0.7, ...(wide && !first ? { label: { text: 'ALERT' } } : {}) }] : [])
             ]
           }
         }
@@ -1215,7 +1334,7 @@ export default {
         more: { content: '{console:alert.place.count} OVER {console:place.name}', show: true, position: 'center-right', font_size: T.fine }
       },
       style: { card: { color: { background: { map_range: { key: 'alert.place.severity', 'above:1': ALERT, default: 'theme:colors.status.warning' } } } } },
-      tap_action: { action: 'set-state', key: 'drawer.alert', value: true }
+      tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.index': 1 } }
     } : null;
 
     const cards = wide

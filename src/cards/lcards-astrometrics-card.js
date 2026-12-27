@@ -684,6 +684,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._areaSources = [];
         /** The index last written for a group (`<console>|<key>`): a change that is not ours is a step @type {Map<string, number | null>} */
         this._areaIndex = new Map();
+        /** How many list rows each areas group last wrote (`<key>.list.<n>.*`): rows past the new count are cleared @type {Map<string, number>} */
+        this._areaRows = new Map();
         /** Console keys the source tags wrote (`source_tags.state_key`) @type {string[]} */
         this._tagKeys = [];
         /** What the tags last wrote there, to write only a change */
@@ -1817,6 +1819,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     _onAreaIndex(a) {
         const group = `${a.console}|${a.key}`;
         const value = window.lcards?.core?.consoleStateService?.get(a.console, `${a.key}.index`);
+        // the key was removed while an area was selected (a LIST button, a drawer that closes): none is selected
+        if ((value === undefined || value === null) && typeof this._areaIndex.get(group) === 'number') {
+            this._scene?.clearArea?.(group);
+            this._onAreaTap({ object: '', config: { console: a.console, select_key: a.key }, area: null, quiet: true });
+            return;
+        }
         if (typeof value !== 'number' || !Number.isFinite(value) || value === this._areaIndex.get(group)) return;
         const picked = this._scene?.selectAreaAt(group, value);
         if (picked) this._onAreaTap({ ...picked, quiet: true });
@@ -1825,8 +1833,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     /**
      * An areas object with `select_key` counted again: how many areas are in force goes to the console
      * as `<key>.count`, and with `place` the ones that cover that place as `<key>.place.count`,
-     * `.place.title` (the most severe) and `.place.severity`. On this page only, as a tapped area is.
-     * @param {{ config: any, count: number, place: { count: number, title: string, severity: number, id: string } | null }} report
+     * `.place.title` (the most severe), `.place.severity` and, in hours from now, `.place.from_h` and
+     * `.place.until_h` (a band on a timeline). The first areas in force are a list, those over the place
+     * first: `<key>.list.count` and for each row `<key>.list.<n>.title`, `.where` (its area and when it
+     * ends), `.severity` and `.over` (it covers the place); row n is the area `<key>.index: n` selects.
+     * On this page only, as a tapped area is.
+     * @param {{ config: any, count: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null } | null }} report
      */
     _onAreasReport(report) {
         const consoleId = this._areaConsole(report.config);
@@ -1838,13 +1850,41 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const group = `${consoleId}|${key}`;
         const mark = this._areaIndex.has(group) ? {} : { [`${key}.index`]: null };
         if (!this._areaIndex.has(group)) this._areaIndex.set(group, null);
+        const language = this.hass?.locale?.language ?? this.hass?.language ?? 'en';
+        const hoursFromNow = (/** @type {any} */ iso) => {
+            const ms = iso ? Date.parse(iso) : NaN;
+            return Number.isFinite(ms) ? Math.round(((ms - Date.now()) / 3600000) * 10) / 10 : null;
+        };
+        const ends = (/** @type {any} */ iso) => {
+            const d = iso ? new Date(iso) : null;
+            return d && !Number.isNaN(d.getTime()) ? d.toLocaleString(language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        };
+        // the list's rows; rows of the last report that are gone lose their keys
+        const list = Array.isArray(report.list) ? report.list : [];
+        /** @type {Record<string, any>} */
+        const rows = {};
+        list.forEach((row, i) => {
+            const at = `${key}.list.${i + 1}`;
+            const until = ends(row.until);
+            rows[`${at}.title`] = row.title || null;
+            rows[`${at}.where`] = [row.area, until ? `until ${until}` : ''].filter(Boolean).join(' · ') || null;
+            rows[`${at}.severity`] = row.severity;
+            rows[`${at}.over`] = row.over;
+        });
+        const had = this._areaRows.get(group) ?? 0;
+        for (let n = list.length + 1; n <= had; n++) for (const part of ['title', 'where', 'severity', 'over']) rows[`${key}.list.${n}.${part}`] = null;
+        this._areaRows.set(group, list.length);
         consoles.set(consoleId, {
             ...mark,
             [`${key}.count`]: report.count,
+            [`${key}.list.count`]: list.length,
+            ...rows,
             ...(here ? {
                 [`${key}.place.count`]: here.count,
                 [`${key}.place.title`]: here.title || null,
-                [`${key}.place.severity`]: here.count ? here.severity : null
+                [`${key}.place.severity`]: here.count ? here.severity : null,
+                [`${key}.place.from_h`]: here.count ? hoursFromNow(here.from) : null,
+                [`${key}.place.until_h`]: here.count ? hoursFromNow(here.until) : null
             } : {})
         }, { local: true });
     }

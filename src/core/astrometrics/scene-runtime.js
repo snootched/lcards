@@ -132,7 +132,7 @@ const KEY_COMMANDS = {
  * @property {any} [hass]
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
  * @property {(tap: { object: string, config: any, area: any | null, index?: number | null }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
- * @property {(report: { config: any, count: number, place: { count: number, title: string, severity: number, id: string } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
+ * @property {(report: { config: any, count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
  * @property {(config: any) => string | null} [areaConsole] - the console an areas object's select_key belongs to (its own, else the card's)
  * @property {(hit: AstroTapHit) => boolean | void} [onTap] - return true when handled (else a point flies to itself)
  * @property {(hit: AstroTapHit) => void} [onHold] - a press held HOLD_MS within the tap distance, on a point or an object with a `hold_action`
@@ -242,6 +242,7 @@ const KEY_COMMANDS = {
  * @property {(radii: Record<string, number | null>) => void} setZoneRadii - a zone point's radius on the ground, metres, by point id (`zone_radius`)
  * @property {() => void} refreshCentres - a console key that names a map's centre point changed
  * @property {(group: string, n: number) => ({ object: string, config: any, area: any | null, index: number | null } | null)} selectAreaAt - select the nth area in force of the areas objects that write `<console>|<select_key>` (1: the most severe; past either end goes round)
+ * @property {(group: string) => void} clearArea - no area of the group is selected any more
  * @property {(patches: { points?: Record<string, any>, objects?: Record<string, any> }) => void} patch - rule effects on points and objects (no world rebuild)
  * @property {() => import('./sky.js').SkyState | null} sky - the sky now (null when nothing follows the sky)
  * @property {() => void} dispose
@@ -1991,6 +1992,14 @@ export function createAstroScene(host, config, options = {}) {
     return { object: from.id, config: from.config, area, index: area ? at + 1 : null };
   }
 
+  /**
+   * No area is selected any more (`<select_key>.index` was removed: a LIST button, a closed drawer).
+   * @param {string} group - `<console>|<select_key>`
+   */
+  function clearArea(group) {
+    for (const b of areaGroups().get(group) ?? []) b.selectArea(null);
+  }
+
   function tapArea(x, y) {
     const groups = areaGroups();
     let found = false;
@@ -2845,6 +2854,7 @@ export function createAstroScene(host, config, options = {}) {
     setZoneRadii,
     refreshCentres,
     selectAreaAt,
+    clearArea,
     /** A source tag for every map, feed and catalogue layer that shows: the map's credit, area feeds (once each, and never the ones a short list leaves out), then layers in object and list order */
     layerTags() {
       // (an object that does not show has no tag: a globe faded out for the map that took its place carries the same layers)
