@@ -438,6 +438,24 @@ export const lcardsDefaultTokens = {
     },
 
     // ------------------------------------------------------------------------
+    // MAP (the astrometrics card's regional map and street map)
+    // Each part is a CSS variable of its own, so a theme or a user sets the map's
+    // colours without touching a card; left unset it is the palette colour the map
+    // always had (alert modes recolour it through the palette). Land is a dark shade
+    // of the primary colour, darker than the water's fill.
+    // ------------------------------------------------------------------------
+    map: {
+      land:    'var(--lcards-map-land, color-mix(in srgb, var(--lcars-ui-primary, var(--lcards-gray-medium)) 10%, black))',
+      water:   'var(--lcards-map-water, var(--lcars-ui-primary, var(--lcards-gray-medium)))',
+      fill:    'var(--lcards-map-water-fill, color-mix(in srgb, var(--lcars-ui-primary, var(--lcards-gray-medium)) 25%, black))',
+      rivers:  'var(--lcards-map-rivers, var(--lcars-ui-primary, var(--lcards-gray-medium)))',
+      borders: 'var(--lcards-map-borders, var(--lcars-ui-tertiary, var(--lcards-orange-medium-dark)))',
+      states:  'var(--lcards-map-states, var(--lcars-ui-secondary, var(--lcards-gray-medium-light)))',
+      roads:   'var(--lcards-map-roads, var(--lcars-ui-tertiary, var(--lcards-orange-medium-dark)))',
+      names:   'var(--lcards-map-names, var(--lcars-ui-secondary, var(--lcards-gray-medium-light)))'
+    },
+
+    // ------------------------------------------------------------------------
     // ALERT COMPONENT
     // Flat structure (v2): shape fill, bars stroke, text fills.
     // Color-keyed overrides come from the preset system (condition_red, etc.)

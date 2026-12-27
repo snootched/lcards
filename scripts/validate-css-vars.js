@@ -202,6 +202,15 @@ const LCARDS_COMPONENT_VARS = new Set([
   'lcards-header-opacity',
   // a theme's UIX theme name, for themes that style LCARdS cards through their card YAML (utils/uix-theme.js)
   'lcards-uix-theme',
+  // the map's colours, one per part (theme tokens components.map.*, lcardsDefaultTokens.js): unset by default
+  'lcards-map-land',
+  'lcards-map-water',
+  'lcards-map-water-fill',
+  'lcards-map-rivers',
+  'lcards-map-borders',
+  'lcards-map-states',
+  'lcards-map-roads',
+  'lcards-map-names',
 ]);
 
 

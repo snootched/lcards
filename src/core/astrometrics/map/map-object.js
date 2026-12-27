@@ -93,15 +93,19 @@ const LINES = /** @type {const} */ ([
     ['coast', 'water', 1], ['lake', 'water', 0.9], ['river', 'rivers', 0.5],
     ['state', 'states', 0.55], ['country', 'borders', 1], ['road', 'roads', 0.4]
 ]);
-/** Default colours by part (theme tokens; resolved by ctx.color) */
+/**
+ * Default colours by part: the map's own theme tokens (components.map.*), each a CSS
+ * variable of its own (--lcards-map-land, ...) over the palette colour (resolved by ctx.color)
+ */
 const COLORS = {
-    water: 'theme:colors.ui.primary',
-    rivers: 'theme:colors.ui.primary',
-    borders: 'theme:colors.ui.tertiary',
-    states: 'theme:colors.ui.secondary',
-    roads: 'theme:colors.ui.tertiary',
-    fill: 'theme:darken(colors.ui.primary, 0.75)',
-    names: 'theme:colors.ui.secondary'
+    land: 'theme:components.map.land',
+    water: 'theme:components.map.water',
+    rivers: 'theme:components.map.rivers',
+    borders: 'theme:components.map.borders',
+    states: 'theme:components.map.states',
+    roads: 'theme:components.map.roads',
+    fill: 'theme:components.map.fill',
+    names: 'theme:components.map.names'
 };
 
 /** A part's setting: `false` hides it, an object sets its keys @param {any} v */
@@ -139,7 +143,7 @@ export function buildMap(cfg, ctx) {
 
     // Every colour is asked for now (the build records them, so a theme change can fade
     // from one to the other); the materials are shared by every tile.
-    const parts = { water: partOf(cfg.water), rivers: partOf(cfg.rivers), borders: partOf(cfg.borders), states: partOf(cfg.states), roads: partOf(cfg.roads), names: partOf(cfg.names) };
+    const parts = { land: partOf(cfg.land), water: partOf(cfg.water), rivers: partOf(cfg.rivers), borders: partOf(cfg.borders), states: partOf(cfg.states), roads: partOf(cfg.roads), names: partOf(cfg.names) };
     const colorOf = (/** @type {keyof typeof COLORS} */ part, /** @type {any} */ value) => ctx.color(value, COLORS[part]);
     /** @type {Record<string, LineBasicMaterial | null>} */
     const lineMaterials = {};
@@ -151,6 +155,32 @@ export function buildMap(cfg, ctx) {
     }
     const fillColor = parts.water.show === false || parts.water.fill === false ? null : ctx.color(parts.water.fill, COLORS.fill);
     const fillMaterial = fillColor ? new MeshBasicMaterial({ color: new Color().setRGB(fillColor[0], fillColor[1], fillColor[2], SRGBColorSpace), transparent: true, opacity: (fillColor[3] ?? 1) * opacity, depthWrite: false, side: DoubleSide }) : null;
+
+    // The land: one sheet under the water, the plane itself or what the view shows of an endless
+    // map (out.lod moves it). Without it the land is whatever is behind the map: the stars.
+    const landColor = cfg.render === 'streets' || parts.land.show === false ? null : ctx.color(parts.land.color, COLORS.land);
+    const landMaterial = landColor ? new MeshBasicMaterial({ color: new Color().setRGB(landColor[0], landColor[1], landColor[2], SRGBColorSpace), transparent: true, opacity: (landColor[3] ?? 1) * opacity, depthWrite: false, side: DoubleSide }) : null;
+    const landGeometry = new BufferGeometry();
+    landGeometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(12), 3));
+    landGeometry.setIndex([0, 2, 1, 1, 2, 3]);
+    /** @type {import('./map-geometry.js').PlaneRect | null} */
+    let landRect = null;
+    const coverLand = (/** @type {import('./map-geometry.js').PlaneRect} */ rect) => {
+        landRect = rect;
+        const p = /** @type {any} */ (landGeometry.getAttribute('position'));
+        [[rect.x0, rect.z0], [rect.x1, rect.z0], [rect.x0, rect.z1], [rect.x1, rect.z1]].forEach(([x, zz], i) => p.setXYZ(i, x, -0.02, zz));
+        p.needsUpdate = true;
+    };
+    const land = landMaterial ? new Mesh(landGeometry, landMaterial) : null;
+    if (land) {
+        coverLand({ x0: -frame.halfW, z0: -frame.halfD, x1: frame.halfW, z1: frame.halfD });
+        // under the water's fill; it moves with the view, so it is never culled by where it was.
+        // Shown once a tile is drawn: a map with no tiles stays empty
+        land.renderOrder = 0.5;
+        land.frustumCulled = false;
+        land.visible = false;
+        node.add(land);
+    }
 
     // what a tap can hit, and what the map's size is before a tile is in
     const ground = new Mesh(new PlaneGeometry(width, depth).rotateX(-Math.PI / 2), new MeshBasicMaterial({ visible: false }));
@@ -437,8 +467,8 @@ export function buildMap(cfg, ctx) {
     const streetStyleNow = () => {
         const of = (/** @type {keyof typeof COLORS} */ part, /** @type {any} */ value) => css(ctx.color(value, COLORS[part]));
         const colors = {
-            ground: '#000000',
-            water: parts.water.fill === false ? '#000000' : of('fill', parts.water.fill),
+            ground: parts.land.show === false ? '#000000' : of('land', parts.land.color),
+            water: parts.water.fill === false ? (parts.land.show === false ? '#000000' : of('land', parts.land.color)) : of('fill', parts.water.fill),
             shore: of('water', parts.water.color ?? cfg.color), rivers: of('rivers', parts.rivers.color ?? cfg.color),
             borders: of('borders', parts.borders.color), states: of('states', parts.states.color),
             roads: of('roads', parts.roads.color), names: of('names', parts.names.color)
@@ -604,6 +634,8 @@ export function buildMap(cfg, ctx) {
                     const z = zoomForView(frame, edge ? Math.min(w, width) : w, wantZ);
                     nameRect = rect;
                     if (layered && !edge) coverPictures(rect);
+                    // (past the rectangle by a fifth of the view: the view moves a tenth before this runs again)
+                    if (land && !edge) coverLand({ x0: rect.x0 - w * 0.2, z0: rect.z0 - w * 0.2, x1: rect.x1 + w * 0.2, z1: rect.z1 + w * 0.2 });
                     if (streets) streetShow(rect);
                     else show(tilesForRect(frame, rect, z, { limit: MAX_SHOWN, centre: edge ? undefined : centre }), z);
                 }
@@ -612,6 +644,7 @@ export function buildMap(cfg, ctx) {
         if (!streets && failed.size) retryDue();
         // the map's credit shows with the map, and goes when nothing of it is drawn
         if (credited() !== creditWas) { creditWas = credited(); ctx.layersChanged?.(); }
+        if (land && land.visible !== credited()) { land.visible = credited(); ctx.requestFrame?.(); }
         if (namesDue) publishNames();
     };
 
@@ -667,9 +700,9 @@ export function buildMap(cfg, ctx) {
         let drawn = 0, missing = 0, pieces = 0, triangles = 0;
         for (const key of want.keys()) { if (shown.has(key)) drawn++; else if (failed.has(key)) missing++; }
         for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
-        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, credited: credited(), retries: [...failed.values()].reduce((n, f) => Math.max(n, f.tries), streetTries), tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
+        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, credited: credited(), retries: [...failed.values()].reduce((n, f) => Math.max(n, f.tries), streetTries), land: land ? { shown: land.visible, rect: landRect } : null, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
     };
-    out.dispose = () => { gone = true; layered?.dispose(); pictures.dispose(); street?.release(); streetTexture?.dispose(); streetGeometry.dispose(); streetMaterial.dispose(); };
+    out.dispose = () => { gone = true; landGeometry.dispose(); landMaterial?.dispose(); layered?.dispose(); pictures.dispose(); street?.release(); streetTexture?.dispose(); streetGeometry.dispose(); streetMaterial.dispose(); };
     return out;
 }
 

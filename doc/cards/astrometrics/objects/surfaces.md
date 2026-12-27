@@ -983,6 +983,7 @@ objects:
 - `endless: true` takes the map's edge away: it is drawn wherever the camera looks, so a drag moves across it. Without it the map ends at its `size`.
 - `detail` sets how much is drawn: `low`, `medium` or `high`. Each level sets the smallest lake drawn, how finely lines follow the coast, which roads show and how many place names.
 - Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
+- The land is a sheet of one dark colour under everything else, so nothing behind the map shows through it. `land: false` takes it away.
 - Place names are the card's own labels: each moves to a free side of its place when it can, and none is hidden when two meet, so a name does not come and go as you move the map. `detail.names` sets how many there are.
 - A point with `latlon` and the map as its `object` stands on that place, as it would on a globe. On a map with an edge, a point off the edge is hidden.
 - `layers` puts pictures over the map, with the same keys as a sphere's layers: weather from the catalogue (`layer: clouds`) or files of your own. They sit over the water and under the lines and names.
@@ -1022,6 +1023,7 @@ objects:
 - **Zooming:** a finer set of tiles is shown once all of it has arrived, so the map never has a gap while it loads. The tiles go down to street level, but a regional map is for regions: `detail.roads` decides which roads show.
 - **An endless map and the camera:** the camera's target is normally held near the scene so it cannot be dragged out of sight. With an endless map that limit is lifted; set `camera.limits.target` to bring one back. A drag turns the camera by default: `camera.drag: pan` makes it move the map.
 - **Water:** `water: { fill: false }` draws outlines only.
+- **The map's colours for every map at once:** each part has a CSS variable of its own that a theme can set: `--lcards-map-land`, `--lcards-map-water` (shores), `--lcards-map-water-fill`, `--lcards-map-rivers`, `--lcards-map-borders`, `--lcards-map-states`, `--lcards-map-roads` and `--lcards-map-names`. Left unset, each is the theme colour in the table below and follows an alert mode. A colour set on a card wins over the variable.
 - **A street map:** `render: streets` is drawn by MapLibre, the map library Home Assistant's own map uses, from the same tiles. It starts the first time the map shows (not while its `opacity` is 0), which takes a few seconds; until then the map says LOADING STREET MAP. `detail` does not apply to it: it shows what a street map shows at each zoom. The names of places (cities, towns, districts) are the card's own labels, so they stay level and readable however you turn the map; street names are part of the map and turn with their streets. The parts and their colours do apply (`roads: false`, `borders: { color: ... }`).
 - **One street map on a page:** it needs graphics memory of its own, so only one is drawn at a time. A second card that asks for one says so and waits.
 - **Three levels:** a globe, a regional map and a street map can share one place and one console key. See the demo board's Regional map view for the whole config.
@@ -1049,6 +1051,8 @@ objects:
 | `detail.roads` | list | by level | Road classes drawn: `motorway`, `trunk`, `primary`, `secondary` |
 | `detail.names` | number | by level | How many place names, the largest places first |
 | `color` | colour | theme primary | Coastline, lake shores and rivers |
+| `land` | boolean / object | `true` | The land under the map: `false` for none, or `{ color }` |
+| `land.color` | colour | a very dark shade of the primary colour | The land's colour |
 | `water` | boolean / object | `true` | Sea and lakes: `false` hides them, or `{ color, fill }` |
 | `water.fill` | colour / boolean | a dark shade of the primary colour | The fill of sea and lakes; `false` for outlines only |
 | `rivers` | boolean / object | by level | Rivers: `false`, `true` or `{ color }` |

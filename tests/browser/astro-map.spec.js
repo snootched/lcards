@@ -389,3 +389,65 @@ test('a tile that fails is asked for again, later each time, and the scene stand
     expect(await frames()).toBe(done);
     await expectNoErrors(page);
 });
+
+test('the land is filled: nothing behind the map shows through it, on a plane and on an endless map', async ({ page }) => {
+    await mountCase(page, 'astro-map');
+    await expect.poll(async () => { const i = await info(page); return i && i.drawn > 0 && i.drawn + i.missing === i.tiles; }, { timeout: 30_000 }).toBe(true);
+    // the sheet shows once a tile is drawn, and is the plane itself (size 60)
+    await expect.poll(async () => (await info(page)).land?.shown).toBe(true);
+    expect((await info(page)).land.rect).toEqual({ x0: -30, z0: -30, x1: 30, z1: 30 });
+    // what is drawn where the map's middle is: a 60 px square round the card's centre has no black left
+    // (the scene's backdrop is black, and the made-up tile has land at the centre of its country)
+    const black = async () => {
+        const box = await page.locator('#mount > *').boundingBox();
+        const shot = await page.screenshot({ clip: { x: box.x + box.width / 2 - 30, y: box.y + box.height / 2 - 30, width: 60, height: 60 } });
+        return page.evaluate(async (b64) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${b64}`;
+            await img.decode();
+            const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 });
+            const g = c.getContext('2d');
+            g.drawImage(img, 0, 0);
+            const d = g.getImageData(0, 0, 60, 60).data;
+            let n = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 12) n++;
+            return n / 3600;
+        }, shot.toString('base64'));
+    };
+    expect(await black()).toBeLessThan(0.02);
+    // the land's colour is a CSS variable of its own: a theme that sets it recolours the map
+    const red = async () => {
+        const box = await page.locator('#mount > *').boundingBox();
+        const shot = await page.screenshot({ clip: { x: box.x + box.width / 2 - 30, y: box.y + box.height / 2 - 30, width: 60, height: 60 } });
+        return page.evaluate(async (b64) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${b64}`;
+            await img.decode();
+            const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 });
+            const g = c.getContext('2d');
+            g.drawImage(img, 0, 0);
+            const d = g.getImageData(0, 0, 60, 60).data;
+            let n = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) n++;
+            return n / 3600;
+        }, shot.toString('base64'));
+    };
+    expect(await red()).toBe(0);
+    await page.evaluate(() => document.documentElement.style.setProperty('--lcards-map-land', '#ff0000'));
+    await reconfigure(page, { span: 1301 });
+    await expect.poll(red, { timeout: 15_000 }).toBeGreaterThan(0.3);
+    await page.evaluate(() => document.documentElement.style.removeProperty('--lcards-map-land'));
+    await reconfigure(page, { span: 1300 });
+    await expect.poll(red, { timeout: 15_000 }).toBe(0);
+    // land: false: the backdrop is back
+    await reconfigure(page, { land: false });
+    await expect.poll(async () => { const i = await info(page); return i && i.land === null && i.drawn > 0; }, { timeout: 30_000 }).toBe(true);
+    await expect.poll(black, { timeout: 10_000 }).toBeGreaterThan(0.3);
+    // an endless map: the sheet follows the view, past its edges
+    await reconfigure(page, { land: true, endless: true });
+    await expect.poll(async () => (await info(page))?.land?.shown, { timeout: 30_000 }).toBe(true);
+    const rect = (await info(page)).land.rect;
+    expect(rect.x1 - rect.x0).toBeGreaterThan(60);
+    expect(await black()).toBeLessThan(0.02);
+    await expectNoErrors(page);
+});
