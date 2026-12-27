@@ -316,6 +316,8 @@ export function buildAreas(cfg, ctx) {
     lastTap = key;
     return under[tapTurn];
   };
+  /** The areas in force, the most severe first: the order a tap and a step (`<select_key>.index`) go through them */
+  /** @type {any} */ (out).areasList = () => [...shown].reverse();
   /** Mark an area as the selected one (null: none) */
   /** @type {any} */ (out).selectArea = (/** @type {string | null} */ areaId) => { if (areaId !== selected) { selected = areaId; due = true; ctx.requestFrame(); } };
   /** The areas that hold a place, the most severe first (a tap) */

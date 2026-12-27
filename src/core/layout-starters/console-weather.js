@@ -180,7 +180,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
     if (l.kind === 'overlay') keys[`layer.${l.id}.on`] = { type: 'boolean', default: l.id === 'clouds' };
     keys[`layer.${l.id}.opacity`] = { type: 'number', default: l.opacity };
   }
-  // (what is tapped on an alert area, `alert.*`, is not declared: it belongs to the display it was tapped on)
+  // (what is tapped on an alert area, `alert.*`, is not declared: it belongs to the display it was tapped on;
+  // so does `alert.index`, which BACK and NEXT step: the globe marks it this display's own before they can)
   if (extras.alerts) keys['alerts.on'] = { type: 'boolean', default: true };
   if (extras.lightning) keys['lightning.on'] = { type: 'boolean', default: true };
   // the drawers are never saved: a display opens at rest, the map alone
@@ -669,9 +670,15 @@ export default {
       type: 'custom:lcards-button', id: `${id}_alert_${name}`, console: id, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: `{console:${key}}`, show: true, position: 'bottom-left', font_size: T.control, fit: { max_lines: 3 } } }
     });
+    /** A step through the alerts in force: the areas objects follow `alert.index` (1 is the most severe; past either end goes round) */
+    const alertStep = (/** @type {string} */ name, /** @type {string} */ text, /** @type {number} */ by) => ({
+      type: 'custom:lcards-button', id: `${id}_alert_${name}`, console: id, preset: 'lozenge', min_height: 0,
+      text: label(text), style: { card: { color: { background: OFF } } },
+      tap_action: { action: 'set-state', key: 'alert.index', step: by, min: 0, default: 0 }
+    });
     const alertDrawer = feed ? {
       type: 'custom:lcards-layout-card', id: `${id}_alert`, ...place('alert'),
-      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row * 2}px ${Math.round(T.row * 1.4)}px ${Math.round(T.row * 1.4)}px minmax(0, 1fr)` },
+      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row * 2}px ${Math.round(T.row * 1.4)}px ${Math.round(T.row * 1.4)}px minmax(0, 1fr) ${T.row}px` },
       cards: [
         {
           type: 'custom:lcards-button', id: `${id}_alert_title`, console: id, preset: 'text-only', min_height: 0,
@@ -690,6 +697,23 @@ export default {
           type: 'custom:lcards-data-grid', id: `${id}_alert_text`, console: id, data_mode: 'data',
           grid: { 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
           rows: [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: T.control, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', overflow_y: 'auto' } }]]
+        },
+        // back and next through the alerts in force, the most severe first, and which one this is
+        {
+          type: 'custom:lcards-layout-card', id: `${id}_alert_steps`,
+          layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
+          cards: [
+            alertStep('back', 'Back', -1),
+            {
+              type: 'custom:lcards-button', id: `${id}_alert_which`, console: id, preset: 'text-only', min_height: 0,
+              text: {
+                value: { content: '{console:alert.index} / {console:alert.count}', position: 'center', font_size: T.control, show: { when: { key: 'alert.index', above: 0, default: false } } },
+                // (none selected: how many there are)
+                none: { content: '{console:alert.count}', position: 'center', font_size: T.control, show: { when: { key: 'alert.index', at_most: 0, default: true } } }
+              }
+            },
+            alertStep('next', 'Next', 1)
+          ]
         }
       ]
     } : null;

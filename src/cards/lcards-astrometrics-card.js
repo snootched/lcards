@@ -680,6 +680,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._scene = null;
         /** @type {(import('../core/astrometrics/layers/frames.js').LayerTag & { line: string })[]} */
         this._layerTags = [];
+        /** Areas objects that select: the `<key>.index` each follows (a followSource() id), with its console and key @type {{ source: string, console: string, key: string }[]} */
+        this._areaSources = [];
+        /** The index last written for a group (`<console>|<key>`): a change that is not ours is a step @type {Map<string, number | null>} */
+        this._areaIndex = new Map();
         /** Console keys the source tags wrote (`source_tags.state_key`) @type {string[]} */
         this._tagKeys = [];
         /** What the tags last wrote there, to write only a change */
@@ -1358,6 +1362,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (Object.keys(radii).length) this._scene.setZoneRadii?.(radii);
         // a map centred on the point a console key names
         if (this._centreSources.length && (!changed || this._centreSources.some((id) => changed.has(id)))) this._scene.refreshCentres?.();
+        // an area selected by its place in the list (`<select_key>.index` was written by another card)
+        if (changed) for (const a of this._areaSources) if (changed.has(a.source)) this._onAreaIndex(a);
         if (!this._bindings.length) return;
         /** @type {Record<string, Record<string, number[] | null>>} */
         const values = {};
@@ -1496,6 +1502,15 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             const follows = o?.type === 'map' ? o.latlon : o?.type === 'areas' ? o.place : null;
             const source = typeof follows?.point_key === 'string' ? this._runtime?.followSource({ key: follows.point_key, console: follows.console }, cardConsole) : null;
             if (source) { consoleSources.add(source); this._centreSources.push(source); }
+        }
+        // an areas object that selects follows `<select_key>.index`: another card steps through the areas
+        this._areaSources = [];
+        for (const o of this._flatConfig()?.objects ?? []) {
+            const consoleId = o?.type === 'areas' && typeof o.select_key === 'string' ? this._areaConsole(o) : null;
+            const source = consoleId ? this._runtime?.followSource({ key: `${o.select_key}.index`, console: consoleId }, cardConsole) : null;
+            if (!source || this._areaSources.some((x) => x.source === source)) continue;
+            consoleSources.add(source);
+            this._areaSources.push({ source, console: /** @type {string} */ (consoleId), key: o.select_key });
         }
         for (const z of this._zonePoints) tracked.add(z.entityId);
         this._consoleSources = [...consoleSources];
@@ -1754,12 +1769,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
 
     /**
      * An areas object was tapped (`select_key`): the area under the tap goes to the console as
-     * `<key>.id`, `.title`, `.area`, `.kind`, `.severity`, `.text`, `.until` (in words),
+     * `<key>.id`, `.index` (its place in the list), `.title`, `.area`, `.kind`, `.severity`, `.text`, `.until` (in words),
      * `.until_time` (ISO 8601) and, in hours from now when it was tapped, `.from_h` and `.until_h`
      * (a band on a timeline), so any card can show it; a tap on none clears them.
      * The values stay on this page: another display on the console keeps its own selection,
      * and an alert's text is longer than a saved value may be.
-     * @param {{ object: string, config: any, area: any | null }} tap
+     * @param {{ object: string, config: any, area: any | null, index?: number | null, quiet?: boolean }} tap - index: its place among the areas in force, 1 the most severe; quiet: no sound (a step: the button made its own)
      */
     _onAreaTap(tap) {
         const consoleId = this._areaConsole(tap.config);
@@ -1774,9 +1789,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             const ms = iso ? Date.parse(iso) : NaN;
             return Number.isFinite(ms) ? Math.round(((ms - Date.now()) / 3600000) * 10) / 10 : null;
         };
-        if (a) this._playSound('card_tap');
+        if (a && !tap.quiet) this._playSound('card_tap');
+        this._areaIndex.set(`${consoleId}|${key}`, a ? tap.index ?? null : null);
         consoles.set(consoleId, {
             [`${key}.id`]: a ? String(a.id) : null,
+            [`${key}.index`]: a ? tap.index ?? null : null,
             [`${key}.title`]: a?.title ?? a?.short ?? null,
             [`${key}.area`]: a?.area ?? null,
             [`${key}.kind`]: a?.kind ?? null,
@@ -1787,6 +1804,21 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             [`${key}.from_h`]: a ? hoursFromNow(a.from) : null,
             [`${key}.until_h`]: a ? hoursFromNow(a.until) : null,
         }, { local: true });
+    }
+
+    /**
+     * `<select_key>.index` changed and it was not this card that wrote it (a NEXT or BACK button
+     * stepped it): the scene selects the area at that place, and its details go to the console as
+     * a tap's do, with the index it settled on (0 and past the end go round).
+     * @private
+     * @param {{ console: string, key: string }} a
+     */
+    _onAreaIndex(a) {
+        const group = `${a.console}|${a.key}`;
+        const value = window.lcards?.core?.consoleStateService?.get(a.console, `${a.key}.index`);
+        if (typeof value !== 'number' || !Number.isFinite(value) || value === this._areaIndex.get(group)) return;
+        const picked = this._scene?.selectAreaAt(group, value);
+        if (picked) this._onAreaTap({ ...picked, quiet: true });
     }
 
     /**
@@ -1801,7 +1833,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const consoles = window.lcards?.core?.consoleStateService;
         if (!consoleId || typeof key !== 'string' || !consoles) return;
         const here = report.place;
+        // (`.index` belongs to this page like the rest: marked so before a button steps it, or its first step would be saved)
+        const group = `${consoleId}|${key}`;
+        const mark = this._areaIndex.has(group) ? {} : { [`${key}.index`]: null };
+        if (!this._areaIndex.has(group)) this._areaIndex.set(group, null);
         consoles.set(consoleId, {
+            ...mark,
             [`${key}.count`]: report.count,
             ...(here ? {
                 [`${key}.place.count`]: here.count,

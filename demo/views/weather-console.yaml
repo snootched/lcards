@@ -1692,7 +1692,7 @@ cards:
     layout:
       grid-gap: 6px
       grid-template-columns: minmax(0, 1fr)
-      grid-template-rows: 96px 67px 67px minmax(0, 1fr)
+      grid-template-rows: 96px 67px 67px minmax(0, 1fr) 48px
     cards:
       - type: custom:lcards-button
         id: weather_console_alert_title
@@ -1774,6 +1774,79 @@ cards:
                 white_space: pre-wrap
                 text_align: left
                 overflow_y: auto
+      - type: custom:lcards-layout-card
+        id: weather_console_alert_steps
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-rows: minmax(0, 1fr)
+        cards:
+          - type: custom:lcards-button
+            id: weather_console_alert_back
+            console: weather_console
+            preset: lozenge
+            min_height: 0
+            text:
+              label:
+                content: BACK
+                show: true
+                position: center
+                font_size: 20
+            style:
+              card:
+                color:
+                  background: theme:colors.card.buttonOff
+            tap_action:
+              action: set-state
+              key: alert.index
+              step: -1
+              min: 0
+              default: 0
+          - type: custom:lcards-button
+            id: weather_console_alert_which
+            console: weather_console
+            preset: text-only
+            min_height: 0
+            text:
+              value:
+                content: '{console:alert.index} / {console:alert.count}'
+                position: center
+                font_size: 20
+                show:
+                  when:
+                    key: alert.index
+                    above: 0
+                    default: false
+              none:
+                content: '{console:alert.count}'
+                position: center
+                font_size: 20
+                show:
+                  when:
+                    key: alert.index
+                    at_most: 0
+                    default: true
+          - type: custom:lcards-button
+            id: weather_console_alert_next
+            console: weather_console
+            preset: lozenge
+            min_height: 0
+            text:
+              label:
+                content: NEXT
+                show: true
+                position: center
+                font_size: 20
+            style:
+              card:
+                color:
+                  background: theme:colors.card.buttonOff
+            tap_action:
+              action: set-state
+              key: alert.index
+              step: 1
+              min: 0
+              default: 0
   - type: custom:lcards-layout-card
     id: weather_console_time
     view_layout:

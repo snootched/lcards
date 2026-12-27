@@ -131,7 +131,7 @@ const KEY_COMMANDS = {
  * @typedef {Object} AstroSceneOptions
  * @property {any} [hass]
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
- * @property {(tap: { object: string, config: any, area: any | null }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
+ * @property {(tap: { object: string, config: any, area: any | null, index?: number | null }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
  * @property {(report: { config: any, count: number, place: { count: number, title: string, severity: number, id: string } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
  * @property {(config: any) => string | null} [areaConsole] - the console an areas object's select_key belongs to (its own, else the card's)
  * @property {(hit: AstroTapHit) => boolean | void} [onTap] - return true when handled (else a point flies to itself)
@@ -241,6 +241,7 @@ const KEY_COMMANDS = {
  * @property {(values: Record<string, Record<string, number[] | null>>) => void} updatePoints - positions from entities by point id (no rebuild)
  * @property {(radii: Record<string, number | null>) => void} setZoneRadii - a zone point's radius on the ground, metres, by point id (`zone_radius`)
  * @property {() => void} refreshCentres - a console key that names a map's centre point changed
+ * @property {(group: string, n: number) => ({ object: string, config: any, area: any | null, index: number | null } | null)} selectAreaAt - select the nth area in force of the areas objects that write `<console>|<select_key>` (1: the most severe; past either end goes round)
  * @property {(patches: { points?: Record<string, any>, objects?: Record<string, any> }) => void} patch - rule effects on points and objects (no world rebuild)
  * @property {() => import('./sky.js').SkyState | null} sky - the sky now (null when nothing follows the sky)
  * @property {() => void} dispose
@@ -1960,7 +1961,8 @@ export function createAstroScene(host, config, options = {}) {
    * @param {number} x @param {number} y - CSS px in the scene
    * @returns {boolean} true when an area was under the tap
    */
-  function tapArea(x, y) {
+  /** The areas objects that select, by the console and key they write: the same feed on a globe and on a map is one @returns {Map<string, any[]>} */
+  function areaGroups() {
     /** @type {Map<string, any[]>} */
     const groups = new Map();
     for (const b of world?.list ?? []) {
@@ -1968,6 +1970,29 @@ export function createAstroScene(host, config, options = {}) {
       const key = `${options.areaConsole?.(b.config) ?? b.config.console ?? ''}|${b.config.select_key}`;
       groups.set(key, [...groups.get(key) ?? [], b]);
     }
+    return groups;
+  }
+
+  /**
+   * Select an area by its place in the list (`<select_key>.index` was written: a NEXT button): 1 is
+   * the most severe; 0 and anything past the end go round. Every object of the group marks it.
+   * @param {string} group - `<console>|<select_key>`
+   * @param {number} n
+   * @returns {{ object: string, config: any, area: any | null, index: number | null } | null} what the card writes to the console; null without such objects
+   */
+  function selectAreaAt(group, n) {
+    const objects = areaGroups().get(group);
+    if (!objects?.length) return null;
+    const from = objects.find((b) => b.areasList().length) ?? objects[0];
+    const list = from.areasList();
+    const at = list.length ? (((Math.round(n) - 1) % list.length) + list.length) % list.length : -1;
+    const area = at < 0 ? null : list[at];
+    for (const b of objects) b.selectArea(area?.id ?? null);
+    return { object: from.id, config: from.config, area, index: area ? at + 1 : null };
+  }
+
+  function tapArea(x, y) {
+    const groups = areaGroups();
     let found = false;
     for (const group of groups.values()) {
       // (out of its distance range is not showing either)
@@ -1980,7 +2005,9 @@ export function createAstroScene(host, config, options = {}) {
         if (area) { from = b; break; }
       }
       for (const b of group) b.selectArea(area?.id ?? null);
-      options.onArea?.({ object: from.id, config: from.config, area });
+      // (its place in the list, so a step goes on from it)
+      const at = area ? from.areasList().findIndex((/** @type {any} */ a) => a.id === area.id) : -1;
+      options.onArea?.({ object: from.id, config: from.config, area, index: at < 0 ? null : at + 1 });
       if (area) found = true;
     }
     return found;
@@ -2817,6 +2844,7 @@ export function createAstroScene(host, config, options = {}) {
     patch,
     setZoneRadii,
     refreshCentres,
+    selectAreaAt,
     /** A source tag for every map, feed and catalogue layer that shows: the map's credit, area feeds (once each, and never the ones a short list leaves out), then layers in object and list order */
     layerTags() {
       // (an object that does not show has no tag: a globe faded out for the map that took its place carries the same layers)

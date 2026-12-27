@@ -496,7 +496,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const order = globe.objects.map((o) => o.id);
     assert.ok(order.indexOf('wx_alerts_earth') > order.indexOf('wx_earth') && order.indexOf('wx_alerts_region') > order.indexOf('wx_region'));
     // the panel: the tapped alert's title, area and end, from the keys the tap writes; a line while nothing is tapped
-    const panel = cards.filter((c) => String(c.id).startsWith('wx_alert_') && c.type === 'custom:lcards-button');
+    const panel = cards.filter((c) => String(c.id).startsWith('wx_alert_') && c.type === 'custom:lcards-button' && c.text?.label?.position === 'top-left');
     assert.deepEqual(panel.map((c) => [c.id, c.text.label.content, c.text.value.content]), [
         ['wx_alert_title', 'ALERT', '{console:alert.title}'], ['wx_alert_area', 'AREA', '{console:alert.area}'], ['wx_alert_until', 'UNTIL', '{console:alert.until}'],
     ]);
@@ -506,7 +506,16 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.equal(drawer.view_layout['grid-area'], 'alert');
     assert.equal(drawer.layout['grid-template-rows'].replace('minmax(0, 1fr)', 'rest').split(' ').length, drawer.cards.length, 'a row for each line, and the rest for the text');
     // the alert's own words, in the room that is left: one cell of a data grid, wrapped and scrolling, at a control's size
-    const words = drawer.cards.at(-1);
+    const words = drawer.cards.at(-2);
+    // under it: back and next through the alerts in force (the areas objects follow alert.index, round both ends), and which one this is
+    const steps = drawer.cards.at(-1);
+    assert.deepEqual(steps.cards.map((c) => [c.id, c.tap_action ?? null]), [
+        ['wx_alert_back', { action: 'set-state', key: 'alert.index', step: -1, min: 0, default: 0 }],
+        ['wx_alert_which', null],
+        ['wx_alert_next', { action: 'set-state', key: 'alert.index', step: 1, min: 0, default: 0 }]
+    ]);
+    assert.equal(steps.cards[1].text.value.content, '{console:alert.index} / {console:alert.count}');
+
     assert.deepEqual([words.id, words.type, words.console, words.data_mode], ['wx_alert_text', 'custom:lcards-data-grid', 'wx', 'data']);
     assert.deepEqual(words.rows, [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: 20, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', overflow_y: 'auto' } }]]);
     // and a row of its own on the timeline, from the hour it starts to the hour it ends
@@ -522,7 +531,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(alone.map((o) => [o.type, o.opacity]), [['sphere', undefined], ['areas', undefined], ['geo_locations', undefined]], 'with no map there is one of each, always shown');
     // with no place there is still a drawer for the tapped alert (and no deck)
     const bare = build({ console_id: 'wx', places: [], alerts: 'alerts_canada' });
-    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_alert').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until', 'wx_alert_text']);
+    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_alert').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until', 'wx_alert_text', 'wx_alert_steps']);
     assert.deepEqual(Object.keys(bare.view.layout.areas), ['layers', 'alert']);
     assert.doesNotMatch(bare.view.layout['grid-template-areas'], /deck/);
     assert.deepEqual(issues({ views: [bare.view] }), []);

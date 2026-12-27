@@ -95,6 +95,47 @@ test('a tap selects the area under it: it is marked, and its details go to the c
     await expectNoErrors(page);
 });
 
+test('another card steps through the areas: <select_key>.index selects by place in the list, round both ends', async ({ page }) => {
+    await mountCase(page, 'astro-areas', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    const value = (key) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('areas_test', k), key);
+    const write = (index) => page.evaluate((n) => /** @type {any} */ (window).lcards.core.consoleStateService.set('areas_test', { 'alert.index': n }), index);
+    // the index is this display's own from the start, so a button's first step is not saved
+    await expect.poll(async () => (await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'))).local, { timeout: 10_000 }).toContain('alert.index');
+    // 1: the most severe; its details are written as a tap's are, and the area is marked
+    await write(1);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('ont.WDW');
+    expect(await value('alert.title')).toBe('wind warning');
+    expect(await value('alert.severity')).toBe(2);
+    expect(await value('alert.text')).toBeTruthy();
+    expect((await info(page, 'alerts')).selected).toBe('ont.WDW');
+    // the next ones, each a different area
+    await write(2);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).not.toBe('ont.WDW');
+    const second = await value('alert.id');
+    await write(3);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).not.toBe(second);
+    expect(await value('alert.id')).not.toBe('ont.WDW');
+    // past the end: round to the first, and the key says where it settled
+    await write(4);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('ont.WDW');
+    expect(await value('alert.index')).toBe(1);
+    // back from the first (0): the last
+    await write(0);
+    await expect.poll(() => value('alert.index'), { timeout: 10_000 }).toBe(3);
+    expect((await info(page, 'alerts')).selected).toBe(await value('alert.id'));
+    // a tap writes the tapped area's place, so a step goes on from it
+    const name = page.locator('#mount > *').getByText('SNOW SQUALL WARNING', { exact: true });
+    const box = await name.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
+    const tapped = await value('alert.index');
+    expect([2, 3]).toContain(tapped);
+    // nothing of it waits to be saved
+    expect((await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'))).pending).toEqual({});
+    await expectNoErrors(page);
+});
+
 test('two areas objects on one select_key: a tap is one write, and an object that does not show takes none', async ({ page }) => {
     await mountCase(page, 'astro-areas', { weather: '1' });
     await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
