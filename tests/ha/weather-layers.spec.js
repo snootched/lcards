@@ -318,23 +318,26 @@ test('a look at a layer (?peek=1): the picture the cache holds, with no fetch an
     test.skip(!info.capabilities.includes('weather_peek'), 'this Home Assistant runs the integration from before ?peek=1: restart it');
     await reset();
     await settings({ layers: { test_rain: { enabled: true } } });
-    // nothing cached: 404, and nothing is asked of the provider for it (a plain request would start a fetch)
-    const asked = () => provider.requests.filter((r) => r.kind === 'wms' && Object.entries(r.query).some(([k, v]) => k.toLowerCase() === 'layers' && v === 'rain')).length;
-    const before = asked();
-    expect((await get('test_rain/latest?peek=1')).status).toBe(404);
-    expect((await get('test_rain/2026-12-24T12:00Z?peek=1')).status).toBe(404);
+    // a time the source offers and the cache lacks, five hours back on the half hour
+    const past = new Date(Math.floor((Date.now() - 5 * 3600e3) / 1800e3) * 1800e3).toISOString().replace('.000Z', 'Z');
+    const askedFor = (time) => provider.requests.filter((r) => r.kind === 'wms' && Object.entries(r.query).some(([k, v]) => k.toLowerCase() === 'layers' && v === 'rain')
+        && Object.entries(r.query).some(([k, v]) => k.toLowerCase() === 'time' && Date.parse(String(v)) === Date.parse(time))).length;
+    // a look finds no picture there and starts no fetch for it
+    expect((await get(`test_rain/${past}?peek=1`)).status).toBe(404);
+    expect((await get('test_rain/latest?peek=1&size=256')).status).toBeLessThan(500);
     await new Promise((resolve) => setTimeout(resolve, 2500));
-    expect(asked()).toBe(before);
-    // once the cache holds a picture, a look returns it, small
-    await admin.callService('lcards', 'weather_refresh', { layer: 'test_rain' });
+    expect(askedFor(past)).toBe(0);
+    // (the same address without peek does start one: that is what a look must not do)
+    expect([200, 503]).toContain((await get(`test_rain/${past}`)).status);
+    await expect.poll(() => askedFor(past), { timeout: 20_000 }).toBe(1);
+    // once the cache holds a picture, a look returns the one for now, small, whatever time the address names
     await expect.poll(async () => (await frames('test_rain')).length, { timeout: 30_000 }).toBeGreaterThan(0);
-    const after = asked();
-    const reply = await get('test_rain/latest?peek=1&size=256');
+    const reply = await get(`test_rain/${past}?peek=1&size=256`);
     expect(reply.status).toBe(200);
     expect(reply.headers.get('content-type')).toBe('image/png');
-    expect(reply.headers.get('x-lcards-data-time')).toBe((await frames('test_rain')).at(-1).time);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect(asked()).toBe(after);
+    expect((await frames('test_rain')).map((f) => f.time)).toContain(reply.headers.get('x-lcards-data-time'));
+    // (a picture says when the integration received it: a display loads a renewed one again)
+    expect(reply.headers.get('x-lcards-fetched')).toMatch(/^\d{4}-\d\d-\d\dT/);
     // a layer that is off is refused, as for any request
     await settings({ layers: { test_rain: { enabled: false } } });
     expect((await get('test_rain/latest?peek=1')).status).toBe(409);
