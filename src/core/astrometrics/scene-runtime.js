@@ -754,6 +754,27 @@ export function createAstroScene(host, config, options = {}) {
    * @param {import('./camera-rig.js').CameraLimits} l
    * @returns {import('./camera-rig.js').CameraLimits}
    */
+  /** An endless map is on the scene and the config sets no target limit: the map's world is the limit */
+  let roam = false;
+  /** @type {string | null} the map and box the target is held in now */
+  let roamKey = null;
+  /** Hold the camera's target inside the world of the endless map that shows (its own `targetBox`). */
+  function roamLimit() {
+    /** @type {any} */
+    let best = null;
+    let most = 0.5;
+    for (const b of world?.list ?? []) {
+      if (b.type !== 'map' || b.config?.endless !== true || !(/** @type {any} */ (b).targetBox)) continue;
+      const alpha = Math.min(ctx.objectAlpha?.(b.id) ?? 1, fader.alphas.get(b.id) ?? 1);
+      if (alpha > most) { best = b; most = alpha; }
+    }
+    const box = best?.targetBox() ?? null;
+    const key = box ? `${best.id}|${box.x.map(Math.round)}|${box.z.map(Math.round)}` : '';
+    if (key === roamKey) return;
+    roamKey = key;
+    rig.limits = { ...rig.limits, target: box };
+  }
+
   function limitsNow(l) {
     if (!world || world.frames.current === ROOT) return l;
     const k = unitOf(ROOT);
@@ -793,6 +814,7 @@ export function createAstroScene(host, config, options = {}) {
     frameChanges++;
     if (!convert) {
       rig.limits = limitsNow(baseLimits);
+      roamKey = null;
       return;
     }
     /** @param {number[]} p */
@@ -812,6 +834,7 @@ export function createAstroScene(host, config, options = {}) {
       if (p && !rig.fly) Object.assign(rig.keys, { tx: p.x, ty: p.y, tz: p.z });
     }
     rig.limits = limitsNow(baseLimits);
+    roamKey = null;
     if (lastCamera) lastCamera.fromArray(point(lastCamera.toArray()));
   }
 
@@ -943,8 +966,10 @@ export function createAstroScene(host, config, options = {}) {
     if (ts !== timeScaleCfg) timeScale = timeScaleCfg = ts;
     if (cam.follow === false) letGo();
     // measured in the scene's own frame (a new world is built in it), used in the current one
-    // a map with no edge is there wherever the camera goes: the target is not held near the scene, unless the config says where
-    const roam = cam.limits?.target === undefined && (world?.list ?? []).some((b) => b.type === 'map' && b.config?.endless === true);
+    // a map with no edge is there wherever the camera goes: the target is not held near the scene but inside
+    // the map's world (roamLimit, each frame: the map that shows decides), unless the config says where
+    roam = cam.limits?.target === undefined && (world?.list ?? []).some((b) => b.type === 'map' && b.config?.endless === true);
+    roamKey = null;
     baseLimits = parseLimits(roam ? { ...cam.limits, target: false } : cam.limits, sceneSphere());
     rig.limits = limitsNow(baseLimits);
   }
@@ -1310,6 +1335,7 @@ export function createAstroScene(host, config, options = {}) {
     let out = null;
     // Level of detail for this view (belt rocks far away become dots)
     for (const b of world.list) b.lod?.({ camera, height: cssH, dpr });
+    if (roam) roamLimit();
     // Objects out of their distance range hide, partly faded ones blend, for this render; every show and
     // hide eases over time (FADE_MS), so a fly-to that crosses a range in one frame still fades
     const current = world.frames.current;

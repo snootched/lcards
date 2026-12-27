@@ -980,7 +980,7 @@ objects:
 - The centre can be a point in place of numbers: `latlon: { point: home }` centres the map on that point's own `latlon`, and `latlon: { point_key: place.point }` on the point a [console](../../../core/console-state) key names, so a button that writes the key moves the map to another place.
 - Zooming the camera in brings finer map tiles, so the coast gains detail as you close in, and the names are chosen again for what is in view.
 - `render: streets` turns it into a street map for a town or a neighbourhood: every road, buildings and street names, in the same colours and in the card's own font. Give it a `span` of a few kilometres.
-- `endless: true` takes the map's edge away: it is drawn wherever the camera looks, so a drag moves across it. Without it the map ends at its `size`.
+- `endless: true` takes the map's edge away: it is drawn wherever the camera looks, so a drag moves across it, as far as the world goes. Without it the map ends at its `size`.
 - `detail` sets how much is drawn: `low`, `medium` or `high`. Each level sets the smallest lake drawn, how finely lines follow the coast, which roads show and how many place names.
 - Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
 - The land is a sheet of one dark colour under everything else, so nothing behind the map shows through it. `land: false` takes it away.
@@ -1021,7 +1021,8 @@ objects:
 - **Single choices over a level:** `detail: { level: medium, names: 8, roads: [motorway, trunk] }` keeps the level and changes only what you name. `water` is the smallest sea or lake drawn and `thin` how far lines are thinned, both as a part of one map tile's width (a tile is about a third of the map across); `0` draws everything.
 - **How much it loads:** the map asks Home Assistant for the tiles under the view (about nine to start with, never more than 25 at once) and keeps the ones it has decoded, so changing `detail` or a colour draws again without asking. Tiles the view has left are removed.
 - **Zooming:** a finer set of tiles is shown once all of it has arrived, so the map never has a gap while it loads. The tiles go down to street level, but a regional map is for regions: `detail.roads` decides which roads show.
-- **An endless map and the camera:** the camera's target is normally held near the scene so it cannot be dragged out of sight. With an endless map that limit is lifted; set `camera.limits.target` to bring one back. A drag turns the camera by default: `camera.drag: pan` makes it move the map.
+- **An endless map and the camera:** the camera's target is normally held near the scene so it cannot be dragged out of sight. With an endless map it is held inside the map's world instead; set `camera.limits.target` for a limit of your own. A drag turns the camera by default: `camera.drag: pan` makes it move the map.
+- **Where an endless map ends:** at the world's own edge. The map is the world once, half of it east and half west of the map's centre, up to about 85 degrees north and south. A pan stops there: nothing is drawn a second time, so the map, its pictures, points and areas always agree.
 - **Water:** `water: { fill: false }` draws outlines only.
 - **The map's colours for every map at once:** each part has a CSS variable of its own that a theme can set: `--lcards-map-land`, `--lcards-map-water` (shores), `--lcards-map-water-fill`, `--lcards-map-rivers`, `--lcards-map-borders`, `--lcards-map-states`, `--lcards-map-roads` and `--lcards-map-names`. Left unset, each is the theme colour in the table below and follows an alert mode. A colour set on a card wins over the variable.
 - **A street map:** `render: streets` is drawn by MapLibre, the map library Home Assistant's own map uses, from the same tiles. It starts the first time the map shows (not while its `opacity` is 0), which takes a few seconds; until then the map says LOADING STREET MAP. `detail` does not apply to it: it shows what a street map shows at each zoom. The names of places (cities, towns, districts) are the card's own labels, so they stay level and readable however you turn the map; street names are part of the map and turn with their streets. The parts and their colours do apply (`roads: false`, `borders: { color: ... }`).
@@ -1042,7 +1043,7 @@ objects:
 | `span` | number | `1000` | How much ground the map's width covers, km |
 | `size` | number / `[w, d]` | `60` | Width and depth on the scene plane, scene units |
 | `render` | string | `lines` | `lines`: LCARdS draws the region as lines. `streets`: a full street map |
-| `endless` | boolean | `false` | No edge: the map is drawn wherever the camera looks |
+| `endless` | boolean | `false` | No edge: the map is drawn wherever the camera looks, up to the world's own edge |
 | `layers` | list | - | Pictures over the map, as on a sphere: see [Layers](../layers) for the keys |
 | `detail` | string / object | `medium` | `low`, `medium`, `high`, or `{ level, water, thin, roads, names }` |
 | `detail.level` | string | `medium` | The level the other keys are set over |

@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet } from '../../src/core/astrometrics/map/map-geometry.js';
+import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, worldRect, lonLatOnPlane as placeOf } from '../../src/core/astrometrics/map/map-geometry.js';
 import { tileWidthKm, zoomForTileWidth, tilesForView } from '../../src/core/astrometrics/map/tile-math.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
@@ -153,3 +153,21 @@ test('a picture surface: each corner knows the latitude and longitude it shows',
     const top = pictureSurface(frame, { x0: -30, z0: -1e6, x1: 30, z1: 0 }, 2);
     assert.ok(top.uvs[1] <= 1 && top.uvs[1] > 0.97);
 });
+
+test('the world on the plane, once: half each side of the centre, every place inside it', () => {
+    const frame = mapFrame({ lon: -79.38, lat: 43.65, spanKm: 1300, width: 60, depth: 60 });
+    const world = worldRect(frame);
+    assert.ok(Math.abs(world.x1 + world.x0) < 1e-9);
+    assert.ok(Math.abs((world.x1 - world.x0) - frame.k) < 1e-9);
+    // north of the centre the plane's z is negative: the map's top is nearer than its bottom at 43 north
+    assert.ok(world.z0 < 0 && world.z1 > 0 && -world.z0 < world.z1);
+    for (const [lon, lat] of [[-79.38, 43.65], [100, 0], [-180, 80], [179.9, -80], [101, 43], [-259, 43]]) {
+        const [x, z] = placeOf(frame, lon, lat);
+        assert.ok(x >= world.x0 - 1e-9 && x <= world.x1 + 1e-9 && z >= world.z0 - 1e-9 && z <= world.z1 + 1e-9, `${lon}, ${lat}`);
+    }
+    // a view over the far edge asks for tiles inside the world only, each once
+    const tiles = tilesForRect(frame, { x0: world.x1 - 100, z0: -30, x1: world.x1, z1: 30 }, 4, { limit: 100 });
+    assert.ok(tiles.length > 0);
+    assert.equal(new Set(tiles.map((t) => `${t.x}/${t.y}`)).size, tiles.length);
+});
+

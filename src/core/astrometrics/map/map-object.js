@@ -27,7 +27,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
 import { TOKEN_HEADER, MAP_TILES_PATH, MAP_TAG, retryDelay } from './map-tiles.js';
 import { mapDetail, tileFeatures, mapNames } from './map-features.js';
-import { mapFrame, lonLatOnPlane, planeToLonLat, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface } from './map-geometry.js';
+import { mapFrame, lonLatOnPlane, planeToLonLat, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface, worldRect } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
 
 /** Decoded tiles, by name: the newest MAX_TILES are kept (a map of nine tiles and its neighbours) */
@@ -138,6 +138,8 @@ export function buildMap(cfg, ctx) {
     const endless = cfg.endless === true;
     /** The map's edge: the plane, or none */
     const edge = endless ? null : { x0: -frame.halfW, z0: -frame.halfD, x1: frame.halfW, z1: frame.halfD };
+    /** Where an endless map ends all the same: the world, once (tiles, land, pictures, points and areas alike) */
+    const world = worldRect(frame);
     const clipW = endless ? Infinity : frame.halfW, clipD = endless ? Infinity : frame.halfD;
     const plane = { x0: -frame.halfW, z0: -frame.halfD, x1: frame.halfW, z1: frame.halfD };
 
@@ -628,14 +630,14 @@ export function buildMap(cfg, ctx) {
             if (!seen || Math.hypot(centre[0] - seen.x, centre[1] - seen.z) > w * 0.1 || Math.abs(Math.log2(w / seen.w)) > 0.12) {
                 seen = { x: centre[0], z: centre[1], w };
                 const all = viewRect([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => meet(camera, x, y)), centre, w);
-                const rect = edge ? rectMeet(all, edge) : all;
+                const rect = rectMeet(all, edge ?? world);
                 if (rect) {
                     // on a plane, a camera far enough to see all of it draws what the span asks for, no less
                     const z = zoomForView(frame, edge ? Math.min(w, width) : w, wantZ);
                     nameRect = rect;
                     if (layered && !edge) coverPictures(rect);
                     // (past the rectangle by a fifth of the view: the view moves a tenth before this runs again)
-                    if (land && !edge) coverLand({ x0: rect.x0 - w * 0.2, z0: rect.z0 - w * 0.2, x1: rect.x1 + w * 0.2, z1: rect.z1 + w * 0.2 });
+                    if (land && !edge) coverLand(rectMeet({ x0: rect.x0 - w * 0.2, z0: rect.z0 - w * 0.2, x1: rect.x1 + w * 0.2, z1: rect.z1 + w * 0.2 }, world) ?? rect);
                     if (streets) streetShow(rect);
                     else show(tilesForRect(frame, rect, z, { limit: MAX_SHOWN, centre: edge ? undefined : centre }), z);
                 }
@@ -695,12 +697,27 @@ export function buildMap(cfg, ctx) {
     /** The place under a point of the map's plane (a tap on an areas object), or null off its edge */
     /** @type {any} */ (out).lonLatAt = (/** @type {number} */ x, /** @type {number} */ zz) => (known && Math.abs(x) <= clipW && Math.abs(zz) <= clipD ? planeToLonLat(frame, x, zz) : null);
 
+    /**
+     * Where the camera's target may go on an endless map, in scene units: the world, less half of
+     * what the view shows across, so a pan stops with the world's edge at the screen's edge and no
+     * second world begins. Null for a map with an edge (the scene's own limit holds).
+     * @returns {{ x: [number, number], z: [number, number] } | null}
+     */
+    /** @type {any} */ (out).targetBox = () => {
+        if (!endless || !known) return null;
+        node.updateWorldMatrix(true, false);
+        const e = node.matrixWorld.elements;
+        const half = Math.min((seen?.w ?? 0) / 2, frame.k * 0.45);
+        const z0 = world.z0 + half, z1 = world.z1 - half;
+        return { x: [e[12] + world.x0 + half, e[12] + world.x1 - half], z: z0 < z1 ? [e[14] + z0, e[14] + z1] : [e[14] + (world.z0 + world.z1) / 2, e[14] + (world.z0 + world.z1) / 2] };
+    };
+
     /** What the map holds now (tests and the debug API) */
     /** @type {any} */ (out).mapInfo = () => {
         let drawn = 0, missing = 0, pieces = 0, triangles = 0;
         for (const key of want.keys()) { if (shown.has(key)) drawn++; else if (failed.has(key)) missing++; }
         for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
-        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, credited: credited(), retries: [...failed.values()].reduce((n, f) => Math.max(n, f.tries), streetTries), land: land ? { shown: land.visible, rect: landRect } : null, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
+        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, credited: credited(), retries: [...failed.values()].reduce((n, f) => Math.max(n, f.tries), streetTries), land: land ? { shown: land.visible, rect: landRect } : null, world: endless ? world : null, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
     };
     out.dispose = () => { gone = true; landGeometry.dispose(); landMaterial?.dispose(); layered?.dispose(); pictures.dispose(); street?.release(); streetTexture?.dispose(); streetGeometry.dispose(); streetMaterial.dispose(); };
     return out;

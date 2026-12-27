@@ -127,12 +127,43 @@ test('a map with an edge stays on its plane; an endless one follows the camera',
     expect(east.level).toBe(6);
     expect(east.pieces).toBeGreaterThan(20);
     expect(east.held).toBeLessThanOrEqual(25);
-    // the camera went where it was sent: an endless map lifts the limit that holds the target near the scene
-    expect(await scene(page, (card) => card._scene.debug().limits.target)).toBe(null);
+    // the camera went where it was sent: on an endless map the target is held inside the map's world, not near the scene
+    const limit = await scene(page, (card) => card._scene.debug().limits.target);
+    expect(limit.x[1]).toBeGreaterThan(400);
+    expect(limit.x[0]).toBeLessThan(-400);
     // every tile is east of the first view's
     const xs = (keys) => keys.map((k) => Number(k.split('/')[1]));
     expect(Math.min(...xs(east.keys))).toBeGreaterThan(Math.max(...xs(home.keys)));
     await page.screenshot({ path: 'test-results/astro-map-endless.png' });
+    await expectNoErrors(page);
+});
+
+test('an endless map ends at the world\'s edge: the camera stops there and nothing is drawn a second time', async ({ page }) => {
+    await mountCase(page, 'astro-map');
+    await reconfigure(page, { endless: true });
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const world = (await info(page)).world;
+    // the world once: about 22 times the 1300 km map across at this latitude, half each side of its centre
+    expect(world.x1).toBeCloseTo(-world.x0, 6);
+    expect(world.x1 * 2).toBeGreaterThan(60 * 20);
+    expect(world.x1 * 2).toBeLessThan(60 * 25);
+    // sent ten worlds east: the target stops inside the world, with the world's edge at the view's edge
+    await fly(page, { target: [world.x1 * 20, 0, 0], yaw: 0, tilt: 55, distance: 95 });
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const tx = await scene(page, (card) => card._scene.debug().keys.tx);
+    expect(tx).toBeLessThan(world.x1);
+    expect(tx).toBeGreaterThan(world.x1 - 200);
+    // every tile is drawn once (a tile and its copy a world away would share a name)
+    const east = await info(page);
+    expect(east.tiles).toBeGreaterThan(0);
+    expect(new Set(east.keys.map((k) => k.split('@')[0])).size).toBe(east.keys.length);
+    // the land ends with the world
+    expect(east.land.rect.x1).toBeLessThanOrEqual(world.x1 + 1e-6);
+    // and north: the camera stops short of the map's top
+    await fly(page, { target: [0, 0, world.z0 * 20], yaw: 0, tilt: 55, distance: 95 });
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const tz = await scene(page, (card) => card._scene.debug().keys.tz);
+    expect(tz).toBeGreaterThan(world.z0);
     await expectNoErrors(page);
 });
 

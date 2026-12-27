@@ -152,6 +152,17 @@ export function zoomForView(frame, viewWidth, current = null, { min = 0, max = 1
  */
 
 /**
+ * The whole world on the plane, once: half of it east and half west of the map's centre
+ * (where `lonLatOnPlane` puts every place, the short way round), from the map's north
+ * edge to its south edge. An endless map ends here: nothing is drawn a second time.
+ * @param {MapFrame} frame
+ * @returns {PlaneRect}
+ */
+export function worldRect(frame) {
+    return { x0: -frame.k / 2, z0: -frame.cy * frame.k, x1: frame.k / 2, z1: (1 - frame.cy) * frame.k };
+}
+
+/**
  * The tiles of a zoom that touch a rectangle of the plane, nearest a point first. East
  * and west wrap round the antimeridian (at most one world's worth); north and south
  * stop at the map's edge.
