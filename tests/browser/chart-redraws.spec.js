@@ -165,3 +165,30 @@ test('a cursor that follows a console key moves its line alone: the chart is not
     await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__card._chartReady), { timeout: 10_000 }).toBe(true);
     await expectNoErrors(page);
 });
+
+test('a span control: the window follows a console key, in the chart that is there, and its series load again', async ({ page }) => {
+    await mountCase(page, 'chart-span-key', { width: '600', height: '300' });
+    await page.waitForFunction(() => window.__card?._chartReady && window.__card?._dataArrived, null, { timeout: 15000 });
+    const view = () => page.evaluate(() => {
+        const card = /** @type {any} */ (window).__card;
+        const axis = card._chart?.chart?.getOption()?.xAxis?.[0];
+        const span = card._fetcher?.span;
+        return { hours: span ? Math.round(span.duration / 3_600_000) : null, ahead: span ? Math.round((span.end - Date.now()) / 3_600_000) : null, axis: axis ? Math.round((axis.max - axis.min) / 3_600_000) : null };
+    });
+    // no span picked yet: the defaults, a day back and two ahead
+    await expect.poll(view, { timeout: 10_000 }).toEqual({ hours: 72, ahead: 48, axis: 72 });
+    await page.evaluate(() => { /** @type {any} */ (window).__host = /** @type {any} */ (window).__card._chart; /** @type {any} */ (window).__fetcher = /** @type {any} */ (window).__card._fetcher; });
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('span_test', { 'time.span': '10d' }));
+    await expect.poll(view, { timeout: 10_000 }).toEqual({ hours: 240, ahead: 192, axis: 240 });
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('span_test', { 'time.span': '24h' }));
+    await expect.poll(view, { timeout: 10_000 }).toEqual({ hours: 24, ahead: 18, axis: 24 });
+    // the same chart and the same fetcher: nothing was torn down, and the line still has its data
+    const kept = await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        return { host: w.__host === w.__card._chart, fetcher: w.__fetcher === w.__card._fetcher, points: (w.__card._seriesPoints?.[0] ?? []).length };
+    });
+    expect(kept.host).toBe(true);
+    expect(kept.fetcher).toBe(true);
+    await expect.poll(() => page.evaluate(() => (/** @type {any} */ (window).__card._seriesPoints?.[0] ?? []).length), { timeout: 10_000 }).toBeGreaterThan(0);
+    await expectNoErrors(page);
+});

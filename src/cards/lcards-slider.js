@@ -103,7 +103,9 @@ import { getSliderSchema } from './schemas/slider-schema.js';
 import { DEFAULT_CONTROL_ATTRIBUTE, controlSetter, controlServiceCall, controlValueFromEntity, controlRange } from './slider-control.js';
 import { createLiveSender } from './slider-live-update.js';
 import { sliderOptions, optionIndex, optionValue, optionLabel } from './slider-options.js';
-import { hoursFromNowLabel, detentValue, bandLanes, bandAcross } from './slider-timeline.js';
+import { hoursFromNowLabel, detentValue, bandLanes, bandAcross, clockTicks, timelineBadgeText, laneBox } from './slider-timeline.js';
+import { hoursFromNowText } from '../core/templates/console-tokens.js';
+import { useAmPm } from '../utils/ha-locale.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import { attachGestures } from '../base/gestures.js';
 import { POINTER_TRIGGERS } from '../core/animation/TriggerManager.js';
@@ -383,6 +385,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._displayValue = 0;
         /** @type {(() => void) | null} the console key subscription (control.key) */
         this._keyUnsubscribe = null;
+        /** @type {ReturnType<typeof setTimeout> | null | undefined} the minute's redraw of a timeline's marks (_followClock) */
+        this._clockTimer = null;
         /** @type {(() => void) | null} the console keys the ranges read (_followRangeKeys) */
         this._rangeKeysUnsubscribe = null;
         /** @type {import('./slider-options.js').SliderOption[]} control.options as used (empty: an ordinary slider) */
@@ -506,6 +510,7 @@ export class LCARdSSlider extends LCARdSButton {
         }
         this._followKey();
         this._followRangeKeys();
+        this._followClock();
 
         // Load SVG component if specified
         if (config.component) {
@@ -1031,9 +1036,41 @@ export class LCARdSSlider extends LCARdSButton {
      */
     _onRulePatchesChanged() {
         super._onRulePatchesChanged();
+        const before = this._controlConfig;
         this._resolveSliderStyleSync();
         this._updateEntityContext();
+        const now = this._controlConfig;
+        if (before && now && (before.min !== now.min || before.max !== now.max)) this._onControlRangeChanged();
         this.requestUpdate();
+    }
+
+    /**
+     * The range moved under the handle (`control.min` or `control.max` follows an entity or a
+     * console key: a timeline whose span is a key). The handle keeps its value where the new
+     * range still holds it. A console key left outside goes to `control.default` (a timeline
+     * returns to now), or to the nearest end without one; an entity's value is only shown held
+     * at the end, never written.
+     * @private
+     */
+    _onControlRangeChanged() {
+        const target = this._keyTarget();
+        const { min, max } = this._controlConfig;
+        const low = Math.min(min, max), high = Math.max(min, max);
+        if (target && !this._options?.length && !this._isDragging) {
+            const consoles = window.lcards?.core?.consoleStateService;
+            const raw = consoles?.get(target.console, target.key);
+            if (typeof raw === 'number' && Number.isFinite(raw) && (raw < low || raw > high)) {
+                const home = this._keyHome();
+                const to = home && typeof home.value === 'number' && home.value >= low && home.value <= high ? home.value : Math.min(Math.max(raw, low), high);
+                // (a key that plays stops at the end it ran past: the write ends the play)
+                consoles?.set(target.console, { [target.key]: to });
+            }
+            this._sliderValue = this._keyValue();
+        } else if (!target && this._entity && !this._isDragging) {
+            this._sliderValue = this._getEntityValue(this._entity);
+        }
+        if (!this._valueTween) this._displayValue = this._sliderValue;
+        this._invalidateMemoization();
     }
 
     /**
@@ -1193,6 +1230,23 @@ export class LCARdSSlider extends LCARdSButton {
             this._invalidateMemoization();
             this.requestUpdate();
         });
+    }
+
+    /**
+     * A timeline's marks are on the clock (`scale.labels.format: hours_from_now`): draw them again
+     * as each minute begins, so midnight stays where it is while now moves on. Called with
+     * `_followKey()`; stopped when the slider leaves the page.
+     * @private
+     */
+    _followClock() {
+        clearTimeout(this._clockTimer ?? undefined);
+        this._clockTimer = null;
+        if (!this.isConnected || this._sliderStyle?.gauge?.scale?.labels?.format !== 'hours_from_now') return;
+        this._clockTimer = setTimeout(() => {
+            this._clockTimer = null;
+            this.requestUpdate();
+            this._followClock();
+        }, 60000 - (Date.now() % 60000) + 20);
     }
 
     /**
@@ -2683,6 +2737,32 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * A band's name in its lane (`ranges[].label.text` on a band with `lane`, a level gauge): at
+     * the band's start, in the lane, outlined in the page's background so it reads over the band.
+     * @param {any} range - the band's config
+     * @param {{ from: number, size: number, lane: number }} row - its lane, px across the track
+     * @param {number} xStart @param {number} xEnd - the band along the track, px
+     * @returns {string} SVG, or '' without a lane, a name or room for it
+     * @private
+     */
+    _laneName(range, row, xStart, xEnd) {
+        const raw = range?.label?.text;
+        if (!row.lane || !raw) return '';
+        const text = String(this._resolveTemplateValue(raw) ?? raw);
+        if (!text) return '';
+        const size = Number(range.label.font_size) || Math.max(8, Math.min(12, Math.round(row.size)));
+        const color = this._resolveColorValue(String(this._resolveStateValue({
+            actualState: this._entity?.state,
+            classifiedState: this._classifyEntityState(),
+            colorConfig: range.label.color,
+            fallback: 'theme:components.slider.indicator.label.color'
+        }) ?? ''));
+        const x = xStart + 4 + (Number(range.label.offset?.x) || 0);
+        const y = row.from + row.size / 2 + (Number(range.label.offset?.y) || 0);
+        return `<text class="lane-name" data-lane="${row.lane}" x="${x}" y="${y}" font-size="${size}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif" fill="${color}" text-anchor="start" dominant-baseline="central" style="paint-order: stroke; stroke: var(--primary-background-color); stroke-width: 3px; stroke-linejoin: round;">${escapeHtml(text)}</text>`;
+    }
+
+    /**
      * Get indicator configuration if enabled, or null if disabled
      * Consolidates the duplicated config extraction logic
      * @param {Object} gaugeConfig - Gauge configuration object
@@ -2849,7 +2929,9 @@ export class LCARdSSlider extends LCARdSButton {
             displayMax: this._displayConfig.max,
             classifiedState: this._classifyEntityState() ?? '',
             resolvedMarkerValues: this._resolvedMarkerValues,
-            resolvedRangeBounds: this._resolvedRangeBounds
+            resolvedRangeBounds: this._resolvedRangeBounds,
+            // a timeline's marks are on the clock: they move with the minute (_followClock)
+            clock: gaugeConfig?.scale?.labels?.format === 'hours_from_now' ? Math.floor(Date.now() / 60000) : 0
         });
 
         if (this._memoizedGauge && this._memoizedGaugeConfig === configHash) {
@@ -2912,19 +2994,25 @@ export class LCARdSSlider extends LCARdSButton {
                               opacity="${rangeOpacity}" />
                     `;
                 } else {
-                    // Horizontal: ranges extend from left to right
-                    const xStart = trackWidth * startPercent;
-                    const xEnd = trackWidth * endPercent;
+                    // Horizontal: ranges extend from left to right, held to the track (a band can
+                    // reach past a range that follows a span control)
+                    const xStart = trackWidth * Math.max(0, Math.min(1, startPercent));
+                    const xEnd = trackWidth * Math.max(0, Math.min(1, endPercent));
                     const rangeWidth = xEnd - xStart;
+                    if (!(rangeWidth > 0)) return;
 
-                    // (a level track: the first lane is at the top)
+                    // (a level track: the first lane is at the top; with style.gauge.lanes.height the
+                    // lanes are thin rows under the marks, and a band's label is its lane's name)
+                    const row = laneBox(rangeConfig.lane, lanes, trackHeight, gaugeConfig?.lanes,
+                        Math.max(Number(tickConfig?.minor?.height) || 10, Number(gaugeConfig?.progress_bar?.height) || 12) + 4);
                     svg += `
-                        <rect class="range-bg"${across.lane ? ` data-lane="${across.lane}"` : ''}
-                              x="${xStart}" y="${trackHeight * across.from + (across.lane > 1 ? 1 : 0)}"
-                              width="${rangeWidth}" height="${Math.max(0, trackHeight * (across.to - across.from) - (across.lane > 1 ? 1 : 0))}"
+                        <rect class="range-bg"${row.lane ? ` data-lane="${row.lane}"` : ''}
+                              x="${xStart}" y="${row.from}"
+                              width="${rangeWidth}" height="${row.size}"
                               fill="${rangeColor}"
                               opacity="${rangeOpacity}" />
                     `;
+                    svg += this._laneName(rangeConfig, row, xStart, xEnd);
                 }
             });
         }
@@ -3073,8 +3161,56 @@ export class LCARdSSlider extends LCARdSButton {
         if (!isVertical) {
             // === HORIZONTAL GAUGE ===
 
+            // A level timeline (a scale in hours from now): its marks are on the clock, not counted
+            // from the low end (slider-timeline.js clockTicks). A mark each midnight named with its
+            // day, whole hours between, NOW at zero; each name stands right of its mark, and one
+            // that has no room (the next name, the track's end) is left out, NOW first.
+            const clock = asDays && !listed ? (() => {
+                const perHour = trackWidth / range;
+                const wanted = Number(tickConfig?.major?.interval) || 24;
+                let major = wanted;
+                // marks at least 8 px apart: days double up, hours widen to the next divisor of a day
+                while (major * perHour < 8 && major < 24 * 64) major = major >= 24 ? major * 2 : ([2, 3, 4, 6, 8, 12, 24].find((h) => h > major) ?? 24);
+                const minorWanted = Number(tickConfig?.minor?.interval) || 0;
+                const minor = minorEnabled && minorWanted > 0 && minorWanted < major && minorWanted * perHour >= 3 ? minorWanted : 0;
+                return clockTicks(min, max, major, minor, { hour12: useAmPm(this.hass) });
+            })() : null;
+            if (clock) {
+                const at = (/** @type {number} */ value) => { const x = ((value - min) / range) * trackWidth; return this._invertFill ? trackWidth - x : x; };
+                const tickY2 = majorHeight !== undefined ? majorHeight : trackHeight;
+                if (majorEnabled) {
+                    for (const m of clock.majors) {
+                        const x = Math.min(Math.max(at(m.value), majorStrokeWidth / 2), trackWidth - majorStrokeWidth / 2);
+                        svg += `<line class="clock-tick" data-kind="${m.kind}" x1="${x}" y1="0" x2="${x}" y2="${tickY2}" stroke="${majorColor}" stroke-width="${majorStrokeWidth}" />`;
+                    }
+                }
+                for (const value of clock.minors) {
+                    const x = at(value);
+                    svg += `<line x1="${x}" y1="0" x2="${x}" y2="${minorHeight}" stroke="${minorColor}" stroke-width="${minorStrokeWidth}" />`;
+                }
+                if (labelsEnabled && majorEnabled) {
+                    /** @type {[number, number][]} */
+                    const taken = [];
+                    // NOW is the scale's anchor: it is named first, then the days, then the hours. A name
+                    // stands right of its mark; at the track's end, where it would run out, left of it
+                    // (NOW also when a name is in its way). One with no room is left to its mark alone
+                    const order = [...clock.majors.filter((m) => m.kind === 'now'), ...clock.majors.filter((m) => m.kind === 'day'), ...clock.majors.filter((m) => m.kind === 'hour')];
+                    const free = (/** @type {number} */ from, /** @type {number} */ to) => from >= 0 && to <= trackWidth && !taken.some(([a, b]) => from < b + labelPadding && to > a - labelPadding);
+                    for (const m of order) {
+                        const width = m.label.length * labelFontSize * 0.57;
+                        const right = at(m.value) + labelPadding;
+                        const left = at(m.value) - labelPadding - width;
+                        const from = free(right, right + width) ? right
+                            : ((m.kind === 'now' || right + width > trackWidth) && free(left, left + width)) ? left : null;
+                        if (from === null) continue;
+                        taken.push([from, from + width]);
+                        svg += `<text class="clock-label" data-kind="${m.kind}" data-at="${at(m.value)}" x="${from}" y="${labelY}" font-size="${labelFontSize}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif" fill="${tickLabelColor}" text-anchor="start">${escapeHtml(m.label)}</text>`;
+                    }
+                }
+            }
+
             // Draw major ticks (full height or custom height) and labels
-            if (majorEnabled) {
+            if (!clock && majorEnabled) {
                 // Calculate number of major ticks based on value range and interval
                 const tickCount = Math.floor(range / majorInterval) + 1;
 
@@ -3138,7 +3274,7 @@ export class LCARdSSlider extends LCARdSButton {
             }
 
             // Draw minor ticks (shorter, between majors)
-            if (minorEnabled) {
+            if (!clock && minorEnabled) {
                 const minorTickCount = Math.floor(range / minorInterval) + 1;
 
                 for (let i = 0; i < minorTickCount; i++) {
@@ -3862,7 +3998,7 @@ export class LCARdSSlider extends LCARdSButton {
         // directions since it's the same CSS transition rule either way.
         return html`
             <div
-                class="drag-badge ${placementClass}"
+                class="drag-badge ${placementClass} ${cfg.always ? 'visible always' : ''}"
                 style="
                     color: ${textColor};
                     background-color: ${bgColor};
@@ -3904,6 +4040,8 @@ export class LCARdSSlider extends LCARdSButton {
             : {};
         // (a list of values: the option's label)
         if (this._options?.length) return optionLabel(this._options, Math.round(this._sliderValue));
+        // (a timeline, a scale in hours from now: the moment and how far from now it is)
+        if (this._sliderStyle?.gauge?.scale?.labels?.format === 'hours_from_now') return timelineBadgeText(Number(this._toEntityValue(this._sliderValue)), hoursFromNowText);
         const formatted = haFormatNumber(this.hass, this._toEntityValue(this._sliderValue), numberOpts);
         return showUnit && unit ? `${formatted} ${unit}` : formatted;
     }
@@ -3949,9 +4087,15 @@ export class LCARdSSlider extends LCARdSButton {
             y = zone.y + zone.height;
         }
 
+        el.textContent = this._formatDragBadgeValue();
+        // a badge that stays (drag_badge.always) is held inside the card at the track's ends
+        if (cfg.always && !zone.isRing && !zone.isVertical) {
+            const half = el.offsetWidth / 2;
+            const room = this.offsetWidth;
+            if (half > 0 && room > half * 2) x = Math.min(Math.max(x + offsetX, half), room - half) - offsetX;
+        }
         el.style.left = `${x + offsetX}px`;
         el.style.top = `${y + offsetY}px`;
-        el.textContent = this._formatDragBadgeValue();
     }
 
     /**
@@ -3987,6 +4131,8 @@ export class LCARdSSlider extends LCARdSButton {
         if (!el) return;
 
         const cfg = this.config?.drag_badge;
+        // drag_badge.always: it stays on the handle
+        if (cfg?.enabled && cfg.always) return;
         const reducedMotion = prefersReducedMotion();
         const instant = reducedMotion || cfg?.release?.behavior === 'instant';
         const duration = cfg?.release?.duration ?? 500;
@@ -4888,8 +5034,14 @@ export class LCARdSSlider extends LCARdSButton {
             } else {
                 const xStart = zoneWidth * startPercent;
                 const xEnd   = zoneWidth * endPercent;
-                // (a level track: the first lane is at the top)
-                svg += `<rect class="range-bg"${laneMark} x="${xStart}" y="${zoneHeight * across.from + laneGap}" width="${xEnd - xStart}" height="${Math.max(0, zoneHeight * (across.to - across.from) - laneGap)}" fill="${rangeColor}" opacity="${rangeOpacity}" />`;
+                if (!(xEnd > xStart)) return;
+                // (a level track: the first lane is at the top; with style.gauge.lanes.height the lanes
+                // are thin rows under the marks, and a band's label is its lane's name)
+                const gauge = this._sliderStyle?.gauge;
+                const row = laneBox(rangeConfig.lane, lanes, zoneHeight, gauge?.lanes,
+                    Math.max(Number(gauge?.scale?.tick_marks?.minor?.height) || 10, Number(gauge?.progress_bar?.height) || 12) + 4);
+                svg += `<rect class="range-bg"${laneMark} x="${xStart}" y="${row.from}" width="${xEnd - xStart}" height="${row.size}" fill="${rangeColor}" opacity="${rangeOpacity}" />`;
+                svg += this._laneName(rangeConfig, row, xStart, xEnd);
             }
         });
         return svg;
@@ -6204,6 +6356,9 @@ export class LCARdSSlider extends LCARdSButton {
         }
         // Note: Gauge mode uses full re-render, no incremental updates needed
 
+        // a badge that stays on the handle (drag_badge.always) follows every value, not only a drag
+        if (this.config?.drag_badge?.enabled && this.config.drag_badge.always) this._updateDragBadgePosition();
+
         this._setupCardAnimationScope();
 
         // Only setup border interactivity for Default component
@@ -6302,6 +6457,7 @@ export class LCARdSSlider extends LCARdSButton {
         // a console key is followed only while the card is on the page
         if (this.config) this._followKey();
         this._followRangeKeys();
+        this._followClock();
     }
 
     /**
@@ -6315,6 +6471,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._keyUnsubscribe = null;
         this._rangeKeysUnsubscribe?.();
         this._rangeKeysUnsubscribe = null;
+        clearTimeout(this._clockTimer ?? undefined);
+        this._clockTimer = null;
         // A return that was due (control.reset_after) still happens when the slider leaves the page:
         // a timeline left in the past must not stay there because another view was opened
         const left = this._keyResetTimer ? this._keyTarget() : null;

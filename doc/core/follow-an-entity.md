@@ -96,6 +96,8 @@ style:
 |-----|------|---------|-------------|
 | `map_range.entity` | string | the card's `entity` | The entity to follow; required on an astrometrics card, which has no entity of its own |
 | `map_range.attribute` | string | - | Follow this attribute instead of the state. `brightness_pct` reads a light's brightness as `0` to `100` (`0` while it is off) |
+| `map_range.key` | string | - | Follow a [console key](console-state) in place of an entity: a number is used as it is, `true` and `false` read as on and off, text as a state. Not together with `entity` |
+| `map_range.console` | string | the card's `console` | With `key`: the console the key belongs to |
 | `map_range.input` | `[low, high]` | the entity's `min` and `max`, else `[0, 100]` | The range the entity's number moves over |
 | `map_range.output` | `[low, high]` | - | The setting's value at each end of `input`: two numbers or two colours. Left out: the entity's number as it is, or for a colour the entity's own colour |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
@@ -221,6 +223,9 @@ text:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `when.entity` | string | the card's `entity` | The entity to follow |
+| `when.key` | string | - | Compare a [console key](console-state) in place of an entity: `true` and `false` read as on and off. Not together with `entity` |
+| `when.console` | string | the card's `console` | With `key`: the console the key belongs to |
+| `when.default` | boolean | - | On or off while nothing can be compared: the entity is missing, or the console key has no value yet. A console key with no value and no default is off |
 | `when.attribute` | string | - | Compare this attribute instead of the state. `brightness_pct` reads a light's brightness as `0` to `100` |
 | `when.state` | string | - | On while the state is this text |
 | `when.not_state` | string | - | On while the state is not this text |
@@ -322,8 +327,9 @@ style:
 | Number and colour settings of those six cards | Yes: `map_range`, and a template on numbers |
 | The on/off settings that change what a card shows | Yes: `when`, and a template |
 | The parts of a button's drawing (a D-pad, brackets, a warp core or your own SVG): the fill and stroke colours of a segment or a group, the stroke width and opacity of a group, and those of a segment of your own SVG | Yes: `map_range` |
+| A slider's range (`control.min`, `control.max`) and a chart's time window (`graph_span`, `span.offset`) | Yes: `map_range` with a value per state, so a [span control](console-state#a-slider-on-a-key) changes both |
 | Inside lists (a slider's `ranges`, a chart's `sources`) | No |
 | Actions | No |
-| Structure, timing and formatting (`grid_options`, `z_index`, a slider's `control` range, tween and tracer durations, decimals, dash patterns, column and row counts) | No |
+| Structure, timing and formatting (`grid_options`, `z_index`, a slider's `control.step`, tween and tracer durations, decimals, dash patterns, column and row counts) | No |
 | The astrometrics card: numbers and colours of points and objects, and the card's time settings | Yes: `map_range` and templates; `visible` on a point or object, `warp` and `camera.warp` take `when`. See [Live Data](/cards/astrometrics/data#settings-from-entities) |
 | The master systems display card | No |

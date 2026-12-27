@@ -140,6 +140,18 @@ export class ChartSeriesFetcher {
     this._windowTimer = setInterval(() => this._onWindowTick(), WINDOW_TICK_MS);
   }
 
+  /**
+   * A new window for the same series (the chart's `graph_span` or `span` follows a span
+   * control): every series loads again for it. Nothing happens when the window is the same.
+   * @param {{graph_span?: string, span?: Object}} spanConfig
+   * @returns {boolean} whether the series were started again
+   */
+  setSpan(spanConfig) {
+    if (!this._running || JSON.stringify(spanConfig ?? {}) === JSON.stringify(this._spanConfig)) return false;
+    this.start(this._states.map(s => s.series), spanConfig);
+    return true;
+  }
+
   /** Stop every subscription and timer. */
   stop() {
     this._running = false;

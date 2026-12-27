@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectDynamicValues, isMapRangeValue, resolveMapRange, dynamicPatch, dynamicEntities, entityNumber } from '../../src/core/bindings/dynamic-values.js';
+import { collectDynamicValues, isMapRangeValue, resolveMapRange, dynamicPatch, dynamicEntities, dynamicKeys, dynamicValues, entityNumber } from '../../src/core/bindings/dynamic-values.js';
 import { ACTIVE_STATES, classifyState } from '../../src/utils/entity-states.js';
 
 const MR = (extra = {}) => ({ map_range: { entity: 'sensor.level', input: [0, 100], output: [2, 12], ...extra } });
@@ -95,7 +95,7 @@ test('style.card is the card\'s own surface (found); an embedded card\'s config 
 
 test('fixed settings (structure, timing, formatting) are not lifted', () => {
     const mr = { map_range: { input: [0, 100], output: [1, 9] } };
-    const config = { grid_options: { columns: mr }, z_index: mr, control: { max: mr }, value_tween: { duration: mr }, style: { stroke: { dash_array: mr, width: mr } }, grid: { columns: mr, gap: mr } };
+    const config = { grid_options: { columns: mr }, z_index: mr, control: { step: mr }, value_tween: { duration: mr }, style: { stroke: { dash_array: mr, width: mr } }, grid: { columns: mr, gap: mr } };
     const found = collectDynamicValues(config).specs.map((s) => s.path.join('.'));
     assert.deepEqual(found.sort(), ['grid.gap', 'style.stroke.width']);
 });
@@ -252,4 +252,33 @@ test('brightness_pct: a light\'s brightness as 0 to 100, wherever a config names
     assert.equal(resolveMapRange({ attribute: 'brightness_pct', input: [0, 100], output: [0, 20] }, on), 10);
     assert.equal(resolveWhen({ attribute: 'brightness_pct', above: 40 }, on), true);
     assert.equal(resolveWhen({ attribute: 'brightness_pct', above: 40 }, off), false);
+});
+
+test('a span control: a slider\'s range and a chart\'s window follow one console key, a value per state', () => {
+    // the slider's range in hours from now, the chart's window as time spans: one key names the span
+    const slider = { console: 'wx', control: { key: 'time.offset_h', step: 1,
+        min: { map_range: { key: 'time.span', '24h': -6, '3d': -24, '10d': -48, default: -24 } },
+        max: { map_range: { key: 'time.span', '24h': 18, '3d': 48, '10d': 192, default: 48 } } } };
+    const found = collectDynamicValues(slider);
+    assert.deepEqual(found.specs.map((s) => s.path.join('.')).sort(), ['control.max', 'control.min']);
+    assert.deepEqual(found.config.control, { key: 'time.offset_h', step: 1 }, 'the descriptors are out of the config');
+    assert.deepEqual(dynamicKeys(found.specs, 'wx'), [{ console: 'wx', key: 'time.span' }]);
+    const at = (/** @type {any} */ span, /** @type {any} */ specs = found.specs) => dynamicPatch(specs, () => undefined, { cardConsole: 'wx', keyValue: () => span });
+    assert.deepEqual(at('24h').control, { min: -6, max: 18 });
+    assert.deepEqual(at('10d').control, { min: -48, max: 192 });
+    // no value yet, or one the map does not know: the default
+    assert.deepEqual(at(undefined).control, { min: -24, max: 48 });
+    assert.deepEqual(at('2w').control, { min: -24, max: 48 });
+    // the range glides to its new ends (a number), so the ruler zooms
+    assert.equal(dynamicValues(found.specs, () => undefined, { cardConsole: 'wx', keyValue: () => '3d' }).every((v) => v.smooth === 300 && typeof v.value === 'number'), true);
+
+    const chart = { console: 'wx',
+        graph_span: { map_range: { key: 'time.span', '24h': '24h', '3d': '72h', '10d': '240h', default: '72h' } },
+        span: { offset: { map_range: { key: 'time.span', '24h': '+18h', '3d': '+48h', '10d': '+192h', default: '+48h' } } } };
+    const window = collectDynamicValues(chart);
+    assert.deepEqual(window.specs.map((s) => s.path.join('.')).sort(), ['graph_span', 'span.offset']);
+    assert.deepEqual(at('10d', window.specs), { graph_span: '240h', span: { offset: '+192h' } });
+    assert.deepEqual(at(undefined, window.specs), { graph_span: '72h', span: { offset: '+48h' } });
+    // text steps: nothing to glide between two time spans
+    assert.equal(dynamicValues(window.specs, () => undefined, { cardConsole: 'wx', keyValue: () => '24h' }).every((v) => v.smooth === 0 && typeof v.value === 'string'), true);
 });

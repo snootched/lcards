@@ -211,8 +211,8 @@ control:
 |-----|------|---------|-------------|
 | `console` | string | required with `control.key` | The console the key belongs to (a card-level key) |
 | `control.key` | string | - | The console key to read and write |
-| `control.min` | number | `0` | Lowest value |
-| `control.max` | number | `100` | Highest value |
+| `control.min` | number / object | `0` | Lowest value. With `map_range`, it follows a key or an entity: see the span control below |
+| `control.max` | number / object | `100` | Highest value. Follows like `control.min` |
 | `control.step` | number | `1` | Step between values |
 | `control.default` | number / string | `control.min` | The value shown while the key has no value, and where `reset_after` returns to. With [`control.options`](../cards/slider-card/control#a-list-of-values), one of their values |
 | `control.reset_after` | number | - | Seconds without a change before the key returns to `control.default`; never while the key plays. Needs `control.default` |
@@ -220,7 +220,7 @@ control:
 | `control.detent.value` | number | required | The value it settles on |
 | `control.detent.steps` | number | `2` | How many steps either side still land on it |
 
-**A timeline.** The `timeline` preset draws the slider as a ruler in hours from now: a tick a day with its date, and NOW at zero. With `control.detent: 0` a release near NOW lands on NOW. An astrometrics card whose [`clock.offset`](../cards/astrometrics/scale#the-scene-clock) follows the same key then moves in time with the slider.
+**A timeline.** The `timeline` preset draws the slider as a ruler in hours from now, with its marks on the clock: one at each midnight with its date, smaller ones at whole hours of the day in between, and NOW at zero. With `control.detent: 0` a release near NOW lands on NOW. An astrometrics card whose [`clock.offset`](../cards/astrometrics/scale#the-scene-clock) follows the same key then moves in time with the slider.
 
 ```yaml live
 # Three days back, a week ahead. Let go near NOW and it snaps to it;
@@ -236,6 +236,72 @@ control:
   default: 0
   detent: 0
   reset_after: 60
+```
+
+**A span control.** `control.min` and `control.max` can [follow](follow-an-entity) a console key, so buttons that write the key change how much time the timeline covers. Give each span its low and high end as a value per state.
+
+- The handle keeps its time when the new span still holds it. Otherwise the key returns to `control.default` (now), or to the nearest end without one.
+- The ends glide to their new values. A [chart's time window](../cards/chart/series#time-window) can follow the same key, so a chart under the timeline keeps the timeline's span.
+- `drag_badge.always` keeps a callout on the handle that names the time it is on. See [Drag value badge](../cards/slider-card/control#drag-value-badge).
+
+```yaml live
+# A day or three days: the buttons write time.span, and the ruler follows.
+type: custom:lcards-layout-card
+layout:
+  height: 150px
+  grid-gap: 6px
+  grid-template-columns: 1fr 1fr 4fr
+  grid-template-rows: 48px 96px
+cards:
+  - type: custom:lcards-button
+    console: demo_span
+    preset: lozenge
+    min_height: 0
+    text:
+      name:
+        content: 24 H
+        show: true
+    tap_action:
+      action: set-state
+      key: time.span
+      value: 24h
+  - type: custom:lcards-button
+    console: demo_span
+    preset: lozenge
+    min_height: 0
+    text:
+      name:
+        content: 3 D
+        show: true
+    tap_action:
+      action: set-state
+      key: time.span
+      value: 3d
+  - type: custom:lcards-slider
+    console: demo_span
+    preset: timeline
+    control:
+      key: time.offset_h
+      min:
+        map_range:
+          key: time.span
+          24h: -6
+          3d: -24
+          default: -24
+      max:
+        map_range:
+          key: time.span
+          24h: 18
+          3d: 48
+          default: 48
+      step: 1
+      default: 0
+      detent: 0
+    drag_badge:
+      enabled: true
+      always: true
+    view_layout:
+      grid-column: 1 / 4
 ```
 
 ## An Entity From a Key

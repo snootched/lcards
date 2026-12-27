@@ -245,3 +245,29 @@ test('latest-value charts: a window in the past loads the minute before its end'
     assert.equal(end - new Date(sub.message.start_time).getTime(), LATEST_LOOKBACK_MS);
     fetcher.stop();
 });
+
+test('setSpan: a new window loads every series again for it; the same window does nothing', async () => {
+    const conn = mockConnection();
+    const { fetcher } = makeFetcher(conn);
+    fetcher.start([{ kind: 'history', entity: 'sensor.a' }, { kind: 'history', entity: 'sensor.b' }], { graph_span: '72h', span: { offset: '+48h' } });
+    await tick();
+    assert.equal(conn.subs.length, 2);
+    assert.equal(Math.round(fetcher.span.duration / 3_600_000), 72);
+    // the same window (a patch on another setting): nothing starts again
+    assert.equal(fetcher.setSpan({ graph_span: '72h', span: { offset: '+48h' } }), false);
+    await tick();
+    assert.equal(conn.subs.length, 2);
+    // a span control picked 10 days: two back, eight ahead
+    assert.equal(fetcher.setSpan({ graph_span: '240h', span: { offset: '+192h' } }), true);
+    await tick();
+    assert.equal(conn.subs.length, 4, 'both series subscribed again');
+    assert.deepEqual(conn.subs.map((x) => x.active), [false, false, true, true], 'the old subscriptions are closed');
+    assert.equal(Math.round(fetcher.span.duration / 3_600_000), 240);
+    assert.equal(Math.round((fetcher.span.end - Date.now()) / 3_600_000), 192);
+    const start = new Date(conn.subs[2].message.start_time).getTime();
+    assert.ok(Math.abs(start - (Date.now() - 48 * 3_600_000)) < 60_000, 'history is asked from the new window\'s start');
+    fetcher.stop();
+    // stopped: a window change starts nothing
+    assert.equal(fetcher.setSpan({ graph_span: '24h' }), false);
+    assert.equal(conn.subs.length, 4);
+});

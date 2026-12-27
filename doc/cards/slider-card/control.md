@@ -31,8 +31,8 @@ control:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `min` | number | by domain | Lowest value the slider can set |
-| `max` | number | by domain | Highest value the slider can set |
+| `min` | number / object | by domain | Lowest value the slider can set. It can [follow](/core/follow-an-entity) an entity or a console key (a [span control](/core/console-state#a-slider-on-a-key)) |
+| `max` | number / object | by domain | Highest value the slider can set. Follows like `min` |
 | `step` | number | by domain | Smallest change, at least 0.01 |
 | `attribute` | string | by domain | The attribute the slider shows and sets |
 | `locked` | boolean | `false` when it can set its attribute, else `true` | `true`: only show the value |
@@ -225,6 +225,8 @@ style:
 
 - The badge sits below a flat track, beside an upright one (to the left on the Picard gauge), and in the centre of a ring. It draws outside the track, so leave room below or beside the card.
 - It shows only while you drag, never for changes from elsewhere, and only on a slider you can drag.
+- With `always: true` it stays on the handle: a callout that names the value wherever it stands, and follows it when something else moves it. On a flat track it is held inside the card at the ends.
+- On a [timeline](/core/console-state#a-slider-on-a-key) it reads as a time: the day and hour the handle is on and how far from now that is (`MON 28 04:00 · +21 H`), `NOW` at zero.
 
 ```yaml live
 type: custom:lcards-slider
@@ -247,6 +249,7 @@ drag_badge:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | boolean | `false` | Show the badge while dragging |
+| `always` | boolean | `false` | Keep the badge on the handle while the slider is not dragged |
 | `format.decimals` | number | locale default | Decimal places, 0 to 4 |
 | `format.show_unit` | boolean | `true` | Show the unit |
 | `format.unit` | string | the track's unit | Unit to show instead |

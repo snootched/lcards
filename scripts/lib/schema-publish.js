@@ -59,7 +59,7 @@ export function stripSchema(node) {
   if (takesWhen(node)) {
     return { anyOf: [stripSchema(withoutDynamicBranch(node)), stripSchema(onOffFollowsSchema)] };
   }
-  if (node['x-ui-hints']?.dynamic === true && node.properties?.map_range) {
+  if ((node['x-ui-hints']?.dynamic === true || node['x-ui-hints']?.dynamic === 'text') && node.properties?.map_range) {
     return { anyOf: [stripSchema(withoutDynamicBranch(node)), stripSchema(node['x-ui-hints'].template ? numberFollowsSchema : dynamicValueSchema)] };
   }
   const out = {};

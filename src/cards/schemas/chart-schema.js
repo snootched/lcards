@@ -13,7 +13,7 @@
  * @see doc/cards/chart/index.md (user docs), doc/architecture/charts.md
  */
 
-import { withDynamicValues } from './dynamic-values-schema.js';
+import { withDynamicValues, followsText } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
 import { CHART_TYPE_VARIANTS } from '../../charts/chart-types.js';
@@ -438,17 +438,17 @@ export function getChartSchema(options = {}) {
                 additionalProperties: false,
                 examples: [{ offset: { map_range: { key: 'time.offset_h', default: 0 } } }]
             },
-            graph_span: {
+            graph_span: followsText({
                 type: 'string',
                 pattern: '^\\d+(\\.\\d+)?\\s*(s|sec|m|min|h|hour|d|day|w|week|mo|month|y|year)s?$',
                 default: '24h',
-                description: 'How much time the chart shows, e.g. 6h, 2d, 1w, 1mo (default 24h)',
-                examples: ['24h', '7d', '1mo'],
+                description: 'How much time the chart shows, e.g. 6h, 2d, 1w, 1mo (default 24h). Or { map_range: { ... } } with a time span per state of an entity or a console key: the window follows a span control',
+                examples: ['24h', '7d', '1mo', { map_range: { key: 'time.span', '24h': '24h', '3d': '72h', default: '72h' } }],
                 'x-ui-hints': {
                     label: 'Time span',
                     selector: { text: { placeholder: '24h' } }
                 }
-            },
+            }),
 
             span: {
                 type: 'object',
@@ -464,12 +464,12 @@ export function getChartSchema(options = {}) {
                         enum: SPAN_UNITS,
                         description: 'End the window at the end of the current minute/hour/day/week/month/year (it then starts graph_span earlier)'
                     },
-                    offset: {
+                    offset: followsText({
                         type: 'string',
                         pattern: '^[+-]\\d+(\\.\\d+)?\\s*(s|sec|m|min|h|hour|d|day|w|week|mo|month|y|year)s?$',
-                        description: 'Shift the window, e.g. -1d for the same window yesterday',
-                        examples: ['-1d', '+2h']
-                    }
+                        description: 'Shift the window, e.g. -1d for the same window yesterday, +48h for one that ends two days ahead. Or { map_range: { ... } } with a shift per state of an entity or a console key',
+                        examples: ['-1d', '+2h', { map_range: { key: 'time.span', '24h': '+18h', '3d': '+48h', default: '+48h' } }]
+                    })
                 },
                 additionalProperties: false
             },

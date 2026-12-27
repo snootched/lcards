@@ -421,7 +421,7 @@ export class LCARdSChart extends LCARdSCard {
       logId: this.config?.id || this._cardGuid
     });
     // State bands load after the series (their indexes follow the series')
-    this._fetcher.start([...this._series, ...this._bands], { graph_span: this.config.graph_span, span: this.config.span });
+    this._fetcher.start([...this._series, ...this._bands], this._windowConfig());
     // Draw once every series has its first data, or after FIRST_DATA_WAIT_MS with
     // whatever has arrived (a series with no data must not hold the chart back).
     this._firstDataTimer = setTimeout(() => {
@@ -429,6 +429,20 @@ export class LCARdSChart extends LCARdSCard {
       if (this._seriesLoaded.size) this._markDataArrived();
     }, FIRST_DATA_WAIT_MS);
     this.requestUpdate();
+  }
+
+  /**
+   * The chart's window as the config has it now (`graph_span` and `span` can follow a console
+   * key or an entity: a span control). A value that is not a time span is left out, so the
+   * default stands.
+   * @returns {{ graph_span?: string, span?: Record<string, any> }}
+   * @private
+   */
+  _windowConfig() {
+    const text = (/** @type {any} */ v) => (typeof v === 'string' && v.trim() ? v : undefined);
+    const span = this.config?.span && typeof this.config.span === 'object' ? { ...this.config.span } : undefined;
+    if (span && 'offset' in span && !text(span.offset)) delete span.offset;
+    return { graph_span: text(this.config?.graph_span), span };
   }
 
   /**
@@ -713,6 +727,9 @@ export class LCARdSChart extends LCARdSCard {
    * @protected
    */
   _onRulePatchesChanged() {
+    // The window moved (graph_span or span follows a span control): the series load again for
+    // it, in the chart that is there (its points stay until the new ones arrive)
+    this._fetcher?.setSpan(this._windowConfig());
     // Only the cursor moved (it follows a timeline that plays): its line moves, the chart is not drawn again
     const { cursor, ...rest } = this.config ?? {};
     const sameRest = JSON.stringify(rest);

@@ -6,18 +6,32 @@ import { test, expect } from '@playwright/test';
 import { mountCase, expectNoErrors } from './support.js';
 
 const key = (page) => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('time_test', 'time.offset_h'));
+/** The ruler's names with where they stand, left to right */
+const ruler = (page) => page.evaluate(() => [.../** @type {any} */ (window).__card.renderRoot.querySelectorAll('text.clock-label')].map((t) => ({ text: t.textContent.trim(), kind: t.dataset.kind, x: Number(t.dataset.at) })).sort((a, b) => a.x - b.x));
+/** 07:00 on a Sunday, in the browser's own time zone: the ruler's marks are on the clock */
+const SUNDAY_7 = new Date(2026, 11, 27, 7, 0, 0);
 const labels = (page) => page.evaluate(() => [.../** @type {any} */ (window).__card.renderRoot.querySelectorAll('svg text')].map((t) => t.textContent.trim()).filter(Boolean));
 
 test('the scale reads as days: NOW at zero, a weekday and day at each tick', async ({ page }) => {
+    await page.clock.setFixedTime(SUNDAY_7);
     await mountCase(page, 'slider-timeline', { width: '900', height: '70' });
     await expect.poll(async () => (await labels(page)).includes('NOW'), { timeout: 10_000 }).toBe(true);
     const seen = await labels(page);
     // three days back to a week ahead, a label a day (the first tick has none)
     const days = seen.filter((t) => /^(SUN|MON|TUE|WED|THU|FRI|SAT) \d{1,2}$/.test(t));
     expect(days.length).toBeGreaterThanOrEqual(8);
-    // the day after NOW is tomorrow
-    const tomorrow = new Date(Date.now() + 24 * 3600e3);
-    expect(seen[seen.indexOf('NOW') + 1]).toBe(`${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][tomorrow.getDay()]} ${tomorrow.getDate()}`);
+    // the marks are on the clock: SAT 26 is 31 hours left of NOW (07:00), MON 28 seventeen right of it
+    const marks = await ruler(page);
+    // (three days back from 07:00 starts on Thursday morning: Friday's midnight is the first)
+    // (and today's own name gives way to NOW on a ruler this dense: seven hours are 26 px)
+    expect(marks.filter((m) => m.kind === 'day').map((m) => m.text).slice(0, 8)).toEqual(['FRI 25', 'SAT 26', 'MON 28', 'TUE 29', 'WED 30', 'THU 31', 'FRI 1', 'SAT 2']);
+    const x = (/** @type {string} */ text) => marks.find((m) => m.text === text).x;
+    const perHour = (x('TUE 29') - x('MON 28')) / 24;
+    expect(perHour).toBeGreaterThan(2);
+    expect(Math.abs((x('NOW') - x('SAT 26')) - 31 * perHour)).toBeLessThan(1);
+    expect(Math.abs((x('MON 28') - x('NOW')) - 17 * perHour)).toBeLessThan(1);
+    expect(Math.abs((x('SAT 2') - x('FRI 1')) - 24 * perHour)).toBeLessThan(1);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__card.renderRoot.querySelectorAll('line.clock-tick[data-kind="now"]').length)).toBe(1);
     // no unit on a scale of days
     expect(seen.some((t) => /\d\s*(h|hours?)$/i.test(t))).toBe(false);
     await expectNoErrors(page);
@@ -121,5 +135,77 @@ test('bands in lanes: each band lies in its own row across the track, and a boun
     expect(alert.x + alert.w).toBeLessThan(forecast.x + forecast.w);
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('time_test', { 'alert.to_h': 60 }));
     await expect.poll(async () => (await bands()).find((b) => b.lane === '3')?.w ?? 0, { timeout: 5000 }).toBeGreaterThan(alert.w + 10);
+    await expectNoErrors(page);
+});
+
+test('a span control: the range follows a console key; the value stays where the new range holds it, else it returns to now', async ({ page }) => {
+    await page.clock.setFixedTime(SUNDAY_7);
+    const card = await mountCase(page, 'slider-timeline-span', { width: '900', height: '70' });
+    const overlay = card.locator('.horizontal-slider-overlay');
+    const range = async () => [Number(await overlay.getAttribute('aria-valuemin')), Number(await overlay.getAttribute('aria-valuemax'))];
+    const set = (values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('span_test', v), values);
+    const offset = () => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('span_test', 'time.offset_h'));
+    const shown = () => overlay.evaluate((el) => Number(el.getAttribute('aria-valuenow')));
+    // no span picked yet: the default of each end
+    await expect.poll(range, { timeout: 10_000 }).toEqual([-24, 48]);
+    await expect.poll(async () => (await labels(page)).includes('NOW')).toBe(true);
+    // ten days: two back, eight ahead (the ends glide there)
+    await set({ 'time.span': '10d' });
+    await expect.poll(range).toEqual([-48, 192]);
+    await set({ 'time.offset_h': 100 });
+    await expect.poll(shown).toBe(100);
+    // three days: +100 h is no longer on the ruler, so the timeline returns to now (control.default)
+    await set({ 'time.span': '3d' });
+    await expect.poll(range).toEqual([-24, 48]);
+    await expect.poll(offset).toBe(0);
+    await expect.poll(shown).toBe(0);
+    // a time both spans hold stays
+    await set({ 'time.offset_h': 10 });
+    await set({ 'time.span': '24h' });
+    await expect.poll(range).toEqual([-6, 18]);
+    expect(await offset()).toBe(10);
+    await expect.poll(shown).toBe(10);
+    // the badge stays on the handle and names its time: ten hours after 07:00 on Sunday
+    const badge = card.locator('.drag-badge');
+    await expect(badge).toHaveClass(/visible/);
+    await expect(badge).toHaveText('SUN 27 17:00 · +10 H');
+    const mid = async (/** @type {any} */ l) => { const b = await l.boundingBox(); return b.x + b.width / 2; };
+    const track = await overlay.boundingBox();
+    // (16 of the 24 hours along the track)
+    expect(Math.abs((await mid(badge)) - (track.x + track.width * (16 / 24)))).toBeLessThan(6);
+    // moved from elsewhere, it follows; at now it says so; at the end of the track it stays inside the card
+    await set({ 'time.offset_h': 0 });
+    await expect(badge).toHaveText('NOW');
+    expect(Math.abs((await mid(badge)) - (track.x + track.width * (6 / 24)))).toBeLessThan(6);
+    await set({ 'time.offset_h': 18 });
+    await expect(badge).toHaveText('MON 28 01:00 · +18 H');
+    const edge = await badge.boundingBox(), host = await card.boundingBox();
+    expect(edge.x + edge.width).toBeLessThanOrEqual(host.x + host.width + 1);
+    await set({ 'time.offset_h': 10 });
+    await expect(badge).toHaveText('SUN 27 17:00 · +10 H');
+    // thin lanes under the marks, each named at its band's start; a band stops at the track's ends
+    const lanes = await page.evaluate(() => {
+        const root = /** @type {any} */ (window).__card.renderRoot;
+        const box = (/** @type {Element} */ el) => ({ x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')), w: Number(el.getAttribute('width')), h: Number(el.getAttribute('height')) });
+        return {
+            bands: [...root.querySelectorAll('rect.range-bg[data-lane]')].map(box),
+            names: [...root.querySelectorAll('text.lane-name')].map((t) => ({ text: t.textContent, lane: t.dataset.lane, x: Number(t.getAttribute('x')), y: Number(t.getAttribute('y')) })),
+            track: Math.max(...[...root.querySelectorAll('line.clock-tick')].map((l) => Number(l.getAttribute('y2'))))
+        };
+    });
+    expect(lanes.bands.map((b) => b.h)).toEqual([10, 10]);
+    expect(lanes.bands[1].y - lanes.bands[0].y).toBe(12);
+    expect(lanes.bands[0].x).toBe(0);
+    // six of the 24 hours are behind now: observed ends where forecast starts, and forecast ends with the track
+    expect(Math.abs(lanes.bands[0].w - track.width * (6 / 24))).toBeLessThan(2);
+    expect(Math.abs(lanes.bands[1].x - lanes.bands[0].w)).toBeLessThan(1);
+    expect(lanes.bands[1].x + lanes.bands[1].w).toBeLessThanOrEqual(track.width + 1);
+    expect(lanes.names.map((n) => [n.text, n.lane])).toEqual([['OBSERVED', '1'], ['FORECAST', '2']]);
+    expect(lanes.names[1].x).toBeGreaterThan(lanes.bands[1].x);
+    expect(Math.abs(lanes.names[1].y - (lanes.bands[1].y + 5))).toBeLessThan(1);
+    // the ruler is drawn for the new range, on the clock: from 01:00 to 01:00, NOW at 07:00, one midnight
+    const marks = await ruler(page);
+    expect(marks.map((m) => m.text)).toEqual(['NOW', 'MON 28']);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__card.renderRoot.querySelectorAll('line.clock-tick').length)).toBe(2);
     await expectNoErrors(page);
 });

@@ -461,6 +461,7 @@ sources:
 - `span.start: day` starts the window at midnight today. With a `24h` span it shows today so far: the window runs to midnight, so the line stops at now.
 - `span.offset` moves the window, so `start: day` with `offset: -1d` shows all of yesterday.
 - The calendar follows your Home Assistant profile: days start at midnight in the time zone it uses (the server's or your device's), and weeks start on its first weekday.
+- Both can [follow](/core/follow-an-entity) an entity or a [console key](/core/console-state#a-slider-on-a-key) with `map_range`, a time span per state: buttons that write the key then change the window, and a timeline on the same key keeps the chart's span.
 
 ```yaml live
 # all of yesterday
@@ -496,14 +497,38 @@ sources:
 - **Hours** line up with the hour in that zone too, so in a zone such as India's (UTC+5:30) `start: hour` begins at half past the UTC hour.
 - **Rolling over:** an aligned window (`start` or `end`) is checked every minute; when it rolls over (at midnight for `day`), the chart loads the new window.
 - **Both start and end:** when both are set, `start` is used.
+- **A window that follows:** write `graph_span` or `span.offset` as `map_range` with a value for each state, such as `24h: 24h` and `3d: 72h`, and a `default`. When the state changes, the chart stays as it is and its series load again for the new window.
 :::
+
+```yaml
+# The window follows the console key a span control writes:
+# a day (6 hours back, 18 ahead) or three days (one back, two ahead).
+type: custom:lcards-chart
+console: weather
+graph_span:
+  map_range:
+    key: time.span
+    24h: 24h
+    3d: 72h
+    default: 72h
+span:
+  offset:
+    map_range:
+      key: time.span
+      24h: +18h
+      3d: +48h
+      default: +48h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Temperature
+```
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `graph_span` | string | `24h` | How much time the chart shows, such as `30min`, `6h`, `2d`, `1w`, `1mo`, `1y` |
+| `graph_span` | string / object | `24h` | How much time the chart shows, such as `30min`, `6h`, `2d`, `1w`, `1mo`, `1y`. Or `map_range` with a time span per state |
 | `span.start` | string | - | Start the window at the beginning of the current `minute`, `hour`, `day`, `week`, `month` or `year`; it lasts `graph_span` |
 | `span.end` | string | - | End the window at the end of the current unit (same units); it starts `graph_span` earlier |
-| `span.offset` | string | - | Move the window, with a sign: `-1d` (a day earlier) or `+2h` |
+| `span.offset` | string / object | - | Move the window, with a sign: `-1d` (a day earlier) or `+2h`. Or `map_range` with a shift per state |
 
 ## Grouping
 

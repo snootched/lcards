@@ -131,6 +131,29 @@ function widened(prop) {
     };
 }
 
+/**
+ * A text setting that also accepts `{ map_range: {...} }`: a value per state of an entity or a
+ * console key, else `default` (a chart's `graph_span` on the key a span control writes). Written
+ * by hand on the few text settings that follow; marked `dynamic: 'text'`, so the walk leaves it as
+ * it is and the editors show the plain text field (the link control maps numbers and colours).
+ * @param {any} prop - a string property
+ * @returns {any}
+ */
+export function followsText(prop) {
+    return {
+        ...prop,
+        type: [...typesOf(prop), 'object'],
+        properties: { map_range: mapRangeValueSchema },
+        additionalProperties: false,
+        'x-ui-hints': { ...prop['x-ui-hints'], dynamic: 'text' }
+    };
+}
+
+/** @param {any} prop @returns {boolean} a text setting widened by followsText */
+function isFollowedText(prop) {
+    return prop?.['x-ui-hints']?.dynamic === 'text' && !!prop.properties?.map_range;
+}
+
 /** A string that is one whole JavaScript template. */
 export const TEMPLATE_PATTERN = '^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$';
 
@@ -233,7 +256,7 @@ function withMapRangeInObjectForm(prop) {
  */
 export function withoutDynamicBranch(schema) {
     // a widened number setting: its own type again, without the map_range object form
-    if (schema?.['x-ui-hints']?.dynamic === true && (schema.properties?.map_range || schema.properties?.when === whenValueSchema)) {
+    if (isFollowedText(schema) || (schema?.['x-ui-hints']?.dynamic === true && (schema.properties?.map_range || schema.properties?.when === whenValueSchema))) {
         const { properties: _p, additionalProperties: _a, ...rest } = schema;
         const template = schema['x-ui-hints'].template === true;
         const types = typesOf(schema).filter((t) => t !== 'object' && !(template && t === 'string'));
@@ -332,7 +355,7 @@ export function withDynamicValues(schema) {
             for (const [key, prop] of Object.entries(node.properties)) {
                 const skip = skipsDynamicValues(key, parentKey);
                 const alternatives = skip ? null : numberAlternatives(prop);
-                const next = skip ? prop
+                const next = (skip || isFollowedText(prop)) ? prop
                     : (isNumberSetting(prop) || isColourSetting(prop)) ? widened(prop)
                     : alternatives ? { ...prop, [alternatives]: [...withTemplateBranch(prop[alternatives]), DYNAMIC_BRANCH] }
                     : isBooleanSetting(prop) ? (followsWhen([...path, key]) ? widenedBoolean(prop) : prop)

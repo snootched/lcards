@@ -64,9 +64,12 @@ test('the cards the page says do not follow are the ones that opt out, and no ot
 });
 
 test('the settings the page says never follow are skipped by the runtime, and the switches it names follow', () => {
-    for (const [key, parent] of [['grid_options', null], ['z_index', null], ['min', 'control'], ['max', 'control'], ['step', 'control'], ['duration', 'tracer'], ['decimals', 'format'], ['dash_array', 'stroke'], ['columns', 'grid'], ['rows', 'grid'], ['tap_action', null], ['sources', null], ['value_tween', null]]) {
+    for (const [key, parent] of [['grid_options', null], ['z_index', null], ['step', 'control'], ['duration', 'tracer'], ['decimals', 'format'], ['dash_array', 'stroke'], ['columns', 'grid'], ['rows', 'grid'], ['tap_action', null], ['sources', null], ['value_tween', null]]) {
         assert.equal(skipsDynamicValues(key, parent), true, `${parent ?? ''}.${key}`);
     }
+    // a slider's range follows (a timeline whose span is a console key), its step does not
+    for (const key of ['min', 'max']) assert.equal(skipsDynamicValues(key, 'control'), false, `control.${key}`);
+    assert.ok(page.includes('a slider\'s `control.step`'));
     for (const path of [['show_icon'], ['text', 'name', 'show'], ['control', 'locked'], ['style', 'gauge', 'scale', 'labels', 'enabled'], ['style', 'border', 'left', 'enabled'], ['elbow', 'frame', 'top', 'enabled'], ['style', 'grid', 'show'], ['style', 'zero_line']]) {
         assert.equal(followsWhen(path), true, path.join('.'));
     }

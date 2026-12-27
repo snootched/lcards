@@ -1,0 +1,47 @@
+# A timeline whose span is a console key (slider-timeline.spec.js): control.min and control.max
+# follow time.span, a value per span, so a span control changes the ruler's range live. The badge
+# stays on the handle (drag_badge.always) and names the time it is on.
+type: custom:lcards-slider
+console: span_test
+preset: timeline
+control:
+  key: time.offset_h
+  min:
+    map_range:
+      key: time.span
+      24h: -6
+      3d: -24
+      10d: -48
+      default: -24
+  max:
+    map_range:
+      key: time.span
+      24h: 18
+      3d: 48
+      10d: 192
+      default: 48
+  step: 1
+  default: 0
+  detent: 0
+drag_badge:
+  enabled: true
+  always: true
+style:
+  gauge:
+    lanes:
+      height: 10
+  ranges:
+    - min: -48
+      max: 0
+      lane: 1
+      color: var(--lcars-blue)
+      opacity: 0.7
+      label:
+        text: OBSERVED
+    - min: 0
+      max: 192
+      lane: 2
+      color: var(--lcars-blue)
+      opacity: 0.4
+      label:
+        text: FORECAST

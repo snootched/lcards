@@ -1,0 +1,23 @@
+# A chart whose window is a console key (chart-redraws.spec.js): graph_span and span.offset
+# follow time.span, a time span per value, so a span control changes the window live.
+type: custom:lcards-chart
+console: span_test
+chart_type: line
+graph_span:
+  map_range:
+    key: time.span
+    24h: 24h
+    3d: 72h
+    10d: 240h
+    default: 72h
+span:
+  offset:
+    map_range:
+      key: time.span
+      24h: +18h
+      3d: +48h
+      10d: +192h
+      default: +48h
+sources:
+  - entity: sensor.demo_temperature
+    name: Temperature

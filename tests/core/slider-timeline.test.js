@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hoursFromNowLabel, detentValue, bandLanes, bandAcross } from '../../src/cards/slider-timeline.js';
+import { hoursFromNowLabel, detentValue, bandLanes, bandAcross, clockTicks, timelineBadgeText, laneBox } from '../../src/cards/slider-timeline.js';
 import { SLIDER_PRESETS } from '../../src/core/packs/style-presets/sliders/index.js';
 
 test('labels: NOW at zero, else the weekday and day the hour falls on', () => {
@@ -64,3 +64,55 @@ test('lanes: as many rows as the highest lane a band names; a band without one f
     assert.equal(bandAcross(0, 3).lane, 0);
 });
 
+
+test('clock ticks: marks fall on midnights and whole hours of the day, whatever the range starts at', () => {
+    const now = Date.parse('2026-12-27T07:00:00Z'); // a Sunday, 07:00
+    // three days: a day back, two ahead; a mark a day, small ones every six hours
+    const three = clockTicks(-24, 48, 24, 6, { now, utc: true });
+    assert.deepEqual(three.majors.map((m) => [m.value, m.label, m.kind]), [[-7, 'SUN 27', 'day'], [0, 'NOW', 'now'], [17, 'MON 28', 'day'], [41, 'TUE 29', 'day']]);
+    // 06:00, 12:00 and 18:00 of each day, in hours from now
+    assert.deepEqual(three.minors, [-19, -13, -1, 5, 11, 23, 29, 35, 47]);
+    // a day: six hours back, eighteen ahead; a mark every three hours of the clock, named as times
+    const one = clockTicks(-6, 18, 3, 1, { now, utc: true });
+    assert.deepEqual(one.majors.map((m) => m.label), ['03:00', '06:00', 'NOW', '09:00', '12:00', '15:00', '18:00', '21:00', 'MON 28']);
+    assert.equal(one.majors.find((m) => m.label === 'MON 28')?.value, 17);
+    assert.equal(one.minors.length, 16, 'the other whole hours');
+    assert.equal(one.minors.includes(0), false, 'NOW takes the place of the mark at 07:00');
+    // ten days: two back, eight ahead; every midnight, a small mark at each noon
+    const ten = clockTicks(-48, 192, 24, 12, { now, utc: true });
+    assert.deepEqual(ten.majors.filter((m) => m.kind === 'day').map((m) => m.label), ['SAT 26', 'SUN 27', 'MON 28', 'TUE 29', 'WED 30', 'THU 31', 'FRI 1', 'SAT 2', 'SUN 3', 'MON 4']);
+    assert.equal(ten.minors.length, 10);
+    // every second day, counted from today's midnight
+    assert.deepEqual(clockTicks(-48, 192, 48, 0, { now, utc: true }).majors.filter((m) => m.kind === 'day').map((m) => m.label), ['SUN 27', 'TUE 29', 'THU 31', 'SAT 2', 'MON 4']);
+    // the 12 hour clock
+    assert.deepEqual(clockTicks(-6, 18, 6, 0, { now, utc: true, hour12: true }).majors.map((m) => m.label), ['6 AM', 'NOW', '12 PM', '6 PM', 'MON 28']);
+    // a range that does not hold now has no NOW; nothing for a range that is none
+    assert.equal(clockTicks(24, 48, 24, 6, { now, utc: true }).majors.some((m) => m.kind === 'now'), false);
+    assert.deepEqual(clockTicks(5, 5, 24, 6, { now, utc: true }), { majors: [], minors: [] });
+    // time passes: the marks move toward now, the days keep their names
+    const later = clockTicks(-24, 48, 24, 6, { now: now + 30 * 60000, utc: true });
+    assert.deepEqual(later.majors.map((m) => [m.value, m.label]), [[-7.5, 'SUN 27'], [0, 'NOW'], [16.5, 'MON 28'], [40.5, 'TUE 29']]);
+});
+
+test('the badge on a timeline\'s handle: NOW at zero, else the moment and how far from now it is', () => {
+    const moment = (/** @type {number} */ h) => `T${h}`;
+    assert.equal(timelineBadgeText(0, moment), 'NOW');
+    assert.equal(timelineBadgeText(21, moment), 'T21 · +21 H');
+    assert.equal(timelineBadgeText(-3, moment), 'T-3 · -3 H');
+    assert.equal(timelineBadgeText(1.5, moment), 'T1.5 · +1.5 H');
+    assert.equal(timelineBadgeText(NaN, moment), '');
+});
+
+test('lane rows: they share the track, or are thin rows of a set height under the marks', () => {
+    // no height: thirds of the track, 1 px apart
+    assert.deepEqual(laneBox(1, 3, 60), { from: 0, size: 20, lane: 1 });
+    assert.deepEqual(laneBox(2, 3, 60), { from: 21, size: 19, lane: 2 });
+    // a band without a lane fills the track, whatever the lanes are
+    assert.deepEqual(laneBox(undefined, 3, 60, { height: 10 }, 14), { from: 0, size: 60, lane: 0 });
+    // a height: rows from the offset on (the caller's default: under the marks), 2 px apart
+    assert.deepEqual(laneBox(1, 3, 60, { height: 10 }, 14), { from: 14, size: 10, lane: 1 });
+    assert.deepEqual(laneBox(3, 3, 60, { height: 10 }, 14), { from: 38, size: 10, lane: 3 });
+    assert.deepEqual(laneBox(2, 8, 60, { height: 6, gap: 1, offset: 20 }, 14), { from: 27, size: 6, lane: 2 });
+    // not a height: as without one
+    assert.deepEqual(laneBox(1, 2, 40, { height: 0 }), { from: 0, size: 20, lane: 1 });
+});

@@ -19,7 +19,8 @@ const SKIP_KEYS = new Set(['animations', 'background_animation', 'rules', 'data_
 const FIXED_SETTINGS = new Set([
     'z_index', 'cap_height_ratio', 'refresh_interval', 'refresh_cells', 'decimals',
     'dash_array', 'stroke_dash_array', 'max_items',
-    'control.min', 'control.max', 'control.step',
+    // (a slider's control.min and control.max follow: a timeline whose span is a console key)
+    'control.step',
     // a key target's resting value and its return timer
     'control.default', 'control.reset_after',
     'release.duration', 'tracer.duration', 'tracer.repeat',

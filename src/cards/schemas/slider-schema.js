@@ -904,6 +904,16 @@ export function getSliderSchema(options = {}) {
                                     })
                                 }
                             },
+                            lanes: {
+                                type: 'object',
+                                description: 'The rows of a level gauge\'s bands that name a lane (ranges[].lane). Left out: the lanes share the height of the track. With a height they are thin rows under the marks, so a track holds many, each with its name (the band\'s label.text)',
+                                properties: {
+                                    height: { type: 'number', minimum: 1, description: 'The height of each lane, px. Left out: the lanes share the track\'s height' },
+                                    gap: { type: 'number', minimum: 0, default: 2, description: 'The space between two lanes, px, when height is set. Default: 2' },
+                                    offset: { type: 'number', description: 'Where the first lane starts, px from the top of the track, when height is set. Default: just under the small marks and the progress bar' }
+                                },
+                                additionalProperties: false
+                            },
                             marker_indicator: {
                                 type: 'object',
                                 description: 'Default shape for value-marker indicators (ranges with a "value" key). Overrides global defaults for this preset/component. Can still be overridden per-range via the range\'s own "indicator" block. Defaults: type=triangle, size=20×20, rotation=180.',
@@ -1145,7 +1155,7 @@ export function getSliderSchema(options = {}) {
                                 lane: {
                                     type: 'integer',
                                     minimum: 1,
-                                    description: 'A gauge band\'s row across the track, 1 the first. Left out: the whole track.'
+                                    description: 'A gauge band\'s row across the track, 1 the first. Left out: the whole track. The rows share the track, or are thin rows of style.gauge.lanes.height; label.text names the lane.'
                                 },
                                 color: stateColorSchema,
                                 opacity: {
@@ -1214,7 +1224,7 @@ export function getSliderSchema(options = {}) {
                                 },
                                 label: {
                                     type: 'object',
-                                    description: 'Optional text caption shown next to the marker (gauge mode), the highlighted pill (pills mode) or outside the ring beyond the marker (ring).',
+                                    description: 'Optional text caption shown next to the marker (gauge mode), the highlighted pill (pills mode) or outside the ring beyond the marker (ring). On a band with a lane on a level gauge: the lane\'s name, written at the band\'s start.',
                                     properties: {
                                         text: {
                                             type: 'string',
@@ -1608,6 +1618,16 @@ export function getSliderSchema(options = {}) {
                             selector: { boolean: {} }
                         }
                     }),
+                    always: {
+                        type: 'boolean',
+                        default: false,
+                        description: 'Keep the badge on the handle while the slider is not dragged: a callout that names the value wherever it stands, and follows it when something else moves it. On a level slider it is held inside the card at the ends of the track. Default: false (the badge shows only during a drag)',
+                        'x-ui-hints': {
+                            label: 'Always show the badge',
+                            helper: 'The badge stays on the handle, not only during a drag',
+                            selector: { boolean: {} }
+                        }
+                    },
                     format: {
                         type: 'object',
                         description: 'Number formatting for the badge text',

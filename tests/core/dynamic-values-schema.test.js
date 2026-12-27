@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Ajv from 'ajv';
-import { withDynamicValues, withoutDynamicBranch, mapRangeValueSchema } from '../../src/cards/schemas/dynamic-values-schema.js';
+import { withDynamicValues, withoutDynamicBranch, mapRangeValueSchema, takesMapRange, settingAt as settingOf } from '../../src/cards/schemas/dynamic-values-schema.js';
 import { getSchemaEntries } from '../../scripts/lib/card-schemas.js';
 import { getButtonSchema } from '../../src/cards/schemas/button-schema.js';
 
@@ -128,7 +128,7 @@ test('colours: a colour setting and each state of a state map take map_range; th
 
 test('fixed settings are not widened in any card schema', async () => {
     const { takesMapRange } = await import('../../src/cards/schemas/dynamic-values-schema.js');
-    const fixed = /(^|\.)(grid_options\..+|z_index|cap_height_ratio|control\.(min|max|step)|value_tween\..+|release\.duration|tracer\.(duration|repeat)|decimals|dash_array|stroke_dash_array|max_items|split\.columns|grid\.(columns|rows)|wind_rose\.(directions|calm)|refresh_interval|refresh_cells)$/;
+    const fixed = /(^|\.)(grid_options\..+|z_index|cap_height_ratio|control\.step|value_tween\..+|release\.duration|tracer\.(duration|repeat)|decimals|dash_array|stroke_dash_array|max_items|split\.columns|grid\.(columns|rows)|wind_rose\.(directions|calm)|refresh_interval|refresh_cells)$/;
     const entries = await getSchemaEntries();
     let widened = 0;
     for (const e of (Array.isArray(entries) ? entries : Object.values(entries))) {
@@ -211,4 +211,33 @@ test('when: the on/off settings that change what a card shows take it; the ones 
     assert.equal(valid({ show_icon: 'yes' }), false);
     assert.equal(valid({ show_icon: { when: {} } }), false);
     assert.equal(valid({ show_icon: { when: { state: 'on', sometimes: 1 } } }), false);
+});
+
+test('a span control in the schemas: a slider\'s range takes map_range like any number; a chart\'s window is text that follows', () => {
+    const by = Object.fromEntries(getSchemaEntries().map((e) => [e.tag, e.schema]));
+    const slider = by['lcards-slider'], chart = by['lcards-chart'];
+    assert.equal(takesMapRange(settingOf(slider, ['control', 'min'])), true);
+    assert.equal(takesMapRange(settingOf(slider, ['control', 'max'])), true);
+    assert.equal(takesMapRange(settingOf(slider, ['control', 'step'])), false, 'the step stays fixed');
+
+    const ajv = new Ajv({ strict: false, allowUnionTypes: true });
+    const span = { map_range: { key: 'time.span', '24h': '24h', '3d': '72h', default: '72h' } };
+    for (const path of [['graph_span'], ['span', 'offset']]) {
+        const node = settingOf(chart, path);
+        const valid = ajv.compile(node);
+        const plain = path[0] === 'graph_span' ? '24h' : '+48h';
+        assert.equal(valid(plain), true, path.join('.'));
+        assert.equal(valid(span), true, path.join('.'));
+        assert.equal(valid('soon'), false, 'the pattern still holds for text');
+        assert.equal(valid({ key: 'time.span' }), false, 'only the map_range form');
+        assert.equal(valid({ map_range: span.map_range, other: 1 }), false);
+        // the editors get the text field it was, and no link control (that one maps numbers and colours)
+        assert.equal(takesMapRange(node), false);
+        const field = withoutDynamicBranch(node);
+        assert.equal(field.type, 'string');
+        assert.equal(field.properties, undefined);
+        assert.equal(field['x-ui-hints']?.dynamic, undefined);
+        // the map_range inside is the shared one, not widened again
+        assert.equal(node.properties.map_range, mapRangeValueSchema);
+    }
 });
