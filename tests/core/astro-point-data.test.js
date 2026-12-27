@@ -75,3 +75,13 @@ test('labelSources: only labels with templates or state maps; dependencies per f
   assert.equal(fieldNeedsUpdate(ds.fields[0].deps, { ds: true }), true);
   assert.equal(fieldNeedsUpdate(col.fields[0].deps, { all: true }), true);
 });
+
+test('greatCircleKm: the distance over the ground between two places', async () => {
+  const { greatCircleKm } = await import('../../src/core/astrometrics/point-data.js');
+  // Toronto to Vancouver and to Halifax, as the maps say (within a percent)
+  assert.ok(Math.abs(greatCircleKm(43.65, -79.38, 49.28, -123.12) - 3360) < 34);
+  assert.ok(Math.abs(greatCircleKm(43.65, -79.38, 44.65, -63.57) - 1265) < 13);
+  assert.equal(greatCircleKm(10, 20, 10, 20), 0);
+  // across the date line the short way
+  assert.ok(greatCircleKm(0, 179, 0, -179) < 230);
+});

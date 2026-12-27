@@ -725,6 +725,20 @@ const pointSchema = {
         selected: { anyOf: [{ type: 'boolean' }, whenSettingSchema], description: 'Draws the point selected (its selected colour, and the card\'s labels.selected look) or not, whatever was tapped: true, false, or { when } on an entity or a console key, so a key that names the selected place marks it on every card. Left out: the point last tapped is the selected one.' },
         opacity: setting('Opacity of the label and marker, 0 to 1.', { minimum: 0, maximum: 1, default: 1 }),
         priority: setting('Which label wins when two overlap (higher wins; then the nearer one). Default by style: title 100, major 80, minor 40, tiny 10 (labels.styles can set its own).'),
+        pointer: {
+            description: 'While the point is outside the frame it has a pointer at the frame\'s edge, on the side it lies: an arrow, its name and, on a map, how far it is. A tap on the pointer is a tap on the point. Where two pointers would cover each other, the nearer point keeps the spot and says +1. true, or an object to choose. Default off.',
+            anyOf: [
+                { type: 'boolean' },
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        distance: { type: 'boolean', default: true, description: 'Say how far the point is from the middle of the view, kilometres over the ground. On a map only.' },
+                        label: { type: 'string', description: 'The pointer\'s own words, for a point that has no label. Default: the label\'s first text.' }
+                    }
+                }
+            ]
+        },
         leader: {
             default: true,
             description: 'The line to a label that stands off. With a model, globe or cube sitting at the point (its at: names the point), the label stands off the object\'s edge on screen: true draws a thin line from the edge to the label, false leaves it out. With a marker, { length } stands the text that far off the marker, on a line from it.',

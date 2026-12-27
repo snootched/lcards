@@ -26,6 +26,18 @@ points:
     marker: reticle
     label: OTTAWA
     overlap: true
+  # far outside the frame: it has a pointer at the frame's edge, and a tap on that names it
+  - id: vancouver
+    latlon: [49.28, -123.12]
+    object: region
+    marker: reticle
+    label: VANCOUVER
+    overlap: true
+    pointer: true
+    tap_action:
+      action: set-state
+      key: place.point
+      value: vancouver
   - id: shuttle
     entity: device_tracker.test_shuttle
     latlon:

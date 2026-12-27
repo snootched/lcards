@@ -262,6 +262,38 @@ test('a pan: the map keeps its centre and the camera flies to the place a key na
     await expectNoErrors(page);
 });
 
+test('a pointer: a place outside the frame stands at the frame\'s edge with how far it is, and a tap on it goes there', async ({ page }) => {
+    await mountCase(page, 'astro-map-pan');
+    await expect.poll(async () => (await info(page))?.known, { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const mount = page.locator('#mount > *');
+    const pointer = mount.locator('.astro-pointer[data-pointer="vancouver"]');
+    // west of the frame: at the left edge, whole inside the card, an arrow before its name, and the distance over the ground
+    await expect(pointer).toHaveCSS('opacity', '1', { timeout: 10_000 });
+    await expect(pointer.locator('.name')).toHaveText('VANCOUVER');
+    const km = Number((await pointer.locator('.away').textContent()).replace(/[^0-9]/g, ''));
+    expect(Math.abs(km - 3360)).toBeLessThan(40);
+    const card = await mount.boundingBox(), box = await pointer.boundingBox();
+    expect(box.x - card.x).toBeLessThan(12);
+    expect(box.x).toBeGreaterThanOrEqual(card.x);
+    expect(box.y).toBeGreaterThan(card.y);
+    expect(box.y + box.height).toBeLessThan(card.y + card.height);
+    // (its own label is not drawn while it is outside; a point in the frame has no pointer showing)
+    await expect(mount.locator('.astro-label[data-id="vancouver"]')).toHaveCSS('opacity', '0');
+    expect(await mount.locator('.astro-pointer').count()).toBe(1);
+    // a real tap on the pointer is a tap on the point: the key names it and the camera flies there
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('pn', 'place.point')), { timeout: 10_000 }).toBe('vancouver');
+    const at = (id) => scene(page, new Function('card', `const p = card._scene.debug().world.places.get(${JSON.stringify(id)}); return p ? [p.x, p.y, p.z] : null;`));
+    const off = async (id) => { const p = await at(id); const k = await scene(page, (card) => card._scene.debug().keys); return Math.hypot(p[0] - k.tx, p[2] - k.tz); };
+    await expect.poll(() => off('vancouver'), { timeout: 15_000 }).toBeLessThan(0.01);
+    // in the frame now: its label shows and its pointer is gone
+    await expect(pointer).toHaveCSS('opacity', '0', { timeout: 10_000 });
+    await expect(mount.locator('.astro-label[data-id="vancouver"]')).toHaveCSS('opacity', '1', { timeout: 10_000 });
+    await page.screenshot({ path: 'test-results/astro-map-pointer.png' });
+    await expectNoErrors(page);
+});
+
 test('levels: the globe and the map trade places, the map centres on the selected place, a zone shows its radius', async ({ page }) => {
     await mountCase(page, 'astro-map-levels');
     const set = (values) => page.evaluate((values) => /** @type {any} */ (window).lcards.core.consoleStateService.set('lv', values), values);

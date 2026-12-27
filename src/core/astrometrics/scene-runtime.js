@@ -44,6 +44,7 @@ import { FatLine } from './lines.js';
 import { skyState } from './sky.js';
 import { SceneClock } from './clock.js';
 import { easeStep } from './bindings.js';
+import { greatCircleKm } from './point-data.js';
 import { warpTails, cruiseTails } from './star-field.js';
 import { STAR_SHELL } from './objects/stars.js';
 import { num, stepObjects } from './objects/common.js';
@@ -54,7 +55,7 @@ const DEG = Math.PI / 180;
 /** Point keys that place it: a rule patch on one moves the point */
 const PLACE_KEYS = ['xyz', 'polar', 'latlon', 'altaz', 'sky', 'body', 'center', 'at', 'cell', 'object', 'part', 'alt', 'offset'];
 /** Point keys that shape its label: a rule patch on one rebuilds that label */
-const LABEL_KEYS = ['label', 'text', 'style', 'color', 'marker', 'selected', 'leader', 'priority', 'overlap', 'fade', 'min_distance', 'max_distance', 'tap_action', 'card'];
+const LABEL_KEYS = ['label', 'text', 'style', 'color', 'marker', 'selected', 'leader', 'pointer', 'priority', 'overlap', 'fade', 'min_distance', 'max_distance', 'tap_action', 'card'];
 /** The sun crosses its own width in about 2 minutes: recompute the sky this often */
 const SKY_INTERVAL_MS = 60_000;
 /** A slow scene clock (live, a minute a second) redraws this often, and a fast one under reduced motion */
@@ -1072,6 +1073,34 @@ export function createAstroScene(host, config, options = {}) {
     return at ?? (beside ? pointLatLon(beside, depth) : null);
   }
 
+  /**
+   * What each pointer says of how far its point is: on a map, from the middle of the view to the
+   * point over the ground, in kilometres (a great circle, whatever the map's scale there).
+   */
+  function pointerDistances() {
+    if (!world) return;
+    const middle = new Vector3();
+    /** @type {Map<string, number[] | null>} the middle of the view on each map, [lon, lat] */
+    const seen = new Map();
+    for (const it of world.labels) {
+      if (!it.pointer) continue;
+      /** @type {string | undefined} */
+      let text;
+      const host = /** @type {any} */ (it.pointer.distance && it.host ? world.objects.get(it.host) : null);
+      if (host?.lonLatAt) {
+        if (!seen.has(host.id)) {
+          const on = host.placeNode ?? host.node;
+          on.updateWorldMatrix(true, false);
+          on.worldToLocal(middle.set(rig.keys.tx, rig.keys.ty, rig.keys.tz));
+          seen.set(host.id, host.lonLatAt(middle.x, middle.z));
+        }
+        const from = seen.get(host.id), to = pointLatLon(it.id);
+        if (from && to) text = `${Math.round(greatCircleKm(from[1], from[0], to[0], to[1])).toLocaleString('en')} KM`;
+      }
+      /** @type {any} */ (it).away = text;
+    }
+  }
+
   /** @type {Map<string, string>} where each stand-in point was last put (its latlon as text) */
   const standInAt = new Map();
 
@@ -1667,6 +1696,7 @@ export function createAstroScene(host, config, options = {}) {
       // A point a model sits at is inside it (and the image is a frame old while it moves): the model's whole size
       occluders.push({ kind: 'depth', snapshot, id: '', bias: (host, dist, id) => sitting.get(id) ?? ((host !== null && biases.get(host)) || Math.min(near, dist * 0.01)) });
     }
+    pointerDistances();
     labels.update(camera, cssW, cssH, occluders, dt);
     cards.update((id) => labels.item(id), cssW, cssH);
   }

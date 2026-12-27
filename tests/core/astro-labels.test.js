@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, OrthographicCamera, Vector3, Matrix4, Euler } from 'three';
-import { layoutLabels, labelItem, pickLabel, labelBox, rayHitsBox, leaderLine, LEADER_PX } from '../../src/core/astrometrics/label-layer.js';
+import { layoutLabels, labelItem, pickLabel, labelBox, rayHitsBox, leaderLine, pointerBox, LEADER_PX } from '../../src/core/astrometrics/label-layer.js';
 import { decodeViewDepth, depthNear } from '../../src/core/astrometrics/depth-occlusion.js';
 
 /** Camera at (0, 0, 100) looking at the origin, 800 x 600 */
@@ -375,4 +375,65 @@ test('a label crossing its range in one frame fades over time, and reports itsel
   for (let i = 0; i < 5; i++) layoutLabels([it], cam(5000), 800, 600, [], 100);
   assert.equal(it.visible, false);
   assert.equal(it.reason, 'range');
+});
+
+test('a pointer: a point outside the frame stands at the frame\'s edge on the side it lies, whole inside the frame', () => {
+  const size = { pw: 100, ph: 20 };
+  const left = item('left', [-400, 0, 0], { pointer: { distance: true }, pickable: true, ...size });
+  const up = item('up', [0, 300, 0], { pointer: { distance: true }, ...size });
+  const corner = item('corner', [500, -375, 0], { pointer: { distance: true }, ...size });
+  const inside = item('inside', [5, 0, 0], { pointer: { distance: true }, ...size });
+  const plain = item('plain', [-400, 50, 0]);
+  layoutLabels([left, up, corner, inside, plain], camera(), 800, 600);
+  // on the left edge, at the frame's middle height, pointing left; its label does not show
+  assert.equal(left.visible, false);
+  assert.equal(left.reason, 'away');
+  assert.ok(Math.abs(left.edge.x - 6) < 1e-6, `x: ${left.edge.x}`);
+  assert.ok(Math.abs(left.edge.y + left.edge.h / 2 - 300) < 1e-6);
+  assert.ok(Math.abs(Math.abs(left.edge.angle) - Math.PI) < 1e-6);
+  // on the top edge, pointing up (screen y runs down)
+  assert.ok(Math.abs(up.edge.y - 6) < 1e-6 && Math.abs(up.edge.x + up.edge.w / 2 - 400) < 1e-6);
+  assert.ok(Math.abs(up.edge.angle + Math.PI / 2) < 1e-6);
+  // toward the bottom right, near that corner and whole inside the frame
+  assert.ok(corner.edge.x + corner.edge.w <= 800 - 6 + 1e-6 && corner.edge.y + corner.edge.h <= 600 - 6 + 1e-6);
+  assert.ok(corner.edge.x > 500 && corner.edge.y > 400 && corner.edge.angle > 0 && corner.edge.angle < Math.PI / 2);
+  // a point in the frame has its label and no pointer; a point without the option has neither
+  assert.equal(inside.visible, true);
+  assert.equal(inside.edge, null);
+  assert.equal(plain.edge, null);
+  assert.equal(plain.visible, false);
+  // a tap on the pointer is a tap on the point
+  assert.equal(pickLabel([left, up, corner, inside], 50, 300), left);
+  assert.equal(pickLabel([left, up, corner, inside], 400, 12), null, 'a pointer of a point with nothing to tap takes no tap');
+});
+
+test('a pointer: behind the camera has a side too, the nearer keeps a shared spot and counts the other, hidden points have none', () => {
+  const size = { pw: 100, ph: 20 };
+  // behind the camera (z beyond 100) and to the right: still the right edge
+  const behind = item('behind', [300, 0, 400], { pointer: { distance: true }, ...size });
+  layoutLabels([behind], camera(), 800, 600);
+  assert.ok(behind.edge && Math.abs(behind.edge.angle) < 1e-6 && behind.edge.x + behind.edge.w > 700);
+  // two the same way: the nearer one stands there and says how many more; the other is not drawn
+  const near = item('near', [-400, 0, 0], { pointer: { distance: true }, ...size });
+  const far = item('far', [-900, 10, -200], { pointer: { distance: true }, ...size });
+  layoutLabels([far, near], camera(), 800, 600);
+  assert.equal(near.edge.more, 1);
+  assert.equal(far.edge, null);
+  assert.equal(far.reason, 'culled');
+  // apart on the edge, both stand
+  const lower = item('lower', [-400, -300, 0], { pointer: { distance: true }, ...size });
+  layoutLabels([near, lower], camera(), 800, 600);
+  assert.ok(near.edge && lower.edge && near.edge.more === 0);
+  // a point that is hidden (its level does not show) has no pointer
+  const hidden = item('hidden', [-400, 0, 0], { pointer: { distance: true }, alphaScale: 0, ...size });
+  layoutLabels([hidden], camera(), 800, 600);
+  assert.equal(hidden.edge, null);
+});
+
+test('a pointer\'s box: as far out as it goes whole inside the frame, for any size', () => {
+  assert.deepEqual(pointerBox(1, 0, 100, 20, 800, 600), [694, 290, 794, 310]);
+  assert.deepEqual(pointerBox(1, 0, 40, 20, 800, 600), [754, 290, 794, 310], 'a narrower box stands nearer the edge');
+  assert.deepEqual(pointerBox(0, -1, 100, 20, 800, 600), [350, 6, 450, 26]);
+  const [x0, y0, x1, y1] = pointerBox(Math.SQRT1_2, Math.SQRT1_2, 100, 20, 800, 600);
+  assert.ok(x1 <= 794 + 1e-9 && y1 <= 594 + 1e-9 && x0 > 400 && y0 > 300);
 });

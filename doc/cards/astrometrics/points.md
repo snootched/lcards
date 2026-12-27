@@ -601,6 +601,64 @@ objects:
 | `labels.selected.scale` | number | `1` | On the card: the selected point's marker, times this size (0.25 to 4) |
 | `labels.selected.hairlines` | boolean | `false` | On the card: a thin line across and one down the card through the selected point, in its selected colour |
 
+### Pointers at the edge
+
+**`pointer: true` gives a point a pointer at the edge of the card while the point is outside the frame: an arrow on the side it lies, its name, and on a map how far it is.** Use it for places on a map that is larger than its frame, so a place you cannot see is still one tap away.
+
+- The pointer stands where the line from the middle of the frame toward the point leaves the frame: at the left or right edge, the top or the bottom, or near a corner.
+- A tap on the pointer is a tap on the point: it runs the point's `tap_action`.
+- Where two pointers would cover each other, the nearer point keeps the spot and says `+1` for the one behind it.
+- The distance is over the ground from the middle of the view, in kilometres, on a map. `pointer: { distance: false }` leaves it out.
+- A point without a label names its pointer with `pointer.label`.
+- A point that is hidden (its `visible` is off) has no pointer.
+
+```yaml live
+# Drag the scene: a point that leaves the frame gets a pointer at the edge
+type: custom:lcards-astrometrics-card
+height: 320
+camera:
+  drag: pan
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 60
+      distance: 60
+points:
+  - id: alpha
+    xyz: [0, 0, 0]
+    marker: reticle
+    label: ALPHA
+  # far to the east: outside the frame from the start
+  - id: beta
+    xyz: [140, 0, -20]
+    marker: reticle
+    label: BETA
+    pointer: true
+    tap_action:
+      action: fly-to
+  - id: gamma
+    xyz: [-120, 0, 60]
+    marker: reticle
+    label: GAMMA
+    pointer: true
+    tap_action:
+      action: fly-to
+objects:
+  - type: grid
+    shape: disc
+    radius: 200
+    pattern: polar
+    line_spacing: 20
+    spoke_count: 24
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `pointer` | boolean / object | `false` | A pointer at the frame's edge while the point is outside the frame |
+| `pointer.distance` | boolean | `true` | Say how far the point is from the middle of the view, km. On a map only |
+| `pointer.label` | string | the label's first text | The pointer's own words, for a point that has no label |
+
 ## Visibility
 
 **A point can hide its label and marker, show them only in one look of the card, fade them, or show them only within a range of camera distances.** Distance ranges show detail as you zoom in, and hide it again as you zoom out.

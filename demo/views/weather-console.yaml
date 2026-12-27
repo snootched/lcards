@@ -940,6 +940,7 @@ cards:
           action: set-state
           key: view.level
           value: 2
+        pointer: true
         visible:
           when:
             key: view.level
@@ -979,6 +980,8 @@ cards:
           action: set-state
           key: view.level
           value: 0
+        pointer:
+          label: TORONTO
         visible:
           when:
             key: view.level
@@ -1306,6 +1309,7 @@ cards:
           action: set-state
           key: view.level
           value: 2
+        pointer: true
         visible:
           when:
             key: view.level
@@ -1345,6 +1349,8 @@ cards:
           action: set-state
           key: view.level
           value: 0
+        pointer:
+          label: VANCOUVER
         visible:
           when:
             key: view.level
@@ -1672,6 +1678,7 @@ cards:
           action: set-state
           key: view.level
           value: 2
+        pointer: true
         visible:
           when:
             key: view.level
@@ -1711,6 +1718,8 @@ cards:
           action: set-state
           key: view.level
           value: 0
+        pointer:
+          label: HALIFAX
         visible:
           when:
             key: view.level
@@ -2027,6 +2036,7 @@ cards:
         text:
           label:
             position: bottom-right
+        pointer: true
         color:
           default: theme:colors.ui.secondary
           selected: theme:colors.ui.tertiary
@@ -2146,6 +2156,7 @@ cards:
         text:
           label:
             position: bottom-right
+        pointer: true
         color:
           default: theme:colors.ui.secondary
           selected: theme:colors.ui.tertiary
@@ -2382,6 +2393,7 @@ cards:
         text:
           label:
             position: bottom-right
+        pointer: true
         color:
           default: theme:colors.ui.secondary
           selected: theme:colors.ui.tertiary
@@ -2501,6 +2513,7 @@ cards:
         text:
           label:
             position: bottom-right
+        pointer: true
         color:
           default: theme:colors.ui.secondary
           selected: theme:colors.ui.tertiary
@@ -2737,6 +2750,7 @@ cards:
         text:
           label:
             position: bottom-right
+        pointer: true
         color:
           default: theme:colors.ui.secondary
           selected: theme:colors.ui.tertiary
@@ -2856,6 +2870,7 @@ cards:
         text:
           label:
             position: bottom-right
+        pointer: true
         color:
           default: theme:colors.ui.secondary
           selected: theme:colors.ui.tertiary

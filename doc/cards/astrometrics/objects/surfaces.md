@@ -979,6 +979,7 @@ objects:
 - `latlon` is the map's centre and `span` how much ground its width covers, in kilometres. `size` is how big it lies on the scene plane.
 - The centre can be a point in place of numbers: `latlon: { point: home }` centres the map on that point's own `latlon`, and `latlon: { point_key: place.point }` on the point a [console](../../../core/console-state) key names, so a button that writes the key moves the map to another place.
 - To pan to a place in place of cutting to it, leave the map's centre alone and move the camera: a point with `latlon: { point_key: place.point }` stands where the point the key names stands, and a view that targets that point flies there when the key names another. See [Standing where another point stands](../points#standing-where-another-point-stands).
+- A place outside the frame can have a [pointer at the edge](../points#pointers-at-the-edge) with how far it is: `pointer: true` on its point.
 - Zooming the camera in brings finer map tiles, so the coast gains detail as you close in, and the names are chosen again for what is in view.
 - `render: streets` turns it into a street map for a town or a neighbourhood: every road, buildings and street names, in the same colours and in the card's own font. Give it a `span` of a few kilometres.
 - `endless: true` takes the map's edge away: it is drawn wherever the camera looks, so a drag moves across it, as far as the world goes. Without it the map ends at its `size`.

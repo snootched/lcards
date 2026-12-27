@@ -84,7 +84,13 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {number} gap - how far the label stands off the point this frame, CSS px
  * @property {number} alpha
  * @property {boolean} visible
- * @property {'ok' | 'off' | 'occluded' | 'range' | 'culled'} reason
+ * @property {'ok' | 'off' | 'occluded' | 'range' | 'culled' | 'away'} reason - away: outside the frame, its pointer shows
+ * @property {{ distance: boolean, label?: string } | null} [pointer] - while the point is outside the frame it has a pointer at the frame's edge, on the side it lies (`label`: its own words, for a point without a label)
+ * @property {{ x: number, y: number, w: number, h: number, angle: number, more: number } | null} [edge] - its pointer this frame: the box (CSS px), the way it points (radians, 0 right, clockwise) and how many pointers it stands for besides its own; null: none
+ * @property {number[]} [edgeDir] - the side it lies on this frame, a unit vector on the screen
+ * @property {number} [pw] - its pointer's measured size, CSS px
+ * @property {number} [ph]
+ * @property {string} [away] - what its pointer says after the name (the scene writes how far the point is)
  */
 
 /**
@@ -130,7 +136,9 @@ export function labelItem(o) {
     world: null,
     alphaScale: 1,
     selected: false,
+    pointer: null,
     ...o,
+    edge: null,
     style,
     sx: 0,
     sy: 0,
@@ -302,11 +310,15 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
   const pxPerUnit = (/** @type {number} */ dist) => (p5 * height) / 2 / (ortho ? 1 : Math.max(dist, 1e-9));
   /** @type {LabelItem[]} */
   const live = [];
+  /** Points outside the frame that have a pointer @type {LabelItem[]} */
+  const away = [];
+  const inView = new Vector3();
   let occluded = 0;
   let fading = 0;
   for (const it of items) {
     it.visible = false;
     it.reason = 'off';
+    it.edge = null;
     const p = it.world;
     if (!p || (it.empty && !it.anchor)) { it.shown = undefined; continue; }
     // its range is in its own frame's units (a point inside a system: the system's); eased over time,
@@ -317,6 +329,15 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
     if (it.shown !== target) fading++;
     if (it.shown <= HIDDEN_ALPHA) { if (it.alphaScale > 0) it.reason = 'range'; continue; }
     v.copy(p).project(camera);
+    // Outside the frame with a pointer: the side it lies on, from the middle of the view. Read in the
+    // camera's own space, so a point behind the camera (south of a tilted map's near edge) has a side too.
+    if (it.pointer && (v.z > 1 || v.z < -1 || v.x < -1 || v.x > 1 || v.y < -1 || v.y > 1)) {
+      inView.copy(p).applyMatrix4(camera.matrixWorldInverse);
+      const dx = inView.x * camera.projectionMatrix.elements[0] * width, dy = -inView.y * p5 * height;
+      const length = Math.hypot(dx, dy);
+      if (length > 1e-9) { it.edgeDir = [dx / length, dy / length]; it.depth = dist; it.alpha = it.shown; away.push(it); }
+      continue;
+    }
     if (v.z > 1 || v.z < -1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) continue;
     it.sx = (v.x * 0.5 + 0.5) * width;
     it.sy = (-v.y * 0.5 + 0.5) * height;
@@ -397,8 +418,43 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
     it.visible = true;
     it.reason = 'ok';
   }
+  // Pointers: each stands where the line from the middle of the frame toward its point leaves the frame,
+  // whole inside it. The nearer first: one that would cover another is counted on that one and not drawn.
+  away.sort((a, b) => a.depth - b.depth);
+  /** @type {{ it: LabelItem, box: number[] }[]} */
+  const edges = [];
+  for (const it of away) {
+    const w = it.pw || POINTER_SIZE[0], h = it.ph || POINTER_SIZE[1];
+    const [dx, dy] = /** @type {number[]} */ (it.edgeDir);
+    const box = pointerBox(dx, dy, w, h, width, height);
+    const under = edges.find((e) => box[0] < e.box[2] && box[2] > e.box[0] && box[1] < e.box[3] && box[3] > e.box[1]);
+    if (under) { /** @type {any} */ (under.it.edge).more++; it.reason = 'culled'; culled++; continue; }
+    it.edge = { x: box[0], y: box[1], w, h, angle: Math.atan2(dy, dx), more: 0 };
+    it.reason = 'away';
+    edges.push({ it, box });
+  }
   return { visible: placed.length, culled, occluded, fading };
 }
+
+/** How far (CSS px) a pointer stays from the frame's edge */
+const POINTER_PAD = 6;
+
+/**
+ * A pointer's box: its middle on the line from the middle of the frame along (dx, dy), as far out
+ * as it goes with the whole box inside the frame.
+ * @param {number} dx @param {number} dy - a unit vector on the screen (y down)
+ * @param {number} w @param {number} h - the box's size, CSS px
+ * @param {number} width @param {number} height - the frame's
+ * @returns {number[]} [x0, y0, x1, y1]
+ */
+export function pointerBox(dx, dy, w, h, width, height) {
+  const halfW = Math.max(1, width / 2 - w / 2 - POINTER_PAD), halfH = Math.max(1, height / 2 - h / 2 - POINTER_PAD);
+  const t = Math.min(Math.abs(dx) > 1e-9 ? halfW / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-9 ? halfH / Math.abs(dy) : Infinity);
+  const cx = width / 2 + dx * t, cy = height / 2 + dy * t;
+  return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+}
+/** A pointer's size before it is measured, CSS px */
+const POINTER_SIZE = [120, 24];
 
 /** A tap this close (CSS px) to a label's box is on the label */
 const PICK_PAD = 4;
@@ -417,6 +473,11 @@ const PICK_PAD = 4;
 export function pickLabel(items, x, y, r = 18) {
   let best = null;
   let bd = Infinity;
+  // a pointer at the frame's edge is its point: a tap on it is a tap on the point
+  for (const it of items) {
+    const e = it.edge;
+    if (e && it.pickable && x >= e.x - PICK_PAD && x <= e.x + e.w + PICK_PAD && y >= e.y - PICK_PAD && y <= e.y + e.h + PICK_PAD) return it;
+  }
   for (const it of items) {
     if (!it.visible || !(it.pickable || (it.pickableWithObject && it.clear > 0))) continue;
     const d = (it.sx - x) ** 2 + (it.sy - y) ** 2;
@@ -465,6 +526,13 @@ const CSS = `
 .astro-leader { position: absolute; left: 0; top: 0; height: 1px; transform-origin: 0 50%; background: currentColor;
   opacity: 0; transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
 .astro-label .f { display: inline-block; }
+.astro-pointer { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: var(--ha-space-2); white-space: nowrap; line-height: 1;
+  padding: var(--ha-space-1) var(--ha-space-2); border: var(--ha-border-width-sm) solid currentColor;
+  background: var(--primary-background-color, black);
+  opacity: 0; transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
+.astro-pointer .arrow { display: inline-block; font-size: 0.7em; }
+.astro-pointer .away, .astro-pointer .more { opacity: 0.75; font-size: 0.8em; }
+.astro-pointer .away:empty, .astro-pointer .more:empty { display: none; }
 `;
 
 /**
@@ -481,6 +549,7 @@ const CSS = `
  * @property {string} svg
  * @property {HTMLElement} ld - the leader line (a sibling: the label's own box is the text)
  * @property {string} ldKey - the leader as written (x, y, length, angle; '' hidden)
+ * @property {{ el: HTMLElement, arrow: HTMLElement, name: HTMLElement, away: HTMLElement, more: HTMLElement, text: string, key: string } | null} pt - its pointer at the frame's edge (a point with `pointer`)
  */
 
 /**
@@ -548,6 +617,7 @@ export class LabelLayer {
     const e = this._els.get(item.id);
     e?.el.remove();
     e?.ld.remove();
+    e?.pt?.el.remove();
     this.items[i] = item;
     this._create(item);
     this._dirty.add(item.id);
@@ -570,6 +640,7 @@ export class LabelLayer {
   removeItem(id) {
     this._els.get(id)?.el.remove();
     this._els.get(id)?.ld.remove();
+    this._els.get(id)?.pt?.el.remove();
     this._els.delete(id);
     this._byId.delete(id);
     this.items = this.items.filter((it) => it.id !== id);
@@ -624,8 +695,23 @@ export class LabelLayer {
     ld.className = 'astro-leader';
     ld.dataset.leader = it.id;
     this.root.append(ld, el);
+    // its pointer, for when the point is outside the frame: an arrow on the side it lies, its name, how far, and "+n"
+    /** @type {LabelEls['pt']} */
+    let pt = null;
+    if (it.pointer) {
+      const box = document.createElement('div');
+      box.className = 'astro-pointer';
+      box.dataset.pointer = it.id;
+      const part = (/** @type {string} */ name) => { const s = document.createElement('span'); s.className = name; box.append(s); return s; };
+      pt = { el: box, arrow: part('arrow'), name: part('name'), away: part('away'), more: part('more'), text: '', key: '' };
+      pt.arrow.textContent = '▶';
+      // (the name in the label's own type)
+      const first = it.fields.find((f) => f.position !== 'center') ?? it.fields[0];
+      if (first) pt.name.style.cssText = first.css;
+      this.root.append(box);
+    }
     this._byId.set(it.id, it);
-    this._els.set(it.id, { el, mk, center, fields, x: NaN, y: NaN, op: -1, flip: 0, color: '', svg: '', ld, ldKey: '' });
+    this._els.set(it.id, { el, mk, center, fields, x: NaN, y: NaN, op: -1, flip: 0, color: '', svg: '', ld, ldKey: '', pt });
     it.empty = !mk && it.fields.every((f) => !f.text);
     this._applyColors(it);
   }
@@ -772,6 +858,7 @@ export class LabelLayer {
       if (!e) continue;
       const op = it.visible ? Math.round(it.alpha * 100) / 100 : 0;
       if (op !== e.op) { e.el.style.opacity = String(op); e.op = op; }
+      if (e.pt) this._placePointer(it, e.pt, e, width, height);
       if (!it.visible) {
         if (e.ldKey) { e.ld.style.opacity = '0'; e.ldKey = ''; }
         continue;
@@ -799,6 +886,53 @@ export class LabelLayer {
       }
     }
     this._placeHairs();
+  }
+
+  /**
+   * A point's pointer this frame: where the layout put it (hidden when the point is in the frame), with
+   * its name, what the scene says of how far it is, and how many more it stands for. Its size is
+   * read when its words change, for the next layout.
+   * @param {LabelItem & { color?: string, selectedColor?: string }} it @param {NonNullable<LabelEls['pt']>} pt @param {LabelEls} e
+   * @param {number} width @param {number} height - the frame's, CSS px
+   */
+  _placePointer(it, pt, e, width, height) {
+    const edge = it.edge;
+    if (!edge) {
+      if (pt.key) { pt.el.style.opacity = '0'; pt.key = ''; }
+      return;
+    }
+    // its own words (`pointer.label`), else the label's first text
+    let name = it.pointer?.label ?? '';
+    if (!name) for (const f of e.fields.values()) if (f.text) { name = f.text; break; }
+    const more = edge.more > 0 ? `+${edge.more}` : '';
+    const text = `${name}|${it.away ?? ''}|${more}`;
+    if (text !== pt.text) {
+      pt.name.textContent = name;
+      pt.away.textContent = it.away ?? '';
+      pt.more.textContent = more;
+      pt.text = text;
+      it.pw = pt.el.offsetWidth;
+      it.ph = pt.el.offsetHeight;
+      // (laid out with the size it had before: put where its real size belongs now, not a frame later.
+      // A scene that stands still draws no later frame)
+      if (it.pw > 0 && it.ph > 0 && it.edgeDir && (it.pw !== edge.w || it.ph !== edge.h)) {
+        const box = pointerBox(it.edgeDir[0], it.edgeDir[1], it.pw, it.ph, width, height);
+        Object.assign(edge, { x: box[0], y: box[1], w: it.pw, h: it.ph });
+      }
+    }
+    // (a pointer is a control: it is not dimmed with a point that is drawn fainter, an unselected place)
+    const op = it.alphaScale > 0 ? Math.round(Math.min(1, it.alpha / it.alphaScale) * 100) / 100 : 0;
+    const color = (it.selected ? it.selectedColor : it.color) ?? '';
+    // the arrow on the side the point lies: before the name toward the left, after it toward the right
+    const right = Math.cos(edge.angle) >= 0;
+    const key = `${edge.x.toFixed(1)} ${edge.y.toFixed(1)} ${edge.angle.toFixed(2)} ${op} ${color}`;
+    if (key === pt.key) return;
+    pt.el.style.transform = `translate3d(${edge.x.toFixed(1)}px, ${edge.y.toFixed(1)}px, 0)`;
+    pt.el.style.opacity = String(op);
+    pt.el.style.color = color;
+    pt.arrow.style.order = right ? '3' : '0';
+    pt.arrow.style.transform = `rotate(${edge.angle.toFixed(3)}rad)`;
+    pt.key = key;
   }
 
   /** @param {string} id */

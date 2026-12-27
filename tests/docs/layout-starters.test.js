@@ -355,6 +355,8 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
         ['wx_focus_place', 'wx_region', { point_key: 'place.point', point: 'wx_place_home' }, 'none'],
         ['wx_focus_earth', 'wx_earth', { point: 'wx_focus_place' }, 'none']
     ]);
+    // a place outside the frame has a pointer at the frame's edge, on the maps (on the globe a place is never outside it)
+    assert.deepEqual(['wx_place_the_cottage', 'wx_region_the_cottage', 'wx_street_the_cottage'].map((id) => globe.points.find((p) => p.id === id).pointer), [undefined, true, { label: 'THE COTTAGE' }]);
     // the map views target it (a place change is a flight across the map); the globe views stand over it (the globe turns)
     assert.deepEqual([globe.camera.views.region.target, globe.camera.views.local.target], ['wx_focus_place', 'wx_focus_place']);
     assert.deepEqual([globe.camera.views.orbit.target, globe.camera.views.orbit.over, globe.camera.views.close.over], [[0, 0, 0], 'wx_focus_earth', 'wx_focus_earth']);

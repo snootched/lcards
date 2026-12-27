@@ -25,6 +25,19 @@ export const BINDING_DEFAULTS = /** @type {const} */ ({
  * @param {any} point
  * @returns {string | null}
  */
+/**
+ * The distance between two places over the ground, kilometres (a great circle on a sphere of
+ * the Earth's mean radius: within about half a percent of the real distance).
+ * @param {number} lat1 @param {number} lon1 @param {number} lat2 @param {number} lon2 - degrees
+ * @returns {number}
+ */
+export function greatCircleKm(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
 export function bindingEntity(point) {
   if (isSatelliteFix(point)) return point.entity;
   const b = pointBinding(point);

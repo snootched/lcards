@@ -617,6 +617,8 @@ export default {
       const on = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => [
         {
           id: `${id}_tracker_${level}_${t.id}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, label: t.name, style: 'place', text: { label: { position: 'bottom-right' } },
+          // (on a map, a pointer at the frame's edge while it is outside the frame)
+          ...(level > 0 ? { pointer: true } : {}),
           color: { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' },
           selected: { when: { key: 'tracker', state: t.id, default: false } },
           visible: { when: [trackersShown, ...(levels ? [trackerLevels[level]] : [])] },
@@ -746,8 +748,9 @@ export default {
             // the same place on the regional map and the street map, each while its map shows. On the street map it
             // is a position mark with its zone's radius and no name: the map names the town itself, larger than a
             // reticle's label, and a reticle over streets hides what it marks
-            ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), visible: { when: { key: 'view.level', above: 0.5, below: 1.5, default: false } } }] : []),
-            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(2), ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : []),
+            // (outside the frame a place has a pointer at the frame's edge, with how far it is: a tap selects it, and the map goes there)
+            ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: { key: 'view.level', above: 0.5, below: 1.5, default: false } } }] : []),
+            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(2), ...(places.length > 1 ? { pointer: { label: p.name.toUpperCase() } } : {}), ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : []),
             // (the place's card, on each level's own map)
             ...cardOn(0, `${id}_earth`, { alt: 0.3 }),
             ...(levels ? cardOn(1, `${id}_region`) : []),
