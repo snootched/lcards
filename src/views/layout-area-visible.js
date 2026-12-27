@@ -20,7 +20,7 @@
  * Shared by the layout view and the layout card. Every area is open while editing.
  */
 import { css } from 'lit';
-import { isWhenValue, resolveWhen } from '../core/bindings/dynamic-values.js';
+import { isWhenValue, resolveWhen, whenItems } from '../core/bindings/dynamic-values.js';
 import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { getAreaBounds } from './layout-grid-utils.js';
@@ -44,7 +44,8 @@ export const areaVisibleStyles = css`
 `;
 
 /**
- * The areas of a layout with a `visible` that can close them.
+ * The areas of a layout with a `visible` that can close them: an entry for each condition
+ * (`when` with a list gives several for one area).
  * @param {any} layout - the view's or card's `layout`
  * @param {string | null | undefined} consoleId - the layout's own console
  * @returns {{ area: string, off: boolean, when: Record<string, any> | null, console: string | null }[]}
@@ -57,8 +58,11 @@ export function areaVisibleSpecs(layout, consoleId) {
         const v = s && typeof s === 'object' ? /** @type {any} */ (s).visible : undefined;
         if (v === false) out.push({ area, off: true, when: null, console: null });
         else if (isWhenValue(v)) {
-            const own = typeof v.when.console === 'string' && v.when.console ? v.when.console : null;
-            out.push({ area, off: false, when: v.when, console: followsKey(v.when) ? own ?? (typeof consoleId === 'string' && consoleId ? consoleId : null) : null });
+            // (a list of conditions: one entry for each; the area is closed while any of them does not hold)
+            for (const when of whenItems(v.when)) {
+                const own = typeof when.console === 'string' && when.console ? when.console : null;
+                out.push({ area, off: false, when, console: followsKey(when) ? own ?? (typeof consoleId === 'string' && consoleId ? consoleId : null) : null });
+            }
         }
     }
     return out;

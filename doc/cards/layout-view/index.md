@@ -426,7 +426,7 @@ cards:
 | `layout.areas.<area>.z-index` | number | - | Stacking order of the area's backing |
 | `layout.areas.<area>.id` | string | - | Names the area for [rules](#areas-as-rule-targets) |
 | `layout.areas.<area>.tags` | list | - | Tags for [rules](#areas-as-rule-targets) |
-| `layout.areas.<area>.visible` | boolean or `when` | `true` | [Opens and closes the area](#areas-that-open-and-close) by a console key or an entity |
+| `layout.areas.<area>.visible` | boolean or `when` | `true` | [Opens and closes the area](#areas-that-open-and-close) by a console key or an entity; `when` with a list of conditions opens it while every one holds |
 
 ## Areas as rule targets
 

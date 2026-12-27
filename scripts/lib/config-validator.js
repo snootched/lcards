@@ -653,6 +653,10 @@ export function consoleKeyIssues(node) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     for (const form of ['map_range', 'when']) {
       if (hasKey(value[form]) && !names(value[form])) out.push({ path: `${path}.${form}.key`, message: `this follows the console key "${value[form].key}", but the card names no console: add console: <name> to the card (or console inside ${form})` });
+      // (a list of conditions: each item on its own key)
+      if (form === 'when' && Array.isArray(value.when)) value.when.forEach((/** @type {any} */ item, /** @type {number} */ n) => {
+        if (hasKey(item) && !names(item)) out.push({ path: `${path}.when[${n}].key`, message: `this follows the console key "${item.key}", but the card names no console: add console: <name> to the card (or to this condition)` });
+      });
     }
     if (value.action === 'set-state' && !names(value)) out.push({ path: `${path}.action`, message: 'set-state writes a console key, but the card names no console: add console: <name> to the card (or to the action)' });
   });

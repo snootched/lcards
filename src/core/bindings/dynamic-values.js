@@ -28,13 +28,43 @@ export { blendColours };
  * @returns {boolean}
  */
 /**
- * A value in the `when` form: an object whose only key is `when`.
+ * A value in the `when` form: an object whose only key is `when` (one condition, or a list of them).
  * @param {any} v
  * @returns {boolean}
  */
 export function isWhenValue(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1
-        && !!v.when && typeof v.when === 'object' && !Array.isArray(v.when);
+        && !!v.when && typeof v.when === 'object' && (!Array.isArray(v.when) || whenItems(v.when).length > 0);
+}
+
+/**
+ * The conditions of a `when`: itself, or each item of a list (the setting is on while every
+ * one of them holds, each on an entity or a console key of its own).
+ * @param {any} when - the value of `when`
+ * @returns {Record<string, any>[]}
+ */
+export function whenItems(when) {
+    const one = (/** @type {any} */ w) => !!w && typeof w === 'object' && !Array.isArray(w);
+    return Array.isArray(when) ? when.filter(one) : one(when) ? [when] : [];
+}
+
+/**
+ * A `when` of one condition or a list of them, resolved: off as soon as one condition does not
+ * hold, on while every one holds, undefined while none fails and one cannot tell.
+ * @param {any} when - the value of `when`
+ * @param {(item: Record<string, any>) => boolean | undefined} resolve - one condition's value now
+ * @returns {boolean | undefined}
+ */
+export function resolveWhenAll(when, resolve) {
+    const items = whenItems(when);
+    if (!items.length) return undefined;
+    let unknown = false;
+    for (const item of items) {
+        const out = resolve(item);
+        if (out === false) return false;
+        if (out === undefined) unknown = true;
+    }
+    return unknown ? undefined : true;
 }
 
 /**
@@ -107,7 +137,7 @@ export function isMapRangeValue(v) {
 }
 
 /**
- * @typedef {{ path: string[], mapRange?: Record<string, any>, when?: Record<string, any>, template?: string, boolean?: boolean, merged?: boolean }} DynamicSpec - one of mapRange, when, template (boolean: the template gives on/off)
+ * @typedef {{ path: string[], mapRange?: Record<string, any>, when?: Record<string, any> | Record<string, any>[], template?: string, boolean?: boolean, merged?: boolean }} DynamicSpec - one of mapRange, when, template (boolean: the template gives on/off)
  */
 
 /**
@@ -233,7 +263,8 @@ export function resolveMapRange(mapRange, entity, { element = null, classify } =
  * @returns {string[]}
  */
 export function dynamicEntities(specs, cardEntity) {
-    return /** @type {string[]} */ ([...new Set(specs.filter((s) => s.mapRange || s.when).map((s) => mapRangeEntity(/** @type {any} */ (s.mapRange ?? s.when), cardEntity)).filter((id) => id !== null))]);
+    const reads = specs.flatMap((s) => (s.mapRange ? [s.mapRange] : s.when ? whenItems(s.when) : []));
+    return /** @type {string[]} */ ([...new Set(reads.map((spec) => mapRangeEntity(spec, cardEntity)).filter((id) => id !== null))]);
 }
 
 /**
@@ -247,10 +278,11 @@ export function dynamicKeys(specs, cardConsole) {
     /** @type {Map<string, { console: string, key: string }>} */
     const out = new Map();
     for (const s of specs) {
-        const spec = /** @type {any} */ (s.mapRange ?? s.when);
-        if (!followsKey(spec)) continue;
-        const consoleId = typeof spec.console === 'string' && spec.console ? spec.console : cardConsole;
-        if (typeof consoleId === 'string' && consoleId) out.set(`${consoleId}\n${spec.key}`, { console: consoleId, key: spec.key });
+        for (const spec of /** @type {any[]} */ (s.mapRange ? [s.mapRange] : whenItems(s.when))) {
+            if (!followsKey(spec)) continue;
+            const consoleId = typeof spec.console === 'string' && spec.console ? spec.console : cardConsole;
+            if (typeof consoleId === 'string' && consoleId) out.set(`${consoleId}\n${spec.key}`, { console: consoleId, key: spec.key });
+        }
     }
     return [...out.values()];
 }
@@ -270,15 +302,18 @@ export const DEFAULT_SMOOTH = 300;
  */
 export function dynamicValues(specs, stateOf, { cardEntity = null, cardConsole = null, keyValue, element = null, evaluate, classify } = {}) {
     const out = [];
-    for (const { path, mapRange, when, template, boolean } of specs) {
-        const spec = /** @type {any} */ (mapRange ?? when);
+    /** What one `map_range` or one condition reads now: its entity's state, or its console key in an entity state's shape */
+    const read = (/** @type {any} */ spec) => {
         const id = spec ? mapRangeEntity(spec, cardEntity) : null;
-        // a console key stands in for the entity, in an entity state's shape
         const keyed = followsKey(spec);
         const consoleId = keyed ? (typeof spec.console === 'string' && spec.console ? spec.console : cardConsole) : null;
-        const source = keyed ? consoleEntity(consoleId ? keyValue?.(consoleId, spec.key) : undefined) : id ? stateOf(id) : undefined;
+        return { reads: !!id || keyed, source: keyed ? consoleEntity(consoleId ? keyValue?.(consoleId, spec.key) : undefined) : id ? stateOf(id) : undefined };
+    };
+    for (const { path, mapRange, when, template, boolean } of specs) {
+        const source = mapRange ? read(mapRange).source : undefined;
         const value = template !== undefined ? (boolean ? templateBoolean(evaluate?.(template)) : templateNumber(evaluate?.(template)))
-            : when ? ((id || keyed) ? resolveWhen(when, source) : undefined)
+            // (a list of conditions: on while every one holds, each on its own entity or key)
+            : when ? resolveWhenAll(when, (item) => { const r = read(item); return r.reads ? resolveWhen(item, r.source) : undefined; })
             : mapRange ? resolveMapRange(mapRange, source, { element, classify }) : undefined;
         if (value === undefined) continue;
         const ms = Number(mapRange?.smooth ?? DEFAULT_SMOOTH);

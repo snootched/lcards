@@ -93,6 +93,7 @@ hold_action:
 - On and off read as the states `on` and `off`, so the state words `active` and `inactive` work.
 - A text reads as a state: `sea_temperature: 1` gives 1 while the key holds that text.
 - In `when`, a key with no value and no `default` is off. It never falls back to the setting's own default.
+- `when` takes a list of conditions too, each on its own key or entity: on while every one holds. See [On and Off](follow-an-entity#on-and-off).
 - Add `console` beside `key` to follow a key of another console.
 - A layout can follow a key too: an area of a [layout view or layout card](../cards/layout-view/#areas-that-open-and-close) opens and closes by one, which makes a drawer.
 - In the card editor and the Astrometrics Studio, the link button beside a setting opens the follow panel: choose **Console key** at its top and type the key.

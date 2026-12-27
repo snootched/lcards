@@ -192,6 +192,7 @@ style:
 - Write a state in quotes: `state: "on"`. A bare `on` or `off` is read as true or false by YAML; LCARdS takes those as on and off here, but other words (`yes`, `no`) need the quotes.
 - A number comparison is off while the entity has no number (`unavailable`, say). `state` and `not_state` compare the text `unavailable` like any other state.
 - Without `entity`, the card's own entity is followed.
+- `when` also takes a list of conditions: the setting is on while every one of them holds. Each condition names its own entity or [console key](console-state), so a part can show while a place is selected and a drawer is closed.
 
 ```yaml live controls
 # Drag the slider: the icon shows above 20, and the
@@ -215,13 +216,28 @@ text:
         above: 70
 ```
 
+```yaml
+# A list: the icon shows while the light is on and the door is closed
+type: custom:lcards-button
+entity: light.bedroom
+preset: lozenge
+icon: mdi:lightbulb-alert
+show_icon:
+  when:
+    - state: "on"
+    - entity: binary_sensor.front_door
+      state: "off"
+```
+
 ::: details More about when
+- **A list of conditions:** the setting is off as soon as one condition does not hold. A condition that cannot be compared (a missing entity) leaves the setting at its own default unless another condition is already off. In the editor a list is shown and edited in YAML.
 - **Which switches:** the ones that change what a card shows: `show_icon`, a text field's `show`, a slider's tick marks, scale labels, border caps and indicator borders, the decorations of a slider component, an elbow frame's sides, a chart's grid, legend, data labels, axis parts and zero line.
 - **Which do not:** the ones that change how a card behaves (sounds, tweens, the slider's drag badge), with one exception: a slider's `control.locked` takes `when`, so a slider can be read-only while a condition holds. A slider on a sensor is always read-only, whatever the condition gives.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| `when` | object or list | - | One condition (the keys below), or a list of them: on while every one holds |
 | `when.entity` | string | the card's `entity` | The entity to follow |
 | `when.key` | string | - | Compare a [console key](console-state) in place of an entity: `true` and `false` read as on and off. Not together with `entity` |
 | `when.console` | string | the card's `console` | With `key`: the console the key belongs to |

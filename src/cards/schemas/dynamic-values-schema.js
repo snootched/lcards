@@ -62,8 +62,19 @@ export const whenValueSchema = {
     }
 };
 
+/**
+ * What `when` takes: one condition, or a list of them (on while every one holds, each on an
+ * entity or a console key of its own; settled 2026-12-27).
+ */
+export const whenFormSchema = {
+    description: 'One condition, or a list of conditions: the setting is on while every one of them holds.',
+    anyOf: [whenValueSchema, { type: 'array', minItems: 1, items: whenValueSchema, description: 'On while every condition in the list holds, each on its own entity or console key.' }]
+};
+
 /** The published form of "on while a condition holds" (scripts/lib/schema-publish.js). */
-export const whenSettingSchema = { type: 'object', title: 'Follows an entity', properties: { when: whenValueSchema }, required: ['when'], additionalProperties: false };
+export const whenSettingSchema = { type: 'object', title: 'Follows an entity', properties: { when: whenFormSchema }, required: ['when'], additionalProperties: false };
+/** The same for a setting that follows one entity only (the astrometrics card's warp): no list. */
+export const whenOneSettingSchema = { type: 'object', title: 'Follows an entity', properties: { when: whenValueSchema }, required: ['when'], additionalProperties: false };
 
 /**
  * An on/off setting that also accepts `{ when: {...} }` and a JavaScript template.
@@ -74,7 +85,7 @@ function widenedBoolean(prop) {
         ...prop,
         type: ['boolean', 'string', 'object'],
         pattern: TEMPLATE_PATTERN,
-        properties: { when: whenValueSchema },
+        properties: { when: whenFormSchema },
         additionalProperties: false,
         'x-ui-hints': { ...prop['x-ui-hints'], dynamic: true, template: true }
     };
@@ -256,7 +267,7 @@ function withMapRangeInObjectForm(prop) {
  */
 export function withoutDynamicBranch(schema) {
     // a widened number setting: its own type again, without the map_range object form
-    if (isFollowedText(schema) || (schema?.['x-ui-hints']?.dynamic === true && (schema.properties?.map_range || schema.properties?.when === whenValueSchema))) {
+    if (isFollowedText(schema) || (schema?.['x-ui-hints']?.dynamic === true && (schema.properties?.map_range || schema.properties?.when === whenFormSchema))) {
         const { properties: _p, additionalProperties: _a, ...rest } = schema;
         const template = schema['x-ui-hints'].template === true;
         const types = typesOf(schema).filter((t) => t !== 'object' && !(template && t === 'string'));
@@ -307,7 +318,7 @@ export function takesMapRange(schema) {
  * @returns {boolean}
  */
 export function takesWhen(schema) {
-    return !!schema && typeof schema === 'object' && schema['x-ui-hints']?.dynamic === true && schema.properties?.when === whenValueSchema;
+    return !!schema && typeof schema === 'object' && schema['x-ui-hints']?.dynamic === true && schema.properties?.when === whenFormSchema;
 }
 
 /**

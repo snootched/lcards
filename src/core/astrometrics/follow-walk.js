@@ -13,6 +13,9 @@ export const BINDABLE_FORMS = /** @type {const} */ (['xyz', 'polar', 'latlon', '
 const isMapRangeValue = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && !!v.map_range && typeof v.map_range === 'object';
 /** A value in the `when` form @param {any} v */
 const isWhenValue = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && !!v.when && typeof v.when === 'object';
+/** One condition of a `when` names what it reads: an entity or a console key @param {any} spec */
+const reads = (spec) => !!spec && typeof spec === 'object' && !Array.isArray(spec)
+  && ((typeof spec.entity === 'string' && spec.entity !== '') || (typeof spec.key === 'string' && spec.key !== ''));
 
 /** The keys of a followed value: inside `map_range` or `when`, or the flat form as it is @param {any} v */
 export const followSpec = (v) => (isMapRangeValue(v) ? v.map_range : isWhenValue(v) ? v.when : v);
@@ -20,8 +23,9 @@ export const followSpec = (v) => (isMapRangeValue(v) ? v.map_range : isWhenValue
 /** A followed value (either shape) with an entity, or with a console key in its place @param {any} v */
 export const isBinding = (v) => {
   const spec = followSpec(v);
-  return !!spec && typeof spec === 'object' && !Array.isArray(spec)
-    && ((typeof spec.entity === 'string' && spec.entity !== '') || (typeof spec.key === 'string' && spec.key !== ''));
+  // (a `when` with a list of conditions: every one names what it reads)
+  if (Array.isArray(spec)) return isWhenValue(v) && spec.length > 0 && spec.every(reads);
+  return reads(spec);
 };
 
 /** The mark of a console key among entity ids: no entity id holds a `!` */

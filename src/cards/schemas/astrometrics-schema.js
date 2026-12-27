@@ -32,7 +32,7 @@ import {
 } from '../../core/astrometrics/names.js';
 import { LABEL_POSITION_NAMES, LABEL_OMITTED_KEYS } from '../../core/astrometrics/label-text.js';
 import { scoped } from './scoped.js';
-import { whenSettingSchema } from './dynamic-values-schema.js';
+import { whenSettingSchema, whenOneSettingSchema } from './dynamic-values-schema.js';
 import { RATE_PATTERN } from '../../core/astrometrics/clock.js';
 
 // ── Small building blocks ────────────────────────────────────────────────────
@@ -463,7 +463,7 @@ const cameraSchema = {
             description: 'Every fly-to streaks the stars and dust (warp); a view\'s own warp wins. Or { when: { entity } }: fly-tos streak while the entity is on (on, true, or a number above 0), such as an input_boolean, or while a comparison in when holds. The older { entity, attribute } form still works. Off under reduced motion.',
             anyOf: [
                 { type: 'boolean', default: false },
-                whenSettingSchema,
+                whenOneSettingSchema,
                 {
                     type: 'object',
                     description: 'Warp fly-tos from an entity',
@@ -1960,7 +1960,7 @@ export const astrometricsSchema = {
             description: 'Go to warp: the backdrop stars and dust streak along the view and the warp starfield (spectrum streaks) streams past behind the scene, at warp_factor; false drops out of warp. Or { when: { entity } }: at warp while the entity is on (on, true, or a number above 0), such as an input_boolean, or while a comparison in when holds (state, above, ...). The older { entity, attribute } form still works. Nothing under reduced motion. (camera.warp is different: streaks during a fly-to.)',
             anyOf: [
                 { type: 'boolean' },
-                whenSettingSchema,
+                whenOneSettingSchema,
                 {
                     type: 'object',
                     description: 'Warp from an entity',

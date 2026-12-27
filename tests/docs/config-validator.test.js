@@ -907,3 +907,12 @@ test('the Live Earth starter: a lit globe held still, its layers and satellites 
     assert.equal(bare.objects[0].layers, undefined);
     assert.deepEqual(messages(check(bare)), []);
 });
+
+test('a list of conditions: each one that reads a console key needs a console', async () => {
+    const { consoleKeyIssues } = await import('../../scripts/lib/config-validator.js');
+    const card = { type: 'custom:lcards-button', show_icon: { when: [{ key: 'place', state: 'toronto' }, { key: 'night', console: 'house' }, { entity: 'light.a', state: 'on' }] } };
+    assert.deepEqual(consoleKeyIssues(card).map((i) => i.path), ['show_icon.when[0].key']);
+    assert.deepEqual(consoleKeyIssues({ ...card, console: 'wx' }), []);
+    // one condition, as before
+    assert.deepEqual(consoleKeyIssues({ type: 'custom:lcards-button', show_icon: { when: { key: 'place', state: 'a' } } }).map((i) => i.path), ['show_icon.when.key']);
+});

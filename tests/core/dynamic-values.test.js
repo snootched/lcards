@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectDynamicValues, isMapRangeValue, resolveMapRange, dynamicPatch, dynamicEntities, dynamicKeys, dynamicValues, entityNumber } from '../../src/core/bindings/dynamic-values.js';
+import { collectDynamicValues, isMapRangeValue, isWhenValue, whenItems, resolveWhenAll, resolveMapRange, dynamicPatch, dynamicEntities, dynamicKeys, dynamicValues, entityNumber } from '../../src/core/bindings/dynamic-values.js';
 import { ACTIVE_STATES, classifyState } from '../../src/utils/entity-states.js';
 
 const MR = (extra = {}) => ({ map_range: { entity: 'sensor.level', input: [0, 100], output: [2, 12], ...extra } });
@@ -281,4 +281,37 @@ test('a span control: a slider\'s range and a chart\'s window follow one console
     assert.deepEqual(at(undefined, window.specs), { graph_span: '72h', span: { offset: '+48h' } });
     // text steps: nothing to glide between two time spans
     assert.equal(dynamicValues(window.specs, () => undefined, { cardConsole: 'wx', keyValue: () => '24h' }).every((v) => v.smooth === 0 && typeof v.value === 'string'), true);
+});
+
+test('when with a list: on while every condition holds, each on its own entity or console key', () => {
+    const both = { when: [{ key: 'place', state: 'toronto' }, { key: 'drawer.place', state: false, default: true }] };
+    assert.equal(isWhenValue(both), true);
+    assert.equal(isWhenValue({ when: [] }), false, 'an empty list is no condition');
+    assert.equal(isWhenValue({ when: ['x'] }), false);
+    assert.deepEqual(whenItems(both.when).length, 2);
+    assert.deepEqual(whenItems({ key: 'a' }), [{ key: 'a' }]);
+    // off as soon as one fails, on while all hold, undefined while none fails and one cannot tell
+    assert.equal(resolveWhenAll([{}, {}], () => true), true);
+    assert.equal(resolveWhenAll([{}, {}, {}], (item) => (item === undefined ? true : false)), false);
+    const answers = [true, undefined];
+    assert.equal(resolveWhenAll([{}, {}], () => answers.shift()), undefined);
+    assert.equal(resolveWhenAll([], () => true), undefined);
+
+    const config = { console: 'wx', show_icon: both, style: { border: { width: 2 } } };
+    const found = collectDynamicValues(config, { isBooleanSetting: (path) => path.join('.') === 'show_icon' });
+    assert.deepEqual(found.specs.map((s) => s.path.join('.')), ['show_icon']);
+    assert.equal(found.config.show_icon, undefined);
+    assert.deepEqual(dynamicKeys(found.specs, 'wx'), [{ console: 'wx', key: 'place' }, { console: 'wx', key: 'drawer.place' }]);
+    const at = (/** @type {Record<string, any>} */ keys) => dynamicPatch(found.specs, () => undefined, { cardConsole: 'wx', keyValue: (_c, key) => keys[key] }).show_icon;
+    assert.equal(at({ place: 'toronto', 'drawer.place': false }), true);
+    assert.equal(at({ place: 'toronto', 'drawer.place': true }), false, 'the deck is open');
+    assert.equal(at({ place: 'halifax', 'drawer.place': false }), false, 'another place');
+    // a key with no value: its own default, else off
+    assert.equal(at({ place: 'toronto' }), true);
+    assert.equal(at({ 'drawer.place': false }), false);
+    // an entity beside a key: both are read
+    const mixed = collectDynamicValues({ show_icon: { when: [{ entity: 'light.desk', state: 'on' }, { key: 'night', state: true }] } }, { isBooleanSetting: () => true });
+    assert.deepEqual(dynamicEntities(mixed.specs, null), ['light.desk']);
+    const lit = (/** @type {any} */ night) => dynamicPatch(mixed.specs, stateOf, { cardConsole: 'wx', keyValue: () => night }).show_icon;
+    assert.deepEqual([lit(true), lit(false)], [true, false]);
 });

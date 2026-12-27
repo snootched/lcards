@@ -241,3 +241,22 @@ test('a span control in the schemas: a slider\'s range takes map_range like any 
         assert.equal(node.properties.map_range, mapRangeValueSchema);
     }
 });
+
+test('when takes one condition or a list of them; a setting that follows one entity only (warp) takes no list', async () => {
+    const { whenSettingSchema, whenOneSettingSchema, settingAt, takesWhen } = await import('../../src/cards/schemas/dynamic-values-schema.js');
+    const ajv = new Ajv({ strict: false, allowUnionTypes: true });
+    const list = { when: [{ key: 'place', state: 'toronto' }, { key: 'drawer.place', state: false, default: true }] };
+    const any = ajv.compile(whenSettingSchema);
+    assert.equal(any({ when: { key: 'place', state: 'toronto' } }), true);
+    assert.equal(any(list), true);
+    assert.equal(any({ when: [] }), false);
+    assert.equal(any({ when: [{ key: 'place', sometimes: 1 }] }), false, 'each item is a condition');
+    assert.equal(ajv.compile(whenOneSettingSchema)(list), false);
+    const by = Object.fromEntries(getSchemaEntries().map((e) => [e.tag, e.schema]));
+    // a card's on/off setting, a layout area, a point on the map
+    const icon = settingAt(by['lcards-button'], ['show_icon']);
+    assert.equal(takesWhen(icon), true);
+    const valid = ajv.compile({ type: 'object', properties: { show_icon: icon } });
+    assert.equal(valid({ show_icon: list }), true);
+    assert.equal(valid({ show_icon: { when: {} } }), false);
+});

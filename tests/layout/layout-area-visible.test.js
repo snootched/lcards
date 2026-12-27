@@ -60,3 +60,18 @@ test('a wipe: the track that moves, the edge the cards stay on and the open size
     // another arrangement (a media query changed the track count): no wipe
     assert.equal(areaWipe('layers', areas, { rows: open.rows, columns: ['1fr'] }, shut([], [0])), null);
 });
+
+test('when with a list: the area is open while every condition holds, and follows each key and entity', () => {
+    const both = { areas: { card: { visible: { when: [{ key: 'place', state: 'toronto' }, { key: 'drawer.place', state: false, default: true }, { entity: 'binary_sensor.door', state: 'on' }] } } } };
+    const specs = areaVisibleSpecs(both, 'wx');
+    // one entry for each condition, so every key and entity is followed
+    assert.deepEqual(specs.map((s) => [s.area, s.when.key ?? s.when.entity, s.console]), [['card', 'place', 'wx'], ['card', 'drawer.place', 'wx'], ['card', 'binary_sensor.door', null]]);
+    const closed = (/** @type {Record<string, any>} */ keys, /** @type {string} */ door = 'on') => closedAreas(specs, { keyValue: (_c, key) => keys[key], stateOf: () => ({ state: door }) }).has('card');
+    assert.equal(closed({ place: 'toronto', 'drawer.place': false }), false);
+    assert.equal(closed({ place: 'toronto', 'drawer.place': true }), true);
+    assert.equal(closed({ place: 'halifax', 'drawer.place': false }), true);
+    assert.equal(closed({ place: 'toronto', 'drawer.place': false }, 'off'), true);
+    // a key with no value: its default, else closed
+    assert.equal(closed({ place: 'toronto' }), false);
+    assert.equal(closed({}), true);
+});

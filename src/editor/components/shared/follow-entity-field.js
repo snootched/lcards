@@ -742,6 +742,17 @@ export function comparisonOf(when) {
  * @param {any} editor @param {string} path @param {{ when: Record<string, any> }} value @param {string} label
  */
 export function renderWhenPanel(editor, path, value, label) {
+    // a list of conditions (on while every one holds): named here, edited as YAML
+    if (Array.isArray(value.when)) {
+        return html`
+        <lcards-form-section style=${PANEL_ROW} data-follow=${path} data-follow-when data-follow-list header=${`${label}: follows ${value.when.length} conditions`} icon="mdi:link-variant" nested outlined
+            description="On while every condition in the list holds. Edit the list in YAML.">
+            <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${'Back to a switch'} title="Back to a switch"
+                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); backToPlain(editor, path); }}>
+                <ha-icon icon="mdi:link-variant-off"></ha-icon>
+            </ha-icon-button>
+        </lcards-form-section>`;
+    }
     const when = value.when ?? {};
     const comparison = comparisonOf(when);
     /** @param {Record<string, any>} next - the whole new condition */

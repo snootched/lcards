@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   collectBindings, bindingKey, roundedSetting, settingConfig, mapEntity, mapNumber, stateValues, dateValue, entityColor, templateColor, SKIP, withValues, isTourView, tourStop, easeStep, isBinding, isTemplateValue,
-  DEFAULT_SMOOTH_MS
+  DEFAULT_SMOOTH_MS, whenValue
 } from '../../src/core/astrometrics/bindings.js';
 
 import { WHOLE_NUMBER_KEYS, LIVE_TYPE_KEYS } from '../../src/core/astrometrics/names.js';
@@ -335,4 +335,22 @@ test('seeds never follow an entity or a template: a new seed would rebuild the o
   const keys = collectBindings(config).map((b) => JSON.stringify(b.path ?? b));
   assert.ok(!keys.some((k) => k.includes('seed')), keys.join(' '));
   assert.ok(keys.some((k) => k.includes('opacity')));
+});
+
+test('when with a list on a point: it reads every condition\'s key, and is on while all hold', () => {
+    const visible = { when: [{ key: 'place', state: 'toronto' }, { key: 'drawer.place', state: false, default: true }, { entity: 'binary_sensor.door', state: 'on' }] };
+    assert.equal(isBinding(visible), true);
+    assert.equal(isBinding({ when: [{ state: 'on' }] }), false, 'a condition that names nothing to read');
+    const list = collectBindings({ console: 'wx', points: [{ id: 'p', at: [0, 0, 0], visible }] });
+    const b = list.find((x) => x.path.join('.') === 'visible');
+    assert.ok(b, 'the point\'s visible is a setting that follows');
+    assert.equal(b.kind, 'bool');
+    assert.deepEqual(b.entities, ['console!wx!place', 'console!wx!drawer.place', 'binary_sensor.door']);
+    const state = (/** @type {any} */ v) => ({ state: String(v), attributes: {} });
+    const at = (/** @type {Record<string, any>} */ keys) => whenValue(b.spec, (/** @type {any} */ item) => (item.key ? (item.key in keys ? state(keys[item.key]) : undefined) : state('on')));
+    assert.equal(at({ place: 'toronto', 'drawer.place': 'off' }), true);
+    assert.equal(at({ place: 'toronto', 'drawer.place': 'on' }), false);
+    assert.equal(at({ place: 'halifax', 'drawer.place': 'off' }), false);
+    // one condition, as before
+    assert.equal(whenValue({ entity: 'light.a', state: 'on' }, state('on')), true);
 });

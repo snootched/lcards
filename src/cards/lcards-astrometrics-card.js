@@ -1223,7 +1223,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             if (b.spec) {
                 const entity = this._entityState(b.entities[0]);
                 this._applySetting(b, b.kind === 'date' ? runtime.dateValue(b.spec, entity)
-                    : b.kind === 'bool' ? runtime.whenValue(b.spec, entity)
+                    // (a list of conditions: each reads its own entity or console key)
+                    : b.kind === 'bool' ? runtime.whenValue(b.spec, Array.isArray(b.spec) ? (/** @type {any} */ item) => { const source = runtime.followSource(item, this.config?.console); return source ? this._entityState(source) : undefined; } : entity)
                     : b.kind === 'color' ? runtime.entityColor(b.spec, entity, entity ? this._classifyEntityState(entity) : 'unavailable')
                         : runtime.mapEntity(b.spec, entity, entity ? this._classifyEntityState(entity) : 'unavailable'), !changed);
                 continue;

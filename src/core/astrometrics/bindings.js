@@ -52,7 +52,7 @@ import { stateKeyFor } from '../../utils/state-color-resolver.js';
 import { isColorValue } from '../themes/color-syntax.js';
 import { resolveFollow } from '../bindings/follow-value.js';
 import { walkSettings, isBinding, followSpec, withValues, followSource } from './follow-walk.js';
-import { isMapRangeValue, isWhenValue, resolveWhen } from '../bindings/dynamic-values.js';
+import { isMapRangeValue, isWhenValue, resolveWhen, resolveWhenAll } from '../bindings/dynamic-values.js';
 
 /** How long a live key eases to a new value, ms (`smooth` on the binding) */
 export const DEFAULT_SMOOTH_MS = 600;
@@ -105,7 +105,8 @@ export const isTemplateValue = (v) => typeof v === 'string' && TemplateDetector.
  */
 function makeBinding(scope, id, path, v, kind = 'number', type = '', cardConsole = null, item = null) {
   /** what a mapping reads: nothing for a console key with no console to belong to @param {any} spec */
-  const reads = (spec) => { const source = followSource(spec, cardConsole); return source ? [source] : []; };
+  // (a `when` with a list of conditions reads what each of them reads)
+  const reads = (spec) => /** @type {string[]} */ ([...new Set((Array.isArray(spec) ? spec : [spec]).map((one) => followSource(one, cardConsole)).filter((source) => !!source))]);
   const key = path[path.length - 1];
   const joined = path.join('.');
   if (kind === 'number' && scope !== 'card' && WHOLE_NUMBER_KEYS.includes(/** @type {any} */ (key))) kind = 'whole';
@@ -305,9 +306,16 @@ export function entityColor(spec, entity, classified) {
   return typeof out === 'string' && out !== '' ? out : null;
 }
 
-/** An on/off setting's value now (`when`); null when it cannot tell (no entity) @param {Record<string, any>} when @param {any} entity */
+/**
+ * An on/off setting's value now (`when`); null when it cannot tell (no entity). A list of
+ * conditions is on while every one holds: `entity` is then asked for each condition's own source.
+ * @param {Record<string, any> | Record<string, any>[]} when
+ * @param {any} entity - the entity's state; for a list, `(condition) => state`
+ */
 export function whenValue(when, entity) {
-  const out = resolveWhen(when, entity);
+  const out = Array.isArray(when)
+    ? resolveWhenAll(when, (item) => resolveWhen(item, typeof entity === 'function' ? entity(item) : undefined))
+    : resolveWhen(when, entity);
   return out === undefined ? null : out;
 }
 
