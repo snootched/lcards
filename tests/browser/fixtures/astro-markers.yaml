@@ -35,6 +35,22 @@ points:
       src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect x='1' y='1' width='8' height='8' fill='lime'/></svg>"
       tint: false
     label: AS IS
+  # the text stands off its marker on a line: up and to the right, and straight to the right
+  - id: lead_corner
+    xyz: [-18, 0, 14]
+    marker: corners
+    label: CORNER LEAD
+    text:
+      label:
+        position: top-right
+    leader:
+      length: 20
+  - id: lead_side
+    xyz: [8, 0, 14]
+    marker: corners
+    label: SIDE LEAD
+    leader:
+      length: 20
 objects:
   - type: grid
     id: floor

@@ -73,6 +73,9 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {number} alphaScale - 0 to 1 (a sky point below the horizon dims, a rule's opacity)
  * @property {number} [shown] - the alpha as last laid out, eased toward its target (layoutLabels)
  * @property {boolean} selected
+ * @property {number} [lead] - with a marker: how far (CSS px) the text stands off it, on a line from the marker (0: none)
+ * @property {number[] | null} [textBox] - the text's box inside the label as configured, CSS px [x0, y0, x1, y1] (measured, with `lead`)
+ * @property {number} [markRadius] - half the marker's size, CSS px (measured, with `lead`)
  * @property {boolean | null} [picked] - selected (or not) by the point's own `selected` setting, whatever was tapped; null: a tap decides
  * @property {number} sx - projected position, CSS px
  * @property {number} sy
@@ -189,6 +192,30 @@ export function labelBox(it, flip = 0) {
     else if (dy < 0) y0 = it.sy - g - it.h;
   }
   return [x0, y0, x0 + it.w, y0 + it.h];
+}
+
+/**
+ * The line from a point's marker to its text, when the text stands off the marker
+ * (`lead`): from the marker's edge toward the nearest point of the text, in CSS px.
+ * Null when there is none, or no room for one.
+ * @param {LabelItem} it
+ * @param {number[]} box - the label's box (labelBox)
+ * @param {number} flip
+ * @returns {[number, number, number, number] | null} x, y, length, angle (radians)
+ */
+export function leadLine(it, box, flip = 0) {
+  const tb = it.textBox;
+  if (!it.leader || !(Number(it.lead) > 0) || !tb) return null;
+  // a mirrored label mirrors its text box round its own middle
+  const x0 = box[0] + (flip & 1 ? it.w - tb[2] : tb[0]), x1 = box[0] + (flip & 1 ? it.w - tb[0] : tb[2]);
+  const y0 = box[1] + (flip & 2 ? it.h - tb[3] : tb[1]), y1 = box[1] + (flip & 2 ? it.h - tb[1] : tb[3]);
+  const ex = Math.min(Math.max(it.sx, x0), x1), ey = Math.min(Math.max(it.sy, y0), y1);
+  const dx = ex - it.sx, dy = ey - it.sy;
+  const d = Math.hypot(dx, dy);
+  const from = (it.markRadius ?? 0) + 2;
+  const len = d - from - 3;
+  if (len < 4) return null;
+  return [it.sx + (dx / d) * from, it.sy + (dy / d) * from, len, Math.atan2(dy, dx)];
 }
 
 /** Room (CSS px) between an object's edge and a label standing off it, the leader's length */
@@ -422,6 +449,14 @@ const CSS = `
 .astro-label.fy .cell.r3 { grid-row: 1 !important; justify-content: flex-end; }
 .astro-label .mk { display: inline-flex; transition: transform var(--ha-animation-duration-fast, 150ms); }
 .astro-label.sel .mk { transform: scale(var(--astro-selected-scale, 1)); }
+.astro-label.lead .cell.c3 { padding-left: var(--astro-lead); }
+.astro-label.lead .cell.c1 { padding-right: var(--astro-lead); }
+.astro-label.lead.fx .cell.c3 { padding-left: 0; padding-right: var(--astro-lead); }
+.astro-label.lead.fx .cell.c1 { padding-right: 0; padding-left: var(--astro-lead); }
+.astro-label.lead .cell.r1 { padding-bottom: calc(var(--astro-lead) * 0.6); }
+.astro-label.lead .cell.r3 { padding-top: calc(var(--astro-lead) * 0.6); }
+.astro-label.lead.fy .cell.r1 { padding-bottom: 0; padding-top: calc(var(--astro-lead) * 0.6); }
+.astro-label.lead.fy .cell.r3 { padding-top: 0; padding-bottom: calc(var(--astro-lead) * 0.6); }
 .astro-hair { position: absolute; left: 0; top: 0; background: currentColor; opacity: 0; pointer-events: none;
   transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
 .astro-hair.h { width: 100%; height: 1px; }
@@ -547,6 +582,11 @@ export class LabelLayer {
     const el = document.createElement('div');
     el.className = 'astro-label';
     el.dataset.id = it.id;
+    // the text stands off the marker, on a line from it (leadLine)
+    if (Number(it.lead) > 0 && it.marker !== 'none') {
+      el.classList.add('lead');
+      el.style.setProperty('--astro-lead', `${it.lead}px`);
+    }
     el.dataset.style = it.style;
     /** @type {Map<string, HTMLElement>} */
     const cells = new Map();
@@ -687,6 +727,20 @@ export class LabelLayer {
       const my = y + a.offsetHeight / 2;
       it.ax = e.flip & 1 ? it.w - mx : mx;
       it.ay = e.flip & 2 ? it.h - my : my;
+      // text that stands off its marker: where the text is in the label, for the line between them
+      if (Number(it.lead) > 0 && e.mk) {
+        let tb = null;
+        for (const { el: f } of e.fields.values()) {
+          if (!f.offsetWidth || f.parentElement === e.center) continue;
+          const fx = f.offsetLeft, fy = f.offsetTop;
+          tb = tb ? [Math.min(tb[0], fx), Math.min(tb[1], fy), Math.max(tb[2], fx + f.offsetWidth), Math.max(tb[3], fy + f.offsetHeight)] : [fx, fy, fx + f.offsetWidth, fy + f.offsetHeight];
+        }
+        // kept for the configured layout, as the anchor is
+        it.textBox = tb && (e.flip & 1 || e.flip & 2)
+          ? [e.flip & 1 ? it.w - tb[2] : tb[0], e.flip & 2 ? it.h - tb[3] : tb[1], e.flip & 1 ? it.w - tb[0] : tb[2], e.flip & 2 ? it.h - tb[1] : tb[3]]
+          : tb;
+        it.markRadius = Math.max(e.mk.offsetWidth, e.mk.offsetHeight) / 2;
+      } else it.textBox = null;
       n++;
     }
     this._dirty.clear();
@@ -731,7 +785,8 @@ export class LabelLayer {
       const x = this.snap ? Math.round(rx) : Math.round(rx * 100) / 100;
       const y = this.snap ? Math.round(ry) : Math.round(ry * 100) / 100;
       if (x !== e.x || y !== e.y) { e.el.style.transform = `translate3d(${x}px, ${y}px, 0)`; e.x = x; e.y = y; }
-      const line = leaderLine(it, labelBox(it, it.flip));
+      const box = labelBox(it, it.flip);
+      const line = Number(it.lead) > 0 ? leadLine(it, box, it.flip) : leaderLine(it, box);
       const key = line ? `${line[0].toFixed(1)} ${line[1].toFixed(1)} ${line[2].toFixed(1)} ${line[3].toFixed(3)} ${op}` : '';
       if (key !== e.ldKey) {
         if (line) {

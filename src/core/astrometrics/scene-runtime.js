@@ -54,7 +54,7 @@ const DEG = Math.PI / 180;
 /** Point keys that place it: a rule patch on one moves the point */
 const PLACE_KEYS = ['xyz', 'polar', 'latlon', 'altaz', 'sky', 'body', 'center', 'at', 'cell', 'object', 'part', 'alt', 'offset'];
 /** Point keys that shape its label: a rule patch on one rebuilds that label */
-const LABEL_KEYS = ['label', 'text', 'style', 'color', 'marker', 'selected', 'priority', 'overlap', 'fade', 'min_distance', 'max_distance', 'tap_action', 'card'];
+const LABEL_KEYS = ['label', 'text', 'style', 'color', 'marker', 'selected', 'leader', 'priority', 'overlap', 'fade', 'min_distance', 'max_distance', 'tap_action', 'card'];
 /** The sun crosses its own width in about 2 minutes: recompute the sky this often */
 const SKY_INTERVAL_MS = 60_000;
 /** A slow scene clock (live, a minute a second) redraws this often, and a fast one under reduced motion */

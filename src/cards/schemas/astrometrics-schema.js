@@ -708,7 +708,20 @@ const pointSchema = {
         selected: { anyOf: [{ type: 'boolean' }, whenSettingSchema], description: 'Draws the point selected (its selected colour, and the card\'s labels.selected look) or not, whatever was tapped: true, false, or { when } on an entity or a console key, so a key that names the selected place marks it on every card. Left out: the point last tapped is the selected one.' },
         opacity: setting('Opacity of the label and marker, 0 to 1.', { minimum: 0, maximum: 1, default: 1 }),
         priority: setting('Which label wins when two overlap (higher wins; then the nearer one). Default by style: title 100, major 80, minor 40, tiny 10 (labels.styles can set its own).'),
-        leader: { type: 'boolean', default: true, description: 'With a model, globe or cube sitting at the point (its at: names the point), the label stands off the object\'s edge on screen; true draws a thin line from the edge to the label, false leaves it out.' },
+        leader: {
+            default: true,
+            description: 'The line to a label that stands off. With a model, globe or cube sitting at the point (its at: names the point), the label stands off the object\'s edge on screen: true draws a thin line from the edge to the label, false leaves it out. With a marker, { length } stands the text that far off the marker, on a line from it.',
+            anyOf: [
+                { type: 'boolean' },
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        length: { type: 'number', minimum: 0, maximum: 80, default: 14, description: 'How far the text stands off the marker, px (sideways; about half as far up or down for a text above or below).' }
+                    }
+                }
+            ]
+        },
         overlap: { type: 'boolean', description: 'When labels overlap, this one is never hidden: it still moves to the other side of its point when that is free, else it shows where it is (over the other one). Default: the style\'s, else labels.overlap (false).' },
         fade: tuple(2, 'Distance fade [start, end], scene units from the camera: fully shown nearer than start, gone past end.'),
         min_distance: setting('Hidden when the camera is closer than this, scene units.', { minimum: 0 }),

@@ -188,7 +188,9 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
     pickable: card?.show === 'tap' || (def.tap_action !== undefined ? def.tap_action?.action !== 'none' : marker !== 'none'),
     // a ship or a globe at the point makes it something to tap
     pickableWithObject: def.tap_action === undefined,
-    leader: def.leader !== false
+    leader: def.leader !== false,
+    // leader: { length }: with a marker, the text stands that far off it on a line (clamped to 80 px)
+    lead: def.leader && typeof def.leader === 'object' ? Math.min(80, Math.max(0, num(def.leader.length, 14))) : 0
   });
   return {
     ...item,

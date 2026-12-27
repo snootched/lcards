@@ -392,7 +392,8 @@ objects:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `leader` | boolean | `true` | With a model, globe or cube at the point: `false` leaves out the line from the object's edge to the label |
+| `leader` | boolean / object | `true` | With a model, globe or cube at the point: `false` leaves out the line from the object's edge to the label. With a marker: `{ length }` stands the text off it on a line, see [Markers](#markers) |
+| `leader.length` | number | `14` | With a marker: how far the text stands off it, px (0 to 80) |
 
 ## Markers
 
@@ -423,7 +424,7 @@ points:
     marker: starbase
     color: var(--lcars-blue)
     label: STATION
-  # a built-in at a size of its own
+  # a built-in at a size of its own, its name up and to the right on a line
   - id: target
     xyz: [0, 0, 22]
     marker:
@@ -431,6 +432,11 @@ points:
       size: 44
     color: var(--lcars-orange)
     label: TARGET
+    text:
+      label:
+        position: top-right
+    leader:
+      length: 20
 objects:
   - type: grid
     shape: plane
@@ -446,6 +452,7 @@ objects:
 - **A picture of your own:** `marker: { src: /local/reticle.svg, size: 48 }`. Use an SVG or a PNG with a see-through background, the shape in the middle of a square, with lines at least a sixteenth of its width (3 px at 48 px) so they stay visible. A Home Assistant media item (`media-source://...`) works too.
 - **Its own colours:** `tint: false` shows the picture as it is, for a full-colour icon. It then no longer follows the point's colour.
 - **Sizes:** a built-in is 10 to 24 px unless `size` says otherwise; its lines grow with it. A picture is 32 px.
+- **Text on a line:** `leader: { length: 20 }` stands the point's text 20 px off the marker and draws a thin line from the marker to it. With the text beside the marker the line is level; with a corner position (`text.label.position: top-right`) it rises to the text.
 :::
 
 | Key | Type | Default | Description |
