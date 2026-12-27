@@ -20,6 +20,8 @@ const ALLOWED = [
     'sun.sun',
     'zone.home',
     'input_select.lcards_alert_mode', // the LCARdS integration's own
+    // the weather console's trackers: the demo's own, made by demo:push (ensureDemoTrackers)
+    'device_tracker.lcards_demo_shuttle', 'device_tracker.lcards_demo_away_team', 'device_tracker.lcards_demo_runabout',
 ];
 
 const demo = loadDemo();

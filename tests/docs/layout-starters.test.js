@@ -11,7 +11,7 @@ import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schema
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
-import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, feedCovering, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, feedCovering, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 const issues = (config) => checker.validateConfig(config).filter((i) => i.severity !== 'info').map((i) => `${i.severity} ${i.path}: ${i.message}`);
@@ -696,6 +696,44 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(Object.keys(bare.view.layout.areas), ['layers', 'lanes', 'alert', 'band']);
     assert.doesNotMatch(bare.view.layout['grid-template-areas'], /deck/);
     assert.deepEqual(issues({ views: [bare.view] }), []);
+});
+
+test('people and devices: a switch on the rail, a dot on each level, a card on a tap, and a second group in the strip', () => {
+    assert.deepEqual(consoleTrackers('person.anna, device_tracker.Car_2, sensor.x, person.anna, light'), [
+        { id: 'anna', entity: 'person.anna', name: 'ANNA' }, { id: 'car_2', entity: 'device_tracker.car_2', name: 'CAR 2' }
+    ]);
+    const out = build({ console_id: 'wx', places: PLACES, trackers: 'person.anna, device_tracker.car' });
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // their switch (they start on), and the one whose card is open (never saved)
+    assert.deepEqual([out.declaration.keys['trackers.on'], out.declaration.keys.tracker], [{ type: 'boolean', default: true }, { type: 'string', default: null, saved: false }]);
+    const tab = cards.find((c) => c.id === 'wx_trackers');
+    assert.deepEqual([tab.preset, tab.text.label.content, tab.tap_action, tab.view_layout['grid-area']], ['toggle-tab', 'TRACKERS · 2', { action: 'set-state', key: 'trackers.on', toggle: true, default: true }, 'trackers']);
+    // a dot with its name on each level's map (not a place's brackets), while TRACKERS is on; a tap selects it
+    const dots = globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id));
+    assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 13 }, 'ANNA', { entity: 'person.anna' }, { action: 'set-state', key: 'tracker', value: 'anna' }]));
+    assert.deepEqual(dots[1].visible, { when: [{ key: 'trackers.on', state: true, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }] });
+    assert.deepEqual(dots[1].selected, { when: { key: 'tracker', state: 'anna', default: false } });
+    // its card, on a point of its own, while it is the selected one: who, where, how far and how old; a tap puts it away
+    const pinned = globe.points.find((p) => p.id === 'wx_tcard_1_anna');
+    assert.deepEqual(pinned.visible.when[0], { key: 'tracker', state: 'anna', default: false });
+    assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', true, 'person.anna', { action: 'set-state', key: 'tracker', value: null }]);
+    assert.equal(pinned.card.card.text.label.content, '● {entity.attributes.friendly_name}');
+    assert.match(pinned.card.card.text.value.content, /AWAY/);
+    assert.match(pinned.card.card.text.more.content, /KM FROM HOME/);
+    // the reticles are as they were (a tracker is not a place)
+    assert.equal(reticles(globe).filter((p) => /^wx_(place|region|street)_/.test(p.id)).length, PLACES.length * 3);
+    // the strip: the places, a gap, then a tile for each tracker
+    const strip = cards.find((c) => c.id === 'wx_strip');
+    assert.deepEqual(strip.cards.slice(-3).map((c) => c.id), ['wx_strip_gap', 'wx_strip_tracker_anna', 'wx_strip_tracker_car']);
+    assert.deepEqual(strip.cards.at(-1).tap_action, { action: 'set-state', key: 'tracker', value: 'car' });
+    assert.equal(strip.layout['grid-template-columns'].split(' ').filter((t) => t === '8px').length, 1);
+    assert.deepEqual(issues({ views: [out.view] }), []);
+    // none asked for: no switch, no key, no dots; the phone arrangement has none
+    const plain = build({ console_id: 'wx', places: PLACES });
+    assert.equal(flat(plain.view.cards).find((c) => c.id === 'wx_trackers'), undefined);
+    assert.equal(plain.declaration.keys['trackers.on'], undefined);
+    assert.equal(build({ console_id: 'wx', places: PLACES, trackers: 'person.anna', arrangement: 'phone' }).declaration.keys['trackers.on'], undefined);
 });
 
 test('alert areas and lightning are asked for: none unless a feed covers home, or this Home Assistant has lightning', () => {

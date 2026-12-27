@@ -622,6 +622,24 @@ export async function ensureTestPower(client) {
  * @param {HAClient} client
  * @returns {Promise<number>} how many were written
  */
+/**
+ * The demo's own device trackers (the weather console view: people and devices): state-only, as the
+ * geo_location entities are, so a Home Assistant restart drops them. One at home, one near it, one far.
+ * @param {HAClient} client
+ * @returns {Promise<number>}
+ */
+export async function ensureDemoTrackers(client) {
+    const trackers = {
+        'device_tracker.lcards_demo_shuttle': ['home', 43.7, -79.4, 'Shuttle'],
+        'device_tracker.lcards_demo_away_team': ['not_home', 43.9, -78.86, 'Away team'],
+        'device_tracker.lcards_demo_runabout': ['not_home', 45.5, -73.57, 'Runabout']
+    };
+    for (const [id, [state, latitude, longitude, name]] of Object.entries(trackers)) {
+        await client.setState(id, /** @type {string} */ (state), { latitude, longitude, gps_accuracy: 20, source_type: 'gps', friendly_name: name });
+    }
+    return Object.keys(trackers).length;
+}
+
 export async function ensureDemoGeo(client) {
     const { sampleGeoStates } = await import('../helpers/sample-geo.js');
     const states = Object.entries(sampleGeoStates(Date.now()));

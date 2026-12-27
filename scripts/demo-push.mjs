@@ -31,7 +31,7 @@
 import { mkdirSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { relative } from 'node:path';
-import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestPower, ensureDemoGeo, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
+import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestPower, ensureDemoGeo, ensureDemoTrackers, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
 import { loadDemo, loadPackage, viewTexts, buildDashboard, BOARDS, MAX_BOARD_BYTES } from './lib/demo-dashboard.js';
 import { validateTexts } from './lcards-validate.mjs';
 import { launchChromium, newHAContext, openDashboardView, collectLcardsErrors } from './lib/ha-browser.mjs';
@@ -81,6 +81,8 @@ await ensureHelpers(client, { ...TEST_HELPERS, ...GALLERY_HELPERS });
 await ensureTestPower(client);
 // the geo_location entities of the view astro-geo (state-only: a Home Assistant restart drops them)
 await ensureDemoGeo(client);
+// the device trackers of the weather console view (state-only too)
+await ensureDemoTrackers(client);
 // the scripts and automations the views use (demo/package.yaml), created or replaced
 const extras = loadPackage();
 for (const [id, cfg] of Object.entries(extras.script)) await client.saveConfig('script', id, cfg);
