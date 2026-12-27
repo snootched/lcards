@@ -8,6 +8,17 @@
  */
 import { sizeText } from './weather-use-view.js';
 
+/**
+ * The catalogue layers with a committed sample picture (src/assets/images/weather-layers/<id>.webp,
+ * drawn by scripts/weather-layer-pictures.mjs): what a tile shows while the cache holds no
+ * picture of the layer. tests/editor/weather-layer-pictures.test.js holds it to the catalogue.
+ */
+export const SAMPLE_PICTURES = Object.freeze([
+    'clouds', 'precipitation', 'radar_north_america', 'air_temperature', 'sea_temperature', 'true_colour', 'pressure', 'wind', 'air_quality',
+    'radar_snow_north_america', 'lightning_canada', 'cloud_forecast', 'precipitation_forecast', 'wave_height', 'fires', 'sea_ice', 'snow',
+    'water_vapour', 'smoke', 'dust'
+]);
+
 /** The filter chips of the gallery, in order */
 export const LAYER_FILTERS = /** @type {const} */ ([['all', 'All'], ['field', 'Fields'], ['overlay', 'Overlays'], ['forecast', 'Forecast'], ['own', 'Your own']]);
 

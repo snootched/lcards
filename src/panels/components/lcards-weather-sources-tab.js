@@ -9,8 +9,8 @@
  *
  * - Layers: a gallery of picture tiles (weather-layer-gallery.js), the layers
  *   that are on first, with a search and filter chips. A tile has the layer's
- *   picture (the newest one the cache holds, else a committed sample, else an
- *   icon), its provider, a status word and its switch. Picking a tile fills the
+ *   picture (the newest one the cache holds, else a committed sample marked
+ *   "Sample", else an icon), its provider, a status word and its switch. Picking a tile fills the
  *   detail pane (beside the gallery on a wide page, under the tile's row on a
  *   narrow one): a larger picture with the legend, labelled facts, the source in
  *   use (a picker where a layer has several), how much history is kept, Refresh
@@ -39,7 +39,7 @@ import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
 import { useRows, hostRows, limitLines, sizeText } from './weather-use-view.js';
 import { requestChart, downloadChart, cacheChart, layerChart, METRICS, SPANS } from './weather-use-charts.js';
-import { layerTiles, layerFacts, layerLine, feedOf, durationText, LAYER_FILTERS } from './weather-layer-gallery.js';
+import { layerTiles, layerFacts, layerLine, feedOf, durationText, LAYER_FILTERS, SAMPLE_PICTURES } from './weather-layer-gallery.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
 import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
 import { renderFilterChips } from '../../editor/components/shared/filter-chips.js';
@@ -58,8 +58,6 @@ const USE_COLOR_VARS = ['--lcars-orange', '--lcars-blue', '--lcars-yellow', '--l
 
 /** The ground under a layer's picture: the committed night map (a layer is mostly see-through) */
 const GROUND_PICTURE = bundleUrl('/lcards/images/nasa-black-marble-earth-night-2048.webp');
-/** Layers with a committed sample picture (src/assets/images/weather-layers/<id>.webp), shown while the cache holds none */
-const SAMPLE_PICTURES = new Set(/** @type {string[]} */ ([]));
 /** The page is wide enough for the detail pane beside the gallery, px */
 const WIDE_FROM = 1100;
 /** The fields of the forms that must be filled in (the rest show no asterisk) */
@@ -571,7 +569,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
      */
     _renderPicture(tile, width) {
         const live = this._pictures.get(`${tile.id}|${width}`) ?? this._pictures.get(`${tile.id}|512`);
-        const sample = SAMPLE_PICTURES.has(tile.id) ? bundleUrl(`/lcards/images/weather-layers/${tile.id}.webp`) : null;
+        const sample = SAMPLE_PICTURES.includes(tile.id) ? bundleUrl(`/lcards/images/weather-layers/${tile.id}.webp`) : null;
         const box = feedOf(tile.layer).coverage;
         // (a picture of a box: placed on the ground map where the box is, by its edges in degrees)
         const place = live && Array.isArray(box) && box.length === 4

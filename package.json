@@ -34,6 +34,7 @@
     "picker:pictures": "node scripts/picker-pictures.mjs",
     "connectivity:pictures": "node scripts/connectivity-pictures.mjs",
     "chart:pictures": "node scripts/chart-type-pictures.mjs",
+    "weather:pictures": "node scripts/weather-layer-pictures.mjs",
     "pictures:theme": "node scripts/capture-picture-theme.mjs",
     "gallery:shots": "node --no-maglev scripts/dashboard-shots.mjs doc/gallery/dashboards/*.yaml --video",
     "shots:voice-skin": "node scripts/voice-skin-shots.mjs",

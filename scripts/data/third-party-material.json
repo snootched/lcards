@@ -366,6 +366,7 @@
    "src/assets/images/astro-studio/**",
    "src/assets/images/layout-studio/**",
    "src/assets/images/chart-types/**",
+   "src/assets/images/weather-layers/**",
    "src/assets/images/picker/**",
    "src/assets/images/connectivity/scene-tendrils.webp",
    "src/assets/images/connectivity/mode-borg.webp",
