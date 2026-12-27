@@ -144,7 +144,7 @@ test('every split file compiles in ajv with its shared refs, and real fixture co
     assert.equal(msd({ type: 'custom:lcards-msd-card', msd: { view_box: [0, 0, 1, 1], overlays: 'nope' } }), false);
 });
 
-test('size budgets: each card/view/strategy file under 110 KB, the full bundle under 1100 KB', () => {
+test('size budgets: each card/view/strategy file under 116 KB, the full bundle under 1200 KB', () => {
     for (const [rel, doc] of files) {
         if (rel.startsWith('shared/')) continue;
         const kb = Buffer.byteLength(JSON.stringify(doc)) / 1024;
@@ -152,7 +152,10 @@ test('size budgets: each card/view/strategy file under 110 KB, the full bundle u
         // slider, chart, data grid and select menu also takes { map_range }, published as
         // anyOf [the setting, one shared $ref]) took the chart to 101 KB and the slider to
         // 99.9 KB; both were at 97 KB before.
-        assert.ok(kb < 110, `${rel} is ${kb.toFixed(1)} KB; move a big shared piece into SHARED_MODULES or trim it`);
+        // 110 until 2026-12-26: the chart's cursor, forecast sources and entity_key (weather console W6) took
+        // the chart to 111.8 KB, and the slider's control.options and lanes (W8) took the slider to 110 KB.
+        // Raised on the maintainer's word of that day (budgets are raised as needed, each with its reason here).
+        assert.ok(kb < 116, `${rel} is ${kb.toFixed(1)} KB; move a big shared piece into SHARED_MODULES or trim it`);
     }
     const bundleKb = Buffer.byteLength(JSON.stringify(bundle)) / 1024;
     // 600 until 2026-10-25: the astrometrics card (8 object types, ~150 described keys) added
@@ -172,7 +175,10 @@ test('size budgets: each card/view/strategy file under 110 KB, the full bundle u
     // 1000 until 2026-12-22: the keypad card (the select menu's schema with its keys) took it to 1020.7 KB.
     // 1050 until 2026-12-24: console state (the card-level console key, key and console in map_range
     // and when, when.default, and the set-state action's fields) took it from 1042 to 1052 KB.
-    assert.ok(bundleKb < 1100, `lcards-schema.json is ${bundleKb.toFixed(1)} KB`);
+    // 1100 until 2026-12-26: the weather console's W8 keys (layout areas' visible, the map's land, the slider's
+    // options and lanes, markers as objects, the selected point, leaders) took it to 1101.3 KB.
+    // Raised on the maintainer's word of that day (budgets are raised as needed, each with its reason here).
+    assert.ok(bundleKb < 1200, `lcards-schema.json is ${bundleKb.toFixed(1)} KB`);
 });
 
 test('published text has no em dashes (CLAUDE.md: schema descriptions are user-facing)', () => {
