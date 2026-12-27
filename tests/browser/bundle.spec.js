@@ -116,7 +116,10 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 570,000 until 2026-12-25: the weather console's local panel (entity_key, the console token,
     // set-state values, the card's forecast key and the chart's forecast source with their schema
     // keys) took it to 570.1 KB br; the forecast service itself is a lazy chunk (ForecastLoader).
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(580_000);
+    // 580,000 until 2026-12-27: the weather console's round 2 card side (a setting on a list of conditions,
+    // the slider's clock ruler, lanes and badge, a chart's window on a key and its forecast as a timeline, with
+    // their schema keys) took it to 581.3 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(590_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {
@@ -173,9 +176,13 @@ test('size budget: the astrometrics runtime and schema are lazy chunks of their 
     // R4d (2026-10-30): 191 KB raw / 62 KB br after R4b (settings from entities, the tour), R4c (the
     // galaxy object, prisms), R4d (exact far lines, hide_in_systems, face: <point>) and looks
     // (diagram / realistic / mixed, object parts, an original model's hologram twin). Ceilings ~10% over.
+    // W8 round 2 (2026-12-27): 214 KB raw after the weather console's camera work (a point that stands where
+    // another stands, a view over a point, the flight to a moved target, pointers at the frame's edge, an
+    // alert's own point, the areas list). The ceiling was 210,000 until then.
     const size = (f) => statSync(new URL(`chunks/${f}`, DIST)).size;
-    expect(size(/** @type {string} */ (runtime))).toBeLessThanOrEqual(210_000);
-    expect(size(`${runtime}.br`)).toBeLessThanOrEqual(68_000);
+    expect(size(/** @type {string} */ (runtime))).toBeLessThanOrEqual(225_000);
+    // (69.0 KB br on 2026-12-27, with the same work; 68,000 until then)
+    expect(size(`${runtime}.br`)).toBeLessThanOrEqual(73_000);
     // the edit maths stays out of the runtime chunk
     expect(js.some(f => /^edit-tools-[\w-]{8}\.js$/.test(f)), 'the edit-tools chunk').toBe(true);
     // sphere layers (the layer material and its pictures) are a chunk of their own, loaded when a sphere
