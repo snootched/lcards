@@ -20,7 +20,7 @@ import { startWeatherFixture, FIXTURE_HOST, FIXTURE_PORT } from './weather-fixtu
 const TOKEN = readToken();
 const API = `${HA_URL}/api/lcards/weather`;
 const BASE = `http://${FIXTURE_HOST}:${FIXTURE_PORT}`;
-const OWN = ['user_test_tiles', 'user_test_box', 'user_test_swap', 'user_test_page_layer'];
+const OWN = ['user_test_tiles', 'user_test_box', 'user_test_swap', 'user_test_page_layer', 'user_test_ask_layer'];
 
 test.skip(!TOKEN, 'HA_TOKEN (or .ha-token) not set: skipping real-HA tests');
 
@@ -177,15 +177,19 @@ test('a layer of a box is a picture of its box, and says so', async () => {
     expect(new Set(asked.map((r) => r.query.z)).size).toBe(1);
 });
 
-test('in place of a built-in layer: dashboards that name that layer get the user\'s source, until it is removed', async () => {
+test('for a built-in layer: one of its sources once added, and dashboards that name that layer get it once it is chosen, until it is removed', async () => {
     await settings({ allow_user_layers: true });
     await settings({ allow_local_sources: true });
     const saved = await settings({ user_layers: { user_test_swap: tiles({ name: 'Test swap', replaces: 'test_rain' }) } });
     expect(saved.layers.user_test_swap).toBeUndefined();
     let catalogue = await admin.call({ type: 'lcards/weather/catalogue' });
     expect(catalogue.layers.user_test_swap).toBeUndefined();
-    expect(catalogue.layers.test_rain.source).toBe('user_test_swap');
+    // (adding it never switches the layer over by itself: a display keeps its pictures until someone says so)
+    expect(catalogue.layers.test_rain.source).toBe('test_source');
     expect(catalogue.layers.test_rain.sources.map((f) => f.source)).toEqual(['test_source', 'user_test_swap']);
+    await settings({ layers: { test_rain: { source: 'user_test_swap' } } });
+    catalogue = await admin.call({ type: 'lcards/weather/catalogue' });
+    expect(catalogue.layers.test_rain.source).toBe('user_test_swap');
     await settings({ layers: { test_rain: { enabled: true } } });
     await hold(['test_rain']);
     await expect.poll(async () => (await get('test_rain/latest')).headers.get('x-lcards-source'), { timeout: 40_000 }).toBe('user_test_swap');
@@ -235,7 +239,7 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
     const add = section.locator('[data-action="add-layer"]');
     await expect(add).toBeVisible();
     await add.click();
-    const form = section.locator('lcards-form-section.user-form');
+    const form = section.locator('.user-form');
     await expect(form).toBeVisible();
     // Save with nothing filled in says what is missing and sends nothing
     await form.locator('ha-button[data-action="save-layer"]').click();
@@ -265,6 +269,62 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
     await settings({ user_layers: { user_test_page_layer: null } });
 });
 
+test('a source for a built-in layer: Save asks before the layer switches over, and Not now leaves it not picked', async ({ page }) => {
+    await page.addInitScript(({ token, hassUrl }) => {
+        localStorage.setItem('hassTokens', JSON.stringify({
+            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
+            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
+        }));
+    }, { token: TOKEN, hassUrl: HA_URL });
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    await page.goto('/lcards-config?tab=weather&sub=sources');
+    const section = page.locator('lcards-weather-sources-tab [data-section="sources"]');
+    await expect(section).toBeVisible({ timeout: 30_000 });
+    await section.locator('[data-action="add-layer"]').click();
+    const form = section.locator('.user-form');
+    await expect(form).toBeVisible();
+    const type = async (field, text) => { await form.locator(`ha-selector[data-field="${field}"] input`).first().click(); await page.keyboard.type(text); };
+    await type('name', 'Test ask layer');
+    await type('url', `${BASE}/tiles/{z}/{x}/{y}.png`);
+    await type('credit', 'Tiles: the test suite');
+    await type('creditUrl', 'https://lcards.unimatrix01.ca');
+    // what it feeds: a built-in layer, picked from the list (the kind then follows that layer)
+    await form.locator('[data-feeds-choice="builtin"] input[type="radio"]').check();
+    const layer = form.locator('ha-selector[data-field="replaces"]');
+    await layer.locator('ha-picker-field').click();
+    await layer.locator('ha-dropdown-item').filter({ hasText: 'Test rain' }).first().click();
+    await expect(form.locator('ha-selector[data-field="kind"]')).toHaveCount(0);
+    await form.locator('ha-selector[data-field="rights"] ha-switch').click();
+    await form.locator('ha-button[data-action="save-layer"]').click();
+    // asked once, with the layer and the source it uses today
+    const dialog = page.locator('ha-dialog:has-text("Use it for Test rain now?")');
+    await expect(dialog).toContainText('Test rain takes its pictures from', { timeout: 10_000 });
+    await page.screenshot({ path: 'test-results/weather-user-layer-ask.png', fullPage: true });
+    await dialog.locator('ha-button', { hasText: 'Not now' }).click();
+    // saved as one of the layer's sources, and the layer keeps the source it had
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/settings/get' })).user.layers.user_test_ask_layer?.replaces, { timeout: 10_000 }).toBe('test_rain');
+    let catalogue = await admin.call({ type: 'lcards/weather/catalogue' });
+    expect(catalogue.layers.test_rain.source).toBe('test_source');
+    expect(catalogue.layers.test_rain.sources.map((f) => f.source)).toContain('user_test_ask_layer');
+    const detail = section.locator('[data-user-layer="user_test_ask_layer"]');
+    await expect(detail.locator('.chip')).toHaveText('Not picked');
+    // picked from its own detail: now the layer uses it
+    await detail.locator('ha-button[data-action="use-source"]').click();
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/catalogue' })).layers.test_rain.source, { timeout: 10_000 }).toBe('user_test_ask_layer');
+    await expect(detail.locator('.chip')).toHaveText('In use');
+    // saved again while it is the source in use: nothing is asked
+    await detail.locator('ha-button[data-action="edit-layer"]').click();
+    await expect(form).toBeVisible();
+    await form.locator('ha-selector[data-field="rights"] ha-switch').click();
+    await form.locator('ha-button[data-action="save-layer"]').click();
+    await expect(form).toBeHidden({ timeout: 10_000 });
+    await expect(dialog).toHaveCount(0);
+    await settings({ user_layers: { user_test_ask_layer: null } });
+    catalogue = await admin.call({ type: 'lcards/weather/catalogue' });
+    expect(catalogue.layers.test_rain.source).toBe('test_source');
+});
+
 test('the form: an example to start from, and Test fetches one picture and stores nothing', async ({ page }) => {
     await page.addInitScript(({ token, hassUrl }) => {
         localStorage.setItem('hassTokens', JSON.stringify({
@@ -282,7 +342,7 @@ test('the form: an example to start from, and Test fetches one picture and store
     const add = section.locator('[data-action="add-layer"]');
     await expect(add).toBeVisible({ timeout: 30_000 });
     await add.click();
-    const form = section.locator('lcards-form-section.user-form');
+    const form = section.locator('.user-form');
     const value = (field) => form.locator(`ha-selector[data-field="${field}"] input`).first().inputValue();
     // the example fills the form with a real source; only the confirmation is left to the user
     await form.locator('ha-button[data-action="example-layer"]').click();
@@ -340,7 +400,7 @@ test('no address of a user layer reaches a browser but the administrator\'s sett
     const add = section.locator('[data-action="add-layer"]');
     await expect(add).toBeVisible({ timeout: 30_000 });
     await add.click();
-    const form = section.locator('lcards-form-section.user-form');
+    const form = section.locator('.user-form');
     const type = async (field, text) => { const input = form.locator(`ha-selector[data-field="${field}"] input`).first(); await input.fill(''); await input.click(); await page.keyboard.type(text); };
     await type('name', 'Test page layer');
     await type('url', `${BASE}/tiles/{z}/{x}/{y}.png?appid=TYPEDINADDRESS`);

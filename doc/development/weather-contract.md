@@ -186,7 +186,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 - Where it is fetched from is not in the catalogue a consumer reads: a user feed there has no `fetch` and no `time.sidecar`, its layer's `legend.image` is `true` (the picture is at the legend route) and no source has `auth`. Everything else a consumer uses is there (`time`, `refresh`, `size`, `coverage`, `extent`, `history`). Only an administrator reads the addresses, in the settings.
 - An address a user writes may not hold a key: a query parameter named `key`, `apikey`, `appid`, `token`, `secret`, `password`, `signature` or the like is refused, in `fetch.url`, `fetch.params`, `time.sidecar.url` and `legend.image`. The key goes in the settings, placed by the source's `auth`.
 - It exists only while the administrator allows user layers; switched off, the layer is not in the catalogue and its address is never asked for.
-- With `replaces` set to a built-in id it becomes one more source of that layer, selected, so an existing console keeps working. Removing it restores the previous source.
+- With `replaces` set to a built-in id it becomes one more source of that layer, so an existing console keeps working once it is chosen. It is used only when chosen (`layers.<id>.source`, which the same change may carry): adding it never switches a display's pictures by itself, and the Weather sources page asks on Save. While it is paused the built-in source steps in. Removing it restores the previous source.
 
 ### The Four Layers In The File Today
 

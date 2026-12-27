@@ -267,20 +267,21 @@ def layer_id(catalogue: dict, text) -> str | None:
 
 
 def feed_of(catalogue: dict, settings: dict, lid: str) -> dict | None:
-    """The feed in use for a layer: the chosen source, else the first that is not opt-in."""
+    """The feed in use for a layer: the chosen source, else the first built-in one that is not opt-in.
+
+    A source of the user's own that feeds a built-in layer is used only when it is chosen
+    (adding it never switches a display's pictures by itself), and steps aside while it is paused.
+    """
     layer = catalogue["layers"].get(lid)
     if layer is None:
         return None
     chosen = (settings.get("layers", {}).get(lid) or {}).get("source")
+    paused = settings.get("paused") or {}
     for feed in layer["sources"]:
-        if chosen and feed["source"] == chosen:
+        if chosen and feed["source"] == chosen and not (feed.get("replaces") and chosen in paused):
             return feed
     for feed in layer["sources"]:
-        # a user layer that replaces this one is selected until another source is chosen (or it is paused)
-        if feed.get("replaces") and feed["source"] not in (settings.get("paused") or {}):
-            return feed
-    for feed in layer["sources"]:
-        if not feed.get("opt_in"):
+        if not feed.get("opt_in") and not feed.get("replaces"):
             return feed
     return None
 

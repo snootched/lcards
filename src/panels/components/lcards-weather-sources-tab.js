@@ -35,6 +35,7 @@ import { LitElement, html, svg, css, nothing } from 'lit';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
+import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
 import { hostTiles, useTiles, useTotals, limitLines, sizeText, USE_SORTS } from './weather-use-view.js';
@@ -338,8 +339,22 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const { id, entry } = layerFromDraft(this._draft);
         // (a key typed in the form is saved with the layer, in the same change: it is never part of the layer)
         const key = this._draft.needsKey ? this._draft.key.trim() : '';
+        // A source for a built-in layer never switches that layer over by itself: a display keeps its
+        // pictures until someone says so. Asked here, once, when the layer does not use this source yet.
+        const target = this._draft.replaces ? this._catalogue?.layers?.[this._draft.replaces] : null;
+        let use = false;
+        if (target && target.source !== id) {
+            const from = this._catalogue?.sources?.[target.source]?.name ?? target.source;
+            use = await showConfirmDialog({
+                title: `Use it for ${target.name} now?`,
+                message: `${target.name} takes its pictures from ${from}. Every dashboard that shows ${target.name} would show ${this._draft.name.trim()} instead.\n\nNot now saves the source without switching: pick it later in the Source list of ${target.name}, under Layers.`,
+                confirmText: 'Use it now', dismissText: 'Not now', startEl: this
+            });
+            if (!this._draft) return;
+        }
         // (saved: the form closes on the source it made, which stays the picked one)
-        if (await this._set({ user_layers: { [id]: entry }, ...(key ? { keys: { [id]: key } } : {}) }, 'user:save')) { this._draft = null; this._tried = false; this._trial = null; this._pickedSource = `own:${id}`; }
+        const changes = { user_layers: { [id]: entry }, ...(key ? { keys: { [id]: key } } : {}), ...(use ? { layers: { [this._draft.replaces]: { source: id } } } : {}) };
+        if (await this._set(changes, 'user:save')) { this._draft = null; this._tried = false; this._trial = null; this._pickedSource = `own:${id}`; }
     }
 
     /** Test the layer as the form has it: the server fetches one picture and stores nothing. */
@@ -1051,95 +1066,155 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     }
 
     /**
-     * The form of the layer being added or changed.
-     * @param {[string, any][]} builtIn @param {boolean} local @param {string[]} taken
+     * The test of the form's source, as the detail's picture: Test stands on the picture, what the
+     * source returned fills it, and what it took (or what went wrong) is said beside the button.
      */
-    /** What a test of the form's layer returned: its picture and what it took, or what went wrong. */
     _renderTrial() {
         const t = this._trial;
-        if (!t) return html`<div class="hint">Test fetches one picture from the source as written here and shows it. Nothing is stored or added.</div>`;
-        if (t.busy) return html`<div class="hint">Fetching one picture from the source...</div>`;
-        if (!t.ok) return html`<lcards-message type="error" data-trial="failed" .message=${`The test failed: ${t.error}`}></lcards-message>`;
-        const facts = [
+        const facts = t?.ok ? [
             `${t.width} × ${t.height} px`, `${t.requests} ${t.requests === 1 ? 'request' : 'requests'}`, `${t.seconds} s`,
             `${Math.max(1, Math.round(t.bytes / 1024))} kB`, t.extent ? 'a picture of its box' : 'a picture of the globe'
-        ];
+        ] : [];
         return html`
-            <div class="trial" data-trial="ok">
-                <img src=${t.picture} alt="The picture the source returned">
-                <div class="hint">${facts.join(' · ')}. Nothing was stored.</div>
-            </div>`;
+            <div class="picture trial-picture" style=${`background-image: url("${GROUND_PICTURE}")`}>
+                ${t?.ok ? html`<div class="trial" data-trial="ok"><img src=${t.picture} alt="The picture the source returned"></div>`
+                    : html`<ha-icon icon="mdi:image-search-outline"></ha-icon>`}
+                <div class="trial-bar">
+                    <ha-button variant="brand" size="s" data-action="test-layer" ?loading=${!!t?.busy} @click=${this._testDraft}>Test</ha-button>
+                    <span class="trial-facts" data-trial-facts>${t?.ok ? `${facts.join(' · ')}. Nothing was stored.` : t?.busy ? 'Fetching one picture from the source...' : t ? 'The test failed.' : 'Fetches one picture from the source as written here. Nothing is stored or added.'}</span>
+                </div>
+            </div>
+            ${t && !t.busy && !t.ok ? html`<lcards-message type="error" data-trial="failed" .message=${`The test failed: ${t.error}`}></lcards-message>` : nothing}`;
     }
 
+    /**
+     * The form of the source being added or changed, in the detail's place: the test picture on
+     * top, then one column of numbered sections in the order they are filled (where it comes
+     * from, what it feeds, area and time, credit and key).
+     * @param {[string, any][]} builtIn @param {boolean} local @param {string[]} taken
+     */
     _renderUserForm(builtIn, local, taken) {
         const d = /** @type {import('./weather-user-layer-form.js').UserLayerDraft} */ (this._draft);
         const problems = this._tried ? draftProblems(d, { taken, allowLocal: local }) : {};
         /** One field: a Home Assistant selector on a key of the draft, with what it lacks under it */
         const field = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {string} */ helper = '') => html`
-            <ha-selector .hass=${this.hass} .label=${label} .value=${/** @type {any} */ (d)[key] ?? undefined} .helper=${helper} .selector=${selector} .required=${REQUIRED_FIELDS.has(key)} data-field=${key}
-                @value-changed=${(/** @type {CustomEvent} */ e) => this._edit({ [key]: e.detail.value ?? (selector.number ? null : '') })}>
-            </ha-selector>
-            ${problems[key] ? html`<lcards-message type="error" .message=${problems[key]}></lcards-message>` : nothing}`;
+            <div class="form-field">
+                <ha-selector .hass=${this.hass} .label=${label} .value=${/** @type {any} */ (d)[key] ?? undefined} .helper=${helper} .selector=${selector} .required=${REQUIRED_FIELDS.has(key)} data-field=${key}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => this._edit({ [key]: e.detail.value ?? (selector.number ? null : '') })}>
+                </ha-selector>
+                ${problems[key] ? html`<lcards-message type="error" .message=${problems[key]}></lcards-message>` : nothing}
+            </div>`;
         const pick = (/** @type {(string[])[]} */ options) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
         const degrees = (/** @type {number} */ limit) => ({ number: { min: -limit, max: limit, step: 'any', mode: 'box', unit_of_measurement: '°' } });
         const address = d.type === 'xyz' ? 'https://tiles.example.org/{z}/{x}/{y}.png' : d.type === 'wms' ? 'https://maps.example.org/wms' : 'https://example.org/latest.png';
+        const id = d.id || userLayerId(d.name);
+        const target = d.replaces ? builtIn.find(([b]) => b === d.replaces)?.[1] : null;
+        const chip = !d.id ? ['New', 'idle'] : !target ? ['A layer of its own', 'ok'] : target.source === d.id ? ['In use', 'ok'] : ['Not picked', 'warn'];
+        // (a source for a built-in layer is of that layer's kind: clouds stay an overlay)
+        const feed = (/** @type {string} */ layer) => this._edit({ replaces: layer, ...(layer ? { kind: builtIn.find(([b]) => b === layer)?.[1]?.kind ?? d.kind } : {}) });
+        const section = (/** @type {number} */ n, /** @type {string} */ name, /** @type {string} */ group, /** @type {any} */ body) => html`
+            <lcards-form-section header=${name} icon=${`mdi:numeric-${n}-circle-outline`} nested ?outlined=${true} ?expanded=${true} data-form-group=${group}>${body}</lcards-form-section>`;
         return html`
-            <lcards-form-section header=${d.id ? `Edit ${d.name || d.id}` : 'New layer'} icon="mdi:layers-edit" ?expanded=${true} ?outlined=${true} class="user-form">
-                ${d.id ? nothing : html`
-                    <div class="actions start">
-                        <ha-button appearance="plain" data-action="example-layer" @click=${() => { this._draft = exampleDraft(); this._tried = false; this._trial = null; }}>Fill in an example</ha-button>
-                        <span class="hint">NASA's Earth at night, as map tiles. Fill it in, confirm at the bottom, then Test.</span>
-                    </div>`}
-                <div class="form-groups">
-                <lcards-form-section header="Source" icon="mdi:web" nested ?outlined=${true} ?expanded=${true} data-form-group="source">
-                ${field('name', 'Name', { text: {} }, d.id ? `Id: ${d.id}` : `Dashboards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
-                ${field('kind', 'Kind', pick([['overlay', 'Overlay (mostly see-through: clouds, rain, radar)'], ['field', 'Field (covers the planet: temperature, pressure)']]))}
-                ${field('type', 'Source type', pick([['xyz', 'Map tiles (XYZ)'], ['wms', 'WMS'], ['image', 'A single picture']]))}
-                ${field('url', 'Address', { text: {} }, `Such as ${address}${d.mode === 'dated' && d.type !== 'wms' ? ' with {time} or {date} where the time goes' : ''}. Never put a key in the address.`)}
-                ${d.type === 'wms' ? html`
-                    ${field('wmsLayers', 'WMS layer name', { text: {} }, 'The LAYERS value of the request.')}
-                    ${field('version', 'WMS version', pick([['1.3.0', '1.3.0'], ['1.1.1', '1.1.1']]))}` : nothing}
-                ${d.type === 'xyz' ? nothing : field('projection', 'Projection of the picture', pick([['equirectangular', 'Latitude and longitude (equirectangular, EPSG:4326)'], ['web_mercator', 'Web Mercator (EPSG:3857)']]))}
-                </lcards-form-section>
-                <lcards-form-section header="Area" icon="mdi:map-marker-radius-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="area">
-                ${field('box', 'Covers a region, not the whole globe', { boolean: {} }, d.box ? '' : 'Off: the picture covers the whole globe.')}
-                ${d.box ? html`
-                    <div class="box">
-                        ${field('west', 'West', degrees(180))}${field('south', 'South', degrees(90))}${field('east', 'East', degrees(180))}${field('north', 'North', degrees(90))}
+            <div class="detail-body user-form" data-user-form=${d.id || 'new'}>
+                <div class="detail-pictures">${this._renderTrial()}</div>
+                <div class="detail-text">
+                    <div class="detail-head">
+                        <span class="detail-name">${d.name.trim() || (d.id ? d.id : 'New source')}</span>
+                        <span class="chip" data-tone=${chip[1]}>${chip[0]}</span>
                     </div>
-                    ${problems.box ? html`<lcards-message type="error" .message=${problems.box}></lcards-message>` : nothing}` : nothing}
-                </lcards-form-section>
-                <lcards-form-section header="Time" icon="mdi:clock-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="time">
-                ${field('mode', 'Time', pick([['latest', 'Only the newest picture'], ['dated', 'A picture for each time']]))}
-                ${field('step', d.mode === 'dated' ? 'A new picture every' : 'The source changes about every', pick(STEP_CHOICES))}
-                ${field('history', 'History kept', pick(USER_HISTORY), 'How far back pictures are kept for a timeline.')}
-                ${field('refresh', 'Check for a new picture every', { number: { min: MIN_REFRESH_MINUTES, max: 1440, step: 1, mode: 'box', unit_of_measurement: 'min' } }, `At least ${MIN_REFRESH_MINUTES} minutes. A layer is only checked while a display shows it.`)}
-                </lcards-form-section>
-                <lcards-form-section header="Use and credit" icon="mdi:copyright" nested ?outlined=${true} ?expanded=${true} data-form-group="credit">
-                ${field('replaces', 'Use it for', pick([['', '(A layer of its own)'], ...builtIn.map(([id, l]) => [id, `${l.name} (in place of its built-in source)`])]), 'A layer of its own appears in layer lists under its id. In place of a built-in layer, dashboards that show that layer show yours without a change.')}
-                ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show. The source tag on a card shows them.')}
-                ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
-                </lcards-form-section>
-                <lcards-form-section header="Key" icon="mdi:key-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="key">
-                ${field('needsKey', 'The source needs a key', { boolean: {} }, 'The key is kept apart from the address, sent only to this source and never shown again.')}
-                ${d.needsKey ? html`
-                    ${field('keyIn', 'The key is sent', pick([['query', 'In the address, as a parameter'], ['header', 'As a request header']]))}
-                    ${field('keyName', d.keyIn === 'header' ? 'Header name' : 'Parameter name', { text: {} }, d.keyIn === 'header' ? 'Such as X-API-Key.' : 'Such as apikey or appid.')}
-                    ${field('key', 'Key', { text: { type: 'password', autocomplete: 'off' } }, d.id && this._settings?.keys?.[d.id]?.has_key
-                        ? 'A key is stored. Leave this empty to keep it: a test then sends the stored key, and only to the address it was stored for.'
-                        : 'Test sends it without storing it. It is stored when you add the layer.')}` : nothing}
-                </lcards-form-section>
-                <lcards-form-section header="Test" icon="mdi:image-search-outline" nested ?outlined=${true} ?expanded=${true} data-form-group="test">
-                    ${this._renderTrial()}
-                </lcards-form-section>
+                    <div class="facts"><code>${id === 'user_' ? 'user_...' : id}</code> · your own${d.id ? '' : ' · the id your cards name it by'}</div>
+                    ${d.id ? nothing : html`
+                        <div class="actions start">
+                            <ha-button appearance="plain" data-action="example-layer" @click=${() => { this._draft = exampleDraft(); this._tried = false; this._trial = null; }}>Fill in an example</ha-button>
+                            <span class="hint">NASA's Earth at night, as map tiles. Fill it in, confirm at the bottom, then Test.</span>
+                        </div>`}
+
+                    ${section(1, 'Where it comes from', 'source', html`
+                        ${field('name', 'Name', { text: {} })}
+                        <div class="form-field">
+                            <span class="field-label">Source type</span>
+                            ${renderFilterChips({ options: [['xyz', 'Map tiles'], ['wms', 'WMS'], ['image', 'One picture']].map(([value, label]) => ({ value, label })), selected: d.type, onSelect: (v) => this._edit({ type: /** @type {any} */ (v) }), className: 'source-type' })}
+                        </div>
+                        ${field('url', 'Address', { text: {} }, `Such as ${address}${d.mode === 'dated' && d.type !== 'wms' ? ' with {time} or {date} where the time goes' : ''}. Never put a key in the address.`)}
+                        ${d.type === 'wms' ? html`
+                            <div class="pair">
+                                ${field('wmsLayers', 'WMS layer name', { text: {} }, 'The LAYERS value of the request.')}
+                                ${field('version', 'WMS version', pick([['1.3.0', '1.3.0'], ['1.1.1', '1.1.1']]))}
+                            </div>` : nothing}
+                        ${d.type === 'xyz' ? nothing : field('projection', 'Projection of the picture', pick([['equirectangular', 'Latitude and longitude (equirectangular, EPSG:4326)'], ['web_mercator', 'Web Mercator (EPSG:3857)']]))}`)}
+
+                    ${section(2, 'What it feeds', 'feeds', html`
+                        <div class="choice-row" data-feeds-choice="builtin" ?data-picked=${!!d.replaces}>
+                            <label class="choice-label">
+                                <input type="radio" name="feeds" .checked=${!!d.replaces} ?disabled=${!builtIn.length} @change=${() => feed(d.replaces || builtIn[0]?.[0] || '')}>
+                                <span class="feed-name">A built-in layer</span>
+                                <span class="facts">Dashboards that show that layer can show yours, with no change to them.</span>
+                            </label>
+                            <ha-selector .hass=${this.hass} .label=${'Layer'} .required=${false} .value=${d.replaces || undefined} data-field="replaces"
+                                .selector=${pick(builtIn.map(([b, l]) => [b, l.name]))}
+                                @value-changed=${(/** @type {CustomEvent} */ e) => feed(e.detail.value ?? '')}>
+                            </ha-selector>
+                        </div>
+                        <div class="choice-row" data-feeds-choice="own" ?data-picked=${!d.replaces}>
+                            <label class="choice-label">
+                                <input type="radio" name="feeds" .checked=${!d.replaces} @change=${() => feed('')}>
+                                <span class="feed-name">A layer of its own</span>
+                                <span class="facts">It gets a tile under Layers and an id for your cards.</span>
+                            </label>
+                            ${d.replaces ? nothing : html`
+                                <ha-selector .hass=${this.hass} .label=${'Kind'} .required=${true} .value=${d.kind} data-field="kind"
+                                    .selector=${pick([['overlay', 'Overlay (see-through)'], ['field', 'Field (covers the planet)']])}
+                                    @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value) this._edit({ kind: e.detail.value }); }}>
+                                </ha-selector>`}
+                        </div>
+                        ${problems.replaces ? html`<lcards-message type="error" .message=${problems.replaces}></lcards-message>` : nothing}
+                        <span class="hint">${d.replaces ? `Saving does not switch ${target?.name ?? 'the layer'} over by itself: you are asked, and the layer's Source list can pick it later.` : 'An overlay is mostly see-through (clouds, rain, radar); a field covers the planet (temperature, pressure).'}</span>`)}
+
+                    ${section(3, 'Area and time', 'time', html`
+                        <div class="pair">
+                            <div class="form-field">
+                                <ha-selector .hass=${this.hass} .label=${'Covers'} .required=${true} .value=${d.box ? 'region' : 'globe'} data-field="box"
+                                    .selector=${pick([['globe', 'The globe'], ['region', 'A region']])}
+                                    @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value) this._edit({ box: e.detail.value === 'region' }); }}>
+                                </ha-selector>
+                            </div>
+                            ${field('mode', 'Time', pick([['latest', 'Only the newest picture'], ['dated', 'A picture for each time']]))}
+                        </div>
+                        ${d.box ? html`
+                            <div class="box">
+                                ${field('west', 'West', degrees(180))}${field('south', 'South', degrees(90))}${field('east', 'East', degrees(180))}${field('north', 'North', degrees(90))}
+                            </div>
+                            ${problems.box ? html`<lcards-message type="error" .message=${problems.box}></lcards-message>` : nothing}` : nothing}
+                        <div class="pair">
+                            ${field('step', d.mode === 'dated' ? 'A new picture every' : 'Changes about every', pick(STEP_CHOICES))}
+                            ${field('refresh', 'Check every', { number: { min: MIN_REFRESH_MINUTES, max: 1440, step: 1, mode: 'box', unit_of_measurement: 'min' } })}
+                            ${field('history', 'Keep', pick(USER_HISTORY))}
+                        </div>
+                        <span class="hint">Checked at least ${MIN_REFRESH_MINUTES} minutes apart, and only while a display shows it. Keep is how far back pictures stay for a timeline.</span>`)}
+
+                    ${section(4, 'Credit and key', 'credit', html`
+                        <div class="pair">
+                            ${field('credit', 'Credit line', { text: {} }, 'The words the source asks you to show. The source tag on a card shows them.')}
+                            ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
+                        </div>
+                        ${field('needsKey', 'The source needs a key', { boolean: {} }, 'The key is kept apart from the address, sent only to this source and never shown again.')}
+                        ${d.needsKey ? html`
+                            <div class="pair">
+                                ${field('keyIn', 'The key is sent', pick([['query', 'In the address, as a parameter'], ['header', 'As a request header']]))}
+                                ${field('keyName', d.keyIn === 'header' ? 'Header name' : 'Parameter name', { text: {} }, d.keyIn === 'header' ? 'Such as X-API-Key.' : 'Such as apikey or appid.')}
+                            </div>
+                            ${field('key', 'Key', { text: { type: 'password', autocomplete: 'off' } }, d.id && this._settings?.keys?.[d.id]?.has_key
+                                ? 'A key is stored. Leave this empty to keep it: a test then sends the stored key, and only to the address it was stored for.'
+                                : 'Test sends it without storing it. It is stored when you add the source.')}` : nothing}
+                        ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms: many allow personal use and ask for a credit.')}`)}
+
+                    <div class="actions">
+                        ${d.id ? html`<ha-button appearance="plain" variant="danger" data-action="delete-layer" ?loading=${this._busy === `user:remove:${d.id}`} @click=${() => this._removeUserLayer(/** @type {string} */ (d.id), d.name)}>Delete</ha-button>` : nothing}
+                        <ha-button appearance="plain" data-action="cancel-layer" @click=${() => { this._draft = null; this._tried = false; this._trial = null; }}>Cancel</ha-button>
+                        <ha-button variant="brand" data-action="save-layer" ?loading=${this._busy === 'user:save'} @click=${this._saveDraft}>${d.id ? 'Save' : 'Add source'}</ha-button>
+                    </div>
                 </div>
-                ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms: many allow personal use and ask for a credit.')}
-                <div class="actions start">
-                    <ha-button variant="brand" data-action="save-layer" ?loading=${this._busy === 'user:save'} @click=${this._saveDraft}>${d.id ? 'Save' : 'Add layer'}</ha-button>
-                    <ha-button data-action="test-layer" ?loading=${!!this._trial?.busy} @click=${this._testDraft}>Test</ha-button>
-                    <ha-button appearance="plain" @click=${() => { this._draft = null; this._tried = false; this._trial = null; }}>Cancel</ha-button>
-                </div>
-            </lcards-form-section>
+            </div>
         `;
     }
 
@@ -1668,6 +1743,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .feed-row ha-switch, .feed-row ha-button { grid-area: act; }
         .feed-row:not(:has(.thumb)) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name act' 'facts act'; }
         .choice-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'radio name act' 'radio facts act'; column-gap: var(--ha-space-3); align-items: center; padding: var(--ha-space-2) 0; cursor: pointer; }
+        /* (a row whose control is not part of the choice: the label is the radio and its words, the control stands beside it) */
+        .choice-label { display: contents; cursor: pointer; }
+        .choice-row ha-selector { grid-area: act; width: min(220px, 40vw); }
         .choice-row + .choice-row { border-top: var(--ha-border-width-sm) solid var(--divider-color); }
         .choice-row input { grid-area: radio; accent-color: var(--primary-color); width: 18px; height: 18px; margin: 0; }
         .choice-row .feed-name { grid-area: name; }
@@ -1720,10 +1798,25 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .left-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ha-space-3); padding-block: var(--ha-space-1); }
         lcards-weather-use-chart { margin-block: var(--ha-space-2); }
         .user-form ha-selector { display: block; max-width: 560px; }
+        /* (the form of a source of your own stands in the detail: one column, its fields as wide as it) */
+        .detail-body.user-form ha-selector { max-width: none; }
+        .detail-body.user-form .detail-text { display: flex; flex-direction: column; gap: var(--ha-space-3); }
+        .detail-body.user-form .box, .detail-body.user-form .pair { max-width: none; margin-top: 0; }
+        .detail-body.user-form lcards-form-section .form-field + .form-field, .detail-body.user-form lcards-form-section .form-field + .pair,
+        .detail-body.user-form lcards-form-section .pair + .form-field, .detail-body.user-form lcards-form-section .pair + .pair,
+        .detail-body.user-form lcards-form-section .box, .detail-body.user-form lcards-form-section .hint { margin-top: var(--ha-space-3); }
+        .detail-body.user-form lcards-form-section .hint { display: block; }
+        .form-field { min-width: 0; display: flex; flex-direction: column; gap: var(--ha-space-1); }
+        /* (side by side, fields start on one line) */
+        .detail-body.user-form lcards-form-section .pair > .form-field, .detail-body.user-form lcards-form-section .box > .form-field { margin-top: 0; }
+        .detail-body.user-form .pair, .detail-body.user-form .box { align-items: start; }
+        .field-label { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
+        .trial-picture { border-radius: var(--ha-border-radius-md); }
+        .trial-picture .trial { position: absolute; inset: 0; margin: 0; max-width: none; }
+        .trial-picture .trial img { width: 100%; height: 100%; object-fit: contain; border: 0; border-radius: 0; background: transparent; }
+        .trial-bar { position: absolute; inset-inline: var(--ha-space-2); bottom: var(--ha-space-2); display: flex; align-items: center; gap: var(--ha-space-2); }
+        .trial-facts { min-width: 0; padding: var(--ha-space-1) var(--ha-space-3); font-size: var(--ha-font-size-s); border-radius: var(--ha-border-radius-pill); background: color-mix(in srgb, var(--primary-background-color) 80%, transparent); }
         /* The form's groups stand side by side while there is room (two columns on a desktop), the test picture among them */
-        .form-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--ha-space-3); align-items: start; margin: var(--ha-space-3) 0; }
-        .form-groups ha-selector { max-width: none; }
-        .form-groups .box, .form-groups .trial { max-width: none; }
         .area-body { display: contents; }
         .layer[data-area-feed] ha-selector { display: block; max-width: 320px; margin-top: var(--ha-space-2); }
         .trial { margin-top: var(--ha-space-3); max-width: 560px; }

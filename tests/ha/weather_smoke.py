@@ -576,7 +576,9 @@ async def main():
 
         # In place of a built-in layer.
         error = await manager.async_set({"user_layers": {"user_swap": own(tiles, name="Own swap", replaces="test_clouds")}})
-        check("a replacing layer is the source in use of the layer it replaces", error is None and manager.feed("test_clouds")["source"] == "user_swap" and "user_swap" not in manager.catalogue["layers"], str(error))
+        check("a source added for a built-in layer is one of its sources, and is not used by itself", error is None and manager.feed("test_clouds")["source"] != "user_swap" and "user_swap" in [f["source"] for f in manager.catalogue["layers"]["test_clouds"]["sources"]] and "user_swap" not in manager.catalogue["layers"], str(error))
+        error = await manager.async_set({"layers": {"test_clouds": {"source": "user_swap"}}})
+        check("chosen, it is the source in use of that layer", error is None and manager.feed("test_clouds")["source"] == "user_swap", str(error))
         await go("test_clouds")
         got = await manager.async_frame("test_clouds", None)
         check("that layer is then served from the user's source", got[0] == "frame" and got[3] == "user_swap", str(got[0]))

@@ -792,25 +792,28 @@ out = {"refused": add(layer=local_url)[1], "allowed": err,
     assert.match(out.legend, /legend\.image: the address is on the local network/);
 });
 
-test('user layers: one more source of a built-in layer, or a layer of their own; removed and paused cleanly', { skip }, () => {
+test('user layers: one more source of a built-in layer (used once it is chosen), or a layer of their own; removed and paused cleanly', { skip }, () => {
     const out = py(`${USER_SETUP}
 added, _ = add()
+picked, _ = policy.merge_settings(added, {"layers": {"radar_north_america": {"source": lid}}}, cat)
 own, _ = add(on, id="user_snow", layer={"replaces": None, "name": "Snow"})
 eff = policy.effective_catalogue(cat, added)
 eff_own = policy.effective_catalogue(cat, own)
-feed = policy.feed_of(eff, added, "radar_north_america")
-chosen, _ = policy.merge_settings(added, {"layers": {"radar_north_america": {"source": "eccc"}}}, cat)
-paused = {**added, "paused": {lid: 1000.0}}
+feed = policy.feed_of(eff, picked, "radar_north_america")
+chosen, _ = policy.merge_settings(picked, {"layers": {"radar_north_america": {"source": "eccc"}}}, cat)
+paused = {**picked, "paused": {lid: 1000.0}}
 removed, err = policy.merge_settings(policy.merge_settings(added, {"keys": {lid: "K"}, "layers": {"radar_north_america": {"source": lid}}}, cat)[0], {"user_layers": {lid: None}}, cat)
 off, _ = policy.merge_settings(added, {"allow_user_layers": False}, cat)
 out = {
   "sources": [f["source"] for f in eff["layers"]["radar_north_america"]["sources"]],
   "feed": [feed["source"], feed.get("user"), feed["fetch"]["type"]],
+  "not_picked": policy.feed_of(eff, added, "radar_north_america")["source"],
+  "one_call": policy.feed_of(eff, policy.merge_settings(on, {"user_layers": {lid: entry()}, "layers": {"radar_north_america": {"source": lid}}}, cat)[0], "radar_north_america")["source"],
   "no_own_layer": lid in eff["layers"],
   "base_untouched": [f["source"] for f in cat["layers"]["radar_north_america"]["sources"]],
   "chosen": policy.feed_of(policy.effective_catalogue(cat, chosen), chosen, "radar_north_america")["source"],
-  "needs_key": policy.layer_state(eff, added, "radar_north_america"),
-  "with_key": policy.layer_state(eff, {**added, "keys": {lid: "K"}}, "radar_north_america")["available"],
+  "needs_key": policy.layer_state(eff, picked, "radar_north_america"),
+  "with_key": policy.layer_state(eff, {**picked, "keys": {lid: "K"}}, "radar_north_america")["available"],
   "paused_feed": policy.feed_of(eff, paused, "radar_north_america")["source"],
   "own": [eff_own["layers"]["user_snow"]["name"], eff_own["layers"]["user_snow"].get("user"), own["layers"]["user_snow"], policy.layer_id(eff_own, "user-snow")],
   "own_paused": policy.layer_state(eff_own, {**own, "paused": {"user_snow": 5.0}, "keys": {"user_snow": "K"}}, "user_snow"),
@@ -822,13 +825,15 @@ out = {
   "pause": [policy.should_pause(None, 1e6), policy.should_pause(0.0, 86399.0), policy.should_pause(0.0, 86400.0)],
 }`, { doc: catalogueDoc, user: userDoc });
     assert.deepEqual(out.sources, ['eccc', USER]);
-    assert.deepEqual(out.feed, [USER, true, 'xyz'], 'the replacing layer is the source in use');
+    assert.deepEqual(out.feed, [USER, true, 'xyz'], 'chosen, the user\'s source is the source in use');
+    assert.equal(out.not_picked, 'eccc', 'adding a source never switches the layer over by itself');
+    assert.equal(out.one_call, USER, 'added and chosen in one change');
     assert.equal(out.no_own_layer, false);
     assert.deepEqual(out.base_untouched, ['eccc'], 'the built-in catalogue is never changed');
     assert.equal(out.chosen, 'eccc', 'the administrator may still choose the built-in source');
     assert.equal(out.needs_key.available, false, 'a source that needs a key is not available without one');
     assert.equal(out.with_key, true);
-    assert.equal(out.paused_feed, 'eccc', 'a paused replacement steps aside for the source it replaced');
+    assert.equal(out.paused_feed, 'eccc', 'a paused source steps aside for the built-in one, though it is still the chosen one');
     assert.deepEqual(out.own, ['Snow', true, { enabled: true }, 'user_snow']);
     assert.deepEqual(out.own_paused, { enabled: true, available: false, source: 'user_snow', paused: true });
     assert.equal(out.public_user, true);
@@ -1017,7 +1022,7 @@ test('tiles: the plan for a frame, its requests, and the rows a Mercator picture
     const out = py(`${USER_SETUP}
 added, _ = add()
 eff = policy.effective_catalogue(cat, added)
-feed = policy.feed_of(eff, added, "radar_north_america")
+feed = policy.feed_of(eff, policy.merge_settings(added, {"layers": {"radar_north_america": {"source": lid}}}, cat)[0], "radar_north_america")
 plan = policy.tile_plan(feed)
 world = {"fetch": {"type": "xyz", "url": "https://t.example.org/{z}/{x}/{y}.png?v={time}", "projection": "web_mercator"}, "size": [2048, 1024], "coverage": "global"}
 wplan = policy.tile_plan(world)
