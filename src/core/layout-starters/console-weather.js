@@ -38,9 +38,9 @@ const DARK = 'theme:colors.card.topColor';
 /** What asks for attention: an alert in force */
 const ALERT = 'theme:colors.status.error';
 /** A tile inside the content area (a reading, a place, a switch that is off): nearly the page's own background */
-const DEEP = 'mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)';
+const DEEP = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))';
 /** A selected tile inside the content area: a tint of the lit colour */
-const TINT = 'mix(var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)), var(--primary-background-color), 24)';
+const TINT = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))';
 /** Text on a dark block or tile */
 const LIGHT = 'var(--primary-text-color)';
 /**
@@ -88,6 +88,11 @@ export function consoleReadings(typed) {
   return /** @type {(keyof typeof READINGS)[]} */ ([...new Set(names)]);
 }
 
+/** A source's short name on a layer's row (the built-in sources; another one's id, in words) */
+const SOURCE_SHORT = /** @type {Record<string, string>} */ ({ nasa_gibs: 'NASA', eccc: 'ECCC', live_cloud_maps: 'EUMETSAT', cloudy_marble: 'CLOUDY MARBLE', alerts_canada: 'ECCC' });
+/** @param {string} id - a source or feed id @returns {string} */
+export const sourceShort = (id) => SOURCE_SHORT[id] ?? String(id ?? '').replace(/_/g, ' ').toUpperCase();
+
 /** A catalogue layer id as written: lowercase, hyphens as underscores @param {any} id @returns {string} */
 const clean = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
 /** Hours in an ISO 8601 duration (days and hours), 0 when there is none @param {any} text */
@@ -102,7 +107,7 @@ const hours = (text) => {
  * An id the catalogue does not have is left out; with no catalogue every id is an overlay.
  * @param {any} ids - a list, or a comma list as text
  * @param {any} catalogue - the weather catalogue (`layers.<id>`), or null
- * @returns {{ id: string, name: string, kind: 'field' | 'overlay', opacity: number, back: number, ahead: number }[]}
+ * @returns {{ id: string, name: string, kind: 'field' | 'overlay', opacity: number, back: number, ahead: number, source: string }[]}
  */
 export function consoleLayers(ids, catalogue) {
   const asked = [...new Set((Array.isArray(ids) ? ids : String(ids ?? '').split(/[,\s]+/)).map(clean).filter(Boolean))];
@@ -125,7 +130,9 @@ export function consoleLayers(ids, catalogue) {
       opacity: typeof layer?.default_opacity === 'number' ? layer.default_opacity : 1,
       // what a display can scroll back to is what the cache keeps; ahead is the forecast's reach
       back: hours(feed.history),
-      ahead: time.mode === 'forecast' ? hours(time.future) : 0
+      ahead: time.mode === 'forecast' ? hours(time.future) : 0,
+      // the source it is built for (the one selected, else the first): its short name stands on the layer's row
+      source: String(feed.source ?? layer?.source ?? '')
     });
   }
   return out;
@@ -277,14 +284,15 @@ const TEXT = /** @type {const} */ ({
  * sized by the room there is (clamp and fr), not for one screen. Without an alert feed there is no
  * alert column and no band.
  * @param {{ row: number }} text @param {boolean} alert @param {boolean} deck - a place to show (without one there is no deck)
+ * @param {number} lanes - the height of the layers' lanes under the timeline, px (0: none)
  */
-const wideGrid = (text, alert, deck) => {
+const wideGrid = (text, alert, deck, lanes = 0) => {
   const across = (/** @type {string} */ name) => `"rail ${Array(alert ? 3 : 2).fill(name).join(' ')}"`;
   return {
     'grid-template-columns': `clamp(96px, 9%, 132px) clamp(190px, 19%, 300px) minmax(0, 1fr)${alert ? ' clamp(260px, 26%, 420px)' : ''}`,
-    'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(240px, 42%, 430px)' : ''} clamp(104px, 15%, 132px)`,
+    'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(240px, 42%, 430px)' : ''} clamp(104px, 15%, 132px)${lanes ? ` ${lanes}px` : ''}`,
     // (the deck is as wide as the timeline under it: its chart lies over the timeline's own hours)
-    'grid-template-areas': [across('header'), ...(alert ? ['"rail layers band alert"'] : []), `"rail layers globe${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time')].join('\n')
+    'grid-template-areas': [across('header'), ...(alert ? ['"rail layers band alert"'] : []), `"rail layers globe${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time'), ...(lanes ? [across('lanes')] : [])].join('\n')
   };
 };
 
@@ -435,6 +443,106 @@ export default {
         areas: Object.fromEntries(rows.flatMap((r) => [[`s_${r.id}`, { visible: { when: r.on } }], [`o_${r.id}`, { visible: { when: r.on } }]]))
       },
       cards: [...rows.flatMap((r) => [r.toggle, r.status, r.slider]), ...extras]
+    };
+    // ── The wide console's layers drawer: a row for each layer, a block with its name (lit while it is on)
+    // and its source's short name in a cell at its end; under a layer that is on, its level and what its
+    // source tag says (the time of its picture and its state). Fields, overlays and marks are groups ──
+    const heading = (/** @type {string} */ name, /** @type {string} */ text) => ({
+      type: 'custom:lcards-button', id: `${id}_layers_${name}`, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `h_${name}` },
+      text: { name: { show: false }, label: { content: text, show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF } }
+    });
+    /** A darker tone of the lit colour: the source's cell of a layer that is on */
+    const LIT_CELL = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))';
+    const layerRow = (/** @type {typeof layers[number]} */ l) => {
+      const field = l.kind === 'field';
+      const short = l.name.split(',')[0];
+      const follow = (/** @type {string} */ lit, /** @type {string} */ rest) => (field
+        ? { key: 'field', [l.id]: lit, default: rest }
+        : { key: `layer.${l.id}.on`, active: lit, inactive: rest, default: l.id === 'clouds' ? lit : rest });
+      const action = field ? { key: 'field', value: l.id } : { key: `layer.${l.id}.on`, toggle: true, default: l.id === 'clouds' };
+      const on = field ? { key: 'field', state: l.id } : { key: `layer.${l.id}.on`, state: true, default: l.id === 'clouds' };
+      return {
+        id: l.id, on,
+        cards: [
+          {
+            type: 'custom:lcards-button', id: `${id}_layer_${l.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `b_${l.id}` },
+            text: { name: { show: false }, label: { content: short.toUpperCase(), show: true, position: 'center-left', font_size: T.control } },
+            style: { card: { color: { background: { map_range: follow(ON, OFF) } } } },
+            tap_action: { action: 'set-state', ...action }
+          },
+          {
+            // the source's cell: its short name, or (at the local level) that the street map shows no layers
+            type: 'custom:lcards-button', id: `${id}_source_${l.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `c_${l.id}` },
+            text: {
+              name: { show: false },
+              label: { content: sourceShort(l.source), position: 'center', font_size: T.fine - 2, color: LIGHT, show: levels > 1 ? { when: { key: 'view.level', below: 1.5, default: true } } : true },
+              ...(levels > 1 ? { local: { content: 'NOT AT LOCAL', position: 'center', font_size: T.fine - 4, color: OFF, show: { when: { key: 'view.level', above: 1.5, default: false } } } } : {})
+            },
+            style: { card: { color: { background: { map_range: follow(LIT_CELL, DARK) } } } },
+            tap_action: { action: 'set-state', ...action }
+          },
+          {
+            type: 'custom:lcards-slider', id: `${id}_opacity_${l.id}`, console: id, preset: 'pills-basic', min_height: 0, view_layout: { 'grid-area': `o_${l.id}` },
+            control: { key: `layer.${l.id}.opacity`, min: 0, max: 1, step: 0.05, default: l.opacity }
+          },
+          {
+            type: 'custom:lcards-button', id: `${id}_status_${l.id}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `s_${l.id}` },
+            text: { name: { show: false }, status: { content: `{console:layer.${l.id}.status}`, show: true, position: 'center-right', font_size: T.fine - 2, fit: true } }
+          }
+        ]
+      };
+    };
+    const overlays = layers.filter((l) => l.kind === 'overlay');
+    const wideRows = [...fields, ...overlays].map(layerRow);
+    /** The drawer's rows: [areas of the three columns, the row's height] */
+    const drawerRows = [
+      ...(fields.length ? [['h_fields h_fields h_fields', `${T.fine + 10}px`]] : []),
+      ...fields.flatMap((l) => [[`b_${l.id} b_${l.id} c_${l.id}`, `${T.row - 6}px`], [`o_${l.id} s_${l.id} s_${l.id}`, `${Math.round(T.row * 0.5)}px`]]),
+      ...(fields.length ? [['x_none x_none x_none', `${Math.round(T.row * 0.7)}px`]] : []),
+      ...(overlays.length ? [['h_overlays h_overlays h_overlays', `${T.fine + 10}px`]] : []),
+      ...overlays.flatMap((l) => [[`b_${l.id} b_${l.id} c_${l.id}`, `${T.row - 6}px`], [`o_${l.id} s_${l.id} s_${l.id}`, `${Math.round(T.row * 0.5)}px`]]),
+      ...(feed ? [['h_marks h_marks h_marks', `${T.fine + 10}px`], ['x_alerts x_alerts c_alerts', `${T.row - 6}px`]] : []),
+      ['. . .', 'minmax(0, 1fr)']
+    ];
+    const alertsFollow = (/** @type {string} */ lit, /** @type {string} */ rest) => ({ key: 'alerts.on', active: lit, inactive: rest, default: lit });
+    const wideLayerColumn = {
+      type: 'custom:lcards-layout-card', id: `${id}_layers`, console: id, view_layout: { 'grid-area': 'layers', 'overflow-y': 'auto' },
+      layout: {
+        'grid-gap': '3px',
+        'grid-template-columns': 'minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr)',
+        'grid-template-rows': drawerRows.map(([, size]) => size).join(' '),
+        'grid-template-areas': drawerRows.map(([areas]) => `"${areas}"`).join('\n'),
+        // (the level and the state close while their layer is off)
+        areas: Object.fromEntries(wideRows.flatMap((r) => [[`o_${r.id}`, { visible: { when: r.on } }], [`s_${r.id}`, { visible: { when: r.on } }]]))
+      },
+      cards: [
+        ...(fields.length ? [heading('fields', 'FIELDS · ONE AT A TIME')] : []),
+        ...(overlays.length ? [heading('overlays', 'OVERLAYS')] : []),
+        ...(feed ? [heading('marks', 'MARKS')] : []),
+        ...wideRows.flatMap((r) => r.cards),
+        // no field: the ground as it is
+        ...(fields.length ? [{
+          type: 'custom:lcards-button', id: `${id}_field_none`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'x_none' },
+          text: { name: { show: false }, label: { content: 'NO FIELD', show: true, position: 'center-left', font_size: T.fine, color: LIGHT } },
+          style: { card: { color: { background: DARK } } },
+          tap_action: { action: 'set-state', key: 'field', value: null }
+        }] : []),
+        // the alert areas, with how many are in force, in the alert colour while they show
+        ...(feed ? [
+          {
+            type: 'custom:lcards-button', id: `${id}_alerts`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'x_alerts' },
+            text: { name: { show: false }, label: { content: 'ALERT AREAS · {console:alert.count}', show: true, position: 'center-left', font_size: T.control } },
+            style: { card: { color: { background: { map_range: alertsFollow(ALERT, OFF) } } } },
+            tap_action: { action: 'set-state', key: 'alerts.on', toggle: true, default: true }
+          },
+          {
+            type: 'custom:lcards-button', id: `${id}_source_alerts`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'c_alerts' },
+            text: { name: { show: false }, label: { content: sourceShort(feed), show: true, position: 'center', font_size: T.fine - 2, color: LIGHT } },
+            style: { card: { color: { background: DARK } } },
+            tap_action: { action: 'set-state', key: 'alerts.on', toggle: true, default: true }
+          }
+        ] : [])
+      ]
     };
     // An object that stands on the globe or on the regional map shows with it: the same opacity on the level
     const onGlobe = levels ? { opacity: { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } } } : {};
@@ -1066,6 +1174,38 @@ export default {
       ]
     };
 
+    // ── A lane for each layer, under the timeline while LAYERS is open: solid as far back as its pictures
+    // are kept, hatched as far ahead as its forecast reaches, on the timeline's own hours and with its
+    // cursor. Each lane is a row that is open while its layer is on ──
+    const laneRow = LANE + 6;
+    const lanesBlock = wide && layers.length ? {
+      type: 'custom:lcards-layout-card', id: `${id}_lanes`, console: id, ...place('lanes'),
+      layout: {
+        'grid-gap': '2px 8px',
+        'grid-template-columns': `${TIME_SIDE} minmax(0, 1fr)`,
+        'grid-template-rows': `${layers.map(() => `${laneRow}px`).join(' ')} minmax(0, 1fr)`,
+        'grid-template-areas': [...layers.map((l) => `". n_${l.id}"`), '". ."'].join('\n'),
+        areas: Object.fromEntries(layers.map((l) => [`n_${l.id}`, { visible: { when: l.kind === 'field' ? { key: 'field', state: l.id } : { key: `layer.${l.id}.on`, state: true, default: l.id === 'clouds' } } }]))
+      },
+      cards: layers.map((l) => ({
+        // (a timeline that is only read: the same ends and margins as the one above, no marks, no names of days)
+        type: 'custom:lcards-slider', id: `${id}_lane_${l.id}`, console: id, preset: 'timeline', min_height: 0,
+        view_layout: { 'grid-area': `n_${l.id}`, margin: `0 ${anyWeather ? 16 : 0}px 0 ${anyWeather ? CHART_AXIS + 8 : 0}px` },
+        control: { key: 'time.offset_h', min: bySpan((sp) => sp.from, from, true), max: bySpan((sp) => sp.to, to, true), step: 1, default: 0, locked: true },
+        style: {
+          gauge: {
+            progress_bar: { height: 1, color: 'transparent' },
+            scale: { tick_marks: { major: { enabled: false }, minor: { enabled: false } }, labels: { enabled: false } },
+            lanes: { height: LANE, gap: 0, offset: 2 }
+          },
+          ranges: [
+            ...(l.back ? [{ min: -l.back, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.6, label: { text: l.name.split(',')[0].toUpperCase() } }] : []),
+            ...(l.ahead ? [{ min: 0, max: l.ahead, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.6, hatch: true, ...(l.back ? {} : { label: { text: l.name.split(',')[0].toUpperCase() } }) }] : [])
+          ]
+        }
+      }))
+    } : null;
+
     // ── The alert band: the most severe alert in force over the selected place, across the top of the
     // map, which it pushes down. A tap opens the alert drawer ──
     const band = wide && feed ? {
@@ -1079,15 +1219,15 @@ export default {
     } : null;
 
     const cards = wide
-      ? [header, layerColumn, ...(band ? [band] : []), globe, .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time]
+      ? [header, wideLayerColumn, ...(band ? [band] : []), globe, .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time, ...(lanesBlock ? [lanesBlock] : [])]
       : [header, globe, ...(levelRow ? [levelRow] : []), time, layerColumn, ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : [])];
     const open = (/** @type {string} */ name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     const layout = {
       padding: '8px', 'grid-gap': '8px',
-      ...(wide ? wideGrid(T, !!feed, !!deck) : phoneGrid(!!levelRow, !!feed, !!deck)),
+      ...(wide ? wideGrid(T, !!feed, !!deck, lanesBlock ? layers.length * (laneRow + 2) + 4 : 0) : phoneGrid(!!levelRow, !!feed, !!deck)),
       // the drawers: each an area that follows its key, opened from the rail
       // (and the band, while an alert is in force over the selected place and the place deck is closed)
-      ...(wide ? { areas: { layers: open('layers'), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
+      ...(wide ? { areas: { layers: open('layers'), ...(lanesBlock ? { lanes: open('layers') } : {}), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
     };
     return {
       console: id,

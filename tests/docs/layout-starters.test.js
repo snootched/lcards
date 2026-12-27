@@ -106,6 +106,8 @@ test('layers: kind, name, opacity and reach from the catalogue; aliases and hyph
     assert.deepEqual(layers.map((l) => [l.id, l.kind, l.opacity]), [['clouds', 'overlay', 0.5], ['precipitation', 'overlay', 1], ['radar_north_america', 'overlay', 0.9], ['air_temperature', 'field', 0.7]]);
     // the radar keeps three hours, the forecast reaches ten days ahead
     assert.deepEqual(layers.map((l) => [l.back, l.ahead]), [[24, 0], [24, 0], [3, 0], [72, 240]]);
+    // and the source each is built for: its short name stands on the layer's row
+    assert.deepEqual(layers.map((l) => l.source), ['live_cloud_maps', 'nasa_gibs', 'eccc', 'eccc']);
     // with no catalogue (no integration) the ids are taken as written, as overlays
     assert.deepEqual(consoleLayers(['clouds', 'my_layer'], null).map((l) => [l.id, l.kind]), [['clouds', 'overlay'], ['my_layer', 'overlay']]);
     assert.deepEqual(consoleLayers('', catalogue), []);
@@ -206,7 +208,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // (a deep tile inside the content area: its line and its name lit while its chart is on)
     assert.deepEqual(readouts[3].style.border.color, { map_range: { key: 'deck.humidity', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.topColor', default: 'theme:colors.card.topColor' } });
     assert.deepEqual(readouts[0].text.label.color, { map_range: { key: 'deck.temperature', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOn' } });
-    assert.match(readouts[0].style.card.color.background, /^mix\(var\(--lcars-card-top-color/);
+    assert.match(readouts[0].style.card.color.background, /^color-mix\(in srgb, var\(--lcars-card-top-color, /);
     assert.deepEqual([out.declaration.keys['deck.wind'], out.declaration.keys['deck.cloud']], [{ type: 'boolean', default: true }, { type: 'boolean', default: false }]);
     // (their block scrolls when they do not fit; the starter's `readings` picks them and their order)
     assert.equal(deck.cards.find((c) => c.id === 'wx_readings').view_layout['overflow-y'], 'auto');
@@ -508,7 +510,8 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(timeline.style.ranges.map((r) => [r.min, r.max, r.lane, r.label.text, r.hatch]), [[-72, 0, 1, 'OBSERVED', undefined], [0, 240, 2, 'FORECAST', true]]);
     // the drawers: an area of the layout each, on a key the rail's buttons toggle; all closed on a fresh display, never saved
     const open = (name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
-    assert.deepEqual(out.view.layout.areas, { layers: open('layers'), deck: open('place') });
+    // (the layers' lanes under the timeline open with the layers drawer)
+    assert.deepEqual(out.view.layout.areas, { layers: open('layers'), lanes: open('layers'), deck: open('place') });
     assert.deepEqual([out.view.console, out.card.console], ['wx', 'wx']);
     // left alone for five minutes the drawers close (the timeline has the same wait for now)
     assert.deepEqual([out.view.reset_after, out.card.reset_after, timeline.control.reset_after], [300, 300, 300]);
@@ -524,26 +527,49 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     // every track is sized by the room there is, not for one screen
     assert.doesNotMatch(`${out.view.layout['grid-template-columns']} `, /(^| )\d+px /);
     assert.match(out.view.layout['grid-template-columns'], /^clamp\(.+\) clamp\(.+\) minmax\(0, 1fr\)$/);
-    // the layers drawer: a button a finger high for each layer, and under it an opacity slider whose row is an
-    // area that shows only while the layer is on (a field: while it is the one chosen)
+    // the layers drawer: a row for each layer, a block with its name (lit while it is on) and its source's short
+    // name in a cell at its end; under a layer that is on, its level and what its source tag says, in rows that
+    // are areas shown only while the layer is on (a field: while it is the one chosen). Fields and overlays are groups
     const column = out.view.cards.find((c) => c.id === 'wx_layers');
     const shows = {
+        air_temperature: { visible: { when: { key: 'field', state: 'air_temperature' } } },
         clouds: { visible: { when: { key: 'layer.clouds.on', state: true, default: true } } },
         precipitation: { visible: { when: { key: 'layer.precipitation.on', state: true, default: false } } },
-        radar_north_america: { visible: { when: { key: 'layer.radar_north_america.on', state: true, default: false } } },
-        air_temperature: { visible: { when: { key: 'field', state: 'air_temperature' } } }
+        radar_north_america: { visible: { when: { key: 'layer.radar_north_america.on', state: true, default: false } } }
     };
-    // (and over the slider what the layer's source tag says: the time of its data and its state)
-    assert.deepEqual(column.layout.areas, Object.fromEntries(Object.entries(shows).flatMap(([layer, v]) => [[`s_${layer}`, v], [`o_${layer}`, v]])));
+    assert.deepEqual(column.layout.areas, Object.fromEntries(Object.entries(shows).flatMap(([layer, v]) => [[`o_${layer}`, v], [`s_${layer}`, v]])));
     assert.equal(column.console, 'wx');
-    assert.equal(column.layout['grid-template-rows'], '48px 22px 26px 48px 22px 26px 48px 22px 26px 48px 22px 26px 48px minmax(0, 1fr)');
-    assert.deepEqual(column.cards.find((c) => c.id === 'wx_status_clouds').text.status, { content: '{console:layer.clouds.status}', show: true, position: 'center-left', font_size: 16 });
+    assert.deepEqual(column.layout['grid-template-areas'].split('\n').slice(0, 7), [
+        '"h_fields h_fields h_fields"', '"b_air_temperature b_air_temperature c_air_temperature"', '"o_air_temperature s_air_temperature s_air_temperature"',
+        '"x_none x_none x_none"', '"h_overlays h_overlays h_overlays"', '"b_clouds b_clouds c_clouds"', '"o_clouds s_clouds s_clouds"'
+    ]);
+    assert.deepEqual(['fields', 'overlays'].map((g) => column.cards.find((c) => c.id === `wx_layers_${g}`).text.label.content), ['FIELDS · ONE AT A TIME', 'OVERLAYS']);
+    // (a layer's block and its source's cell both switch it)
+    const cloudsRow = ['wx_layer_clouds', 'wx_source_clouds'].map((cardId) => column.cards.find((c) => c.id === cardId));
+    assert.deepEqual(cloudsRow.map((c) => [c.text.label.content, c.tap_action]), [
+        ['CLOUDS', { action: 'set-state', key: 'layer.clouds.on', toggle: true, default: true }], ['EUMETSAT', { action: 'set-state', key: 'layer.clouds.on', toggle: true, default: true }]
+    ]);
+    assert.deepEqual(['air_temperature', 'precipitation', 'radar_north_america'].map((l) => column.cards.find((c) => c.id === `wx_source_${l}`).text.label.content), ['ECCC', 'NASA', 'ECCC']);
+    // (at the local level the street map shows no layers: the cell says so)
+    assert.deepEqual(cloudsRow[1].text.local, { content: 'NOT AT LOCAL', position: 'center', font_size: 12, color: 'theme:colors.card.buttonOff', show: { when: { key: 'view.level', above: 1.5, default: false } } });
+    assert.deepEqual(column.cards.find((c) => c.id === 'wx_field_none').tap_action, { action: 'set-state', key: 'field', value: null });
+    assert.deepEqual(column.cards.find((c) => c.id === 'wx_status_clouds').text.status, { content: '{console:layer.clouds.status}', show: true, position: 'center-right', font_size: 14, fit: true });
+    // a lane for each layer under the timeline while LAYERS is open: a timeline that is only read, on the same
+    // hours, in a row that is open while its layer is on; solid as far back as its pictures, hatched as far ahead
+    const lanes = out.view.cards.find((c) => c.id === 'wx_lanes');
+    assert.equal(lanes.view_layout['grid-area'], 'lanes');
+    assert.match(out.view.layout['grid-template-areas'], /"rail time time"\n"rail lanes lanes"$/);
+    assert.deepEqual(lanes.layout.areas.n_clouds, shows.clouds);
+    assert.deepEqual(lanes.layout.areas.n_air_temperature, shows.air_temperature);
+    const airLane = lanes.cards.find((c) => c.id === 'wx_lane_air_temperature');
+    assert.deepEqual([airLane.control.key, airLane.control.locked, airLane.control.min, airLane.view_layout.margin], ['time.offset_h', true, timeline.control.min, '0 16px 0 52px']);
+    assert.deepEqual(airLane.style.ranges.map((r) => [r.min, r.max, r.hatch, r.label?.text]), [[-72, 0, undefined, 'AIR TEMPERATURE'], [0, 240, true, undefined]]);
+    assert.deepEqual(lanes.cards.find((c) => c.id === 'wx_lane_radar_north_america').style.ranges.map((r) => [r.min, r.max]), [[-3, 0]]);
     // the globe's credits: one line of the sources' own words, a panel in the size of a control, each layer's state on the console
     assert.deepEqual(out.view.cards.find((c) => c.id === 'wx_globe').source_tags, { mode: 'sources', font_size: 16, credits: { font_size: 20 }, state_key: 'layer' });
-    assert.equal(column.layout['grid-template-areas'].split('\n').length, column.cards.length + 1, 'an area for each card, and the rest');
     // large text: taller rows, larger marks and readings
     const large = flat(build({ console_id: 'wx', places: PLACES, text_size: 'large' }).view.cards);
-    assert.equal(large.find((c) => c.id === 'wx_layers').layout['grid-template-rows'].split(' ')[0], '56px');
+    assert.equal(large.find((c) => c.id === 'wx_layers').layout['grid-template-rows'].split(' ')[1], '50px');
     assert.deepEqual(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points[0].marker, { shape: 'corners', size: 48 });
     assert.equal(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.card).card.card.text.value.font_size, 108);
     // with no place there is no deck and no glance, and the console still builds
@@ -563,14 +589,16 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(out.declaration.keys['lightning.on'], { type: 'boolean', default: true });
     assert.ok(!Object.keys(out.declaration.keys).some((k) => k.startsWith('alert.')));
     const column = cards.find((c) => c.id === 'wx_layers');
-    assert.deepEqual(column.cards.slice(-1).map((c) => [c.id, c.text.label.content, c.tap_action]), [
-        ['wx_alerts', 'ALERTS', { action: 'set-state', key: 'alerts.on', toggle: true, default: true }]
+    // (the alert areas: a mark of the layers drawer, with how many are in force and the feed's short name)
+    assert.deepEqual(column.cards.slice(-2).map((c) => [c.id, c.text.label.content, c.tap_action]), [
+        ['wx_alerts', 'ALERT AREAS · {console:alert.count}', { action: 'set-state', key: 'alerts.on', toggle: true, default: true }],
+        ['wx_source_alerts', 'ECCC', { action: 'set-state', key: 'alerts.on', toggle: true, default: true }]
     ]);
+    assert.equal(column.cards.find((c) => c.id === 'wx_layers_marks').text.label.content, 'MARKS');
     // (the events' switch is on the rail: a dark tab whose line says on or off)
     const events = cards.find((c) => c.id === 'wx_events');
     assert.deepEqual([events.preset, events.text.label.content, events.tap_action, events.view_layout['grid-area']], ['toggle-tab', 'EVENTS', { action: 'set-state', key: 'lightning.on', toggle: true, default: true }, 'events']);
     assert.equal(cards.find((c) => c.id === 'wx_lightning'), undefined);
-    assert.equal(column.layout['grid-template-rows'].split(' ').length, column.cards.length + 2, 'a row for each card, and the rest');
     // the alert drawer: a column of the layout at the map's right, on its own key and button; the band over the map
     assert.match(out.view.layout['grid-template-areas'], /"rail layers band alert"\n"rail layers globe alert"/);
     assert.deepEqual(out.view.layout.areas.alert, { visible: { when: { key: 'drawer.alert', state: true, default: false } } });
@@ -641,7 +669,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // with no place there is still a drawer for the tapped alert (and no deck)
     const bare = build({ console_id: 'wx', places: [], alerts: 'alerts_canada' });
     assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_alert').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until', 'wx_alert_text', 'wx_alert_steps']);
-    assert.deepEqual(Object.keys(bare.view.layout.areas), ['layers', 'alert', 'band']);
+    assert.deepEqual(Object.keys(bare.view.layout.areas), ['layers', 'lanes', 'alert', 'band']);
     assert.doesNotMatch(bare.view.layout['grid-template-areas'], /deck/);
     assert.deepEqual(issues({ views: [bare.view] }), []);
 });
