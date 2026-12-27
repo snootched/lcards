@@ -304,10 +304,18 @@ test('pictures over the map: a layer is drawn on it, its opacity follows a key, 
     });
     await page.waitForTimeout(500);
     const shown = await mean();
+    const builds = () => scene(page, (card) => card._scene.debug().objectBuilds);
+    const built = await builds();
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('ml', { 'picture.opacity': 0 }));
     await expect.poll(async () => (await layers()).layers.picture.weight, { timeout: 10_000 }).toBe(0);
     await page.waitForTimeout(500);
     expect(await mean()).toBeLessThan(shown * 0.7);
+    // in place, as on a globe: the map is not built again for a layer's opacity (its tiles, its pictures and the
+    // street map would all start over, on every step of a slider)
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('ml', { 'picture.opacity': 60 }));
+    await expect.poll(async () => Math.round((await layers()).layers.picture.weight * 100), { timeout: 10_000 }).toBe(60);
+    await page.waitForTimeout(500);
+    expect(await builds()).toBe(built);
     await page.screenshot({ path: 'test-results/astro-map-layers.png' });
     await expectNoErrors(page);
 });

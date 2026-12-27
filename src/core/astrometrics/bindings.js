@@ -114,8 +114,9 @@ function makeBinding(scope, id, path, v, kind = 'number', type = '', cardConsole
     || !!own?.keys.includes(joined)
     || (scope === 'card' && (joined === 'time_scale' || joined === 'clock.rate' || joined === 'clock.offset')));
   const cap = live ? own?.most?.[joined] : undefined;
-  // a sphere layer's opacity and visible ease a weight in place, on and off included
-  if (scope === 'object' && type === 'sphere' && path.length === 3 && path[0] === 'layers' && typeof path[1] === 'number'
+  // a layer's opacity and visible ease a weight in place, on and off included: on a sphere and on a map
+  // (a map built again for every step of an opacity slider asks for its tiles and pictures again)
+  if (scope === 'object' && (type === 'sphere' || type === 'map') && path.length === 3 && path[0] === 'layers' && typeof path[1] === 'number'
     && LAYER_LIVE_KEYS.includes(/** @type {any} */ (key)) && Array.isArray(item?.layers)) {
     const liveKey = layerLiveKey(/** @type {string} */ (layerIds(item.layers)[path[1]]), String(key));
     const onOff = key === 'visible';
