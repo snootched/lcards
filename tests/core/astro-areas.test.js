@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseAreas, areaSpan, feedState, areaHolds, areaCentre } from '../../src/core/astrometrics/overlays/areas.js';
+import { chooseAreas, areaSpan, feedState, areaHolds, areaCentre, areasReport } from '../../src/core/astrometrics/overlays/areas.js';
 import { emptyAreaDraft, areaDraftProblems } from '../../src/panels/components/weather-user-layer-form.js';
 
 const box = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
@@ -104,3 +104,19 @@ test('names: every drawn area has one by default, whatever its name is; `labels`
     assert.deepEqual(named({ labels: 1 }).map((d) => d.id), ['alerts.a60'], 'the most severe');
     assert.equal(named({ label: false }).length, 0);
 });
+
+test('a report: how many areas are in force, and the ones over a place, the most severe first', () => {
+    const square = (w, s, e, n) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
+    const inForce = [
+        { id: 'a', title: 'frost advisory', severity: 1, shape: [square(-82, 42, -78, 46)] },
+        { id: 'b', short: 'snow squall warning', title: 'Snow squall warning in effect', severity: 3, shape: [square(-81, 43, -79, 45)] },
+        { id: 'c', title: 'wind warning', severity: 2, shape: [square(-70, 44, -60, 48)] }
+    ];
+    assert.deepEqual(areasReport(inForce, null), { count: 3, place: null });
+    // Toronto: inside a and b; the warning leads
+    assert.deepEqual(areasReport(inForce, [43.7, -79.4]), { count: 3, place: { count: 2, title: 'snow squall warning', severity: 3, id: 'b' } });
+    // Vancouver: none over it
+    assert.deepEqual(areasReport(inForce, [49.3, -123.1]), { count: 3, place: { count: 0, title: '', severity: 0, id: '' } });
+    assert.deepEqual(areasReport([], [43.7, -79.4]), { count: 0, place: { count: 0, title: '', severity: 0, id: '' } });
+});
+

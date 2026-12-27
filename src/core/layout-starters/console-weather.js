@@ -157,18 +157,20 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {ReturnType<typeof consoleLayers>} layers
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display
- * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key, and the point the maps centre on
- * @param {{ alerts?: boolean, lightning?: boolean, drawers?: string[] }} [extras] - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
+ * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
+ * @param {{ alerts?: boolean, lightning?: boolean, drawers?: string[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
+  const point = extras.point ?? zoom?.point ?? null;
   /** @type {Record<string, { type: string, default: any, saved?: boolean }>} */
   const keys = { field: { type: 'string', default: null } };
   if (zoom) {
     // the level is never saved: a display opens on the globe
     keys['view.level'] = { type: 'number', default: 0, saved: false };
-    if (places.length) keys['place.point'] = { type: 'string', default: zoom.point(places[0]) };
   }
+  // the selected place's point: the maps centre on it, and the alert areas report on it
+  if (places.length && point) keys['place.point'] = { type: 'string', default: point(places[0]) };
   if (places.length) {
     keys.place = { type: 'string', default: places[0].id };
     keys['place.weather'] = { type: 'string', default: places[0].weather || NO_WEATHER };
@@ -303,7 +305,7 @@ export default {
     const T = TEXT[params.text_size === 'large' ? 'large' : 'standard'];
     /** The drawers of the wide arrangement: each an area of the layout that follows `drawer.<name>` */
     const drawers = wide ? ['layers', ...(places.length ? ['place'] : []), ...(feed ? ['alert'] : [])] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, drawers });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, drawers, point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -375,7 +377,8 @@ export default {
       type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, ...shows,
       visible: { when: { key: 'lightning.on', state: true, default: true } }
     });
-    const overEarth = [...(feed ? [areasOn('earth', onGlobe)] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
+    // (the globe's areas also report on the selected place: which alerts cover it, for the glance)
+    const overEarth = [...(feed ? [{ ...areasOn('earth', onGlobe), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
     const overRegion = hasRegion ? [...(feed ? [areasOn('region', onRegion)] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
 
     /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
@@ -419,7 +422,7 @@ export default {
             selected: { when: { key: 'place', state: p.id, default: p === first } },
             // (default is also what a place gets while another one is selected)
             opacity: { map_range: { key: 'place', [p.id]: 1, default: p === first ? 1 : 0.6 } },
-            tap_action: { action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), ...(levels ? { 'place.point': pointOf(p) } : {}) } }
+            tap_action: { action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p) } }
           } : { selected: true };
           const colours = { color: { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' } };
           // corner brackets with the name up and to the right on a line
@@ -489,10 +492,15 @@ export default {
     ] : [];
 
     // ── The rail beside the map: a button for each drawer (lit while it is open), and the zoom control ──
-    const drawerButton = (/** @type {string} */ name, /** @type {string} */ text) => ({
-      ...button(`drawer_${name}`, text, { key: `drawer.${name}`, active: ON, inactive: OFF, default: OFF }, { key: `drawer.${name}`, toggle: true, default: false }),
-      view_layout: { 'grid-area': `d_${name}` }
-    });
+    const drawerButton = (/** @type {string} */ name, /** @type {string} */ text) => {
+      const b = button(`drawer_${name}`, text, { key: `drawer.${name}`, active: ON, inactive: OFF, default: OFF }, { key: `drawer.${name}`, toggle: true, default: false });
+      return {
+        ...b,
+        // (the alert button also says how many alerts are in force: the areas object counts them)
+        ...(name === 'alert' ? { text: { ...b.text, count: { content: '{console:alert.count}', show: true, position: 'top-right', font_size: T.fine } } } : {}),
+        view_layout: { 'grid-area': `d_${name}` }
+      };
+    };
     // (the steps stand beside the slider, one over the other, so the rail still fits a short map)
     const railRows = [...drawers.map((d) => [`d_${d} d_${d}`, `${T.row + 8}px`]), ['. .', 'minmax(0, 1fr)'], ...(levels ? [['zin zoom', 'minmax(44px, 2fr)'], ['zout zoom', 'minmax(44px, 2fr)']] : [])];
     const rail = wide ? {
@@ -552,10 +560,11 @@ export default {
       layout: {
         height: 'auto', 'grid-gap': '0px',
         'grid-template-columns': `clamp(${T.glance * 2}px, 30vw, ${T.glance * 4}px)`,
-        'grid-template-rows': `${Math.round(T.place * 1.3)}px${anyWeather ? ` ${Math.round(T.glance * 1.15)}px` : ''}`,
-        'grid-template-areas': `"name"${anyWeather ? '\n"reading"' : ''}`,
-        // (drawn while the place deck is closed: open, the deck has the readings and the map is smaller)
-        areas: { name: atRest, ...(anyWeather ? { reading: atRest } : {}) }
+        'grid-template-rows': `${Math.round(T.place * 1.3)}px${anyWeather ? ` ${Math.round(T.glance * 1.15)}px` : ''}${feed ? ` ${Math.round(T.place * 1.3)}px` : ''}`,
+        'grid-template-areas': `"name"${anyWeather ? '\n"reading"' : ''}${feed ? '\n"warning"' : ''}`,
+        // (drawn while the place deck is closed: open, the deck has the readings and the map is smaller;
+        // an alert over the place stays, whatever is open)
+        areas: { name: atRest, ...(anyWeather ? { reading: atRest } : {}), ...(feed ? { warning: { visible: { when: { key: 'alert.place.count', above: 0, default: false } } } } : {}) }
       },
       cards: [
         {
@@ -569,6 +578,11 @@ export default {
         ...(anyWeather ? [{
           type: 'custom:lcards-button', id: `${id}_glance_temperature`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'reading' },
           text: { value: { content: '{entity.attributes.temperature}', show: true, position: 'center-left', font_size: T.glance } }
+        }] : []),
+        // the most severe alert in force over the selected place, in its severity's colour (the areas object reports it)
+        ...(feed ? [{
+          type: 'custom:lcards-button', id: `${id}_glance_alert`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'warning' },
+          text: { value: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.place, color: { map_range: { key: 'alert.place.severity', 'above:1': 'theme:colors.status.error', default: 'theme:colors.status.warning' } } } }
         }] : [])
       ]
     } : null;

@@ -196,3 +196,26 @@ test('the feed has a source tag: who, when it was received, and that it fails or
     await expect(root.locator('.astro-credits')).toContainText('Made-up alerts, standing in for a weather service.');
     await expectNoErrors(page);
 });
+
+test('an areas object reports to the console: how many are in force, and the ones over the place a key names', async ({ page }) => {
+    await mountCase(page, 'astro-areas', { weather: '1' });
+    const value = (key) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('areas_test', k), key);
+    // every area of the feed that is in force and of a kind the object shows
+    await expect.poll(() => value('alert.count'), { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
+    // Toronto (the place until the key has a value): the snow squall warning covers it
+    await expect.poll(() => value('alert.place.count'), { timeout: 10_000 }).toBe(1);
+    expect(await value('alert.place.title')).toBe('snow squall warning');
+    expect(await value('alert.place.severity')).toBe(1);
+    // these belong to this display, as a tapped area does
+    const local = (await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'))).local;
+    expect(local).toEqual(expect.arrayContaining(['alert.count', 'alert.place.count', 'alert.place.title']));
+    // another place is selected: the report follows it (Thunder Bay is under the wind warning, Montreal under none)
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('areas_test', { 'place.point': 'thunder_bay' }));
+    await expect.poll(() => value('alert.place.title'), { timeout: 10_000 }).toBe('wind warning');
+    expect(await value('alert.place.severity')).toBe(2);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('areas_test', { 'place.point': 'montreal' }));
+    await expect.poll(() => value('alert.place.count'), { timeout: 10_000 }).toBe(0);
+    expect(await value('alert.place.title')).toBeUndefined();
+    expect(await value('alert.place.severity')).toBeUndefined();
+    await expectNoErrors(page);
+});

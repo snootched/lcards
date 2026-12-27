@@ -98,6 +98,21 @@ export function areaHolds(area, lon, lat) {
   return (area.shape ?? []).some((/** @type {number[][][]} */ polygon) => polygon.length && inside(polygon[0]) && !polygon.slice(1).some(inside));
 }
 
+/**
+ * What an areas object reports beside drawing: how many areas are in force, and for a place
+ * (`place`) the ones that cover it, the most severe first.
+ * @param {any[]} inForce - the areas in force now (chooseAreas)
+ * @param {[number, number] | null} place - [lat, lon], or null when there is none (or it is not known)
+ * @returns {{ count: number, place: { count: number, title: string, severity: number, id: string } | null }}
+ */
+export function areasReport(inForce, place) {
+  const count = inForce.length;
+  if (!place) return { count, place: null };
+  const over = inForce.filter((a) => areaHolds(a, place[1], place[0])).sort((a, b) => (b.severity ?? 0) - (a.severity ?? 0) || (a.id < b.id ? -1 : 1));
+  const first = over[0];
+  return { count, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '' } };
+}
+
 /** The middle of an area's box: [lat, lon] (where its label stands) */
 export function areaCentre(area) {
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -147,6 +162,8 @@ export function buildAreas(cfg, ctx) {
   const inverse = new Matrix4();
   const host = () => ctx.objects?.().get(String(cfg.object ?? '')) ?? null;
 
+  /** What was last reported (areasReport), and where the watched place was then */
+  let reported = '', placeWas = '';
   /** The feed as the service has it now @returns {any} */
   const feedNow = () => ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
   const service = () => !!ctx.weather && ctx.weather.available !== false;
@@ -159,7 +176,16 @@ export function buildAreas(cfg, ctx) {
     if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog.warn(`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Area feeds)' : 'not a feed the integration has'}`);
     status = set.status;
     const choice = { kinds, minSeverity, at: ctx.date?.() ?? Date.now() };
-    shown = h ? chooseAreas(set.areas ?? [], choice) : [];
+    const inForce = chooseAreas(set.areas ?? [], choice);
+    shown = h ? inForce : [];
+    // beside the drawing: how many are in force, and which cover the place it watches (the card writes them to the console)
+    if (typeof cfg.select_key === 'string') {
+      const at = cfg.place !== undefined ? ctx.latlonOf?.(cfg.place) ?? null : null;
+      placeWas = JSON.stringify(at);
+      const report = areasReport(inForce, Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
+      const told = JSON.stringify(report);
+      if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
+    }
     span = areaSpan(set.areas ?? [], choice);
     placedOn = h;
     /** @type {number[][]} */ const linePos = [[], [], [], []];
@@ -233,6 +259,8 @@ export function buildAreas(cfg, ctx) {
     const key = info ? `${info.centre}|${info.span}|${info.known}` : '';
     // an area comes into force or ends as the scene clock moves
     const date = ctx.date?.() ?? Date.now();
+    // (the place it watches moved: another one was selected)
+    if (cfg.place !== undefined && typeof cfg.select_key === 'string' && JSON.stringify(ctx.latlonOf?.(cfg.place) ?? null) !== placeWas) due = true;
     if (due || h !== placedOn || key !== placedKey || date < span[0] || date >= span[1]) { placedKey = key; fill(); }
     // the feed was received again, went out of date, or fails: the card reads the source tags again
     const set = feedNow(), at = feedState(set, service(), Date.now());

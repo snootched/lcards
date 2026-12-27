@@ -13,6 +13,16 @@ camera:
       yaw: 0
       tilt: 90
       distance: 150
+points:
+  - id: toronto
+    latlon: [43.7, -79.4]
+    object: region
+  - id: thunder_bay
+    latlon: [48.4, -89.2]
+    object: region
+  - id: montreal
+    latlon: [45.5, -73.6]
+    object: region
 objects:
   - type: sphere
     id: earth
@@ -37,3 +47,7 @@ objects:
     feed: alerts_canada
     label: true
     select_key: alert
+    # the alerts over the place the key names (Toronto until the key has a value)
+    place:
+      point_key: place.point
+      point: toronto

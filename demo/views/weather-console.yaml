@@ -952,6 +952,9 @@ cards:
             key: alerts.on
             state: true
             default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
       - type: geo_locations
         id: weather_console_lightning_earth
         object: weather_console_earth
@@ -1112,10 +1115,11 @@ cards:
       height: auto
       grid-gap: 0px
       grid-template-columns: clamp(192px, 30vw, 384px)
-      grid-template-rows: 52px 110px
+      grid-template-rows: 52px 110px 52px
       grid-template-areas: |-
         "name"
         "reading"
+        "warning"
       areas:
         name:
           visible:
@@ -1129,6 +1133,12 @@ cards:
               key: drawer.place
               state: false
               default: true
+        warning:
+          visible:
+            when:
+              key: alert.place.count
+              above: 0
+              default: false
     cards:
       - type: custom:lcards-button
         id: weather_console_place
@@ -1173,6 +1183,24 @@ cards:
             show: true
             position: center-left
             font_size: 96
+      - type: custom:lcards-button
+        id: weather_console_glance_alert
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        view_layout:
+          grid-area: warning
+        text:
+          value:
+            content: '{console:alert.place.title}'
+            show: true
+            position: center-left
+            font_size: 40
+            color:
+              map_range:
+                key: alert.place.severity
+                above:1: theme:colors.status.error
+                default: theme:colors.status.warning
   - type: custom:lcards-layout-card
     id: weather_console_rail
     view_layout:
@@ -1254,6 +1282,11 @@ cards:
             show: true
             position: center
             font_size: 20
+          count:
+            content: '{console:alert.count}'
+            show: true
+            position: top-right
+            font_size: 16
         style:
           card:
             color:

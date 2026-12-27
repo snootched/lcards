@@ -166,11 +166,13 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual([globe.points[0].latlon, globe.points[0].entity], [{ entity: 'zone.home' }, 'zone.home']);
     assert.deepEqual([globe.points[1].latlon, globe.points[1].entity], [[45.3, -79.9], undefined]);
     assert.deepEqual(globe.points.map((p) => p.tap_action), [
-        { action: 'set-state', values: { place: 'home', 'place.weather': 'weather.home', 'place.name': 'HOME' } },
-        { action: 'set-state', values: { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE' } },
+        { action: 'set-state', values: { place: 'home', 'place.weather': 'weather.home', 'place.name': 'HOME', 'place.point': 'wx_place_home' } },
+        { action: 'set-state', values: { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage' } },
         // no weather entity: a word that is not an entity id (null would return the key to the first place's)
-        { action: 'set-state', values: { place: 'jay', 'place.weather': NO_WEATHER, 'place.name': 'JAY' } },
+        { action: 'set-state', values: { place: 'jay', 'place.weather': NO_WEATHER, 'place.name': 'JAY', 'place.point': 'wx_place_jay' } },
     ]);
+    // (the point is written with or without zoom levels: the alert areas report on the place it names)
+    assert.deepEqual(out.declaration.keys['place.point'], { type: 'string', default: 'wx_place_home' });
     // the place the key names is the selected one (its colour, a larger mark, hairlines): the first on a fresh display
     assert.deepEqual(globe.points.map((p) => p.selected), [
         { when: { key: 'place', state: 'home', default: true } },
@@ -463,10 +465,20 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(out.view.layout.areas.alert, { visible: { when: { key: 'drawer.alert', state: true, default: false } } });
     assert.deepEqual(out.declaration.keys['drawer.alert'], { type: 'boolean', default: false, saved: false });
     assert.equal(cards.find((c) => c.id === 'wx_drawer_alert').text.label.content, 'ALERT');
+    // (with the number of alerts in force, as the areas object counts them)
+    assert.equal(cards.find((c) => c.id === 'wx_drawer_alert').text.count.content, '{console:alert.count}');
     // the feed is drawn on the globe and on the regional map; a tap on either writes the same keys
     const areas = globe.objects.filter((o) => o.type === 'areas');
     assert.deepEqual(areas.map((o) => [o.id, o.object, o.feed, o.select_key]), [['wx_alerts_earth', 'wx_earth', 'alerts_canada', 'alert'], ['wx_alerts_region', 'wx_region', 'alerts_canada', 'alert']]);
     for (const o of areas) assert.deepEqual(o.visible, { when: { key: 'alerts.on', state: true, default: true } });
+    // the globe's areas also report on the selected place, and the glance shows the most severe alert over it,
+    // in its severity's colour, while there is one (whatever is open)
+    assert.deepEqual(areas.map((o) => o.place), [{ point_key: 'place.point', point: 'wx_place_home' }, undefined]);
+    const glance = out.view.cards.find((c) => c.id === 'wx_glance');
+    assert.deepEqual(glance.layout.areas.warning, { visible: { when: { key: 'alert.place.count', above: 0, default: false } } });
+    const warning = glance.cards.find((c) => c.id === 'wx_glance_alert');
+    assert.deepEqual([warning.view_layout['grid-area'], warning.text.value.content, warning.text.value.font_size], ['warning', '{console:alert.place.title}', 40]);
+    assert.deepEqual(warning.text.value.color, { map_range: { key: 'alert.place.severity', 'above:1': 'theme:colors.status.error', default: 'theme:colors.status.warning' } });
     // each shows with what it stands on: the same opacity on the level as the globe and the map have
     const [earth] = globe.objects, region = globe.objects.find((o) => o.id === 'wx_region');
     assert.deepEqual(areas[0].opacity, earth.opacity);

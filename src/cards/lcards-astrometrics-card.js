@@ -923,6 +923,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             onTap: (hit) => this._onSceneAction(hit, 'tap_action'),
             onHold: (hit) => { this._onSceneAction(hit, 'hold_action'); },
             onArea: (tap) => this._onAreaTap(tap),
+            onAreas: (report) => this._onAreasReport(report),
             areaConsole: (areas) => this._areaConsole(areas),
             onFail: (reason) => this._onSceneFail(reason),
             onSky: () => { this._refreshLabels({ sky: true }); },
@@ -1476,7 +1477,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._centreSources = [];
         const cardConsole = typeof this.config?.console === 'string' ? this.config.console : null;
         for (const o of this._flatConfig()?.objects ?? []) {
-            const source = o?.type === 'map' && typeof o.latlon?.point_key === 'string' ? this._runtime?.followSource({ key: o.latlon.point_key, console: o.latlon.console }, cardConsole) : null;
+            // (and an areas object that reports on the place a key names)
+            const follows = o?.type === 'map' ? o.latlon : o?.type === 'areas' ? o.place : null;
+            const source = typeof follows?.point_key === 'string' ? this._runtime?.followSource({ key: follows.point_key, console: follows.console }, cardConsole) : null;
             if (source) { consoleSources.add(source); this._centreSources.push(source); }
         }
         for (const z of this._zonePoints) tracked.add(z.entityId);
@@ -1768,6 +1771,28 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             [`${key}.until_time`]: a?.until ?? null,
             [`${key}.from_h`]: a ? hoursFromNow(a.from) : null,
             [`${key}.until_h`]: a ? hoursFromNow(a.until) : null,
+        }, { local: true });
+    }
+
+    /**
+     * An areas object with `select_key` counted again: how many areas are in force goes to the console
+     * as `<key>.count`, and with `place` the ones that cover that place as `<key>.place.count`,
+     * `.place.title` (the most severe) and `.place.severity`. On this page only, as a tapped area is.
+     * @param {{ config: any, count: number, place: { count: number, title: string, severity: number, id: string } | null }} report
+     */
+    _onAreasReport(report) {
+        const consoleId = this._areaConsole(report.config);
+        const key = report.config?.select_key;
+        const consoles = window.lcards?.core?.consoleStateService;
+        if (!consoleId || typeof key !== 'string' || !consoles) return;
+        const here = report.place;
+        consoles.set(consoleId, {
+            [`${key}.count`]: report.count,
+            ...(here ? {
+                [`${key}.place.count`]: here.count,
+                [`${key}.place.title`]: here.title || null,
+                [`${key}.place.severity`]: here.count ? here.severity : null
+            } : {})
         }, { local: true });
     }
 

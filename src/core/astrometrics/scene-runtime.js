@@ -132,6 +132,7 @@ const KEY_COMMANDS = {
  * @property {any} [hass]
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
  * @property {(tap: { object: string, config: any, area: any | null }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
+ * @property {(report: { config: any, count: number, place: { count: number, title: string, severity: number, id: string } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
  * @property {(config: any) => string | null} [areaConsole] - the console an areas object's select_key belongs to (its own, else the card's)
  * @property {(hit: AstroTapHit) => boolean | void} [onTap] - return true when handled (else a point flies to itself)
  * @property {(hit: AstroTapHit) => void} [onHold] - a press held HOLD_MS within the tap distance, on a point or an object with a `hold_action`
@@ -498,6 +499,8 @@ export function createAstroScene(host, config, options = {}) {
     objectPoints: (objectId, defs) => setObjectPoints(objectId, defs),
     // a map centred on a point (`latlon: { point }` or `{ point_key }`), and the zone rings of the points on it
     latlonOf: (spec) => latlonOf(spec),
+    // an areas object's count of areas in force, and the ones over the place it watches: the card writes them to its console
+    areasReport: (config, report) => options.onAreas?.({ config, ...report }),
     // how much an object shows now (its `opacity`, live or as written): a street map starts only once it does
     objectAlpha: (objectId) => liveAlpha.get(objectId) ?? Math.min(1, Math.max(0, num(world?.objects.get(objectId)?.config?.opacity, 1))),
     zoneRings: (objectId) => zoneRings(objectId),

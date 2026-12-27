@@ -1176,6 +1176,7 @@ objects:
 - **Outlines are thinned** on the server so a tablet draws them easily: a point is left out when it moves the line by less than about 500 m.
 - **Language:** a feed with more than one language follows Home Assistant's, or the choice made for the feed on the Weather sources page.
 - **The keys a tap writes**, with `select_key: alert`: `alert.title`, `alert.area`, `alert.kind`, `alert.severity` (0 to 3), `alert.text`, `alert.until` (in words, such as "Sun 02:00"), `alert.until_time` (the same as a date and time), `alert.from_h` and `alert.until_h` (its start and end in hours from now when it was tapped, for a band on a [timeline](../../slider-card/ranges#lanes)) and `alert.id`. A text field shows one with `{console:alert.title}`. A tap on no area clears them. They belong to the display that was tapped: other displays on the same console keep their own, and a reload clears them. Where areas overlap, the most severe is taken first and the next on a second tap. Two `areas` objects, one on a globe and one on a map, can use the same `select_key`: a tap on either selects the alert on both.
+- **What it reports without a tap**, with `select_key: alert`: `alert.count`, how many areas are in force. With `place` also the ones that cover that place: `alert.place.count`, `alert.place.title` (the most severe one) and `alert.place.severity`. A text field that shows `{console:alert.place.title}` says whether the selected place has an alert.
 - **A feed without alerts** works too: any GeoJSON polygons are drawn in `color`.
 - `at`, `rotation`, `spin` and `face` do not apply: the areas lie on their object and turn with it.
 :::
@@ -1194,6 +1195,10 @@ objects:
 | `fill` | number | `0.15` | How strong the inside is on a map, `0` to `1`; `0` for outlines only |
 | `select_key` | string | - | Makes areas tappable: the tapped area's details are written to console keys under this name |
 | `console` | string | the card's `console` | With `select_key`: the console the keys belong to |
+| `place` | object | - | With `select_key`: a place to report on, so a card can say whether it has an alert |
+| `place.point` | string | - | The id of the point (it needs a `latlon` of its own). With `point_key`: the point used while the key has no value |
+| `place.point_key` | string | - | A console key whose value is the id of the point (the selected place) |
+| `place.console` | string | the card's `console` | The console that key belongs to |
 | `label` | boolean | `false` | `true` names each area, such as WIND WARNING or SNOW SQUALL WATCH. Close areas under the same alert share one name, and get one each as you zoom in; a different alert always has its own |
 | `labels` | number | `200` | With `label`: how many areas get a name, the most severe first (`0` to `200`) |
 | `style` | string | `tiny` | With `label`: the label style |
