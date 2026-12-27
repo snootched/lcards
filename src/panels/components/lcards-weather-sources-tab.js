@@ -1563,7 +1563,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             const facts = [
                 ...(feed.enabled ? [['Areas now', String(feed.count ?? 0)], ['Last checked', whenText(feed.fetched)]] : []),
                 usage ? ['Next check', feed.in_use ? whenText(feed.next_fetch) : 'When a display shows it'] : ['Checked', `every ${minutes} minutes`],
-                ...(feed.enabled && feed.dropped ? [['Left out', `${feed.dropped} (no outline)`]] : []),
+                ...(feed.enabled && feed.dropped ? [['Left out', `${feed.dropped} (over the limits)`]] : []),
                 ...(usage ? [['Shown on', feed.displays ? `${feed.displays} ${feed.displays === 1 ? 'display' : 'displays'}` : 'No display']] : []),
                 ...(admin && this._stats ? [['Alert checks, 24 hours', limit ? `${checks.toLocaleString()} of ${Number(limit).toLocaleString()}` : checks.toLocaleString()]] : [])
             ];
