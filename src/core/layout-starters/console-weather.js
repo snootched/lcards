@@ -409,7 +409,7 @@ export default {
       type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, ...shows,
       visible: { when: { key: 'lightning.on', state: true, default: true } }
     });
-    // (the globe's areas also report on the selected place: which alerts cover it, for the glance)
+    // (the globe's areas also report on the selected place: which alerts cover it, for the band)
     const overEarth = [...(feed ? [{ ...areasOn('earth', onGlobe), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
     const overRegion = hasRegion ? [...(feed ? [areasOn('region', onRegion)] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
 
@@ -463,6 +463,36 @@ export default {
           // corner brackets with the name up and to the right on a line
           const reticle = { marker: { shape: 'corners', size: T.reticle }, label: p.name.toUpperCase(), style: 'place', text: { label: { position: 'top-right' } }, leader: { length: 16 }, overlap: true, ...colours };
           const hold = (/** @type {number} */ level) => (levels ? { hold_action: { action: 'set-state', key: 'view.level', value: level < levels ? level + 1 : 0 } } : {});
+          // The place's card (a wide console): the selected place's name, its reading in large text and a
+          // line of conditions, on a line from its reticle; a tap opens the place deck. It stands on a
+          // point of its own at the place, shown while that place is the selected one, the deck is
+          // closed and its level shows (a `when` with a list), so the reticle itself never hides.
+          const onLevel = [{ key: 'view.level', below: 0.5, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }, { key: 'view.level', above: 1.5, default: false }];
+          const cardOn = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => (wide ? [{
+            id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true,
+            visible: { when: [
+              ...(places.length > 1 ? [{ key: 'place', state: p.id, default: p === first }] : []),
+              { key: 'drawer.place', state: false, default: true },
+              ...(levels ? [onLevel[level]] : [])
+            ] },
+            card: {
+              show: 'always', position: 'bottom-right', offset: [Math.round(T.reticle * 1.6), Math.round(T.reticle)], width: Math.round(T.glance * 2.9), leader: true,
+              card: {
+                type: 'custom:lcards-button', id: `${id}_pcard_${level}_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
+                preset: 'outline', min_height: 0, height: p.weather ? Math.round(T.control * 1.6 + T.glance * 1.05 + T.fine * 1.9) : Math.round(T.control * 2.2),
+                text: {
+                  label: { content: p.name.toUpperCase(), show: true, position: 'top-left', font_size: T.control },
+                  ...(p.weather ? {
+                    value: { content: '{entity.attributes.temperature}', show: true, position: 'center-left', font_size: Math.round(T.glance * 0.9) },
+                    more: { content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}', show: true, position: 'bottom-left', font_size: T.fine }
+                  } : {})
+                },
+                // (on the page's own background, so it reads over the map)
+                style: { card: { color: { background: 'var(--primary-background-color)' } } },
+                tap_action: { action: 'set-state', key: 'drawer.place', value: true }
+              }
+            }
+          }] : []);
           return [
             // on the globe (with zoom levels: while the globe shows)
             { id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...select, ...hold(0), ...(levels ? { visible: { when: { key: 'view.level', below: 0.5, default: true } } } : {}) },
@@ -470,7 +500,11 @@ export default {
             // is a position mark with its zone's radius and no name: the map names the town itself, larger than a
             // reticle's label, and a reticle over streets hides what it marks
             ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), visible: { when: { key: 'view.level', above: 0.5, below: 1.5, default: false } } }] : []),
-            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(2), ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : [])
+            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(2), ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : []),
+            // (the place's card, on each level's own map)
+            ...cardOn(0, `${id}_earth`, { alt: 0.3 }),
+            ...(levels ? cardOn(1, `${id}_region`) : []),
+            ...(levels > 1 ? cardOn(2, `${id}_streets`) : [])
           ];
         })
       } : {}),
@@ -536,7 +570,8 @@ export default {
     // (lit while the drawer is open), a switch for the events, and the level ──
     /** @type {Record<string, { text: string, count: string }>} */
     const drawerNames = {
-      layers: { text: 'Layers', count: String(layers.length) },
+      // (how many layers show: the globe counts them, beside each layer's state)
+      layers: { text: 'Layers', count: '{console:layer.count}' },
       place: { text: 'Place', count: String(places.length) },
       // (how many alerts are in force: the areas object counts them)
       alert: { text: 'Alerts', count: '{console:alert.count}' }
@@ -562,14 +597,23 @@ export default {
     }] : [];
     // (six columns: a count takes two and its name four; the two steps take three each)
     const six = (/** @type {string} */ a, /** @type {string} */ b = a, /** @type {number} */ first = 2) => `${Array(first).fill(a).join(' ')} ${Array(6 - first).fill(b).join(' ')}`;
+    /** A block that only fills the rail: a cap at its top or foot, or what is left between */
+    const fill = (/** @type {string} */ name, /** @type {string} */ colour, /** @type {Record<string, number> | null} */ radius = null) => ({
+      type: 'custom:lcards-button', id: `${id}_rail_${name}`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': name },
+      style: { card: { color: { background: colour } }, ...(radius ? { border: { radius: { top_left: 0, top_right: 0, bottom_right: 0, bottom_left: 0, ...radius } } } : {}) }
+    });
     const railRows = [
+      [six('cap_t'), `${T.row}px`],
       ...drawers.map((d) => [six(`c_${d}`, `d_${d}`), `${T.row + 8}px`]),
       ...(eventsSwitch.length ? [[six('events'), `${T.row - 4}px`]] : []),
-      [six('.'), 'minmax(0, 1fr)'],
+      ...(levels ? [[six('.'), '6px']] : []),
       // (the highest level on top, as the view goes down to the ground)
       ...levelNames.map((_, n) => [six(`l_${n}`), `${T.row - 4}px`]).reverse(),
-      ...(levels ? [[six('zin', 'zout', 3), `${T.row - 8}px`]] : [])
+      ...(levels ? [[six('zin', 'zout', 3), `${T.row - 8}px`]] : []),
+      [six('fill'), 'minmax(0, 1fr)'],
+      [six('cap_b'), `${Math.round(T.row * 0.6)}px`]
     ];
+    const railFills = [fill('cap_t', OFF, { top_left: Math.round(T.row * 0.6) }), fill('fill', DARK), fill('cap_b', DARK, { bottom_left: Math.round(T.row * 0.6) })];
     const rail = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_rail`, ...place('rail'),
       layout: {
@@ -578,13 +622,34 @@ export default {
         'grid-template-rows': railRows.map(([, size]) => size).join(' '),
         'grid-template-areas': railRows.map(([areas]) => `"${areas}"`).join('\n')
       },
-      cards: [...drawers.flatMap(drawerBlocks), ...eventsSwitch, ...zoom]
+      cards: [railFills[0], ...drawers.flatMap(drawerBlocks), ...eventsSwitch, ...zoom, railFills[1], railFills[2]]
     } : null;
 
     // ── Header: the title, and what the map shows now (the place, the level, the time) ──
     // (the moment the timeline is at: NOW, or its day and hour)
     const shown = { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-right', font_size: T.control };
-    const header = {
+    const levelTitle = Object.fromEntries(levelNames.map((name, n) => [`level_${n}`, { content: `· ${name.toUpperCase()} ·`, position: 'center', font_size: T.place, show: { when: { key: 'view.level', above: n - 0.5, below: n + 0.5, default: n === 0 } } }]));
+    const firstName = (/** @type {string} */ position, /** @type {number} */ size) => (first ? { first: { content: first.name.toUpperCase(), position, font_size: size, show: { when: { key: 'place', state: '', default: true } } } } : {});
+    const header = wide ? {
+      // the wide console's title: two bars, and what the map shows in large text at the right (the
+      // place, the level and the time, each in a cell of its own so they read as one line)
+      type: 'custom:lcards-layout-card', id: `${id}_header`, ...place('header'),
+      layout: {
+        'grid-gap': '6px',
+        'grid-template-columns': `minmax(0, 5fr) minmax(0, 2fr) minmax(0, 8fr)${levels ? ` ${Math.round(T.place * 3.6)}px` : ''} ${Math.round(T.place * 5.2)}px`,
+        'grid-template-rows': 'minmax(0, 1fr)'
+      },
+      cards: [
+        { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, height: Math.round(T.row * 0.3), view_layout: { 'align-self': 'start' }, style: { card: { color: { background: OFF } } } },
+        { type: 'custom:lcards-button', id: `${id}_bar_2`, preset: 'filled', min_height: 0, height: Math.round(T.row * 0.3), view_layout: { 'align-self': 'start' }, style: { card: { color: { background: DARK } } } },
+        {
+          type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0,
+          text: { place: { content: '{console:place.name}', show: true, position: 'center-right', font_size: T.place }, ...firstName('center-right', T.place) }
+        },
+        ...(levels ? [{ type: 'custom:lcards-button', id: `${id}_level`, console: id, preset: 'text-only', min_height: 0, text: levelTitle }] : []),
+        { type: 'custom:lcards-button', id: `${id}_when`, console: id, preset: 'text-only', min_height: 0, text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-left', font_size: T.place } } }
+      ]
+    } : {
       type: 'custom:lcards-layout-card', id: `${id}_header`, ...place('header'),
       layout: { 'grid-gap': '8px', 'grid-template-columns': 'minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
       cards: [
@@ -593,7 +658,7 @@ export default {
           type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0,
           text: {
             place: { content: '{console:place.name}', show: true, position: 'center-left', font_size: T.control },
-            ...(first ? { first: { content: first.name.toUpperCase(), position: 'center-left', font_size: T.control, show: { when: { key: 'place', state: '', default: true } } } } : {}),
+            ...firstName('center-left', T.control),
             ...Object.fromEntries(levelNames.map((name, n) => [`level_${n}`, { content: name.toUpperCase(), position: 'center', font_size: T.control, show: { when: { key: 'view.level', above: n - 0.5, below: n + 0.5, default: n === 0 } } }]))
           }
         },
@@ -601,8 +666,7 @@ export default {
       ]
     };
 
-    // ── The glance: the selected place's name and temperature over the map's corner, read from across
-    // the room. It is the console at rest: every drawer closed ──
+    // ── What the readouts read ──
     const anyWeather = places.some((p) => p.weather);
     // The readouts show the selected place: their cards take their entity from the key the
     // reticles write (entity_key) and have none of their own, so a place without a weather
@@ -619,34 +683,6 @@ export default {
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: template, show: true, position: 'bottom-right', font_size: T.value } }
     });
-    const atRest = { visible: { when: { key: 'drawer.place', state: false, default: true } } };
-    const glance = wide && places.length ? {
-      type: 'custom:lcards-layout-card', id: `${id}_glance`, console: id,
-      // over the map's top left corner, as wide as its text needs and no wider than a third of the map
-      view_layout: { 'grid-area': 'globe', 'place-self': 'start', 'z-index': 2, margin: '8px' },
-      layout: {
-        height: 'auto', 'grid-gap': '0px',
-        'grid-template-columns': `clamp(${T.glance * 2}px, 30vw, ${T.glance * 4}px)`,
-        'grid-template-rows': `${Math.round(T.place * 1.3)}px${anyWeather ? ` ${Math.round(T.glance * 1.15)}px` : ''}`,
-        'grid-template-areas': `"name"${anyWeather ? '\n"reading"' : ''}`,
-        // (drawn while the place deck is closed: open, the deck has the readings and the map is smaller)
-        areas: { name: atRest, ...(anyWeather ? { reading: atRest } : {}) }
-      },
-      cards: [
-        {
-          type: 'custom:lcards-button', id: `${id}_place`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'name' },
-          text: {
-            value: { content: '{console:place.name}', show: true, position: 'center-left', font_size: T.place },
-            // (no place selected yet on a console with no declaration: the first place's name)
-            ...(first ? { first: { content: first.name.toUpperCase(), position: 'center-left', font_size: T.place, show: { when: { key: 'place', state: '', default: true } } } } : {})
-          }
-        },
-        ...(anyWeather ? [{
-          type: 'custom:lcards-button', id: `${id}_glance_temperature`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'reading' },
-          text: { value: { content: '{entity.attributes.temperature}', show: true, position: 'center-left', font_size: T.glance } }
-        }] : []),
-      ]
-    } : null;
 
     // ── The place deck (the drawer under the map): the selected place's readings, and its chart on the
     // timeline's own hours, so the timeline's cursor runs through both ──
@@ -865,7 +901,7 @@ export default {
             // (a band stops at the track's ends, so each lane reaches as far as its data does on any span)
             ranges: [
               { min: wide ? -back : from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
-              ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5, ...(wide ? { label: { text: 'FORECAST' } } : {}) }] : []),
+              ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
               // the tapped alert, from the hour it starts (or now) to the hour it ends
               ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: ALERT, opacity: 0.7, ...(wide ? { label: { text: 'ALERT' } } : {}) }] : [])
             ]
@@ -887,15 +923,15 @@ export default {
     } : null;
 
     const cards = wide
-      ? [header, layerColumn, ...(band ? [band] : []), globe, ...(glance ? [glance] : []), .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time]
+      ? [header, layerColumn, ...(band ? [band] : []), globe, .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time]
       : [header, globe, ...(levelRow ? [levelRow] : []), time, layerColumn, ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : [])];
     const open = (/** @type {string} */ name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     const layout = {
       padding: '8px', 'grid-gap': '8px',
       ...(wide ? wideGrid(T, !!feed, !!deck) : phoneGrid(!!levelRow, !!feed, !!deck)),
       // the drawers: each an area that follows its key, opened from the rail
-      // (and the band, while an alert is in force over the selected place)
-      ...(wide ? { areas: { layers: open('layers'), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: { key: 'alert.place.count', above: 0, default: false } } } } : {}) } } : {})
+      // (and the band, while an alert is in force over the selected place and the place deck is closed)
+      ...(wide ? { areas: { layers: open('layers'), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
     };
     return {
       console: id,

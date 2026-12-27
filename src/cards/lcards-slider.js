@@ -2742,6 +2742,26 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * How a level gauge's band is filled: its colour, or with `hatch: true` slanted lines in its
+     * colour inside a thin outline (what is expected, beside what was measured).
+     * @param {any} range - the band's config @param {number} idx - its place in `style.ranges`
+     * @param {string} color - its resolved colour
+     * @returns {{ defs: string, fill: string, stroke: string, mark: string }}
+     * @private
+     */
+    _bandFill(range, idx, color) {
+        if (range?.hatch !== true) return { defs: '', fill: color, stroke: '', mark: '' };
+        const id = `lcards-band-hatch-${idx}`;
+        return {
+            defs: `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><rect width="4" height="8" fill="${color}" /></pattern></defs>`,
+            fill: `url(#${id})`,
+            stroke: ` stroke="${color}" stroke-width="1"`,
+            // (a value: the track's markup is parsed as XML)
+            mark: ' data-hatch="true"'
+        };
+    }
+
+    /**
      * A band's name in its lane (`ranges[].label.text` on a band with `lane`, a level gauge): at
      * the band's start, in the lane, outlined in the page's background so it reads over the band.
      * @param {any} range - the band's config
@@ -3010,11 +3030,12 @@ export class LCARdSSlider extends LCARdSButton {
                     // lanes are thin rows under the marks, and a band's label is its lane's name)
                     const row = laneBox(rangeConfig.lane, lanes, trackHeight, gaugeConfig?.lanes,
                         Math.max(Number(tickConfig?.minor?.height) || 10, Number(gaugeConfig?.progress_bar?.height) || 12) + 4);
-                    svg += `
-                        <rect class="range-bg"${row.lane ? ` data-lane="${row.lane}"` : ''}
+                    const fill = this._bandFill(rangeConfig, idx, rangeColor);
+                    svg += `${fill.defs}
+                        <rect class="range-bg"${row.lane ? ` data-lane="${row.lane}"` : ''}${fill.mark}
                               x="${xStart}" y="${row.from}"
                               width="${rangeWidth}" height="${row.size}"
-                              fill="${rangeColor}"
+                              fill="${fill.fill}"${fill.stroke}
                               opacity="${rangeOpacity}" />
                     `;
                     svg += this._laneName(rangeConfig, row, xStart, xEnd);
@@ -5046,7 +5067,8 @@ export class LCARdSSlider extends LCARdSButton {
                 const gauge = this._sliderStyle?.gauge;
                 const row = laneBox(rangeConfig.lane, lanes, zoneHeight, gauge?.lanes,
                     Math.max(Number(gauge?.scale?.tick_marks?.minor?.height) || 10, Number(gauge?.progress_bar?.height) || 12) + 4);
-                svg += `<rect class="range-bg"${laneMark} x="${xStart}" y="${row.from}" width="${xEnd - xStart}" height="${row.size}" fill="${rangeColor}" opacity="${rangeOpacity}" />`;
+                const fill = this._bandFill(rangeConfig, idx, rangeColor);
+                svg += `${fill.defs}<rect class="range-bg"${laneMark}${fill.mark} x="${xStart}" y="${row.from}" width="${xEnd - xStart}" height="${row.size}" fill="${fill.fill}"${fill.stroke} opacity="${rangeOpacity}" />`;
                 svg += this._laneName(rangeConfig, row, xStart, xEnd);
             }
         });

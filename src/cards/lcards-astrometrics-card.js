@@ -2118,8 +2118,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     /**
      * `source_tags.state_key`: what each tag says about its layer goes to the card's console,
      * as `<key>.<layer id>.state` (ok, loading, held, nodata, stale, failing, noservice, off) and
-     * `<key>.<layer id>.status` (the words the tag shows: the time of the data, and its state).
-     * A layer that stops showing loses its keys. On this page only, as the tags are.
+     * `<key>.<layer id>.status` (the words the tag shows: the time of the data, and its state),
+     * and `<key>.count`: how many of the scene's layers show. A layer that stops showing loses its keys. On this page only, as the tags are.
      * @private
      * @param {any[]} tags
      */
@@ -2136,6 +2136,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             next[`${key}.${t.id}.state`] = t.state === 'ok' && t.stale ? 'stale' : t.state;
             next[`${key}.${t.id}.status`] = t.status || null;
         }
+        // how many of the scene's own layers show (a console's LAYERS block says it): a layer on the
+        // globe and on a map counts once, by its id
+        const own = new Set((Array.isArray(this.config?.objects) ? this.config.objects : [])
+            .flatMap((/** @type {any} */ o) => (Array.isArray(o?.layers) ? o.layers : []).map((/** @type {any} */ l) => l?.id ?? l?.layer)).filter((/** @type {any} */ id) => typeof id === 'string' && id));
+        next[`${key}.count`] = new Set(tags.filter((t) => t.id && own.has(t.id) && t.state !== 'off').map((t) => t.id)).size;
         const now = Object.keys(next);
         for (const gone of this._tagKeys ?? []) if (!(gone in next)) next[gone] = null;
         this._tagKeys = now;

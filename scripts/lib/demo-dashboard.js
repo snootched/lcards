@@ -46,7 +46,8 @@ export function onBoard(view, board) {
 }
 /** The docs channel the Home Assistant boards link to (their features are documented there first). */
 export const DOCS_SITE = 'https://lcards.unimatrix01.ca/dev';
-const ENTRY_KEYS = new Set(['file', 'title', 'summary', 'description', 'session', 'docs', 'public', 'heavy', 'max_width']);
+// (`header: false`: a layout view that is a whole screen of its own, shown without the board's header)
+const ENTRY_KEYS = new Set(['file', 'title', 'summary', 'description', 'session', 'docs', 'public', 'heavy', 'max_width', 'header']);
 /** Card labels default to black, unreadable over the dark backgrounds. */
 const LABEL = 'var(--lcards-blue)';
 
@@ -98,7 +99,7 @@ export function loadDemo(dir = DEMO_DIR) {
             return [{
                 file, topic: place.get(file)?.topic ?? '', group: place.get(file)?.group ?? '', rank: place.get(file)?.rank ?? Infinity,
                 heavy: entry.heavy === true, maxWidth: entry.max_width ?? null, summary: entry.summary ?? '', description: descriptionLines(entry.description), session: entry.session ?? '',
-                docs: entry.docs ?? null, public: entry.public === true,
+                docs: entry.docs ?? null, public: entry.public === true, header: entry.header !== false,
                 path: config.path ?? file, title: entry.title ?? config.title ?? file, text, config: { path: file, ...config },
             }];
         }),

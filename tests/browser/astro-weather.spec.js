@@ -302,6 +302,8 @@ test('source tags in one line: each source once with a mark, sizes of your own, 
     expect(await value('layer.clouds.status')).toMatch(/^RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/);
     expect(await value('layer.rain.status')).toMatch(/^\d+ [A-Z]{3} \d\d:\d\d$/);
     expect(await value('layer.air.state')).toBeUndefined();
+    // and how many of the scene's layers show (a console's LAYERS block): clouds and rain, not air
+    expect(await value('layer.count')).toBe(2);
     expect(await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('weather_test').local)).toEqual(expect.arrayContaining(['layer.clouds.state', 'layer.clouds.status']));
 
     // a layer that fails to update: the mark says something is up, and so does the layer's key

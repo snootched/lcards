@@ -1158,6 +1158,11 @@ export function getSliderSchema(options = {}) {
                                     description: 'A gauge band\'s row across the track, 1 the first. Left out: the whole track. The rows share the track, or are thin rows of style.gauge.lanes.height; label.text names the lane.'
                                 },
                                 color: stateColorSchema,
+                                hatch: {
+                                    type: 'boolean',
+                                    default: false,
+                                    description: 'A band on a level gauge: true fills it with slanted lines in its colour, inside a thin outline, in place of a solid fill: what is expected beside what was measured (a timeline\'s forecast). Default: false.'
+                                },
                                 opacity: {
                                     type: 'number',
                                     minimum: 0,

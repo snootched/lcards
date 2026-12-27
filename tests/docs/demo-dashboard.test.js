@@ -271,7 +271,8 @@ test('every scene has a frame of its own (cards never run together)', () => {
 
 test('headers: the title and plain segments are not buttons; Index and Docs are; the sweeps are rounded', () => {
     // a gallery dashboard is a whole screen with its own LCARS frame: no generated header
-    const gallery = new Set(views.filter(v => v.file.startsWith(GALLERY_PREFIX)).map(v => v.path));
+    // (nor a view listed with `header: false`, a console that is a screen of its own)
+    const gallery = new Set(views.filter(v => v.file.startsWith(GALLERY_PREFIX) || v.header === false).map(v => v.path));
     for (const view of DEV_BOARDS.flatMap(b => buildDashboard(demo, { board: b }).views).filter(v => !gallery.has(v.path))) {
         // header bars at any depth (a view's sits inside the frame round its description)
         const headers = [];

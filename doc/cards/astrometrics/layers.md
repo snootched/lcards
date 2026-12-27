@@ -216,7 +216,7 @@ objects:
 | `source_tags.font_size` | number | `12` | Text size of the tags, px, `8` to `48` |
 | `source_tags.credits` | boolean / object | `true` | A tap opens the credits panel. `false`: plain text |
 | `source_tags.credits.font_size` | number | `12` | Text size of the panel, px, `8` to `48` |
-| `source_tags.state_key` | string | | Writes each tag's state and words to console keys under this name |
+| `source_tags.state_key` | string | | Writes each tag's state and words to console keys under this name, and `<name>.count`: how many layers show |
 
 ## Field Legend
 

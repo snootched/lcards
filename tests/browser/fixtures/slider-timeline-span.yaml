@@ -44,5 +44,6 @@ style:
       lane: 2
       color: var(--lcars-blue)
       opacity: 0.4
+      hatch: true
       label:
         text: FORECAST

@@ -203,6 +203,10 @@ test('a span control: the range follows a console key; the value stays where the
     expect(Math.abs(lanes.bands[1].x - lanes.bands[0].w)).toBeLessThan(1);
     expect(lanes.bands[1].x + lanes.bands[1].w).toBeLessThanOrEqual(track.width + 1);
     expect(lanes.names.map((n) => [n.text, n.lane])).toEqual([['OBSERVED', '1'], ['FORECAST', '2']]);
+    // the forecast is hatched: slanted lines in its colour, in an outline; what was observed is solid
+    const fills = await page.evaluate(() => [.../** @type {any} */ (window).__card.renderRoot.querySelectorAll('rect.range-bg[data-lane]')].map((r) => [r.hasAttribute('data-hatch'), /^url\(#lcards-band-hatch-\d+\)$/.test(r.getAttribute('fill')), !!r.getAttribute('stroke')]));
+    expect(fills).toEqual([[false, false, false], [true, true, true]]);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__card.renderRoot.querySelectorAll('pattern[id^="lcards-band-hatch-"]').length)).toBe(1);
     expect(lanes.names[1].x).toBeGreaterThan(lanes.bands[1].x);
     expect(Math.abs(lanes.names[1].y - (lanes.bands[1].y + 5))).toBeLessThan(1);
     // the ruler is drawn for the new range, on the clock: from 01:00 to 01:00, NOW at 07:00, one midnight
