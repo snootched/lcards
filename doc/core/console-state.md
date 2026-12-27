@@ -212,7 +212,7 @@ control:
 | `control.min` | number | `0` | Lowest value |
 | `control.max` | number | `100` | Highest value |
 | `control.step` | number | `1` | Step between values |
-| `control.default` | number | `control.min` | The value shown while the key has no value, and where `reset_after` returns to |
+| `control.default` | number / string | `control.min` | The value shown while the key has no value, and where `reset_after` returns to. With [`control.options`](../cards/slider-card/control#a-list-of-values), one of their values |
 | `control.reset_after` | number | - | Seconds without a change before the key returns to `control.default`; never while the key plays. Needs `control.default` |
 | `control.detent` | number / object | - | A value the slider settles on: a release within two steps of it lands on it. A number, or the two keys below |
 | `control.detent.value` | number | required | The value it settles on |

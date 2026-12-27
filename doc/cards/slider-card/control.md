@@ -1,5 +1,5 @@
 ---
-description: "Slider card control: what each entity domain controls, min, max and step, read-only sliders, live update while dragging, drag modes for scrolling dashboards, value easing (value_tween) and the drag value badge."
+description: "Slider card control: what each entity domain controls, min, max and step, a list of values (named stops), read-only sliders, live update while dragging, drag modes for scrolling dashboards, value easing (value_tween) and the drag value badge."
 ---
 
 # Control and Motion
@@ -85,6 +85,45 @@ control:
 | `cover` | `current_tilt_position` | 0–100 (%) |
 | `climate` | `target_temp_low`, `target_temp_high` | the entity's `min_temp`–`max_temp`; the other target is sent with it, so it works in heat/cool mode |
 | `climate` | `humidity` | the entity's `min_humidity`–`max_humidity` |
+
+## A list of values
+
+**`control.options` turns the slider into a control over a list: the handle moves between the options, one position each, and the slider writes the value of the one it rests on.** Use it for a few named steps, such as zoom levels or a span of 1, 3 or 10 days, or as a slider version of a select.
+
+- Each option is a value, or a `value` with the `label` shown at its stop. Values may be numbers or texts, and need not be evenly spaced: every option gets the same room on the track.
+- A gauge or ring scale shows one tick per option with its label.
+- With a [console key](../../core/console-state#a-slider-on-a-key) the slider writes the option's value to the key. With a number entity it sets that number.
+- A `select` or `input_select` entity brings its own options, so `control.options` is only needed to choose, order or label them. The slider then selects the option.
+
+```yaml live
+# Three named stops on a console key: drag, tap a stop, or use the arrow keys
+type: custom:lcards-slider
+console: docs_levels
+preset: gauge-basic
+control:
+  key: view.level
+  default: 0
+  options:
+    - value: 0
+      label: ORBIT
+    - value: 1
+      label: REGION
+    - value: 2
+      label: LOCAL
+```
+
+::: details More about a list of values
+- **A value no option has:** the slider shows the option nearest to a number, and the first option for anything else.
+- **What does not apply:** `min`, `max`, `step` and `detent` are not used with `options`: every position is a stop.
+- **`default` and `reset_after`:** with a key, `default` is one of the options' values, and `reset_after` returns the key to it.
+- **Screen readers** hear the option's label as the slider's value.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `options` | list | - | The values the slider moves between, at least two. Each a value, or `value` with `label` |
+| `options[].value` | number / string | required | The value written while the slider rests on this option |
+| `options[].label` | string | the value | The text shown at its stop |
 
 ## Live update
 

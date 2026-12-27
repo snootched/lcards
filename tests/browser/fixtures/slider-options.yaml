@@ -1,0 +1,14 @@
+# A slider over a list of values (slider-options.spec.js): three named stops on a console key
+type: custom:lcards-slider
+console: bridge
+preset: gauge-basic
+control:
+  key: view.level
+  default: 0
+  options:
+    - value: 0
+      label: ORBIT
+    - value: 1
+      label: REGION
+    - value: 2
+      label: LOCAL

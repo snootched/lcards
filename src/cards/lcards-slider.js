@@ -84,7 +84,7 @@
  */
 
 
-import { html, css } from 'lit';
+import { html, css, nothing } from 'lit';
 import { hoursFromNowLabel, detentValue } from './slider-timeline.js';
 import { morphMarkup } from '../utils/morph-markup.js';
 import { LCARdSButton } from './lcards-button.js';
@@ -103,6 +103,7 @@ import { ringNameFollowsFill, RING_FILL_TOKEN } from './slider-ring-text.js';
 import { getSliderSchema } from './schemas/slider-schema.js';
 import { DEFAULT_CONTROL_ATTRIBUTE, controlSetter, controlServiceCall, controlValueFromEntity, controlRange } from './slider-control.js';
 import { createLiveSender } from './slider-live-update.js';
+import { sliderOptions, optionIndex, optionValue, optionLabel } from './slider-options.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import { attachGestures } from '../base/gestures.js';
 import { POINTER_TRIGGERS } from '../core/animation/TriggerManager.js';
@@ -382,6 +383,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._displayValue = 0;
         /** @type {(() => void) | null} the console key subscription (control.key) */
         this._keyUnsubscribe = null;
+        /** @type {import('./slider-options.js').SliderOption[]} control.options as used (empty: an ordinary slider) */
+        this._options = [];
         /** @type {any} the timer of control.reset_after */
         this._keyResetTimer = null;
         /** when that timer is due, ms */
@@ -1125,6 +1128,8 @@ export class LCARdSSlider extends LCARdSButton {
         const target = this._keyTarget();
         const { min = 0, max = 100 } = this._controlConfig ?? {};
         const raw = target ? window.lcards?.core?.consoleStateService?.get(target.console, target.key) : undefined;
+        // (a list of values: the place of the key's value in it, the default's while it has none)
+        if (this._options?.length) return optionIndex(this._options, raw ?? this.config?.control?.default);
         const fallback = Number(this.config?.control?.default);
         const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : Number.isFinite(fallback) ? fallback : min;
         return Math.min(Math.max(n, Math.min(min, max)), Math.max(min, max));
@@ -1147,8 +1152,8 @@ export class LCARdSSlider extends LCARdSButton {
             const value = this._keyValue();
             // away from its default by anyone's hand (a button, play, another display, a saved value on
             // a page that opens): the return is due from this change on, not only after a touch here
-            const home = Number(this.config?.control?.default);
-            if (Number.isFinite(home) && value !== home) this._armKeyReset();
+            const home = this._keyHome();
+            if (home && value !== home.at) this._armKeyReset();
             else { clearTimeout(this._keyResetTimer); this._keyResetTimer = null; }
             if (value === this._sliderValue) return;
             this._sliderValue = value;
@@ -1161,6 +1166,19 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * `control.default` as the key holds it (`value`) and as the slider shows it (`at`: with a
+     * list of values, its place in the list); null without a default.
+     * @returns {{ value: number | string, at: number } | null}
+     * @private
+     */
+    _keyHome() {
+        const given = this.config?.control?.default;
+        if (this._options?.length) return typeof given === 'number' || typeof given === 'string' ? { value: given, at: optionIndex(this._options, given) } : null;
+        const n = Number(given);
+        return given !== undefined && given !== null && given !== '' && Number.isFinite(n) ? { value: n, at: n } : null;
+    }
+
+    /**
      * `control.reset_after`: that many seconds after the key last changed (by this slider or by
      * anything else), it returns to `control.default` (a timeline left in the past goes back to
      * now). Never while the key is being played.
@@ -1170,8 +1188,8 @@ export class LCARdSSlider extends LCARdSButton {
         clearTimeout(this._keyResetTimer);
         this._keyResetTimer = null;
         const seconds = Number(this.config?.control?.reset_after);
-        const home = Number(this.config?.control?.default);
-        if (!(seconds > 0) || !Number.isFinite(home)) return;
+        const home = this._keyHome()?.value;
+        if (!(seconds > 0) || home === undefined) return;
         // (a return left behind by a slider that went away is this one's now)
         const held = this._keyTarget();
         if (held) { const id = `${held.console}\u0000${held.key}`; clearTimeout(LEFT_RESETS.get(id)); LEFT_RESETS.delete(id); }
@@ -1201,7 +1219,14 @@ export class LCARdSSlider extends LCARdSButton {
         const attribute = this._resolveControlAttribute(rawAttribute);
         // a console key (control.key) takes the place of the entity: always settable
         const keyed = !!this._keyTarget();
-        const settable = keyed || !!controlSetter(this._domain, attribute);
+        // control.options: the slider moves over a list of values, one position each (slider-options.js).
+        // A select or input_select entity brings its own options. Inside the card the value is the
+        // option's place in the list, so the range is 0 to the last place in steps of 1
+        const selects = !keyed && (this._domain === 'select' || this._domain === 'input_select');
+        /** @type {import('./slider-options.js').SliderOption[]} */
+        this._options = sliderOptions(config.control?.options ?? (selects ? entity?.attributes?.options : null));
+        const listed = this._options.length > 0;
+        const settable = keyed || (listed && selects) || !!controlSetter(this._domain, attribute);
         if (config.control?.locked === false && !settable) {
             lcardsLog.warn(`[LCARdSSlider] ${config.entity}: ${attribute ? `attribute '${attribute}'` : 'the state'} of a ${this._domain} entity can't be set from a slider; it is shown read-only`);
         }
@@ -1216,9 +1241,9 @@ export class LCARdSSlider extends LCARdSButton {
 
         // CONTROL CONFIG: What user can set via slider input
         this._controlConfig = {
-            min: config.control?.min ?? range.min,
-            max: config.control?.max ?? range.max,
-            step: config.control?.step ?? range.step,
+            min: listed ? 0 : config.control?.min ?? range.min,
+            max: listed ? this._options.length - 1 : config.control?.max ?? range.max,
+            step: listed ? 1 : config.control?.step ?? range.step,
             attribute: rawAttribute,
             locked: !settable || (config.control?.locked ?? false),
             invertValue: !!invertValue,
@@ -1242,7 +1267,7 @@ export class LCARdSSlider extends LCARdSButton {
         // unit value here, so each rung must be skipped on '' too or the chain dead-ends on the
         // first non-numeric-state entity before ever reaching unit_of_measurement/defaultUnit.
         const haUnit = extractUnit(haFormatStateParts(this.hass, entity));
-        this._displayConfig = {
+        this._displayConfig = listed ? { min: this._controlConfig.min, max: this._controlConfig.max, unit: '' } : {
             min: this._sliderStyle?.track?.display?.min ?? this._controlConfig.min,
             max: this._sliderStyle?.track?.display?.max ?? this._controlConfig.max,
             unit: this._sliderStyle?.track?.display?.unit || haUnit || entity?.attributes?.unit_of_measurement || defaultUnit || ''
@@ -1261,6 +1286,8 @@ export class LCARdSSlider extends LCARdSButton {
      */
     _getEntityValue(entity) {
         if (!entity) return 0;
+        // a select's state is one of its options
+        if (this._options?.length && (this._domain === 'select' || this._domain === 'input_select')) return optionIndex(this._options, entity.state);
 
         const attribute = this._resolveControlAttribute(this._controlConfig.attribute);
         let rawValue = 0;
@@ -1277,6 +1304,8 @@ export class LCARdSSlider extends LCARdSButton {
         // This is necessary for lights (brightness 0-255 → percentage 0-100)
         // (a light's brightness 0-255 and a volume 0-1 become 0-100 %)
         rawValue = controlValueFromEntity(this._domain, attribute, rawValue);
+        // a list of values: the place of the entity's number in it
+        if (this._options?.length) return optionIndex(this._options, rawValue);
 
         // Apply value inversion if configured
         if (this._controlConfig.invertValue) {
@@ -2860,7 +2889,9 @@ export class LCARdSSlider extends LCARdSButton {
         const fitted = fitTickIntervals(range, tickConfig?.major?.interval || 10, tickConfig?.minor?.interval || 2,
             Math.max(1, Math.floor((isVertical ? trackHeight : trackWidth) / 8)),
             Math.max(1, Math.floor((isVertical ? trackHeight : trackWidth) / 2)));
-        const majorInterval = fitted.major;
+        // a list of values: one major tick per option, labelled with it, and nothing in between
+        const listed = this._options?.length > 0;
+        const majorInterval = listed ? 1 : fitted.major;
         const majorColor = this._resolveColorValue(String(this._resolveStateValue({
             actualState: this._entity?.state,
             classifiedState: this._classifyEntityState(),
@@ -2871,7 +2902,7 @@ export class LCARdSSlider extends LCARdSButton {
         const majorStrokeWidth = tickConfig?.major?.width || 2;
 
         // Minor tick configuration
-        const minorEnabled = tickConfig?.minor?.enabled !== false;
+        const minorEnabled = !listed && tickConfig?.minor?.enabled !== false;
         const minorInterval = fitted.minor;
         const minorColor = this._resolveColorValue(String(this._resolveStateValue({
             actualState: this._entity?.state,
@@ -2888,7 +2919,7 @@ export class LCARdSSlider extends LCARdSButton {
         // style.gauge.scale.labels.show_unit: false suppresses unit entirely.
         // (a scale of hours from now reads as days: no unit)
         const asDays = labelConfig?.format === 'hours_from_now';
-        const labelUnit = labelConfig?.show_unit !== false && !asDays
+        const labelUnit = labelConfig?.show_unit !== false && !asDays && !listed
             ? (labelConfig?.unit ?? this._displayConfig.unit ?? '')
             : '';
         const labelPadding = labelConfig?.padding || 3; // Padding between tick and label
@@ -2896,7 +2927,7 @@ export class LCARdSSlider extends LCARdSButton {
         // user's number format without grouping, so a fractional interval reads 1,5 / 2
         // rather than repeating rounded values or showing floating-point noise.
         const intervalDecimals = (String(majorInterval).split('.')[1] ?? '').length;
-        const tickLabel = (/** @type {number} */ value) => (asDays ? hoursFromNowLabel(Number(value.toFixed(intervalDecimals)))
+        const tickLabel = (/** @type {number} */ value) => (listed ? escapeHtml(optionLabel(this._options, value)) : asDays ? hoursFromNowLabel(Number(value.toFixed(intervalDecimals)))
             : haFormatNumber(this.hass, Number(value.toFixed(intervalDecimals)), { maximumFractionDigits: intervalDecimals, useGrouping: false }));
 
         // Label color - state-aware resolution for tick labels
@@ -3028,7 +3059,8 @@ export class LCARdSSlider extends LCARdSButton {
                 `;
 
                     // Label - positioned near bottom with proper spacing
-                    if (labelsEnabled && !isFirstTick) {
+                    // (a list of values names every stop, the first too: its label goes on the tick's other side)
+                    if (labelsEnabled && (!isFirstTick || listed)) {
                         // Estimate label width (rough approximation: ~8px per digit + unit)
                         const labelText = tickLabel(displayValue) + labelUnit;
                         const estimatedLabelWidth = labelText.length * labelFontSize * 0.57;
@@ -3038,15 +3070,15 @@ export class LCARdSSlider extends LCARdSButton {
                         const labelLeftEdge = x - estimatedLabelWidth - labelPadding;
 
                         // Ensure label doesn't extend past left edge
-                        const shouldRenderLabel = labelLeftEdge >= edgeClearance;
+                        const shouldRenderLabel = isFirstTick || labelLeftEdge >= edgeClearance;
 
                         if (shouldRenderLabel) {
                             svg += `
                         <text x="${x}" y="${labelY}"
                               font-size="${labelFontSize}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif"
                               fill="${tickLabelColor}"
-                              text-anchor="end"
-                              dx="${-labelPadding}" dy="0">${labelText}</text>
+                              text-anchor="${isFirstTick ? 'start' : 'end'}"
+                              dx="${isFirstTick ? labelPadding : -labelPadding}" dy="0">${labelText}</text>
                     `;
                         }
                     }
@@ -3153,7 +3185,8 @@ export class LCARdSSlider extends LCARdSButton {
                 `;
 
                     // Draw label if enabled (to the right, below the line)
-                    if (labelsEnabled && !isBottomTick) {
+                    // (a list of values names every stop, the bottom one too: its label goes above its tick)
+                    if (labelsEnabled && (!isBottomTick || listed)) {
                         const labelText = `${tickLabel(displayValue)}${labelUnit}`;
                         const labelFontSizeVertical = labelFontSize;
 
@@ -3172,7 +3205,7 @@ export class LCARdSSlider extends LCARdSButton {
                             svg += `
                         <text x="${labelX}" y="${y}" font-size="${labelFontSizeVertical}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif"
                               fill="${tickLabelColor}" text-anchor="${labelsAtStart ? 'start' : 'end'}"
-                              dx="0" dy="${labelVerticalOffset}">${labelText}</text>
+                              dx="0" dy="${isBottomTick ? -4 : labelVerticalOffset}">${labelText}</text>
                     `;
                         }
                     }
@@ -3816,6 +3849,8 @@ export class LCARdSSlider extends LCARdSButton {
         const numberOpts = Number.isFinite(decimals)
             ? { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
             : {};
+        // (a list of values: the option's label)
+        if (this._options?.length) return optionLabel(this._options, Math.round(this._sliderValue));
         const formatted = haFormatNumber(this.hass, this._toEntityValue(this._sliderValue), numberOpts);
         return showUnit && unit ? `${formatted} ${unit}` : formatted;
     }
@@ -3933,6 +3968,7 @@ export class LCARdSSlider extends LCARdSButton {
         const shown = String(this._toEntityValue(value));
         const root = this.shadowRoot;
         root?.querySelector('.slider-input-overlay')?.setAttribute('aria-valuenow', shown);
+        if (this._options?.length) root?.querySelector('.slider-input-overlay')?.setAttribute('aria-valuetext', optionLabel(this._options, Math.round(value)));
         root?.querySelector('.slider-handle-hit')?.setAttribute('style', this._handleHitStyle(value));
         this._updateDragBadgePosition();
         this._pushLiveValue();
@@ -4258,7 +4294,8 @@ export class LCARdSSlider extends LCARdSButton {
      */
     async _setEntityValue(value) {
         // control.detent: a release near its value lands on it (a timeline let go near NOW goes to NOW)
-        const snapped = detentValue(value, this.config?.control?.detent, Number(this._controlConfig?.step));
+        // (not over a list of values: every position is a stop already)
+        const snapped = this._options?.length ? value : detentValue(value, this.config?.control?.detent, Number(this._controlConfig?.step));
         if (snapped !== value) {
             value = snapped;
             this._sliderValue = value;
@@ -4276,6 +4313,20 @@ export class LCARdSSlider extends LCARdSButton {
      */
     async _sendEntityValue(value) {
         const target = this._keyTarget();
+        // a list of values: the slider's value is a place in it, and the option there is what is written
+        if (this._options?.length) {
+            const chosen = optionValue(this._options, value);
+            if (!target && (this._domain === 'select' || this._domain === 'input_select')) {
+                if (!this.hass || !this.config.entity) return;
+                try {
+                    await this.callService(this._domain, 'select_option', { entity_id: this.config.entity, option: String(chosen) });
+                } catch (error) {
+                    lcardsLog.error('[LCARdSSlider] Service call failed:', error);
+                }
+                return;
+            }
+            value = /** @type {any} */ (chosen);
+        }
         if (target) {
             // the console key: memory and its followers at once, saved after a quiet time
             window.lcards?.core?.consoleStateService?.set(target.console, { [target.key]: value });
@@ -4621,6 +4672,7 @@ export class LCARdSSlider extends LCARdSButton {
                             aria-valuemin="${ctrlMin}"
                             aria-valuemax="${ctrlMax}"
                             aria-valuenow="${this._toEntityValue(this._sliderValue)}"
+                            aria-valuetext="${this._options?.length ? optionLabel(this._options, Math.round(this._sliderValue)) : nothing}"
                             @pointerdown="${this._handleTrackPointerDown}"
                             @pointermove="${this._handleTrackPointerMove}"
                             @pointerup="${this._handleTrackPointerUp}"
@@ -4661,6 +4713,7 @@ export class LCARdSSlider extends LCARdSButton {
                         aria-valuemin="${ctrlMin}"
                         aria-valuemax="${ctrlMax}"
                         aria-valuenow="${this._toEntityValue(this._sliderValue)}"
+                            aria-valuetext="${this._options?.length ? optionLabel(this._options, Math.round(this._sliderValue)) : nothing}"
                         @pointerdown="${this._handleTrackPointerDown}"
                         @pointermove="${this._handleTrackPointerMove}"
                         @pointerup="${this._handleTrackPointerUp}"
@@ -5029,18 +5082,20 @@ export class LCARdSSlider extends LCARdSButton {
         // arc length isn't known here): at most 60 major and 240 minor ticks.
         const fit = fitTickIntervals(this._displayConfig.max - this._displayConfig.min,
             scale.tick_marks?.major?.interval || 10, scale.tick_marks?.minor?.interval || 2, 60, 240);
-        if (major) major.interval = fit.major;
+        // a list of values: one major tick per option and nothing in between
+        const listed = this._options?.length > 0;
+        if (major) major.interval = listed ? 1 : fit.major;
         if (minor) minor.interval = fit.minor;
         const lc = scale.labels;
         const labels = (lc && lc.enabled !== false) ? {
-            interval: fit.major,
+            interval: listed ? 1 : fit.major,
             unit: lc.show_unit !== false ? (lc.unit ?? this._displayConfig.unit ?? '') : '',
             asDays: lc.format === 'hours_from_now',
             fontSize: lc.font_size ?? 12,
             padding: lc.padding ?? 3,
             color: lc.color
         } : null;
-        return { major, minor, labels };
+        return { major, minor: listed ? null : minor, labels };
     }
 
     /**
@@ -5052,7 +5107,7 @@ export class LCARdSSlider extends LCARdSButton {
         const { labels } = this._ringScaleConfig();
         if (!labels) return [];
         return scaleValues(this._displayConfig.min, this._displayConfig.max, labels.interval)
-            .map(v => ({ value: v, text: labels.asDays ? hoursFromNowLabel(Number(this._toEntityValue(v))) : `${this._toEntityValue(v)}${labels.unit}` }));
+            .map(v => ({ value: v, text: this._options?.length ? optionLabel(this._options, v) : labels.asDays ? hoursFromNowLabel(Number(this._toEntityValue(v))) : `${this._toEntityValue(v)}${labels.unit}` }));
     }
 
     /**
@@ -5308,6 +5363,7 @@ export class LCARdSSlider extends LCARdSButton {
                         aria-valuemin="${min}"
                         aria-valuemax="${max}"
                         aria-valuenow="${this._toEntityValue(this._sliderValue)}"
+                            aria-valuetext="${this._options?.length ? optionLabel(this._options, Math.round(this._sliderValue)) : nothing}"
                         @pointerdown="${this._handleRingPointerDown}"
                         @pointermove="${this._handleRingPointerMove}"
                         @pointerup="${this._handleRingPointerUp}"
@@ -6195,8 +6251,8 @@ export class LCARdSSlider extends LCARdSButton {
         // A return that was due (control.reset_after) still happens when the slider leaves the page:
         // a timeline left in the past must not stay there because another view was opened
         const left = this._keyResetTimer ? this._keyTarget() : null;
-        const home = Number(this.config?.control?.default);
-        if (left && Number.isFinite(home)) {
+        const home = this._keyHome()?.value;
+        if (left && home !== undefined) {
             const id = `${left.console}\u0000${left.key}`;
             clearTimeout(LEFT_RESETS.get(id));
             LEFT_RESETS.set(id, setTimeout(() => {

@@ -255,9 +255,29 @@ export function getSliderSchema(options = {}) {
                             selector: { text: {} }
                         }
                     },
+                    options: {
+                        type: 'array',
+                        minItems: 2,
+                        description: 'A list of values in place of a range: the slider moves between them, one position each and evenly spaced, and writes the value of the one it rests on (a console key, or a number entity). Each item is a value, or { value, label }. A gauge or ring scale shows one tick per option with its label. A select or input_select entity brings its own options: list them here only to choose, order or label them. min, max, step and detent do not apply.',
+                        items: {
+                            anyOf: [
+                                { type: ['number', 'string'] },
+                                {
+                                    type: 'object',
+                                    additionalProperties: false,
+                                    required: ['value'],
+                                    properties: {
+                                        value: { type: ['number', 'string'], description: 'The value written while the slider rests on this option.' },
+                                        label: { type: 'string', description: 'The text shown at its stop. Default: the value.' }
+                                    }
+                                }
+                            ]
+                        },
+                        examples: [[{ value: 0, label: 'ORBIT' }, { value: 1, label: 'REGION' }, { value: 2, label: 'LOCAL' }]]
+                    },
                     default: scoped({ key: 'key', set: true }, {
-                        type: 'number',
-                        description: 'With key: the value shown while the key has no value, and where reset_after returns to.',
+                        type: ['number', 'string'],
+                        description: 'With key: the value shown while the key has no value, and where reset_after returns to. A number; with options, one of their values.',
                         'x-ui-hints': {
                             label: 'Default',
                             helper: 'Shown while the key has no value. Empty: the lowest value.',
