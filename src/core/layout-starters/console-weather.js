@@ -257,6 +257,7 @@ export default {
     { key: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with' },
     { key: 'zoom', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'local', label: 'Orbit, region and local: a regional map and a street map of the selected place' }, { value: 'region', label: 'Orbit and region: a regional map of the selected place' }, { value: 'none', label: 'Orbit only: the globe' }], helper: 'The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
     { key: 'detail', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low: coast, large lakes, borders, a few names' }, { value: 'medium', label: 'Medium: also rivers, state borders, motorways' }, { value: 'high', label: 'High: smaller lakes, finer lines, trunk roads, more names' }] },
+    { key: 'region_width', label: 'Region width', type: 'text', default: '1500', options: [{ value: '500', label: '500 km: a city and its surroundings' }, { value: '1000', label: '1,000 km: a province or a small country' }, { value: '1500', label: '1,500 km: a region, a weather system across it' }, { value: '2500', label: '2,500 km: most of a continent' }], helper: 'How wide the regional map is. It is the frame the map shows of the selected place and returns to' },
     { key: 'alerts', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the regional map, from an area feed, with an ALERTS button and a drawer for the one you tap. Choose a feed that covers your places. Enable it in LCARdS Config > Weather sources' },
     { key: 'lightning', label: 'Lightning and other events', type: 'text', default: '', helper: 'Dots for the geo_location entities of these sources, such as blitzortung (lightning) or usgs_earthquakes_feed: the source names of the integrations you have, comma separated. Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'layers', label: 'Weather layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are enabled show a picture' },
@@ -298,6 +299,8 @@ export default {
     const places = consolePlaces(params.places);
     const levels = ZOOMS[/** @type {keyof typeof ZOOMS} */ (Object.prototype.hasOwnProperty.call(ZOOMS, params.zoom) ? params.zoom : 'local')];
     const detail = ['low', 'medium', 'high'].includes(params.detail) ? params.detail : 'medium';
+    /** How wide the regional map is, km (`region_width`: the frame it shows of the selected place) */
+    const regionWidth = [500, 1000, 1500, 2500].includes(Number(params.region_width)) ? Number(params.region_width) : 1500;
     /** The point the maps centre on for a place: its reticle on the globe (a point keeps its latitude and longitude wherever it stands) */
     const pointOf = (/** @type {any} */ p) => `${id}_place_${p.id}`;
     const feed = consoleFeed(params.alerts);
@@ -467,7 +470,7 @@ export default {
       // REGION: a map of the selected place where the globe was, with the same weather layers on
       // the same keys. It fades in as the level goes from 0 to 1 (and out again toward 2).
       ...(levels && places.length ? [{
-        type: 'map', id: `${id}_region`, latlon: { point_key: 'place.point', point: pointOf(places[0]) }, span: 1500, size: R * 3, endless: true, detail,
+        type: 'map', id: `${id}_region`, latlon: { point_key: 'place.point', point: pointOf(places[0]) }, span: regionWidth, size: R * 3, endless: true, detail,
         opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } },
         ...(layers.length ? { layers: weatherLayers(false) } : {})
       }] : []),

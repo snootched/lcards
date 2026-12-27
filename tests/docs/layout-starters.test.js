@@ -296,6 +296,12 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
 
     // orbit and region only: two buttons, no street map, the regional map simply fades in
     const two = build({ console_id: 'wx', places: PLACES, zoom: 'region', detail: 'high' });
+    // the regional map's width is a question: the frame it shows of the selected place (1,500 km unless asked)
+    const mapOf = (/** @type {any} */ out) => flat(out.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects.find((o) => o.type === 'map' && o.render !== 'streets');
+    assert.equal(mapOf(two).span, 1500);
+    assert.equal(mapOf(build({ console_id: 'wx', places: PLACES, zoom: 'region', region_width: '500' })).span, 500);
+    assert.equal(mapOf(build({ console_id: 'wx', places: PLACES, zoom: 'region', region_width: 2500 })).span, 2500);
+    assert.equal(mapOf(build({ console_id: 'wx', places: PLACES, zoom: 'region', region_width: 'wide' })).span, 1500, 'an answer that is not one of the widths: the default');
     const twoGlobe = flat(two.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
     assert.deepEqual(flat(two.view.cards).find((c) => c.id === 'wx_zoom').control.options.map((o) => o.label), ['ORBIT', 'REGION']);
     assert.deepEqual(twoGlobe.objects.map((o) => [o.type, o.render]), [['sphere', undefined], ['map', undefined]]);
