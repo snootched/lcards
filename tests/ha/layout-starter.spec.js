@@ -140,6 +140,74 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     expect(errors).toEqual([]);
 });
 
+test('the Studio edits when an area shows, and the layout\'s console and reset time; the dialog saves them', async () => {
+    const before = {
+        type: 'custom:lcards-layout-card',
+        layout: { 'grid-template-columns': '200px minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"side main"' },
+        cards: [
+            { type: 'custom:lcards-button', preset: 'lozenge', view_layout: { 'grid-area': 'side' } },
+            { type: 'custom:lcards-button', preset: 'lozenge', view_layout: { 'grid-area': 'main' } },
+        ],
+    };
+    await openDialog(page, before, 'lcards-layout-card-editor');
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    const studio = page.locator(STUDIO);
+    await expect(studio.locator('ha-tab-group-tab[value="layout"]')).toHaveAttribute('active', '');
+    // the layout's console and its reset time, typed (their section is closed while neither is set)
+    await studio.locator('lcards-form-section[data-section="console"]').getByText('Console', { exact: true }).first().click();
+    await typeInto(page, `${STUDIO} ha-selector[data-layout-field="console"]`, 'Drawer Test');
+    await typeInto(page, `${STUDIO} ha-selector[data-layout-field="reset_after"]`, '120');
+    // the first card's area: shown while a condition holds. It starts as a drawer on its own key
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="card-0"]`);
+    const shown = studio.locator('lcards-form-section[data-area-shown="side"]');
+    const openShown = () => shown.getByText('Area shown', { exact: true }).first().click();
+    await expect(shown).toBeVisible();
+    await openShown();
+    await choose(page, `${STUDIO} ha-selector[data-area-visible="side"]`, 'While a condition holds (a drawer)');
+    const panel = shown.locator('[data-follow="layout.areas.side.visible"]');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('follows a console key');
+    // (the key field shows the key it was given, and the layout's console is the one it reads)
+    await expect(panel).toContainText('drawer_test');
+    // the key, typed over
+    await typeInto(page, `${STUDIO} [data-follow-key="layout.areas.side.visible~key"]`, 'panel.side');
+    // Save: the dialog holds the three settings as the schema writes them
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
+    await page.waitForTimeout(600);
+    const saved = (await held(page)).held;
+    expect(saved.console).toBe('drawer_test');
+    expect(saved.reset_after).toBe(120);
+    expect(saved.layout.areas).toEqual({ side: { visible: { when: { key: 'panel.side', state: true, default: false } } } });
+    expect(saved.cards).toEqual(before.cards);
+
+    // again: Never, then Always (the setting goes, and the empty areas map with it); unlink from the panel does the same
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="card-0"]`);
+    await choose(page, `${STUDIO} ha-selector[data-area-visible="side"]`, 'Never');
+    await expect(studio.locator('[data-follow="layout.areas.side.visible"]')).toHaveCount(0);
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await page.waitForTimeout(600);
+    expect((await held(page)).held.layout.areas).toEqual({ side: { visible: false } });
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="card-0"]`);
+    await choose(page, `${STUDIO} ha-selector[data-area-visible="side"]`, 'While a condition holds (a drawer)');
+    await clickOn(page, `${STUDIO} ha-icon-button[data-follow-unlink="layout.areas.side.visible"]`);
+    await expect(studio.locator('[data-follow="layout.areas.side.visible"]')).toHaveCount(0);
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await page.waitForTimeout(600);
+    const again = (await held(page)).held;
+    // (unlink puts back what the setting held before it was linked here: Never)
+    expect(again.layout.areas).toEqual({ side: { visible: false } });
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="card-0"]`);
+    await choose(page, `${STUDIO} ha-selector[data-area-visible="side"]`, 'Always');
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await page.waitForTimeout(600);
+    expect((await held(page)).held.layout.areas).toBeUndefined();
+    expect(errors).toEqual([]);
+});
+
 test('places: rows with an entity or typed coordinates; each gets a reticle whose tap selects it', async () => {
     await openDialog(page, { type: 'custom:lcards-layout-card', layout: {}, cards: [] }, 'lcards-layout-card-editor');
     await clickOn(page, 'ha-button[data-action="studio"]');

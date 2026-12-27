@@ -48,6 +48,8 @@ import '../components/yaml/lcards-studio-yaml-tab.js';
 import '../../views/lcards-grid-edit-overlay.js';
 import { layoutCardSchema, layoutViewSchema } from '../../cards/schemas/layout-card-schema.js';
 import { whenHolds } from '../utils/applies-when.js';
+import { renderWhenPanel, rememberPlain } from '../components/shared/follow-entity-field.js';
+import { cleanConsoleId } from '../utils/console-key.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import { starterGalleryStyles } from './starter-gallery-styles.js';
@@ -438,6 +440,44 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         for (const [key, value] of Object.entries(patch)) this._setAreaSetting(name, key, value);
     }
 
+    /**
+     * For the shared follow panels (follow-entity-field.js), which write through the editor they
+     * are given: this Studio's config by a dotted path.
+     * @param {string} path @returns {any}
+     */
+    _getConfigValue(path) {
+        return path.split('.').reduce((/** @type {any} */ at, key) => at?.[key], this.config);
+    }
+
+    /**
+     * Put a value over what is at a path (undefined takes the key out), in one commit. An area
+     * left with no setting goes, and so does an empty `layout.areas`.
+     * @param {string} path @param {any} value
+     */
+    _setConfigExact(path, value) {
+        const keys = path.split('.');
+        const next = structuredClone(this.config ?? {});
+        /** @type {any} */
+        let at = next;
+        for (const key of keys.slice(0, -1)) {
+            if (!at[key] || typeof at[key] !== 'object') at[key] = {};
+            at = at[key];
+        }
+        const last = keys[keys.length - 1];
+        if (value === undefined) delete at[last]; else at[last] = value;
+        const areas = next.layout?.areas;
+        if (areas) {
+            for (const [name, settings] of Object.entries(areas)) if (!settings || !Object.keys(settings).length) delete areas[name];
+            if (!Object.keys(areas).length) delete next.layout.areas;
+        }
+        this._commit(next);
+    }
+
+    /** (the follow panels ask what a setting takes: a layout's settings are not in a card schema's form) */
+    _getSchemaForPath() {
+        return null;
+    }
+
     /** Merge one per-area surface setting (empty value removes the key / area). */
     _setAreaSetting(name, key, value) {
         const layout = this.config?.layout ?? {};
@@ -578,6 +618,23 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                             @change=${(e) => setLayout('margin', e.target.value || undefined)}></ha-input>
                     </div>
                 </lcards-form-section>
+                <lcards-form-section
+                    header="Console"
+                    description="The console whose keys this layout's areas follow, and when they go back to their defaults"
+                    icon="mdi:tune-variant"
+                    ?expanded=${!!(this.config?.console || this.config?.reset_after)}
+                    ?outlined=${true}
+                    headerLevel="4"
+                    data-section="console">
+                    <ha-selector .hass=${this.hass} .label=${'Console'} .value=${this.config?.console ?? ''} .required=${false} data-layout-field="console"
+                        .helper=${'The id of a console, such as weather. An area shown by a key with no console of its own reads this one.'}
+                        .selector=${{ text: {} }}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); this._setConfigExact('console', cleanConsoleId(String(e.detail?.value ?? '')) || undefined); }}></ha-selector>
+                    <ha-selector .hass=${this.hass} .label=${'Reset after'} .value=${this.config?.reset_after} .required=${false} data-layout-field="reset_after"
+                        .helper=${'Seconds without a touch on the layout until the keys its areas follow go back to their defaults: drawers opened by hand close again. Empty: they stay as they were left.'}
+                        .selector=${{ number: { min: 1, max: 86400, step: 1, mode: 'box', unit_of_measurement: 's' } }}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); const v = Number(e.detail?.value); this._setConfigExact('reset_after', Number.isFinite(v) && v >= 1 ? v : undefined); }}></ha-selector>
+                </lcards-form-section>
                 ${renderEntranceSettings({
                     layout, hass: this.hass, areas: parseLayoutConfig(layout).areas, headerLevel: '4',
                     onChange: (entrance) => setLayout('entrance', entrance),
@@ -650,6 +707,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                     </div>
                 </lcards-form-section>
 
+                ${areaName ? this._renderAreaShownSection(areaName) : nothing}
                 ${areaName ? this._renderAreaStyleSection(areaName) : nothing}
 
                 <div class="card-editor-host">
@@ -661,6 +719,47 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                     ></hui-card-element-editor>
                 </div>
             </div>
+        `;
+    }
+
+    /**
+     * When the card's area shows (`layout.areas.<name>.visible`): always, never, or while a
+     * console key or an entity meets a condition (a drawer). The condition is the shared panel
+     * of an on/off setting that follows.
+     * @param {string} name
+     */
+    _renderAreaShownSection(name) {
+        const path = `layout.areas.${name}.visible`;
+        const value = this.config?.layout?.areas?.[name]?.visible;
+        const follows = !!value && typeof value === 'object' && !!value.when;
+        const mode = follows ? 'when' : value === false ? 'never' : 'always';
+        const pick = (/** @type {string} */ to) => {
+            if (!to || to === mode) return;
+            if (to === 'always') this._setConfigExact(path, undefined);
+            else if (to === 'never') this._setConfigExact(path, false);
+            // (a drawer: open while its own key is on, closed until something writes it; the panel's
+            // unlink puts back what the setting held before)
+            else { rememberPlain(this, path); this._setConfigExact(path, { when: { key: `drawer.${name}`, state: true, default: false } }); }
+        };
+        return html`
+            <lcards-form-section
+                header="Area shown"
+                description=${`When area "${name}" shows. While it does not, its track closes and the other areas take the room.`}
+                icon="mdi:eye-outline"
+                ?expanded=${mode !== 'always'}
+                ?outlined=${true}
+                headerLevel="4"
+                data-area-shown=${name}>
+                <ha-selector .hass=${this.hass} .label=${'Shown'} .value=${mode} .required=${false} data-area-visible=${name}
+                    .helper=${mode === 'when' ? 'A button with the action Console key that toggles the same key opens and closes it.' : ''}
+                    .selector=${{ select: { mode: 'dropdown', options: [
+                        { value: 'always', label: 'Always' },
+                        { value: 'when', label: 'While a condition holds (a drawer)' },
+                        { value: 'never', label: 'Never' }
+                    ] } }}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); pick(e.detail?.value); }}></ha-selector>
+                ${follows ? renderWhenPanel(this, path, value, 'Shown') : nothing}
+            </lcards-form-section>
         `;
     }
 
