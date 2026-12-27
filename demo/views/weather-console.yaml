@@ -723,6 +723,7 @@ cards:
         alt: 0.3
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -757,25 +758,38 @@ cards:
             min_height: 0
             height: 163
             text:
+              name:
+                show: false
               label:
                 content: TORONTO
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-left
                 font_size: 86
+                color: var(--primary-text-color)
               more:
                 content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}'
                 show: true
                 position: bottom-left
                 font_size: 16
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -787,6 +801,7 @@ cards:
         object: weather_console_region
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -822,25 +837,38 @@ cards:
             min_height: 0
             height: 163
             text:
+              name:
+                show: false
               label:
                 content: TORONTO
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-left
                 font_size: 86
+                color: var(--primary-text-color)
               more:
                 content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}'
                 show: true
                 position: bottom-left
                 font_size: 16
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -852,6 +880,7 @@ cards:
         object: weather_console_streets
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -886,25 +915,38 @@ cards:
             min_height: 0
             height: 163
             text:
+              name:
+                show: false
               label:
                 content: TORONTO
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-left
                 font_size: 86
+                color: var(--primary-text-color)
               more:
                 content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}'
                 show: true
                 position: bottom-left
                 font_size: 16
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -1047,6 +1089,7 @@ cards:
         alt: 0.3
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -1081,25 +1124,38 @@ cards:
             min_height: 0
             height: 163
             text:
+              name:
+                show: false
               label:
                 content: VANCOUVER
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-left
                 font_size: 86
+                color: var(--primary-text-color)
               more:
                 content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}'
                 show: true
                 position: bottom-left
                 font_size: 16
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -1111,6 +1167,7 @@ cards:
         object: weather_console_region
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -1146,25 +1203,38 @@ cards:
             min_height: 0
             height: 163
             text:
+              name:
+                show: false
               label:
                 content: VANCOUVER
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-left
                 font_size: 86
+                color: var(--primary-text-color)
               more:
                 content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}'
                 show: true
                 position: bottom-left
                 font_size: 16
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -1176,6 +1246,7 @@ cards:
         object: weather_console_streets
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -1210,25 +1281,38 @@ cards:
             min_height: 0
             height: 163
             text:
+              name:
+                show: false
               label:
                 content: VANCOUVER
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-left
                 font_size: 86
+                color: var(--primary-text-color)
               more:
                 content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}'
                 show: true
                 position: bottom-left
                 font_size: 16
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -1371,6 +1455,7 @@ cards:
         alt: 0.3
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -1398,15 +1483,26 @@ cards:
             min_height: 0
             height: 44
             text:
+              name:
+                show: false
               label:
                 content: HALIFAX
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -1418,6 +1514,7 @@ cards:
         object: weather_console_region
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -1446,15 +1543,26 @@ cards:
             min_height: 0
             height: 44
             text:
+              name:
+                show: false
               label:
                 content: HALIFAX
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -1466,6 +1574,7 @@ cards:
         object: weather_console_streets
         marker: none
         overlap: true
+        color: theme:colors.ui.tertiary
         visible:
           when:
             - key: place
@@ -1493,15 +1602,26 @@ cards:
             min_height: 0
             height: 44
             text:
+              name:
+                show: false
               label:
                 content: HALIFAX
                 show: true
                 position: top-left
                 font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
             style:
               card:
                 color:
                   background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               key: drawer.place
@@ -1797,6 +1917,7 @@ cards:
             show: true
             position: center
             font_size: 32
+            color: var(--primary-text-color)
         style:
           card:
             color:
@@ -1846,6 +1967,7 @@ cards:
             show: true
             position: center
             font_size: 32
+            color: var(--primary-text-color)
         style:
           card:
             color:
@@ -1948,13 +2070,22 @@ cards:
             show: true
             position: bottom-right
             font_size: 16
-        style:
-          border:
             color:
               map_range:
                 key: lightning.on
                 active: theme:colors.card.buttonOn
                 inactive: theme:colors.card.buttonOff
+                default: theme:colors.card.buttonOn
+        style:
+          card:
+            color:
+              background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
+          border:
+            color:
+              map_range:
+                key: lightning.on
+                active: theme:colors.card.buttonOn
+                inactive: theme:colors.card.topColor
                 default: theme:colors.card.buttonOn
         tap_action:
           action: set-state
@@ -2049,6 +2180,7 @@ cards:
             show: true
             position: center
             font_size: 20
+            color: var(--primary-text-color)
         style:
           card:
             color:
@@ -2073,6 +2205,7 @@ cards:
             show: true
             position: center
             font_size: 20
+            color: var(--primary-text-color)
         style:
           card:
             color:
@@ -2143,7 +2276,7 @@ cards:
                   key: time.offset_h
                   default: 0
                   smooth: 0
-            preset: filled
+            preset: outline
             min_height: 0
             text:
               name:
@@ -2153,26 +2286,43 @@ cards:
                 show: true
                 position: top-left
                 font_size: 20
+                color:
+                  map_range:
+                    key: place
+                    toronto: theme:colors.card.buttonOn
+                    vancouver: var(--primary-text-color)
+                    halifax: var(--primary-text-color)
+                    default: theme:colors.card.buttonOn
               sky:
                 content: '{entity.state}'
                 show: true
                 position: bottom-left
                 font_size: 14
+                color: theme:colors.card.buttonOff
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-right
                 font_size: 20
+                color: var(--primary-text-color)
             style:
               card:
                 color:
                   background:
                     map_range:
                       key: place
-                      toronto: theme:colors.card.buttonOn
-                      vancouver: theme:colors.card.buttonOff
-                      halifax: theme:colors.card.buttonOff
-                      default: theme:colors.card.buttonOn
+                      toronto: mix(var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)), var(--primary-background-color), 24)
+                      vancouver: var(--primary-background-color)
+                      halifax: var(--primary-background-color)
+                      default: mix(var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)), var(--primary-background-color), 24)
+              border:
+                color:
+                  map_range:
+                    key: place
+                    toronto: theme:colors.card.buttonOn
+                    vancouver: theme:colors.card.buttonOff
+                    halifax: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOn
             tap_action:
               action: set-state
               values:
@@ -2190,7 +2340,7 @@ cards:
                   key: time.offset_h
                   default: 0
                   smooth: 0
-            preset: filled
+            preset: outline
             min_height: 0
             text:
               name:
@@ -2200,26 +2350,43 @@ cards:
                 show: true
                 position: top-left
                 font_size: 20
+                color:
+                  map_range:
+                    key: place
+                    toronto: var(--primary-text-color)
+                    vancouver: theme:colors.card.buttonOn
+                    halifax: var(--primary-text-color)
+                    default: var(--primary-text-color)
               sky:
                 content: '{entity.state}'
                 show: true
                 position: bottom-left
                 font_size: 14
+                color: theme:colors.card.buttonOff
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: center-right
                 font_size: 20
+                color: var(--primary-text-color)
             style:
               card:
                 color:
                   background:
                     map_range:
                       key: place
-                      toronto: theme:colors.card.buttonOff
-                      vancouver: theme:colors.card.buttonOn
-                      halifax: theme:colors.card.buttonOff
-                      default: theme:colors.card.buttonOff
+                      toronto: var(--primary-background-color)
+                      vancouver: mix(var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)), var(--primary-background-color), 24)
+                      halifax: var(--primary-background-color)
+                      default: var(--primary-background-color)
+              border:
+                color:
+                  map_range:
+                    key: place
+                    toronto: theme:colors.card.buttonOff
+                    vancouver: theme:colors.card.buttonOn
+                    halifax: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
               values:
@@ -2230,7 +2397,7 @@ cards:
           - type: custom:lcards-button
             id: weather_console_strip_halifax
             console: weather_console
-            preset: filled
+            preset: outline
             min_height: 0
             text:
               name:
@@ -2240,16 +2407,31 @@ cards:
                 show: true
                 position: center-left
                 font_size: 20
+                color:
+                  map_range:
+                    key: place
+                    toronto: var(--primary-text-color)
+                    vancouver: var(--primary-text-color)
+                    halifax: theme:colors.card.buttonOn
+                    default: var(--primary-text-color)
             style:
               card:
                 color:
                   background:
                     map_range:
                       key: place
-                      toronto: theme:colors.card.buttonOff
-                      vancouver: theme:colors.card.buttonOff
-                      halifax: theme:colors.card.buttonOn
-                      default: theme:colors.card.buttonOff
+                      toronto: var(--primary-background-color)
+                      vancouver: var(--primary-background-color)
+                      halifax: mix(var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)), var(--primary-background-color), 24)
+                      default: var(--primary-background-color)
+              border:
+                color:
+                  map_range:
+                    key: place
+                    toronto: theme:colors.card.buttonOff
+                    vancouver: theme:colors.card.buttonOff
+                    halifax: theme:colors.card.buttonOn
+                    default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
               values:
@@ -2328,19 +2510,29 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
+                color:
+                  map_range:
+                    key: deck.temperature
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.temperature}'
                 show: true
                 position: bottom-right
                 font_size: 32
                 fit: true
+                color: var(--primary-text-color)
             style:
+              card:
+                color:
+                  background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
               border:
                 color:
                   map_range:
                     key: deck.temperature
                     active: theme:colors.card.buttonOn
-                    inactive: theme:colors.card.buttonOff
+                    inactive: theme:colors.card.topColor
                     default: theme:colors.card.buttonOn
             tap_action:
               action: set-state
@@ -2370,19 +2562,29 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
+                color:
+                  map_range:
+                    key: deck.precipitation
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.precipitation}'
                 show: true
                 position: bottom-right
                 font_size: 32
                 fit: true
+                color: var(--primary-text-color)
             style:
+              card:
+                color:
+                  background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
               border:
                 color:
                   map_range:
                     key: deck.precipitation
                     active: theme:colors.card.buttonOn
-                    inactive: theme:colors.card.buttonOff
+                    inactive: theme:colors.card.topColor
                     default: theme:colors.card.buttonOn
             tap_action:
               action: set-state
@@ -2412,19 +2614,29 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
+                color:
+                  map_range:
+                    key: deck.wind
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOn
               value:
                 content: '{entity.attributes.wind_speed}'
                 show: true
                 position: bottom-right
                 font_size: 32
                 fit: true
+                color: var(--primary-text-color)
             style:
+              card:
+                color:
+                  background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
               border:
                 color:
                   map_range:
                     key: deck.wind
                     active: theme:colors.card.buttonOn
-                    inactive: theme:colors.card.buttonOff
+                    inactive: theme:colors.card.topColor
                     default: theme:colors.card.buttonOn
             tap_action:
               action: set-state
@@ -2454,20 +2666,30 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-              value:
-                content: '{entity.attributes.humidity}'
-                show: true
-                position: bottom-right
-                font_size: 32
-                fit: true
-            style:
-              border:
                 color:
                   map_range:
                     key: deck.humidity
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              value:
+                content: '{entity.attributes.humidity}'
+                show: true
+                position: bottom-right
+                font_size: 32
+                fit: true
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
+              border:
+                color:
+                  map_range:
+                    key: deck.humidity
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.topColor
             tap_action:
               action: set-state
               key: deck.humidity
@@ -2496,20 +2718,30 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-              value:
-                content: '{entity.attributes.pressure}'
-                show: true
-                position: bottom-right
-                font_size: 32
-                fit: true
-            style:
-              border:
                 color:
                   map_range:
                     key: deck.pressure
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              value:
+                content: '{entity.attributes.pressure}'
+                show: true
+                position: bottom-right
+                font_size: 32
+                fit: true
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
+              border:
+                color:
+                  map_range:
+                    key: deck.pressure
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.topColor
             tap_action:
               action: set-state
               key: deck.pressure
@@ -2538,20 +2770,30 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-              value:
-                content: '{entity.attributes.cloud_coverage}'
-                show: true
-                position: bottom-right
-                font_size: 32
-                fit: true
-            style:
-              border:
                 color:
                   map_range:
                     key: deck.cloud
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              value:
+                content: '{entity.attributes.cloud_coverage}'
+                show: true
+                position: bottom-right
+                font_size: 32
+                fit: true
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
+              border:
+                color:
+                  map_range:
+                    key: deck.cloud
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.topColor
             tap_action:
               action: set-state
               key: deck.cloud
@@ -2565,8 +2807,9 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-rows: 43px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
           grid-template-areas: |-
+            "p_days"
             "p_temperature"
             "p_precipitation"
             "p_wind"
@@ -2612,6 +2855,52 @@ cards:
                   default: false
         cards:
           - type: custom:lcards-chart
+            id: weather_console_chart_days
+            console: weather_console
+            height: 100%
+            sync_group: weather_console_time
+            view_layout:
+              grid-area: p_days
+            chart_type: rangeBar
+            graph_span:
+              map_range:
+                key: time.span
+                24h: 24h
+                3d: 72h
+                10d: 240h
+                default: 72h
+                smooth: 0
+            span:
+              offset:
+                map_range:
+                  key: time.span
+                  24h: +18h
+                  3d: +48h
+                  10d: +192h
+                  default: +48h
+                  smooth: 0
+            cursor:
+              offset:
+                map_range:
+                  key: time.offset_h
+                  default: 0
+            style:
+              typography:
+                font_size: 16
+              yaxis:
+                labels:
+                  width: 44
+              xaxis:
+                labels:
+                  show: false
+            sources:
+              - entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  type: daily
+                name: DAYS
+                color: theme:colors.card.topColor
+          - type: custom:lcards-chart
             id: weather_console_chart_temperature
             console: weather_console
             height: 100%
@@ -2652,19 +2941,20 @@ cards:
                   show: false
               legend:
                 show: true
-                position: top
-                align: left
+                position: inside
             sources:
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: temperature
                 name: TEMPERATURE
+                color: theme:colors.card.buttonOff
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: temperature
                 forecast:
                   type: hourly
                 name: FORECAST
+                color: theme:colors.card.buttonOn
           - type: custom:lcards-chart
             id: weather_console_chart_precipitation
             console: weather_console
@@ -2706,8 +2996,7 @@ cards:
                   show: false
               legend:
                 show: true
-                position: top
-                align: left
+                position: inside
             sources:
               - entity: weather.toronto
                 entity_key: place.weather
@@ -2715,6 +3004,7 @@ cards:
                 forecast:
                   type: hourly
                 name: PRECIPITATION
+                color: theme:colors.card.buttonOn
           - type: custom:lcards-chart
             id: weather_console_chart_wind
             console: weather_console
@@ -2756,19 +3046,20 @@ cards:
                   show: false
               legend:
                 show: true
-                position: top
-                align: left
+                position: inside
             sources:
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: wind_speed
                 name: WIND
+                color: theme:colors.card.buttonOff
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: wind_speed
                 forecast:
                   type: hourly
                 name: FORECAST
+                color: theme:colors.card.buttonOn
           - type: custom:lcards-chart
             id: weather_console_chart_humidity
             console: weather_console
@@ -2810,19 +3101,20 @@ cards:
                   show: false
               legend:
                 show: true
-                position: top
-                align: left
+                position: inside
             sources:
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: humidity
                 name: HUMIDITY
+                color: theme:colors.card.buttonOff
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: humidity
                 forecast:
                   type: hourly
                 name: FORECAST
+                color: theme:colors.card.buttonOn
           - type: custom:lcards-chart
             id: weather_console_chart_pressure
             console: weather_console
@@ -2864,19 +3156,20 @@ cards:
                   show: false
               legend:
                 show: true
-                position: top
-                align: left
+                position: inside
             sources:
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: pressure
                 name: PRESSURE
+                color: theme:colors.card.buttonOff
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: pressure
                 forecast:
                   type: hourly
                 name: FORECAST
+                color: theme:colors.card.buttonOn
           - type: custom:lcards-chart
             id: weather_console_chart_cloud
             console: weather_console
@@ -2918,19 +3211,20 @@ cards:
                   show: false
               legend:
                 show: true
-                position: top
-                align: left
+                position: inside
             sources:
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: cloud_coverage
                 name: CLOUD
+                color: theme:colors.card.buttonOff
               - entity: weather.toronto
                 entity_key: place.weather
                 attribute: cloud_coverage
                 forecast:
                   type: hourly
                 name: FORECAST
+                color: theme:colors.card.buttonOn
   - type: custom:lcards-layout-card
     id: weather_console_alert
     view_layout:
@@ -3272,13 +3566,22 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 16
-            style:
-              border:
                 color:
                   map_range:
                     key: time.offset_h.loop
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)
+              border:
+                color:
+                  map_range:
+                    key: time.offset_h.loop
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
                     default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
@@ -3300,6 +3603,13 @@ cards:
                 show: true
                 position: center
                 font_size: 16
+                color:
+                  map_range:
+                    key: time.span
+                    24h: var(--primary-background-color)
+                    3d: var(--primary-text-color)
+                    10d: var(--primary-text-color)
+                    default: var(--primary-text-color)
             style:
               card:
                 color:
@@ -3327,6 +3637,13 @@ cards:
                 show: true
                 position: center
                 font_size: 16
+                color:
+                  map_range:
+                    key: time.span
+                    24h: var(--primary-text-color)
+                    3d: var(--primary-background-color)
+                    10d: var(--primary-text-color)
+                    default: var(--primary-background-color)
             style:
               card:
                 color:
@@ -3354,6 +3671,13 @@ cards:
                 show: true
                 position: center
                 font_size: 16
+                color:
+                  map_range:
+                    key: time.span
+                    24h: var(--primary-text-color)
+                    3d: var(--primary-text-color)
+                    10d: var(--primary-background-color)
+                    default: var(--primary-text-color)
             style:
               card:
                 color:
@@ -3409,6 +3733,7 @@ cards:
                     show: true
                     position: center
                     font_size: 16
+                    color: var(--primary-text-color)
                 style:
                   card:
                     color:
@@ -3430,6 +3755,7 @@ cards:
                     show: true
                     position: center
                     font_size: 16
+                    color: var(--primary-text-color)
                 style:
                   card:
                     color:
@@ -3451,6 +3777,7 @@ cards:
                     show: true
                     position: center
                     font_size: 16
+                    color: var(--primary-text-color)
                 style:
                   card:
                     color:

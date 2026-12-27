@@ -113,7 +113,9 @@ export function legendOption(ctx, names, defaultShow) {
   const { style, color } = ctx;
   const { fontFamily, fontSize, foreground } = textBasics(ctx);
   const show = style.legend?.show ?? defaultShow;
-  const position = ['top', 'bottom', 'left', 'right'].includes(style.legend?.position) ? style.legend.position : 'bottom';
+  // (inside: over the plot's top, where it takes no room; the cartesian charts move it to the plot's own corner)
+  const inside = style.legend?.position === 'inside';
+  const position = inside ? 'top' : ['top', 'bottom', 'left', 'right'].includes(style.legend?.position) ? style.legend.position : 'bottom';
   const align = ['left', 'center', 'right'].includes(style.legend?.align) ? style.legend.align : 'center';
   const itemColors = asArray(style.colors?.legend?.items)?.map((c) => color(c, foreground));
   const textColor = color(style.colors?.legend?.default, foreground);
@@ -142,7 +144,7 @@ export function legendRoom(ctx, legend) {
   if (!legend.show) return {};
   const position = ctx.style.legend?.position ?? 'bottom';
   const fontSize = legend.textStyle.fontSize;
-  if (position === 'left' || position === 'right') return {};
+  if (position === 'left' || position === 'right' || position === 'inside') return {};
   return { [position]: fontSize + 16 };
 }
 

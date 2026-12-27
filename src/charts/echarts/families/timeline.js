@@ -63,7 +63,10 @@ export function buildTimeline(ctx) {
   const { config, style, series, points, axis, hass, color } = ctx;
   const text = textBasics(ctx);
   const anim = animationOption(ctx);
-  const rows = buildTimelineSeries({ series, points, ctx: ctx.timeline ?? defaultTimelineContext() });
+  // (a daily forecast's cells are calendar days: on a wall-clock axis the times are already Home Assistant's
+  // own, read as UTC, so a day starts at a whole UTC day there)
+  const timelineCtx = ctx.timeline ?? defaultTimelineContext();
+  const rows = buildTimelineSeries({ series, points, ctx: ctx.wallClock ? { ...timelineCtx, dayStart: (/** @type {number} */ t) => Math.floor(t / 86400000) * 86400000 } : timelineCtx });
   // group_rows (default): sources with the same name share a row
   const rowNames = style.timeline?.group_rows === false
     ? rows.map((r) => r.name)

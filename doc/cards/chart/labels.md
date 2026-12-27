@@ -74,7 +74,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.legend.show` | boolean | `true` with more than one series (always on `pie`, `donut`, `polarArea` and `themeRiver`; off on `radar` and `heatmap` unless set; never on timelines, treemaps, sankeys, bar races, sunbursts and the 3D surface and scatter) | Show the legend; on a `calendar` it shows the colour scale (on unless `false`) |
-| `style.legend.position` | string | `bottom` | `top`, `bottom`, `left` or `right` |
+| `style.legend.position` | string | `bottom` | `top`, `bottom`, `left` or `right`; `inside` puts it over the plot's top corner, where it takes no room |
 | `style.legend.align` | string | `center` | Where a legend at the top or bottom sits: `left`, `center` or `right` |
 | `style.legend.font_size` | number | font size + 2 | Legend font size, px (8 to 24) |
 

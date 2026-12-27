@@ -195,3 +195,23 @@ test('a positive data_labels.offset_y moves the labels down', () => {
     const opts = buildChartOptions({ config: { chart_type: 'line' }, style: { data_labels: { show: true, offset_y: 6 } }, series, points });
     assert.deepEqual(opts.series[0].label.offset, [0, 6]);
 });
+
+test('a legend inside the plot: in its top left corner, and the plot keeps the room', () => {
+    const series = [{ name: 'A' }, { name: 'B' }];
+    const points = [[{ t: 1, v: 1 }], [{ t: 1, v: 2 }]];
+    const at = (style, config = {}) => buildChartOptions({ config: { chart_type: 'line', ...config }, style, series, points });
+    const top = at({ legend: { show: true, position: 'top' } });
+    const inside = at({ legend: { show: true, position: 'inside' } });
+    const none = at({ legend: { show: false } });
+    // no room is taken: the plot starts where it does without a legend
+    assert.equal(inside.grid.top, none.grid.top);
+    assert.ok(top.grid.top > inside.grid.top);
+    assert.equal(inside.legend.show, true);
+    assert.deepEqual([inside.legend.left, inside.legend.top], [inside.grid.left + 4, inside.grid.top - 4]);
+    // in a sync_group the plot's left edge is fixed, and the legend stands at it
+    const synced = at({ legend: { show: true, position: 'inside' }, yaxis: { labels: { width: 44 } } }, { sync_group: 'g' });
+    assert.deepEqual([synced.grid.left, synced.legend.left], [52, 56]);
+    // at the right with align
+    const right = at({ legend: { show: true, position: 'inside', align: 'right' } });
+    assert.deepEqual([right.legend.left, right.legend.right], [null, right.grid.right + 4]);
+});

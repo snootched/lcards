@@ -37,6 +37,12 @@ const OFF = 'theme:colors.card.buttonOff';
 const DARK = 'theme:colors.card.topColor';
 /** What asks for attention: an alert in force */
 const ALERT = 'theme:colors.status.error';
+/** A tile inside the content area (a reading, a place, a switch that is off): nearly the page's own background */
+const DEEP = 'mix(var(--lcars-card-top-color, var(--lcards-gray-dark)), var(--primary-background-color), 38)';
+/** A selected tile inside the content area: a tint of the lit colour */
+const TINT = 'mix(var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)), var(--primary-background-color), 24)';
+/** Text on a dark block or tile */
+const LIGHT = 'var(--primary-text-color)';
 /**
  * The spans a wide console's timeline offers, in hours from now [back, ahead], and the ruler's
  * marks for each (hours between the named marks, and between the small ones). The buttons write
@@ -504,7 +510,8 @@ export default {
           // closed and its level shows (a `when` with a list), so the reticle itself never hides.
           const onLevel = [{ key: 'view.level', below: 0.5, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }, { key: 'view.level', above: 1.5, default: false }];
           const cardOn = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => (wide ? [{
-            id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true,
+            // (its colour is the line's: the lit colour, as the selected reticle's)
+            id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
             visible: { when: [
               ...(places.length > 1 ? [{ key: 'place', state: p.id, default: p === first }] : []),
               { key: 'drawer.place', state: false, default: true },
@@ -516,14 +523,16 @@ export default {
                 type: 'custom:lcards-button', id: `${id}_pcard_${level}_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
                 preset: 'outline', min_height: 0, height: p.weather ? Math.round(T.control * 1.6 + T.glance * 1.05 + T.fine * 1.9) : Math.round(T.control * 2.2),
                 text: {
-                  label: { content: p.name.toUpperCase(), show: true, position: 'top-left', font_size: T.control },
+                  name: { show: false },
+                  label: { content: p.name.toUpperCase(), show: true, position: 'top-left', font_size: T.control, color: ON },
+                  open: { content: 'PLACE ▸', show: true, position: 'top-right', font_size: T.fine, color: ON },
                   ...(p.weather ? {
-                    value: { content: '{entity.attributes.temperature}', show: true, position: 'center-left', font_size: Math.round(T.glance * 0.9) },
-                    more: { content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}', show: true, position: 'bottom-left', font_size: T.fine }
+                    value: { content: '{entity.attributes.temperature}', show: true, position: 'center-left', font_size: Math.round(T.glance * 0.9), color: LIGHT },
+                    more: { content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}', show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
                   } : {})
                 },
-                // (on the page's own background, so it reads over the map)
-                style: { card: { color: { background: 'var(--primary-background-color)' } } },
+                // (on the page's own background, so it reads over the map; outlined in the lit colour)
+                style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
                 tap_action: { action: 'set-state', key: 'drawer.place', value: true }
               }
             }
@@ -586,14 +595,15 @@ export default {
      */
     const block = (/** @type {string} */ name, /** @type {string} */ text, /** @type {Record<string, any> | null} */ follow, /** @type {Record<string, any>} */ action, /** @type {string} */ area) => ({
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': area },
-      text: { label: { content: text.toUpperCase(), show: true, position: 'bottom-right', font_size: T.control } },
+      // (a dark block's text is light)
+      text: { label: { content: text.toUpperCase(), show: true, position: 'bottom-right', font_size: T.control, ...(follow ? {} : { color: LIGHT }) } },
       style: { card: { color: { background: follow ? { map_range: follow } : DARK } } },
       tap_action: { action: 'set-state', ...action }
     });
     /** A step of the level: one in or one out, held inside the levels there are */
     const step = (/** @type {string} */ name, /** @type {string} */ text, /** @type {number} */ by, /** @type {string} */ area) => ({
       ...block(name, text, null, { key: 'view.level', step: by, min: 0, max: levels, default: 0 }, area),
-      text: { label: { content: text, show: true, position: 'center', font_size: T.control } }
+      text: { label: { content: text, show: true, position: 'center', font_size: T.control, color: LIGHT } }
     });
     const zoom = levels ? [
       ...levelNames.map((name, n) => block(`level_${name.toLowerCase()}`, name, levelOn(n), { key: 'view.level', value: n }, `l_${n}`)),
@@ -618,7 +628,7 @@ export default {
         {
           // the count's cell: for the alerts, in the alert colour while any is in force
           ...block(`drawer_${name}_count`, '', name === 'alert' ? { key: 'alert.count', non_zero: ALERT, default: DARK } : null, toggle, `c_${name}`),
-          text: { label: { content: drawerNames[name].count, show: true, position: 'center', font_size: T.value } }
+          text: { label: { content: drawerNames[name].count, show: true, position: 'center', font_size: T.value, ...(name === 'alert' ? {} : { color: LIGHT }) } }
         },
         block(`drawer_${name}`, drawerNames[name].text, open, toggle, `d_${name}`)
       ];
@@ -626,8 +636,8 @@ export default {
     // (the events' switch: a dark tab whose line says on or off)
     const eventsSwitch = sources.length ? [{
       type: 'custom:lcards-button', id: `${id}_events`, console: id, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': 'events' },
-      text: { label: { content: 'EVENTS', show: true, position: 'bottom-right', font_size: T.fine } },
-      style: { border: { color: { map_range: { key: 'lightning.on', active: ON, inactive: OFF, default: ON } } } },
+      text: { label: { content: 'EVENTS', show: true, position: 'bottom-right', font_size: T.fine, color: { map_range: { key: 'lightning.on', active: ON, inactive: OFF, default: ON } } } },
+      style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: 'lightning.on', active: ON, inactive: DARK, default: ON } } } },
       tap_action: { action: 'set-state', key: 'lightning.on', toggle: true, default: true }
     }] : [];
     // (six columns: a count takes two and its name four; the two steps take three each)
@@ -772,21 +782,25 @@ export default {
       // (more places than fit: the strip scrolls sideways)
       view_layout: { 'grid-area': 'strip', 'overflow-x': 'auto' },
       layout: { 'grid-gap': '4px', 'grid-template-columns': places.map(() => 'clamp(170px, 22%, 260px)').join(' '), 'grid-template-rows': 'minmax(0, 1fr)' },
-      cards: places.map((p) => ({
-        type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'filled', min_height: 0,
-        text: {
-          // (the preset's own name field would write the weather entity's name)
-          name: { show: false },
-          label: { content: p.name.toUpperCase(), show: true, position: p.weather ? 'top-left' : 'center-left', font_size: T.control },
-          ...(p.weather ? {
-            sky: { content: '{entity.state}', show: true, position: 'bottom-left', font_size: T.fine - 2 },
-            value: { content: '{entity.attributes.temperature}', show: true, position: 'center-right', font_size: T.control }
-          } : {})
-        },
-        // lit while it is the selected place (the first on a fresh display)
-        style: { card: { color: { background: { map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? ON : OFF])), default: p === first ? ON : OFF } } } } },
-        ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
-      }))
+      cards: places.map((p) => {
+        /** By the selected place: `lit` for this one, `rest` for the others (the first is the selected one on a fresh display) */
+        const bySelected = (/** @type {string} */ lit, /** @type {string} */ rest) => ({ map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? lit : rest])), default: p === first ? lit : rest } });
+        return {
+          // an outlined tile on the page's background: lit, with a tint, while it is the selected place
+          type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'outline', min_height: 0,
+          text: {
+            // (the preset's own name field would write the weather entity's name)
+            name: { show: false },
+            label: { content: p.name.toUpperCase(), show: true, position: p.weather ? 'top-left' : 'center-left', font_size: T.control, color: bySelected(ON, LIGHT) },
+            ...(p.weather ? {
+              sky: { content: '{entity.state}', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF },
+              value: { content: '{entity.attributes.temperature}', show: true, position: 'center-right', font_size: T.control, color: LIGHT }
+            } : {})
+          },
+          style: { card: { color: { background: bySelected(TINT, 'var(--primary-background-color)') } }, border: { color: bySelected(ON, OFF) } },
+          ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
+        };
+      })
     };
     const readingSwitch = (/** @type {keyof typeof READINGS} */ name) => {
       const r = /** @type {any} */ (READINGS[name]);
@@ -794,12 +808,12 @@ export default {
         type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': `r_${name}` },
         text: {
           name: { show: false },
-          label: { content: r.label.toUpperCase(), show: true, position: 'top-left', font_size: T.fine },
+          label: { content: r.label.toUpperCase(), show: true, position: 'top-left', font_size: T.fine, color: { map_range: { key: `deck.${name}`, active: ON, inactive: OFF, default: r.on ? ON : OFF } } },
           // (a long value, a pressure with its unit, shrinks to the tile)
-          value: { content: `{entity.attributes.${r.attribute}}`, show: true, position: 'bottom-right', font_size: T.value, fit: true }
+          value: { content: `{entity.attributes.${r.attribute}}`, show: true, position: 'bottom-right', font_size: T.value, fit: true, color: LIGHT }
         },
-        // (the line on top says whether its chart is on)
-        style: { border: { color: { map_range: { key: `deck.${name}`, active: ON, inactive: OFF, default: r.on ? ON : OFF } } } },
+        // (a deep tile; the line on top says whether its chart is on)
+        style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: `deck.${name}`, active: ON, inactive: DARK, default: r.on ? ON : DARK } } } },
         tap_action: { action: 'set-state', key: `deck.${name}`, toggle: true, default: r.on === true }
       };
     };
@@ -825,24 +839,36 @@ export default {
         type: 'custom:lcards-chart', id: `${id}_chart_${name}`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': `p_${name}` },
         chart_type: r.type ?? 'line', ...window,
         cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
-        // its name is its legend; the hours are the timeline's own, under the deck
-        style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'top', align: 'left' } },
+        // its name is its legend, inside the plot's corner; the hours are the timeline's own, under the deck
+        style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'inside' } },
+        // (what was recorded in the resting grey, the forecast in the lit colour, as the timeline's lanes)
         sources: [
-          ...(r.recorded === false ? [] : [{ ...source, name: r.label.toUpperCase() }]),
-          { ...source, forecast: { type: 'hourly' }, name: r.recorded === false ? r.label.toUpperCase() : 'FORECAST' }
+          ...(r.recorded === false ? [] : [{ ...source, name: r.label.toUpperCase(), color: OFF }]),
+          { ...source, forecast: { type: 'hourly' }, name: r.recorded === false ? r.label.toUpperCase() : 'FORECAST', color: ON }
         ]
       };
+    };
+    // The days: a lane of the same axis. A cell for each day of the daily forecast, as wide as the day,
+    // with its high, its low and its sky (a timeline chart draws a forecast entry by entry). On the
+    // ten day span it is the ten day outlook.
+    const daysChart = {
+      type: 'custom:lcards-chart', id: `${id}_chart_days`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': 'p_days' },
+      chart_type: 'rangeBar', ...window,
+      cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
+      style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } }, xaxis: { labels: { show: false } } },
+      sources: [{ ...own, entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: DARK }]
     };
     const charts = {
       type: 'custom:lcards-layout-card', id: `${id}_charts`, console: id, view_layout: { 'grid-area': 'charts' },
       layout: {
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
-        'grid-template-rows': picked.map(() => 'minmax(0, 1fr)').join(' ') || 'minmax(0, 1fr)',
-        'grid-template-areas': (picked.length ? picked.map((name) => `"p_${name}"`) : ['"."']).join('\n'),
+        // (the days first: a lane of its own, lower than a chart)
+        'grid-template-rows': [`${Math.round(T.row * 0.9)}px`, ...picked.map(() => 'minmax(0, 1fr)')].join(' '),
+        'grid-template-areas': ['"p_days"', ...picked.map((name) => `"p_${name}"`)].join('\n'),
         // a chart's row is open while its reading is switched on
         areas: Object.fromEntries(picked.map((name) => [`p_${name}`, { visible: { when: { key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true } } }]))
       },
-      cards: picked.map(readingChart)
+      cards: [daysChart, ...picked.map(readingChart)]
     };
     const wideDeck = !places.length || !wide ? null : {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),
@@ -960,7 +986,7 @@ export default {
       cards: spans.map((n) => ({ ...button(`play_${n}`, 'Play', playLit, play(SPANS[n].from, SPANS[n].to)), view_layout: { 'grid-area': `s_${n}` } }))
     } : button('play', 'Play', playLit, play(from, to));
     /** A small block of the transport: its text centred, in the fine size */
-    const small = (/** @type {Record<string, any>} */ card) => ({ ...card, text: { label: { ...card.text.label, position: 'center', font_size: T.fine } } });
+    const small = (/** @type {Record<string, any>} */ card, /** @type {Record<string, any>} */ colour = {}) => ({ ...card, text: { label: { ...card.text.label, position: 'center', font_size: T.fine, ...colour } } });
     // the rate steps on a tap: 1, 4 and 12 hours a second, a block for each of which the one in use shows
     const RATES = [1, 4, 12];
     const rateButton = {
@@ -970,11 +996,13 @@ export default {
     };
     const loopSwitch = {
       type: 'custom:lcards-button', id: `${id}_loop`, console: id, preset: 'toggle-tab', min_height: 0,
-      text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.fine } },
-      style: { border: { color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: OFF, default: OFF } } } },
+      text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.fine, color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: OFF, default: OFF } } } },
+      style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: DARK, default: OFF } } } },
       tap_action: { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false }
     };
-    const spanButtons = spans.map((n) => small(block(`span_${n}`, SPANS[n].label, { key: 'time.span', [n]: ON, default: n === SPAN ? ON : DARK, ...Object.fromEntries(spans.filter((o) => o !== n).map((o) => [o, DARK])) }, { key: 'time.span', value: n }, `span_${n}`)));
+    const spanButtons = spans.map((n) => small(block(`span_${n}`, SPANS[n].label, { key: 'time.span', [n]: ON, default: n === SPAN ? ON : DARK, ...Object.fromEntries(spans.filter((o) => o !== n).map((o) => [o, DARK])) }, { key: 'time.span', value: n }, `span_${n}`),
+      // (dark text on the lit one, light on the others)
+      { color: { map_range: { key: 'time.span', ...Object.fromEntries(spans.map((o) => [o, o === n ? 'var(--primary-background-color)' : LIGHT])), default: n === SPAN ? 'var(--primary-background-color)' : LIGHT } } }));
     const transport = spans.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_transport`,
       // (twelve columns: NOW, PLAY and LOOP over the spans and the rate)

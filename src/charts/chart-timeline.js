@@ -11,6 +11,10 @@
  */
 
 import { visibleRuns, rangeLabel } from './chart-state-runs.js';
+import { ENTRY_SEPARATOR } from './chart-series-fetcher.js';
+
+/** How long the last entry of a forecast lasts, by the forecast's kind, ms */
+const FORECAST_PERIOD_MS = /** @type {Record<string, number>} */ ({ hourly: 3600000, twice_daily: 12 * 3600000, daily: 24 * 3600000 });
 import { createTimelineColorer, stateClass } from '../utils/ha-state-color.js';
 import { stateKeyFor } from '../utils/state-color-resolver.js';
 
@@ -86,6 +90,23 @@ export function timelineColor(series, state, stateObj, ctx) {
 export function buildTimelineSeries({ series, points, ctx }) {
   return series.map((s, index) => {
     const stateObj = entityStateObj(s.entity, ctx);
+    // a weather forecast: a bar for each entry, from its time to the next one's, with its figures and its sky
+    if (s.kind === 'forecast') {
+      const daily = s.forecast?.type === 'daily';
+      const period = FORECAST_PERIOD_MS[s.forecast?.type] ?? FORECAST_PERIOD_MS.hourly;
+      // a daily entry is its calendar day, midnight to midnight, whatever hour the integration stamps it with (noon, say)
+      const dayStart = /** @type {any} */ (ctx).dayStart ?? ((/** @type {number} */ t) => new Date(t).setHours(0, 0, 0, 0));
+      const list = (points[index] ?? []).map((p) => ({ ...p, t: daily ? dayStart(p.t) : p.t }));
+      return {
+        name: s.name,
+        runs: list.map((p, i) => {
+          const [high = '', low = '', condition = ''] = String(p.v ?? '').split(ENTRY_SEPARATOR);
+          const sky = condition ? (ctx.formatState(stateObj, condition) || condition) : '';
+          const label = [high !== '' ? `${high}°` : '', low !== '' ? `${low}°` : '', sky].filter(Boolean).join(' ');
+          return { start: p.t, end: list[i + 1]?.t ?? p.t + period, color: timelineColor(s, condition, stateObj, ctx), state: condition, label };
+        })
+      };
+    }
     const runs = visibleRuns(points[index] ?? [], s, stateObj);
     return {
       name: s.name,

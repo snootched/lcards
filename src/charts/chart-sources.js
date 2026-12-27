@@ -24,7 +24,7 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
 
 /**
  * @typedef {Object} ChartSeries
- * @property {'history'|'statistics'|'datasource'} kind
+ * @property {'history'|'statistics'|'datasource'|'forecast'} kind
  * @property {string} [entity]
  * @property {string} [attribute]
  * @property {{type: string, period: string}} [statistics]
@@ -111,6 +111,8 @@ export function normalizeChartSources(config, expand = undefined) {
       // a weather entity's forecast (ForecastService): one value per entry, ahead of now
       if (item.forecast) {
         const type = ['hourly', 'twice_daily', 'daily'].includes(item.forecast?.type) ? item.forecast.type : 'hourly';
+        // (on a timeline, rangeBar, a forecast is drawn entry by entry: a bar for each, with its figures and its sky)
+        if (config?.chart_type === 'rangeBar') return { ...item, kind: 'forecast', forecast: { type }, entries: true };
         return { ...item, kind: 'forecast', forecast: { type }, attribute: item.attribute ?? 'temperature' };
       }
       if (item.statistics) {
@@ -207,7 +209,8 @@ export function longHistoryHint(series, config, getState) {
 export function arrayChartProblem(series, chartType) {
   if (!ARRAY_CHART_TYPES.has(chartType)) return null;
   if (chartType === 'rangeBar') {
-    if (series.kind !== 'history') return 'A timeline draws an entity\'s states over time: use Entity history as the source, not statistics or a data source';
+    // (a weather forecast is drawn entry by entry)
+    if (series.kind !== 'history' && series.kind !== 'forecast') return 'A timeline draws an entity\'s states over time: use Entity history as the source, not statistics or a data source';
     return series.group_by ? 'A timeline draws each state as it was: set Group points by to (No grouping) (leave out group_by)' : null;
   }
   // from statistics the band is each period's min and max, fetched as they are: no grouping

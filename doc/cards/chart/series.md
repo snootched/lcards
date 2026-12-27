@@ -127,6 +127,7 @@ style:
 **A source with `forecast` plots a weather entity's forecast in place of its history: one value for each forecast entry, ahead of now.** It is the forecast Home Assistant's own weather dialog shows.
 
 - `attribute` names the reading to plot, `temperature` by default. Others depend on the integration: `humidity`, `wind_speed`, `precipitation`, `templow` on a daily forecast.
+- On a [`rangeBar` timeline](./types#timelines) a forecast is drawn entry by entry: a bar for each entry, as long as the entry lasts, with its temperature, its low (a daily entry) and its condition written on it. With `forecast.type: daily` that is a lane of days. `attribute` is not used there, and a single `color` colours every bar.
 - Give the chart a window that runs ahead: `graph_span: 48h` with `span: { start: hour }` starts at the hour that is running.
 - `type: hourly` reaches about two days with most integrations, `daily` about a week. The entity has to offer the kind you ask for.
 - With `entity_key` in place of (or beside) `entity`, the source plots the entity whose id a [console key](../../core/console-state#an-entity-from-a-key) holds, and loads again when the key names another one. The card needs `console`.

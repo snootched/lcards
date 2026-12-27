@@ -203,7 +203,10 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(readouts.map((c) => [c.tap_action.key, c.tap_action.toggle, c.tap_action.default]), [
         ['deck.temperature', true, true], ['deck.precipitation', true, true], ['deck.wind', true, true], ['deck.humidity', true, false], ['deck.pressure', true, false], ['deck.cloud', true, false]
     ]);
-    assert.deepEqual(readouts[3].style.border.color, { map_range: { key: 'deck.humidity', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' } });
+    // (a deep tile inside the content area: its line and its name lit while its chart is on)
+    assert.deepEqual(readouts[3].style.border.color, { map_range: { key: 'deck.humidity', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.topColor', default: 'theme:colors.card.topColor' } });
+    assert.deepEqual(readouts[0].text.label.color, { map_range: { key: 'deck.temperature', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOn' } });
+    assert.match(readouts[0].style.card.color.background, /^mix\(var\(--lcars-card-top-color/);
     assert.deepEqual([out.declaration.keys['deck.wind'], out.declaration.keys['deck.cloud']], [{ type: 'boolean', default: true }, { type: 'boolean', default: false }]);
     // (their block scrolls when they do not fit; the starter's `readings` picks them and their order)
     assert.equal(deck.cards.find((c) => c.id === 'wx_readings').view_layout['overflow-y'], 'auto');
@@ -212,7 +215,11 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const strip = deck.cards.find((c) => c.id === 'wx_strip');
     assert.equal(strip.view_layout['overflow-x'], 'auto');
     assert.deepEqual(strip.cards.map((c) => [c.id, c.text.label.content, c.entity, c.tap_action]), reticles(globe).map((p, n) => [`wx_strip_${['home', 'the_cottage', 'jay'][n]}`, p.label, [`weather.home`, 'weather.cottage', undefined][n], p.tap_action]));
-    assert.deepEqual(strip.cards[1].style.card.color.background.map_range, { key: 'place', home: 'theme:colors.card.buttonOff', the_cottage: 'theme:colors.card.buttonOn', jay: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' });
+    // (outlined tiles on the page's background: the selected one's outline and name lit, with a tint)
+    assert.deepEqual(strip.cards.map((c) => c.preset), ['outline', 'outline', 'outline']);
+    assert.deepEqual(strip.cards[1].style.border.color.map_range, { key: 'place', home: 'theme:colors.card.buttonOff', the_cottage: 'theme:colors.card.buttonOn', jay: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' });
+    assert.equal(strip.cards[0].style.border.color.map_range.default, 'theme:colors.card.buttonOn', 'the first place is the selected one on a fresh display');
+    assert.equal(strip.cards[1].style.card.color.background.map_range.home, 'var(--primary-background-color)');
     // a first place with no weather entity gives the cards none (NO WEATHER FOR THIS PLACE)
     const dryFirst = flat(build({ console_id: 'wx', places: [PLACES[2], PLACES[0]] }).view.cards).filter((c) => c.entity_key);
     assert.ok(dryFirst.length > 0 && dryFirst.every((c) => c.entity === undefined));
@@ -234,26 +241,34 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(pinned.card.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
     assert.deepEqual(pinned.card.tap_action, { action: 'set-state', key: 'drawer.place', value: true });
     // a place with no weather entity: its name alone
-    assert.deepEqual(Object.keys(carriers[2].card.card.text), ['label']);
+    assert.deepEqual(Object.keys(carriers[2].card.card.text), ['name', 'label', 'open']);
+    // (the line to it and its outline are in the lit colour; a mark says it opens the place)
+    assert.deepEqual([carriers[0].color, pinned.card.style.border.color, pinned.card.text.open.content], ['theme:colors.ui.tertiary', 'theme:colors.card.buttonOn', 'PLACE ▸']);
     assert.equal(out.view.cards.find((c) => c.id === 'wx_glance'), undefined, 'no glance in the map\'s corner');
     // a chart for each reading, on the selected place too: what was recorded and the forecast, on the timeline's own
     // hours, each in a row that is open while its reading is switched on
-    const panes = cards.filter((c) => c.type === 'custom:lcards-chart');
+    const panes = cards.filter((c) => c.type === 'custom:lcards-chart' && c.id !== 'wx_chart_days');
     assert.deepEqual(panes.map((c) => [c.id, c.chart_type, c.sources.length]), [
         ['wx_chart_temperature', 'line', 2], ['wx_chart_precipitation', 'column', 1], ['wx_chart_wind', 'line', 2], ['wx_chart_humidity', 'line', 2], ['wx_chart_pressure', 'line', 2], ['wx_chart_cloud', 'line', 2]
     ]);
     const chart = panes[0];
     assert.deepEqual(chart.sources, [
-        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE' },
-        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', forecast: { type: 'hourly' }, name: 'FORECAST' }
+        // (what was recorded in the resting grey, the forecast lit, as the timeline's lanes)
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE', color: 'theme:colors.card.buttonOff' },
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', forecast: { type: 'hourly' }, name: 'FORECAST', color: 'theme:colors.card.buttonOn' }
     ]);
     // (Home Assistant keeps no record of precipitation: its chart is the forecast alone, as columns)
-    assert.deepEqual(panes[1].sources, [{ entity: 'weather.home', entity_key: 'place.weather', attribute: 'precipitation', forecast: { type: 'hourly' }, name: 'PRECIPITATION' }]);
+    assert.deepEqual(panes[1].sources, [{ entity: 'weather.home', entity_key: 'place.weather', attribute: 'precipitation', forecast: { type: 'hourly' }, name: 'PRECIPITATION', color: 'theme:colors.card.buttonOn' }]);
     assert.deepEqual(cards.find((c) => c.id === 'wx_charts').layout.areas.p_wind, { visible: { when: { key: 'deck.wind', state: true, default: true } } });
     assert.deepEqual(cards.find((c) => c.id === 'wx_charts').layout.areas.p_cloud, { visible: { when: { key: 'deck.cloud', state: true, default: false } } });
-    // (its name is its legend; the hours are the timeline's, under the deck)
-    assert.deepEqual([chart.style.legend, chart.style.xaxis], [{ show: true, position: 'top', align: 'left' }, { labels: { show: false } }]);
-    for (const c of panes) assert.deepEqual([c.sync_group, c.graph_span, c.cursor], [chart.sync_group, chart.graph_span, chart.cursor]);
+    // (its name is its legend, inside the plot's corner; the hours are the timeline's, under the deck)
+    assert.deepEqual([chart.style.legend, chart.style.xaxis], [{ show: true, position: 'inside' }, { labels: { show: false } }]);
+    // the days: a lane over the charts, a cell for each day of the daily forecast (a timeline chart), always there
+    const daysLane = cards.find((c) => c.id === 'wx_chart_days');
+    assert.deepEqual([daysLane.chart_type, daysLane.view_layout['grid-area'], daysLane.sources], ['rangeBar', 'p_days', [{ entity: 'weather.home', entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: 'theme:colors.card.topColor' }]]);
+    assert.equal(cards.find((c) => c.id === 'wx_charts').layout.areas.p_days, undefined);
+    assert.match(cards.find((c) => c.id === 'wx_charts').layout['grid-template-areas'], /^"p_days"\n"p_temperature"/);
+    for (const c of [...panes, daysLane]) assert.deepEqual([c.sync_group, c.graph_span, c.cursor], [chart.sync_group, chart.graph_span, chart.cursor]);
     // (a wide console has a span control: the chart's window follows the span's name, a time span for each)
     assert.equal(chart.console, 'wx');
     assert.deepEqual(chart.graph_span, { map_range: { key: 'time.span', '24h': '24h', '3d': '72h', '10d': '240h', default: '72h', smooth: 0 } });

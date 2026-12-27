@@ -88,9 +88,27 @@ export function carryToEnd(points, end) {
 export function windowPoints(series, raw, span, now = Date.now()) {
   const inWindow = raw.filter(p => p.t <= span.end);
   if (series.group_by?.duration && !series.keepState) return groupBy(inWindow, series.group_by, span, now);
+  // a forecast drawn entry by entry (a timeline): the entry the window starts in is kept, from the window's start
+  if (series.kind === 'forecast' && series.entries) return trimToWindow(inWindow, span.start);
   // per-period values (statistics) and a forecast's entries: nothing is carried
   if (series.kind === 'statistics' || series.kind === 'forecast') return inWindow.filter(p => p.t >= span.start);
   return carryToEnd(trimToWindow(inWindow, span.start), Math.min(now, span.end));
+}
+
+/** Between the parts of a forecast entry's text (forecastEntryText) */
+export const ENTRY_SEPARATOR = '\u001f';
+
+/**
+ * A forecast entry as one text, for a timeline that draws a bar for each entry: its
+ * temperature, its low (a daily entry) and its condition, joined by ENTRY_SEPARATOR.
+ * null when it has none of them.
+ * @param {any} entry - one entry of a weather entity's forecast
+ * @returns {string | null}
+ */
+export function forecastEntryText(entry) {
+  const figure = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? String(Math.round(v)) : '');
+  const parts = [figure(entry?.temperature), figure(entry?.templow), typeof entry?.condition === 'string' ? entry.condition : ''];
+  return parts.some((part) => part !== '') ? parts.join(ENTRY_SEPARATOR) : null;
 }
 
 export class ChartSeriesFetcher {
@@ -365,7 +383,7 @@ export class ChartSeriesFetcher {
     const read = () => {
       const list = service.get(series.entity, series.forecast.type) ?? [];
       state.raw = list
-        .map((/** @type {any} */ entry) => ({ t: Date.parse(entry?.datetime), v: toNumericValue(entry?.[series.attribute]) }))
+        .map((/** @type {any} */ entry) => ({ t: Date.parse(entry?.datetime), v: series.entries ? forecastEntryText(entry) : toNumericValue(entry?.[series.attribute]) }))
         .filter((/** @type {any} */ p) => Number.isFinite(p.t) && p.v !== null)
         .sort((/** @type {any} */ a, /** @type {any} */ b) => a.t - b.t);
       this._markDirty(index);

@@ -665,6 +665,11 @@ export function buildCartesian(ctx) {
       : { outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' })
   };
 
+  // a legend inside the plot: in its top corner (left unless align says right), over the lines
+  if (legend.show && style.legend?.position === 'inside') {
+    Object.assign(legend, { top: grid.top - 4, left: style.legend?.align === 'right' ? null : grid.left + 4, right: style.legend?.align === 'right' ? grid.right + 4 : null });
+  }
+
   return {
     ...anim.option,
     backgroundColor: color(style.colors?.background, 'transparent'),

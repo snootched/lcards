@@ -1217,9 +1217,9 @@ opacityTo: {
                             },
                             position: scoped({ key: 'show', equals: true }, {
                                 type: 'string',
-                                enum: ['top', 'right', 'bottom', 'left'],
+                                enum: ['top', 'right', 'bottom', 'left', 'inside'],
                                 default: 'bottom',
-                                description: 'Legend position',
+                                description: 'Legend position. inside: over the plot, in its top corner (the left one unless align is right), where it takes no room from the plot (line, area, column, bar, scatter and the range charts; elsewhere it is the top)',
                                 'x-ui-hints': {
                                     label: 'Position',
                                     selector: {
@@ -1228,7 +1228,8 @@ opacityTo: {
                                                 { value: 'top', label: 'Top' },
                                                 { value: 'right', label: 'Right' },
                                                 { value: 'bottom', label: 'Bottom' },
-                                                { value: 'left', label: 'Left' }
+                                                { value: 'left', label: 'Left' },
+                                                { value: 'inside', label: 'Inside the plot' }
                                             ]
                                         }
                                     }

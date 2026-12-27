@@ -230,6 +230,8 @@ test('rangeBar sources: history kept as text; statistics, data sources and group
     assert.equal(arrayChartProblem(series, 'rangeBar'), null);
     assert.match(arrayChartProblem({ kind: 'statistics' }, 'rangeBar'), /history/);
     assert.match(arrayChartProblem({ kind: 'datasource' }, 'rangeBar'), /history/);
+    // (a weather forecast is allowed: it is drawn entry by entry)
+    assert.equal(arrayChartProblem({ kind: 'forecast', forecast: { type: 'daily' }, entries: true }, 'rangeBar'), null);
     assert.match(arrayChartProblem({ kind: 'history', group_by: { duration: '1h' } }, 'rangeBar'), /group_by/);
     // the open run reaches now; group_by never averages text
     const points = windowPoints({ kind: 'history', keepState: true, group_by: { duration: '1h' } }, pts([0, 'off'], [500, 'heat']), { start: 100, end: 2000 }, 1000);
@@ -320,4 +322,37 @@ test('state band labels: only on bands wide enough', async () => {
     assert.equal(wide[0].label.show, true);
     assert.equal(wide[0].label.width, undefined, 'no width: it would stretch the label background');
     assert.equal(narrow[0].label.show, false, 'a 20 px band has no room for its label');
+});
+
+test('a weather forecast on a timeline: a bar for each entry, from its time to the next, with its figures and its sky', async () => {
+    const { forecastEntryText, ENTRY_SEPARATOR } = await import('../../src/charts/chart-series-fetcher.js');
+    // the source: on a rangeBar a forecast is read entry by entry (no attribute); on another chart, one number
+    const [days] = normalizeChartSources({ chart_type: 'rangeBar', sources: [{ entity: 'weather.home', forecast: { type: 'daily' }, name: 'DAYS' }] });
+    assert.deepEqual([days.kind, days.forecast, days.entries, days.attribute], ['forecast', { type: 'daily' }, true, undefined]);
+    assert.deepEqual([normalizeChartSources({ chart_type: 'line', sources: [{ entity: 'weather.home', forecast: { type: 'daily' } }] })[0].entries, normalizeChartSources({ sources: [{ entity: 'weather.home', forecast: {} }] })[0].attribute], [undefined, 'temperature']);
+    // an entry as text: its temperature, its low and its condition
+    assert.equal(forecastEntryText({ temperature: 3.4, templow: -2.2, condition: 'snowy' }), ['3', '-2', 'snowy'].join(ENTRY_SEPARATOR));
+    assert.equal(forecastEntryText({ temperature: 5, condition: 'cloudy' }), ['5', '', 'cloudy'].join(ENTRY_SEPARATOR));
+    assert.equal(forecastEntryText({ datetime: 'x' }), null);
+    const DAY = 86_400_000;
+    // (an integration stamps a day's entry with an hour of its own: noon here)
+    const NOON = 12 * 3_600_000;
+    const points = pts([NOON, forecastEntryText({ temperature: 3, templow: -2, condition: 'snowy' })], [DAY + NOON, forecastEntryText({ temperature: 1, templow: -5, condition: 'snowy' })], [2 * DAY + NOON, forecastEntryText({ temperature: -2, templow: -9, condition: 'sunny' })]);
+    // the window starts after the first day's stamp: that day's entry is kept, from the window's start
+    const shown = windowPoints(days, points, { start: 13 * 3_600_000, end: 3 * DAY }, 13 * 3_600_000);
+    assert.deepEqual(shown.map((p) => p.t), [13 * 3_600_000, DAY + NOON, 2 * DAY + NOON]);
+    const ctx = defaultTimelineContext({ readVar: () => '#444', stateObjFor: () => ({ entity_id: 'weather.home', state: 'snowy', attributes: {} }), formatState: (_s, state) => state.toUpperCase(), dayStart: (t) => Math.floor(t / DAY) * DAY });
+    const [row] = buildTimelineSeries({ series: [{ ...days, color: '#123456' }], points: [shown], ctx });
+    // each entry is its calendar day, midnight to midnight; two days of snow stay two cells (a state timeline would
+    // join them); the last one lasts a day
+    assert.deepEqual(row.runs.map((r) => [r.start, r.end, r.label, r.state]), [
+        [0, DAY, '3° -2° SNOWY', 'snowy'], [DAY, 2 * DAY, '1° -5° SNOWY', 'snowy'], [2 * DAY, 3 * DAY, '-2° -9° SUNNY', 'sunny']
+    ]);
+    // an hourly forecast keeps its entries' own hours
+    const [hours] = buildTimelineSeries({ series: [{ ...days, forecast: { type: 'hourly' } }], points: [pts([NOON, forecastEntryText({ temperature: 3, condition: 'snowy' })])], ctx });
+    assert.deepEqual(hours.runs.map((r) => [r.start, r.end, r.label]), [[NOON, NOON + 3_600_000, '3° SNOWY']]);
+    assert.ok(row.runs.every((r) => r.color === '#123456'), 'the source\'s one colour for every cell');
+    // drawn by the timeline family, with a cursor of its own
+    const options = buildChartOptions({ config: { chart_type: 'rangeBar', cursor: { offset: 0 }, sync_group: 'g' }, style: {}, series: [{ ...days, color: '#123456' }], points: [shown], span: { start: 13 * 3_600_000, end: 3 * DAY }, timeline: ctx });
+    assert.ok(options.series.some((x) => x.id === 'lcards-cursor'));
 });
