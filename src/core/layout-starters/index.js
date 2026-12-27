@@ -54,8 +54,9 @@ export function layoutStarterParams(starter, typed = {}, context) {
 
 /**
  * A starter's result as the config of what is being edited: the starter's grid
- * and cards in place of the current ones; everything else the card or view
- * holds (its place in a view, its title and path, its theme) stays.
+ * and cards in place of the current ones, with the console its grid's own
+ * settings read; everything else the card or view holds (its place in a view,
+ * its title and path, its theme) stays.
  * @param {Record<string, any>} current - the layout card or layout view config
  * @param {{ view: Record<string, any>, card: Record<string, any> }} built
  * @param {'card' | 'view'} target
@@ -63,6 +64,7 @@ export function layoutStarterParams(starter, typed = {}, context) {
  */
 export function applyLayoutStarter(current, built, target) {
   const from = target === 'view' ? built.view : built.card;
-  const { layout: _layout, cards: _cards, ...own } = current ?? {};
-  return { ...(target === 'card' && from.id && !own.id ? { id: from.id } : {}), ...own, type: own.type ?? from.type, layout: from.layout, cards: from.cards };
+  // (the console the starter's own layout reads, for areas that follow a key, comes and goes with its grid)
+  const { layout: _layout, cards: _cards, console: _console, ...own } = current ?? {};
+  return { ...(target === 'card' && from.id && !own.id ? { id: from.id } : {}), ...own, type: own.type ?? from.type, ...(from.console ? { console: from.console } : {}), layout: from.layout, cards: from.cards };
 }

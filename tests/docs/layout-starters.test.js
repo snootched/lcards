@@ -91,6 +91,10 @@ test('applying: the starter replaces the grid and the cards; what the card or vi
     assert.deepEqual([view.type, view.title, view.path, view.theme], ['custom:lcards-layout-view', 'Mine', 'mine', 'LCARS Zeldaar']);
     assert.equal(view.id, undefined);
     assert.deepEqual(view.layout, built.view.layout, 'the view takes the view\'s height');
+    // the console the grid's own settings read (the drawers) comes with the grid, on a card and on a view;
+    // a frame, which has none, takes the old one away
+    assert.deepEqual([card.console, view.console], [built.console, built.console]);
+    assert.equal(applyLayoutStarter({ type: 'custom:lcards-layout-card', console: 'old' }, { view: { layout: {}, cards: [] }, card: { layout: {}, cards: [] } }, 'card').console, undefined);
     assert.deepEqual(applyLayoutStarter({ id: 'kept' }, built, 'card').id, 'kept');
 });
 
@@ -142,12 +146,18 @@ test('places: an entity or typed coordinates, a name, a weather entity; ids from
     assert.deepEqual(consolePlaces(undefined), []);
 });
 
-test('a reticle for each place: a tap selects it in one write, and the panel follows the key', () => {
+test('a reticle for each place: a tap selects it in one write, the selected one is marked, and the readouts follow the key', () => {
     // (the globe alone: zoom levels have a test of their own)
     const out = build({ console_id: 'wx', places: PLACES, zoom: 'none' });
     const cards = flat(out.view.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
-    assert.deepEqual(globe.points.map((p) => [p.id, p.label, p.marker]), [['wx_place_home', 'HOME', 'reticle'], ['wx_place_the_cottage', 'THE COTTAGE', 'reticle'], ['wx_place_jay', 'JAY', 'reticle']]);
+    // corner brackets at the size of the text tier, the name up and to the right on a line
+    assert.deepEqual(globe.points.map((p) => [p.id, p.label, p.marker, p.leader, p.text.label.position, p.style]), [
+        ['wx_place_home', 'HOME', { shape: 'corners', size: 40 }, { length: 16 }, 'top-right', 'place'],
+        ['wx_place_the_cottage', 'THE COTTAGE', { shape: 'corners', size: 40 }, { length: 16 }, 'top-right', 'place'],
+        ['wx_place_jay', 'JAY', { shape: 'corners', size: 40 }, { length: 16 }, 'top-right', 'place']
+    ]);
+    assert.deepEqual(globe.labels, { selected: { scale: 1.3, hairlines: true }, styles: { place: { font_size: 20 } } });
     // an entity's reticle follows the entity; typed coordinates stand still
     assert.deepEqual([globe.points[0].latlon, globe.points[0].entity], [{ entity: 'zone.home' }, 'zone.home']);
     assert.deepEqual([globe.points[1].latlon, globe.points[1].entity], [[45.3, -79.9], undefined]);
@@ -157,56 +167,94 @@ test('a reticle for each place: a tap selects it in one write, and the panel fol
         // no weather entity: a word that is not an entity id (null would return the key to the first place's)
         { action: 'set-state', values: { place: 'jay', 'place.weather': NO_WEATHER, 'place.name': 'JAY' } },
     ]);
-    // the selected one stands out (the declaration selects the first on a fresh display)
-    assert.deepEqual(globe.points.map((p) => p.opacity), [
-        { map_range: { key: 'place', home: 1, default: 0.45 } },
-        { map_range: { key: 'place', the_cottage: 1, default: 0.45 } },
-        { map_range: { key: 'place', jay: 1, default: 0.45 } },
+    // the place the key names is the selected one (its colour, a larger mark, hairlines): the first on a fresh display
+    assert.deepEqual(globe.points.map((p) => p.selected), [
+        { when: { key: 'place', state: 'home', default: true } },
+        { when: { key: 'place', state: 'the_cottage', default: false } },
+        { when: { key: 'place', state: 'jay', default: false } },
     ]);
+    assert.deepEqual(globe.points.map((p) => p.opacity), [
+        { map_range: { key: 'place', home: 1, default: 1 } },
+        { map_range: { key: 'place', the_cottage: 1, default: 0.6 } },
+        { map_range: { key: 'place', jay: 1, default: 0.6 } },
+    ]);
+    for (const p of globe.points) assert.deepEqual(p.color, { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' });
+    // (no levels: a hold has nowhere to go)
+    for (const p of globe.points) assert.equal(p.hold_action, undefined);
     assert.deepEqual([out.declaration.keys.place, out.declaration.keys['place.weather'], out.declaration.keys['place.name']],
         [{ type: 'string', default: 'home' }, { type: 'string', default: 'weather.home' }, { type: 'string', default: 'HOME' }]);
-    // the panel: four readouts on the key; while the key has no value (a console pasted with no declaration)
+    // the deck: four readouts on the key; while the key has no value (a console pasted with no declaration)
     // each stays on the first place's weather, which is the key's declared default too
-    const readouts = cards.filter((c) => c.entity_key);
-    assert.deepEqual(readouts.filter((c) => c.preset === 'text-only' && c.id !== 'wx_place_status').map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', 'weather.home', 'wx']));
-    // and the title names the first place until one is tapped
-    assert.deepEqual(cards.find((c) => c.id === 'wx_place').text.first, { content: 'HOME', position: 'bottom-right', show: { when: { key: 'place', state: '', default: true } } });
+    const deck = out.view.cards.find((c) => c.id === 'wx_deck');
+    const readouts = flat(deck.cards).filter((c) => c.entity_key && c.preset === 'text-only' && c.id !== 'wx_place_status');
+    assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', 'weather.home', 'wx']));
+    // their values in the size read at the console, their names in the fine print
+    for (const c of readouts) assert.deepEqual([c.text.value.font_size, c.text.label.font_size], [32, 16]);
     // a first place with no weather entity gives the cards none (NO WEATHER FOR THIS PLACE)
     const dryFirst = flat(build({ console_id: 'wx', places: [PLACES[2], PLACES[0]] }).view.cards).filter((c) => c.entity_key);
     assert.ok(dryFirst.length > 0 && dryFirst.every((c) => c.entity === undefined));
     // away from now they read the forecast for the timeline's hour (whole hours, no glide)
     for (const c of readouts) assert.deepEqual(c.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
-    // the forecast chart follows the selected place too
+    // the glance: the place's name and its temperature over the map's corner, in the sizes read from across a
+    // room, shown while the place deck is closed
+    const glance = out.view.cards.find((c) => c.id === 'wx_glance');
+    assert.deepEqual(glance.view_layout, { 'grid-area': 'globe', 'place-self': 'start', 'z-index': 2, margin: '8px' });
+    const atRest = { when: { key: 'drawer.place', state: false, default: true } };
+    assert.deepEqual(glance.cards.map((c) => [c.id, c.text.value.content, c.text.value.font_size, c.text.value.show]), [
+        ['wx_place', '{console:place.name}', 40, atRest], ['wx_glance_temperature', '{entity.attributes.temperature}', 96, atRest]
+    ]);
+    assert.deepEqual([glance.cards[1].entity_key, glance.cards[1].entity], ['place.weather', 'weather.home']);
+    // the chart follows the selected place too: a day as recorded and the forecast, on the timeline's own hours
     const chart = cards.find((c) => c.type === 'custom:lcards-chart');
-    // the last day as recorded and the next two days as forecast, both from the selected place's entity
     assert.deepEqual(chart.sources, [
         { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'Recorded' },
         { entity: 'weather.home', entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Forecast' }
     ]);
-    assert.deepEqual([chart.console, chart.graph_span, chart.span], ['wx', '72h', { start: 'hour', offset: '-24h' }]);
+    assert.deepEqual([chart.console, chart.graph_span, chart.span], ['wx', '72h', { offset: '+48h' }]);
     // a line at the timeline's hour: the cursor follows the key the timeline writes
     assert.deepEqual(chart.cursor, { offset: { map_range: { key: 'time.offset_h', default: 0 } } });
-    assert.equal(cards.find((c) => c.id === 'wx_place').text.value.content, '{console:place.name}');
+    // the shared axis: the chart's plot has fixed edges (a sync_group, 44 + 8 px and 16 px), the timeline the same margins
+    assert.deepEqual([chart.sync_group, chart.style.yaxis.labels.width], ['wx_time', 44]);
+    const timeline = cards.find((c) => c.preset === 'timeline');
+    assert.deepEqual(timeline.view_layout, { margin: '0 16px 0 52px' });
+    assert.deepEqual([timeline.control.min, timeline.control.max], [-24, 48]);
+    // ...and the deck is as wide as the timeline, its readings in the column the timeline's buttons stand in
+    const time = out.view.cards.find((c) => c.id === 'wx_time');
+    assert.equal(deck.layout['grid-template-columns'].split(' minmax')[0], time.layout['grid-template-columns'].split(' minmax')[0]);
+    assert.match(out.view.layout['grid-template-areas'], /"deck deck deck"\n"time time time"/);
     const status = cards.find((c) => c.id === 'wx_place_status');
     assert.deepEqual(status.text.none.show, { when: { key: 'place.weather', state: NO_WEATHER, default: false } });
     assert.match(status.text.forecast.content, /NO FORECAST FOR THIS TIME/);
     assert.deepEqual([status.entity_key, !!status.forecast], ['place.weather', true]);
+    // the title row says what the map shows: the place, the level and the time
+    const showing = cards.find((c) => c.id === 'wx_showing');
+    assert.equal(showing.text.place.content, '{console:place.name}');
+    const when = cards.find((c) => c.id === 'wx_when');
+    assert.deepEqual([when.text.now.content, when.text.now.show, when.text.away.content, when.text.away.show], ['NOW', { when: { key: 'time.offset_h', state: 0, default: true } }, '{console:time.offset_h} H FROM NOW', { when: { key: 'time.offset_h', not_state: 0, default: false } }]);
     assert.deepEqual(issues({ views: [out.view] }), []);
 });
 
-test('zoom levels: buttons under the globe, a regional map and a street map of the selected place on one key', () => {
+test('zoom levels: a slider over the named levels with a step either side, a regional map and a street map of the selected place on one key', () => {
     const out = build({ console_id: 'wx', places: PLACES });
     const cards = flat(out.view.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
-    // three buttons write the level; the camera's view follows it
-    const row = out.view.cards.find((c) => c.id === 'wx_levels');
-    assert.deepEqual(row.cards.map((c) => [c.text.label.content, c.tap_action]), [
-        ['ORBIT', { action: 'set-state', key: 'view.level', value: 0 }],
-        ['REGION', { action: 'set-state', key: 'view.level', value: 1 }],
-        ['LOCAL', { action: 'set-state', key: 'view.level', value: 2 }]
+    // the zoom control in the rail: a slider over the three named levels, and a step either side of it
+    const zoom = cards.find((c) => c.id === 'wx_zoom');
+    assert.deepEqual(zoom.control, { key: 'view.level', default: 0, options: [{ value: 0, label: 'ORBIT' }, { value: 1, label: 'REGION' }, { value: 2, label: 'LOCAL' }] });
+    assert.equal(zoom.style.track.orientation, 'vertical');
+    assert.deepEqual([cards.find((c) => c.id === 'wx_zoom_in').tap_action, cards.find((c) => c.id === 'wx_zoom_out').tap_action], [
+        { action: 'set-state', key: 'view.level', step: 1, min: 0, max: 2, default: 0 },
+        { action: 'set-state', key: 'view.level', step: -1, min: 0, max: 2, default: 0 }
     ]);
-    assert.equal(row.view_layout['grid-area'], 'levels');
-    assert.match(out.view.layout['grid-template-areas'], /"layers levels local"/);
+    const rail = out.view.cards.find((c) => c.id === 'wx_rail');
+    assert.equal(rail.view_layout['grid-area'], 'rail');
+    assert.match(rail.layout['grid-template-areas'], /"zin zoom"\n"zout zoom"$/);
+    // no camera pad on the map: the rail and the fingers are the controls
+    assert.equal(globe.camera.buttons, undefined);
+    // a hold on a place goes one level down, and back to orbit from the last
+    assert.deepEqual(globe.points.filter((p) => /_home$/.test(p.id)).map((p) => p.hold_action), [
+        { action: 'set-state', key: 'view.level', value: 1 }, { action: 'set-state', key: 'view.level', value: 2 }, { action: 'set-state', key: 'view.level', value: 0 }
+    ]);
     assert.deepEqual(globe.camera.view, { key: 'view.level', views: ['orbit', 'region', 'local'] });
     assert.deepEqual(Object.keys(globe.camera.views), ['orbit', 'region', 'local', 'close']);
     // the level opens on the globe and is not saved; the maps centre on the first place's point
@@ -227,9 +275,9 @@ test('zoom levels: buttons under the globe, a regional map and a street map of t
     // On the globe and the regional map it is a named reticle; on the street map a position mark with no name
     // (the map names the town itself) and, for a zone, its radius
     assert.deepEqual(globe.points.filter((p) => /_home$/.test(p.id)).map((p) => [p.id, p.object, p.marker, p.label, p.visible.when, p.zone_radius]), [
-        ['wx_place_home', 'wx_earth', 'reticle', 'HOME', { key: 'view.level', below: 0.5, default: true }, undefined],
-        ['wx_region_home', 'wx_region', 'reticle', 'HOME', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
-        ['wx_street_home', 'wx_streets', 'dot', undefined, { key: 'view.level', above: 1.5, default: false }, true]
+        ['wx_place_home', 'wx_earth', { shape: 'corners', size: 40 }, 'HOME', { key: 'view.level', below: 0.5, default: true }, undefined],
+        ['wx_region_home', 'wx_region', { shape: 'corners', size: 40 }, 'HOME', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
+        ['wx_street_home', 'wx_streets', { shape: 'dot', size: 13 }, undefined, { key: 'view.level', above: 1.5, default: false }, true]
     ]);
     assert.equal(globe.points.find((p) => p.id === 'wx_street_the_cottage').zone_radius, undefined);
     for (const p of globe.points.filter((x) => x.label === 'THE COTTAGE')) assert.equal(p.tap_action.values['place.point'], 'wx_place_the_cottage');
@@ -238,46 +286,58 @@ test('zoom levels: buttons under the globe, a regional map and a street map of t
     // orbit and region only: two buttons, no street map, the regional map simply fades in
     const two = build({ console_id: 'wx', places: PLACES, zoom: 'region', detail: 'high' });
     const twoGlobe = flat(two.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
-    assert.deepEqual(two.view.cards.find((c) => c.id === 'wx_levels').cards.map((c) => c.text.label.content), ['ORBIT', 'REGION']);
+    assert.deepEqual(flat(two.view.cards).find((c) => c.id === 'wx_zoom').control.options.map((o) => o.label), ['ORBIT', 'REGION']);
     assert.deepEqual(twoGlobe.objects.map((o) => [o.type, o.render]), [['sphere', undefined], ['map', undefined]]);
     assert.equal(twoGlobe.objects[1].detail, 'high');
     assert.deepEqual(twoGlobe.objects[1].opacity, { map_range: { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } });
     assert.deepEqual(twoGlobe.camera.view.views, ['orbit', 'region']);
     assert.deepEqual(issues({ views: [two.view] }), []);
 
-    // the globe alone: no buttons, no maps, no level key, the layout as it was
+    // the globe alone: no zoom control, no maps, no level key
     const none = build({ console_id: 'wx', places: PLACES, zoom: 'none' });
     const noneGlobe = flat(none.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
-    assert.equal(none.view.cards.find((c) => c.id === 'wx_levels'), undefined);
+    assert.equal(flat(none.view.cards).find((c) => c.id === 'wx_zoom'), undefined);
+    assert.doesNotMatch(none.view.cards.find((c) => c.id === 'wx_rail').layout['grid-template-areas'], /zoom/);
     assert.deepEqual(noneGlobe.objects.map((o) => o.type), ['sphere']);
     assert.equal(noneGlobe.camera.view, 'orbit');
     assert.equal(none.declaration.keys['view.level'], undefined);
-    assert.doesNotMatch(none.view.layout['grid-template-areas'], /levels/);
 
     // an installation without the map tiles integration answers the globe alone; one with it, all three
     assert.equal(starter.defaults({ hass: { config: { components: ['weather'] }, states: {} } }).zoom, 'none');
     assert.equal(starter.defaults({ hass: { config: { components: ['map_tiles'] }, states: {} } }).zoom, undefined);
-    // the phone arrangement has the buttons under the globe as well
-    assert.match(build({ arrangement: 'phone', places: PLACES }).view.layout['grid-template-areas'], /"globe"\n"levels"\n"time"/);
+    // the phone arrangement has a row of level buttons under the globe in place of the rail
+    const phone = build({ console_id: 'wx', arrangement: 'phone', places: PLACES });
+    assert.match(phone.view.layout['grid-template-areas'], /"globe"\n"levels"\n"time"/);
+    assert.deepEqual(phone.view.cards.find((c) => c.id === 'wx_levels').cards.map((c) => [c.text.label.content, c.tap_action]), [
+        ['ORBIT', { action: 'set-state', key: 'view.level', value: 0 }],
+        ['REGION', { action: 'set-state', key: 'view.level', value: 1 }],
+        ['LOCAL', { action: 'set-state', key: 'view.level', value: 2 }]
+    ]);
+    assert.equal(phone.view.cards.find((c) => c.id === 'wx_rail'), undefined);
 });
 
-test('one place: a reticle with nothing to choose; no place has weather: no readouts', () => {
+test('one place: a reticle with nothing to choose; no place has weather: no readouts, no glance reading', () => {
     const one = build({ places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] });
     const point = flat(one.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points[0];
     assert.equal(point.tap_action, undefined);
     assert.equal(point.opacity, undefined);
-    assert.equal(flat(one.view.cards).filter((c) => c.entity_key && c.preset === 'text-only' && !/_status$/.test(c.id)).length, 4);
+    // (the one place is the selected one)
+    assert.equal(point.selected, true);
+    assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'text-only' && !/_status$/.test(c.id)).length, 4);
     const dry = build({ places: [{ latitude: 10, longitude: 20, name: 'Buoy' }] });
     assert.deepEqual(flat(dry.view.cards).filter((c) => c.entity_key).map((c) => c.id), ['weather_place_status']);
     assert.equal(flat(dry.view.cards).some((c) => c.type === 'custom:lcards-chart'), false);
+    assert.deepEqual(dry.view.cards.find((c) => c.id === 'weather_glance').cards.map((c) => c.id), ['weather_place']);
     assert.equal(dry.declaration.keys['place.weather'].default, NO_WEATHER);
     assert.equal(flat(dry.view.cards).find((c) => /_place_status$/.test(c.id)).text.none.show.when.default, true);
+    // (no chart: the timeline keeps the whole width)
+    assert.equal(flat(dry.view.cards).find((c) => c.preset === 'timeline').view_layout, undefined);
     assert.deepEqual(issues({ views: [dry.view] }), []);
 });
 
-for (const arrangement of ['tablet', 'desktop', 'phone']) {
-    test(`${arrangement}: the view and the card are clean in the config checker`, () => {
-        const out = build({ arrangement, places: PLACES, longitude: -79.4, latitude: 43.7 });
+for (const [arrangement, text_size] of [['wide', 'standard'], ['wide', 'large'], ['phone', 'standard']]) {
+    test(`${arrangement}, ${text_size} text: the view and the card are clean in the config checker`, () => {
+        const out = build({ arrangement, text_size, places: PLACES, longitude: -79.4, latitude: 43.7 });
         assert.deepEqual(issues({ views: [out.view] }), []);
         assert.deepEqual(issues(out.card), []);
         assert.equal(out.view.type, 'custom:lcards-layout-view');
@@ -300,7 +360,6 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     // the Earth holds still over home, lit by the real Sun
     assert.deepEqual([earth.body, earth.turn, earth.lighting], ['earth', false, 'sun']);
     assert.deepEqual([globe.camera.views.orbit.yaw, globe.camera.views.orbit.tilt], [-79.4, 43.7]);
-    assert.equal(globe.camera.buttons.time, false, 'the timeline is the time control');
     // the date glides to each new offset in the time one play step takes: an even sweep
     assert.deepEqual(globe.clock.offset, { map_range: { key: 'time.offset_h', default: 0, smooth: 250 } });
     assert.equal(flat(out.view.cards).find((c) => c.tap_action?.play).tap_action.interval, 250);
@@ -327,12 +386,43 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     // every key a control writes or a display follows is declared (the play flag is the service's own)
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
     for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing', `${key} is declared`);
-    // the timeline reaches as far as the layers do: three days back (the forecast's history), ten days ahead
+    // the timeline: a day back and two ahead (the layers reach further: the span control comes later)
     const timeline = cards.find((c) => c.preset === 'timeline');
-    assert.deepEqual(timeline.control, { key: 'time.offset_h', min: -72, max: 240, step: 1, default: 0, detent: 0, reset_after: 300 });
+    assert.deepEqual(timeline.control, { key: 'time.offset_h', min: -24, max: 48, step: 1, default: 0, detent: 0, reset_after: 300 });
     const play = cards.find((c) => c.tap_action?.play === 'toggle');
-    assert.deepEqual([play.tap_action.min, play.tap_action.max], [-72, 240]);
-    // with no place the local column is empty and the console still builds
+    assert.deepEqual([play.tap_action.min, play.tap_action.max], [-24, 48]);
+    // its rows: what was recorded, and the forecast
+    assert.deepEqual(timeline.style.ranges.map((r) => [r.min, r.max, r.lane]), [[-24, 0, 1], [0, 48, 2]]);
+    // the drawers: an area of the layout each, on a key the rail's buttons toggle; all closed on a fresh display, never saved
+    const open = (name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
+    assert.deepEqual(out.view.layout.areas, { layers: open('layers'), deck: open('place') });
+    assert.deepEqual([out.view.console, out.card.console], ['wx', 'wx']);
+    for (const name of ['layers', 'place']) {
+        assert.deepEqual(out.declaration.keys[`drawer.${name}`], { type: 'boolean', default: false, saved: false });
+        assert.deepEqual(cards.find((c) => c.id === `wx_drawer_${name}`).tap_action, { action: 'set-state', key: `drawer.${name}`, toggle: true, default: false });
+    }
+    assert.equal(out.declaration.keys['drawer.alert'], undefined, 'no alert feed: no alert drawer');
+    // every track is sized by the room there is, not for one screen
+    assert.doesNotMatch(`${out.view.layout['grid-template-columns']} `, /(^| )\d+px /);
+    assert.match(out.view.layout['grid-template-columns'], /^clamp\(.+\) minmax\(0, 1fr\) clamp\(.+\)$/);
+    // the layers drawer: a button a finger high for each layer, and under it an opacity slider whose row is an
+    // area that shows only while the layer is on (a field: while it is the one chosen)
+    const column = out.view.cards.find((c) => c.id === 'wx_layers');
+    assert.deepEqual(column.layout.areas, {
+        o_clouds: { visible: { when: { key: 'layer.clouds.on', state: true, default: true } } },
+        o_precipitation: { visible: { when: { key: 'layer.precipitation.on', state: true, default: false } } },
+        o_radar_north_america: { visible: { when: { key: 'layer.radar_north_america.on', state: true, default: false } } },
+        o_air_temperature: { visible: { when: { key: 'field', state: 'air_temperature' } } }
+    });
+    assert.equal(column.console, 'wx');
+    assert.equal(column.layout['grid-template-rows'], '48px 26px 48px 26px 48px 26px 48px 26px 48px minmax(0, 1fr)');
+    assert.equal(column.layout['grid-template-areas'].split('\n').length, column.cards.length + 1, 'an area for each card, and the rest');
+    // large text: taller rows, larger marks and readings
+    const large = flat(build({ console_id: 'wx', places: PLACES, text_size: 'large' }).view.cards);
+    assert.equal(large.find((c) => c.id === 'wx_layers').layout['grid-template-rows'].split(' ')[0], '56px');
+    assert.deepEqual(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points[0].marker, { shape: 'corners', size: 48 });
+    assert.equal(large.find((c) => c.id === 'wx_glance_temperature').text.value.font_size, 120);
+    // with no place there is no deck and no glance, and the console still builds
     const bare = build({ places: [], layers: '' });
     assert.equal(flat(bare.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points, undefined);
     assert.deepEqual(flat(bare.view.cards).filter((c) => c.entity_key), []);
@@ -354,6 +444,11 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
         ['wx_lightning', 'LIGHTNING', { action: 'set-state', key: 'lightning.on', toggle: true, default: true }],
     ]);
     assert.equal(column.layout['grid-template-rows'].split(' ').length, column.cards.length + 2, 'a row for each card, and the rest');
+    // the alert drawer: a column of the layout at the map's right, on its own key and button
+    assert.match(out.view.layout['grid-template-areas'], /"layers globe rail alert"/);
+    assert.deepEqual(out.view.layout.areas.alert, { visible: { when: { key: 'drawer.alert', state: true, default: false } } });
+    assert.deepEqual(out.declaration.keys['drawer.alert'], { type: 'boolean', default: false, saved: false });
+    assert.equal(cards.find((c) => c.id === 'wx_drawer_alert').text.label.content, 'ALERT');
     // the feed is drawn on the globe and on the regional map; a tap on either writes the same keys
     const areas = globe.objects.filter((o) => o.type === 'areas');
     assert.deepEqual(areas.map((o) => [o.id, o.object, o.feed, o.select_key]), [['wx_alerts_earth', 'wx_earth', 'alerts_canada', 'alert'], ['wx_alerts_region', 'wx_region', 'alerts_canada', 'alert']]);
@@ -376,25 +471,23 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     ]);
     assert.deepEqual(panel[0].text.none.show, { when: { key: 'alert.id', state: '', default: true } });
     for (const c of panel) assert.equal(c.console, 'wx');
-    const local = cards.find((c) => c.id === 'wx_local');
-    assert.equal(local.layout['grid-template-rows'], '56px 28px repeat(4, 56px) minmax(0, 1fr) 56px 40px 40px');
+    const drawer = out.view.cards.find((c) => c.id === 'wx_alert');
+    assert.equal(drawer.view_layout['grid-area'], 'alert');
+    assert.equal(drawer.layout['grid-template-rows'].replace('minmax(0, 1fr)', 'rest').split(' ').length, drawer.cards.length + 1, 'a row for each line, and the rest');
     // every other key a control writes or a display follows is declared
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
     for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('alert.'), `${key} is declared`);
     // clean in the config checker, in every arrangement and with the globe alone
-    for (const arrangement of ['tablet', 'desktop', 'phone']) assert.deepEqual(issues({ views: [build({ places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', arrangement }).view] }), [], arrangement);
+    for (const arrangement of ['wide', 'phone']) assert.deepEqual(issues({ views: [build({ places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', arrangement }).view] }), [], arrangement);
     const orbit = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', zoom: 'none' });
     assert.deepEqual(issues({ views: [orbit.view] }), []);
     const alone = flat(orbit.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects;
     assert.deepEqual(alone.map((o) => [o.type, o.opacity]), [['sphere', undefined], ['areas', undefined], ['geo_locations', undefined]], 'with no map there is one of each, always shown');
-    // no place has weather: the panel stands right under the place's two lines, and the room left is under it
-    const dry = build({ console_id: 'wx', places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto' }], alerts: 'alerts_canada' });
-    const dryLocal = flat(dry.view.cards).find((c) => c.id === 'wx_local');
-    assert.equal(dryLocal.layout['grid-template-rows'], '56px 28px 56px 40px 40px minmax(0, 1fr)');
-    assert.equal(dryLocal.layout['grid-template-rows'].replace('minmax(0, 1fr)', 'rest').split(' ').length, dryLocal.cards.length + 1, 'a row for each card, and the rest');
-    // with no place there is still a panel for the tapped alert
+    // with no place there is still a drawer for the tapped alert (and no deck)
     const bare = build({ console_id: 'wx', places: [], alerts: 'alerts_canada' });
-    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_local').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until']);
+    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_alert').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until']);
+    assert.deepEqual(Object.keys(bare.view.layout.areas), ['layers', 'alert']);
+    assert.doesNotMatch(bare.view.layout['grid-template-areas'], /deck/);
     assert.deepEqual(issues({ views: [bare.view] }), []);
 });
 

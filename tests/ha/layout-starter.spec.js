@@ -67,7 +67,7 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared: every display shows the same');
     await typeInto(page, `${STUDIO} ha-selector[data-param="longitude"]`, '-79.4');
-    await choose(page, `${STUDIO} ha-selector[data-param="arrangement"]`, 'Phone: one column');
+    await choose(page, `${STUDIO} ha-selector[data-param="arrangement"]`, 'Phone: one column, everything open');
 
     // Try: the preview shows the console, nothing is committed, and the other tabs and Save wait
     await clickOn(page, `${STUDIO} ha-button[data-action="try"]`);
@@ -78,7 +78,8 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await typeInto(page, `${STUDIO} ha-selector[data-param="latitude"]`, '40');
     await page.waitForTimeout(900);
     await clickOn(page, `${STUDIO} ha-button[data-action="keep"]`);
-    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(6);
+    // (the phone arrangement: six cards, and an alert drawer where a feed covers this home)
+    await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(6);
     // kept in the Studio only: Home Assistant still holds the blank card, and nothing is declared
     expect((await held(page)).held).toEqual(blank);
     // (an undeclared console is per device, so asking for it without a device is refused)
@@ -87,12 +88,15 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
     await expect(studio).toHaveCount(0);
     // what Home Assistant holds for the card: the console, in the phone grid, with this card's own place kept
-    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(6);
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(6);
     const { held: card, editor } = await held(page);
     expect(editor).toEqual(card);
     expect(card.type).toBe('custom:lcards-layout-card');
     expect(card.view_layout).toEqual({ 'grid-area': 'main' });
     expect(card.layout['grid-template-areas']).toContain('"globe"');
+    // the phone arrangement: one column, everything open (no drawers)
+    expect(card.cards.map((c) => c.id.replace(`${CONSOLE}_`, '')).filter((id) => id !== 'alert')).toEqual(['header', 'globe', 'levels', 'time', 'layers', 'deck']);
+    expect(card.layout.areas).toBeUndefined();
     const cards = flat(card.cards);
     for (const c of cards) expect(String(c.id).startsWith(`${CONSOLE}_`)).toBe(true);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
@@ -127,7 +131,8 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     // Replace puts the console into the Studio; Cancel there still changes nothing
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await confirm.locator('ha-button:has-text("Replace")').click();
-    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(6);
+    // (the wide arrangement: title, layers, map, glance, rail, deck, timeline, and an alert drawer where a feed covers this home)
+    await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
     await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
     await expect(studio).toHaveCount(0);
     await page.waitForTimeout(600);
@@ -159,13 +164,14 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
     await expect(studio).toHaveCount(0);
-    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(6);
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
     const { held: card } = await held(page);
     const cards = flat(card.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     // this Home Assistant has the Map tiles integration, so the starter answers all three zoom levels:
     // each place has a reticle on the globe, on the regional map and on the street map
-    expect(globe.points.map((p) => p.marker)).toEqual(Array(6).fill('reticle'));
+    // (corner brackets on the globe and the regional map, a dot on the street map)
+    expect(globe.points.map((p) => p.marker.shape)).toEqual(['corners', 'corners', 'dot', 'corners', 'corners', 'dot']);
     const onGlobe = globe.points.filter((p) => String(p.object).endsWith('_earth'));
     expect(onGlobe).toHaveLength(2);
     expect(onGlobe[0].latlon).toEqual({ entity: 'zone.home' });
@@ -174,10 +180,12 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id } });
     expect(onGlobe[0].tap_action.values.place).toBeTruthy();
     // the maps: a regional one and a street one, centred on the selected place's point; the zone shows its radius on the street map
-    expect(globe.objects.map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'streets']]);
-    expect(globe.objects[1].latlon).toEqual({ point_key: 'place.point', point: onGlobe[0].id });
+    // (an installation with an alert feed or lightning entities answers those too: areas and dots stand between the maps)
+    expect(globe.objects.filter((o) => o.type === 'sphere' || o.type === 'map').map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'streets']]);
+    expect(globe.objects.find((o) => o.type === 'map').latlon).toEqual({ point_key: 'place.point', point: onGlobe[0].id });
     expect(globe.points.filter((p) => p.zone_radius).map((p) => p.latlon)).toEqual([{ entity: 'zone.home' }]);
-    expect(cards.filter((c) => /_level_(orbit|region|local)$/.test(c.id ?? '')).map((c) => c.tap_action.value)).toEqual([0, 1, 2]);
+    // the zoom control: a slider over the three named levels
+    expect(cards.find((c) => /_zoom$/.test(c.id ?? '')).control.options).toEqual([{ value: 0, label: 'ORBIT' }, { value: 1, label: 'REGION' }, { value: 2, label: 'LOCAL' }]);
     // the panel's title reads the selected place's name
     expect(JSON.stringify(cards)).toContain('{console:place.name}');
     expect(errors).toEqual([]);
@@ -217,7 +225,7 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     // a blank view has nothing to lose: Use does not ask
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
-    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(6);
+    await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
     // the preview fills the canvas, whatever height the view has on a dashboard
     const box = await studio.locator('#canvas').boundingBox();
     const grid = await studio.locator('#canvas > lcards-layout-card').boundingBox();
@@ -227,11 +235,14 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
 
     // the dashboard as Home Assistant stored it: the view's own keys kept, the starter's view grid and cards in it
     const view = async () => (await admin.call({ type: 'lovelace/config', url_path: 'lcards-test' })).views.find((v) => v.path === 'starter');
-    await expect.poll(async () => (await view()).cards?.length, { timeout: 15_000 }).toBe(6);
+    await expect.poll(async () => (await view()).cards?.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(7);
     const saved = await view();
     expect([saved.type, saved.title, saved.theme]).toEqual(['custom:lcards-layout-view', 'Starter', 'LCARS Zeldaar']);
     expect(saved.layout.height).toContain('100dvh');
-    expect(saved.layout['grid-template-areas']).toContain('layers globe local');
+    expect(saved.layout['grid-template-areas']).toContain('layers globe rail');
+    // the drawers: areas of the view on the console's keys, with the view's own console named
+    expect(saved.console).toBe(CONSOLE);
+    expect(saved.layout.areas.layers).toEqual({ visible: { when: { key: 'drawer.layers', state: true, default: false } } });
     expect(saved.id).toBeUndefined();
     expect(flat(saved.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').console).toBe(CONSOLE);
     // and the view draws it: the button is the plain Studio one now
