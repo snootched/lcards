@@ -312,6 +312,7 @@ cards:
 - Anything else that writes the key stops it too, so a touch on the slider takes over at once.
 - While it plays, the key `<key>.playing` is `true`. Let the button's colour follow it to show that it is running.
 - Started at the end of the range, it starts over from the other end.
+- Two keys beside the played one change how it runs, and can be written while it runs: `<key>.loop` set to `true` starts it over at the end in place of stopping there, and `<key>.rate` sets its speed in the key's units a second (a toggle button and a slider make a LOOP and a speed control).
 
 ```yaml live
 # PLAY runs the timeline forward an hour every quarter second;
@@ -347,6 +348,7 @@ tap_action:
 - **One page:** the timer runs in the page that started it. Another display on the same console sees the key move only if the console is shared, or kept per user and it is the same user.
 - **Saving:** the played key is saved like any other write, unless its console declares it unsaved. The `.playing` flag is never saved, so a reload always starts stopped.
 - **Key names:** the flag needs room for `.playing`, so a played key is at most 56 characters long.
+- **Rate against interval:** while `<key>.rate` has a value, the time between steps is the step over the rate (a step of 1 at a rate of 4 is a step every quarter second), never less than 50 ms, and `interval` is not used.
 :::
 
 | Key | Type | Default | Description |

@@ -29,6 +29,8 @@
 const R = 20;
 /** A play step, ms: an hour of the timeline */
 const PLAY_INTERVAL = 250;
+/** PLAY's speed on a fresh display, hours a second (an hour every PLAY_INTERVAL) */
+const PLAY_RATE = 4;
 const ON = 'theme:colors.card.buttonOn';
 const OFF = 'theme:colors.card.buttonOff';
 
@@ -183,6 +185,9 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   for (const drawer of extras.drawers ?? []) keys[`drawer.${drawer}`] = { type: 'boolean', default: false, saved: false };
   // the time offset is never saved: a display left in the past starts at now again
   keys['time.offset_h'] = { type: 'number', default: 0, saved: false };
+  // how PLAY runs: hours a second, and whether it starts over at the end
+  keys['time.offset_h.rate'] = { type: 'number', default: PLAY_RATE };
+  keys['time.offset_h.loop'] = { type: 'boolean', default: false };
   return { scope: ['device', 'user', 'shared'].includes(scope) ? scope : 'device', keys };
 }
 
@@ -610,8 +615,24 @@ export default {
       cards: [
         {
           type: 'custom:lcards-layout-card', id: `${id}_readings`,
-          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.fine + 12}px${readings.length ? ` repeat(${readings.length}, minmax(0, 1fr))` : ''}` },
-          cards: [status, ...readings]
+          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.fine + 12}px${readings.length ? ` repeat(${readings.length}, minmax(0, 1fr))` : ' minmax(0, 1fr)'} ${T.row}px` },
+          cards: [
+            status, ...readings,
+            ...(readings.length ? [] : [{ type: 'custom:lcards-button', id: `${id}_deck_rest`, preset: 'text-only', min_height: 0 }]),
+            // how PLAY runs: LOOP starts it over at the end, and the slider sets its speed (keys beside the timeline's own)
+            {
+              type: 'custom:lcards-layout-card', id: `${id}_play_options`,
+              layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 2fr) minmax(0, 5fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
+              cards: [
+                button('loop', 'Loop', { key: 'time.offset_h.loop', active: ON, inactive: OFF, default: OFF }, { key: 'time.offset_h.loop', toggle: true, default: false }),
+                {
+                  type: 'custom:lcards-slider', id: `${id}_rate`, console: id, preset: 'gauge-basic', min_height: 0,
+                  style: { gauge: { scale: { labels: { font_size: T.fine } } } },
+                  control: { key: 'time.offset_h.rate', default: PLAY_RATE, options: [1, 4, 12].map((rate) => ({ value: rate, label: `${rate} H/S` })) }
+                }
+              ]
+            }
+          ]
         },
         ...(anyWeather ? [chart] : [])
       ]

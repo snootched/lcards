@@ -120,6 +120,9 @@ test('the declaration: every key with its type and default; clouds on, the time 
         'layer.precipitation.opacity': { type: 'number', default: 1 },
         'layer.air_temperature.opacity': { type: 'number', default: 0.7 },
         'time.offset_h': { type: 'number', default: 0, saved: false },
+        // how PLAY runs: four hours a second, no loop
+        'time.offset_h.rate': { type: 'number', default: 4 },
+        'time.offset_h.loop': { type: 'boolean', default: false },
     });
     assert.equal(consoleDeclaration([], 'everyone').scope, 'device', 'an unknown scope is device');
 });
@@ -397,6 +400,9 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(timeline.control, { key: 'time.offset_h', min: -24, max: 48, step: 1, default: 0, detent: 0, reset_after: 300 });
     const play = cards.find((c) => c.tap_action?.play === 'toggle');
     assert.deepEqual([play.tap_action.min, play.tap_action.max], [-24, 48]);
+    // how PLAY runs, in the place deck: LOOP toggles the key the player reads, and a slider over three speeds sets its rate
+    assert.deepEqual(cards.find((c) => c.id === 'wx_loop').tap_action, { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false });
+    assert.deepEqual(cards.find((c) => c.id === 'wx_rate').control, { key: 'time.offset_h.rate', default: 4, options: [{ value: 1, label: '1 H/S' }, { value: 4, label: '4 H/S' }, { value: 12, label: '12 H/S' }] });
     // its rows: what was recorded, and the forecast
     assert.deepEqual(timeline.style.ranges.map((r) => [r.min, r.max, r.lane]), [[-24, 0, 1], [0, 48, 2]]);
     // the drawers: an area of the layout each, on a key the rail's buttons toggle; all closed on a fresh display, never saved

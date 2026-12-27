@@ -184,6 +184,8 @@ export class ConsoleStateService extends BaseService {
      * Play a number key: step it on a timer until the end of its range, a stop, or a write to
      * the key from anything else (a touch on its slider). While it plays, the key
      * `<key>.playing` is true (a button's look can follow it); it is never saved.
+     * `<key>.rate` (the key's units a second) and `<key>.loop` (start over at the end), when
+     * they have values, set its speed and what it does at the end; both are read at each step.
      * @param {string} console
      * @param {string} key
      * @param {{ step: number, interval: number, min?: number, max?: number, start?: number }} options
@@ -203,11 +205,28 @@ export class ConsoleStateService extends BaseService {
             own({ [key]: options.step > 0 ? options.min ?? options.start ?? 0 : options.max ?? options.start ?? 0 });
         }
         own({ [`${key}.playing`]: true });
-        this._players.set(id, setInterval(() => {
-            const next = playStep(this.get(console, key), options);
-            own({ [key]: next.value });
-            if (next.done) this.stop(console, key);
-        }, options.interval));
+        // Two keys beside the played one change how it runs, while it runs (a button or a slider writes them):
+        // `<key>.rate`, the key's units a second (the time between steps is the step over the rate), and
+        // `<key>.loop`, true to start over at the end of the range in place of stopping there.
+        const wait = () => {
+            const rate = Number(this.get(console, `${key}.rate`));
+            return Number.isFinite(rate) && rate > 0 ? Math.max(50, (1000 * Math.abs(options.step)) / rate) : options.interval;
+        };
+        const next = () => {
+            this._players.set(id, setTimeout(() => {
+                const step = playStep(this.get(console, key), options);
+                own({ [key]: step.value });
+                if (step.done) {
+                    const other = options.step > 0 ? options.min : options.max;
+                    if (this.get(console, `${key}.loop`) !== true || other === undefined) { this.stop(console, key); return; }
+                    // (the end shows for one step, then the play starts over from the other end)
+                    this._players.set(id, setTimeout(() => { own({ [key]: other }); next(); }, wait()));
+                    return;
+                }
+                next();
+            }, wait()));
+        };
+        next();
         return true;
     }
 
@@ -220,7 +239,7 @@ export class ConsoleStateService extends BaseService {
         const id = `${console}|${key}`;
         const timer = this._players.get(id);
         if (timer === undefined) return;
-        clearInterval(timer);
+        clearTimeout(timer);
         this._players.delete(id);
         this._playing = true;
         try { this.set(console, { [`${key}.playing`]: false }); } finally { this._playing = false; }

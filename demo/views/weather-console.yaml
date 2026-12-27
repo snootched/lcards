@@ -1356,7 +1356,7 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: 28px repeat(4, minmax(0, 1fr))
+          grid-template-rows: 28px repeat(4, minmax(0, 1fr)) 48px
         cards:
           - type: custom:lcards-button
             id: weather_console_place_status
@@ -1484,6 +1484,58 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 32
+          - type: custom:lcards-layout-card
+            id: weather_console_play_options
+            layout:
+              grid-gap: 6px
+              grid-template-columns: minmax(0, 2fr) minmax(0, 5fr)
+              grid-template-rows: minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_loop
+                console: weather_console
+                preset: lozenge
+                min_height: 0
+                text:
+                  label:
+                    content: LOOP
+                    show: true
+                    position: center
+                    font_size: 20
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: time.offset_h.loop
+                          active: theme:colors.card.buttonOn
+                          inactive: theme:colors.card.buttonOff
+                          default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  key: time.offset_h.loop
+                  toggle: true
+                  default: false
+              - type: custom:lcards-slider
+                id: weather_console_rate
+                console: weather_console
+                preset: gauge-basic
+                min_height: 0
+                style:
+                  gauge:
+                    scale:
+                      labels:
+                        font_size: 16
+                control:
+                  key: time.offset_h.rate
+                  default: 4
+                  options:
+                    - value: 1
+                      label: 1 H/S
+                    - value: 4
+                      label: 4 H/S
+                    - value: 12
+                      label: 12 H/S
       - type: custom:lcards-chart
         id: weather_console_forecast
         console: weather_console

@@ -285,6 +285,57 @@ test('play: the key steps on a timer to the end of its range; a write from anyth
     }
 });
 
+test('play: <key>.rate sets its speed and <key>.loop starts it over at the end, both read while it plays', async () => {
+    const { service, settle } = make({ capable: false });
+    await settle();
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    try {
+        const options = { step: 1, interval: 250, min: 0, max: 3, start: 0 };
+        // two units a second: a step every half second, whatever the action's interval says
+        service.set('weather', { 'time.offset_h.rate': 2 });
+        service.play('weather', 'time.offset_h', options, true);
+        mock.timers.tick(250);
+        assert.equal(service.get('weather', 'time.offset_h'), undefined);
+        mock.timers.tick(250);
+        assert.equal(service.get('weather', 'time.offset_h'), 1);
+        // changed while it plays: ten a second from the next step on (never faster than a step every 50 ms)
+        service.set('weather', { 'time.offset_h.rate': 10 });
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), true, 'a write to the rate does not stop the play');
+        mock.timers.tick(500);
+        assert.equal(service.get('weather', 'time.offset_h'), 2);
+        mock.timers.tick(100);
+        assert.equal(service.get('weather', 'time.offset_h'), 3);
+        // the end, without loop: it stops
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), false);
+        // with loop: the end shows for a step, then it starts over from the other end and goes on
+        service.set('weather', { 'time.offset_h.loop': true, 'time.offset_h': 2 });
+        service.play('weather', 'time.offset_h', options, true);
+        mock.timers.tick(100);
+        assert.equal(service.get('weather', 'time.offset_h'), 3);
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), true);
+        mock.timers.tick(100);
+        assert.equal(service.get('weather', 'time.offset_h'), 0);
+        mock.timers.tick(100);
+        assert.equal(service.get('weather', 'time.offset_h'), 1);
+        // loop switched off while it plays: it stops at the next end
+        service.set('weather', { 'time.offset_h.loop': false });
+        mock.timers.tick(100);
+        mock.timers.tick(100);
+        assert.equal(service.get('weather', 'time.offset_h'), 3);
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), false);
+        // no rate (the key has no value): the action's own interval
+        service.set('weather', { 'time.offset_h.rate': null, 'time.offset_h': 0 });
+        service.play('weather', 'time.offset_h', options, true);
+        mock.timers.tick(249);
+        assert.equal(service.get('weather', 'time.offset_h'), 0);
+        mock.timers.tick(1);
+        assert.equal(service.get('weather', 'time.offset_h'), 1);
+        service.stop('weather', 'time.offset_h');
+    } finally {
+        mock.timers.reset();
+    }
+});
+
 test('play: the playing flag is never saved', async () => {
     const { service, feeds, settle, sets } = make();
     service.subscribe('weather', null, () => {});
