@@ -843,15 +843,19 @@ export default {
     const CONDITIONS = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]";
     /** How far from home and how old the position is, in words (the zone home; nothing while either place is unknown) */
     const FAR = "[[[ const home = hass && hass.states && hass.states['zone.home']; const a = entity && entity.attributes; if (!entity) return ''; const mins = Math.max(0, Math.round((Date.now() - new Date(entity.last_updated).getTime()) / 60000)); const age = mins < 60 ? mins + ' MIN AGO' : mins < 2880 ? Math.round(mins / 60) + ' H AGO' : Math.round(mins / 1440) + ' D AGO'; if (!home || !a || typeof a.latitude !== 'number' || typeof a.longitude !== 'number') return age; const rad = Math.PI / 180, dLat = (a.latitude - home.attributes.latitude) * rad, dLon = (a.longitude - home.attributes.longitude) * rad; const x = Math.sin(dLat / 2) ** 2 + Math.cos(home.attributes.latitude * rad) * Math.cos(a.latitude * rad) * Math.sin(dLon / 2) ** 2; const km = 12742 * Math.asin(Math.sqrt(x)); return (km < 10 ? km.toFixed(1) : Math.round(km)) + ' KM FROM HOME · ' + age; ]]]";
+    /** A hold on a tile or a card that has an entity opens Home Assistant's own dialog for it (the card's entity, the key's while it follows one) */
+    const MORE = { hold_action: { action: 'more-info' } };
     /** Where it is: its zone's name, or AWAY */
     const WHERE = "[[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' : String(entity.state).toUpperCase(); ]]]";
     /** Its own name in Home Assistant, or (an entity that is not there) the name from its id */
     const whoIs = (/** @type {{ name: string }} */ t) => `[[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${t.name}'); ]]]`;
+    /** The same on the map, in capitals as the places' names are */
+    const whoOnMap = (/** @type {{ name: string }} */ t) => `[[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${t.name}').toUpperCase(); ]]]`;
     const trackerPoints = trackers.flatMap((t) => {
       const at = { entity: t.entity, latlon: { entity: t.entity } };
       const on = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => [
         {
-          id: `${id}_tracker_${level}_${t.id}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4) }, label: t.name, style: 'place', text: plate('bottom-right'),
+          id: `${id}_tracker_${level}_${t.id}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4) }, label: whoOnMap(t), style: 'place', text: plate('bottom-right'),
           // (on a map, a pointer at the frame's edge while it is outside the frame)
           ...(level > 0 ? { pointer: true } : {}),
           // (the one whose card is open in the orange of a selected place: the lit colour is the map's own)
@@ -871,7 +875,7 @@ export default {
               type: 'custom:lcards-button', id: `${id}_tcard_card_${level}_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, height: Math.round(T.control * 1.6 + T.place * 1.3 + T.fine * 1.9),
               text: {
                 name: { show: false },
-                // (its own name in Home Assistant; the dot's label on the map is from its entity id)
+                // (its own name in Home Assistant, as the dot's label on the map)
                 label: { content: whoIs(t), show: true, position: 'top-left', font_size: T.control, color: ON },
                 close: { content: '✕', show: true, position: 'top-right', font_size: T.control, color: ON },
                 value: { content: WHERE, show: true, position: 'center-left', font_size: T.place, color: LIGHT, fit: true },
@@ -879,7 +883,8 @@ export default {
               },
               style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
               // (the card goes and the camera lets go of the tracker: it looks at what is marked, the selected place)
-              tap_action: { action: 'set-state', values: { tracker: null, 'tracker.point': null } }
+              tap_action: { action: 'set-state', values: { tracker: null, 'tracker.point': null } },
+              ...MORE
             }
           }
         }
@@ -989,7 +994,8 @@ export default {
                 },
                 // (on the page's own background, so it reads over the map; outlined in the lit colour)
                 style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
-                tap_action: { action: 'set-state', values: { 'drawer.place': true, ...(drawers.includes('layers') ? { 'drawer.layers': false } : {}) } }
+                tap_action: { action: 'set-state', values: { 'drawer.place': true, ...(drawers.includes('layers') ? { 'drawer.layers': false } : {}) } },
+                ...(p.weather ? MORE : {})
               }
             }
           }] : []);
@@ -1265,6 +1271,8 @@ export default {
     const own = resting?.weather ? { entity: resting.weather } : {};
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
+      // (only read: with no action of its own a button toggles its entity, and a weather entity cannot be switched)
+      tap_action: { action: 'none' }, ...MORE,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: template, show: true, position: 'bottom-right', font_size: T.value } }
     });
 
@@ -1346,7 +1354,8 @@ export default {
           style: { card: { color: { background: bySelected(TINT, 'var(--primary-background-color)') } }, border: { color: bySelected(ON, OFF) } },
           // (a lone place has nothing to choose; with no action of its own a button toggles its entity,
           // and a weather entity cannot be switched: Home Assistant was asked for weather.turn_off)
-          tap_action: places.length > 1 ? selectPlace(p) : { action: 'none' }
+          tap_action: places.length > 1 ? selectPlace(p) : { action: 'none' },
+          ...(p.weather ? MORE : {})
         },
         // a bar along the tile's left edge while an alert is in force over the place, in the colour of the
         // most severe one (the tile's own cell, a few px of it; a tap on it is a tap on the tile)
@@ -1355,22 +1364,35 @@ export default {
           view_layout: { ...cell, margin: `0 calc(100% - ${ALERT_BAR}px) 0 0`, 'z-index': '1' },
           text: { name: { show: false } },
           style: { card: { color: { background: bySeverity(`alert.places.${p.id}.severity`, 'transparent') } }, border: { radius: 0 } },
-          ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
+          ...(places.length > 1 ? { tap_action: selectPlace(p) } : {}),
+          // (a hold on the bar is a hold on the tile under it)
+          ...(p.weather ? { hold_action: { action: 'more-info', entity: p.weather } } : {})
         }] : [])];
       }),
       // a divider, then a tile for each tracker: where it is; a tap opens its card on the map
       ...(trackers.length ? [{ type: 'custom:lcards-button', id: `${id}_strip_gap`, preset: 'filled', min_height: 0, view_layout: { 'grid-column': String(places.length + 1), 'grid-row': '1' }, style: { card: { color: { background: DARK } } } }] : []),
       ...trackers.map((t, n) => {
         const bySelected = (/** @type {string} */ lit, /** @type {string} */ rest) => ({ map_range: { key: 'tracker', [t.id]: lit, default: rest } });
-        return {
-          type: 'custom:lcards-button', id: `${id}_strip_tracker_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, view_layout: { 'grid-column': String(places.length + 2 + n), 'grid-row': '1' },
+        const tile = (/** @type {string} */ name, /** @type {string} */ area, /** @type {Record<string, any>} */ tap) => ({
+          type: 'custom:lcards-button', id: `${id}_strip_tracker_${name}${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, view_layout: { 'grid-area': area },
           text: {
             name: { show: false },
             label: { content: whoIs(t), show: true, position: 'top-left', font_size: T.control, color: bySelected(ON, LIGHT), fit: true },
             where: { content: WHERE, show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF }
           },
           style: { card: { color: { background: bySelected(TINT, 'var(--primary-background-color)') } }, border: { color: bySelected(ON, OFF) } },
-          tap_action: selectTracker(t)
+          tap_action: tap, ...MORE
+        });
+        // Two tiles, of which the selection shows one (as the drawers' blocks): a tap on the tracker's tile
+        // opens its card on the map, a tap on the selected one's closes it again
+        const shown = (/** @type {boolean} */ isSelected) => ({ visible: { when: { key: 'tracker', [isSelected ? 'state' : 'not_state']: t.id, default: !isSelected } } });
+        return {
+          type: 'custom:lcards-layout-card', id: `${id}_strip_tracker_states_${t.id}`, console: id, view_layout: { 'grid-column': String(places.length + 2 + n), 'grid-row': '1' },
+          layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"t_rest t_open"', areas: { t_rest: shown(false), t_open: shown(true) } },
+          cards: [
+            tile('', 't_rest', selectTracker(t)),
+            tile('close_', 't_open', { action: 'set-state', values: { tracker: null, 'tracker.point': null } })
+          ]
         };
       })]
     };
@@ -1386,7 +1408,8 @@ export default {
         },
         // (a deep tile; the line on top says whether its chart is on)
         style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: `deck.${name}`, active: ON, inactive: DARK, default: r.on ? ON : DARK } } } },
-        tap_action: { action: 'set-state', key: `deck.${name}`, toggle: true, default: r.on === true }
+        tap_action: { action: 'set-state', key: `deck.${name}`, toggle: true, default: r.on === true },
+        ...MORE
       };
     };
     /** The readings in pairs: the rows of their block (an odd one out has the row to itself) */

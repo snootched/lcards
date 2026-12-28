@@ -3859,6 +3859,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_card_1_toronto
         latlon:
           - 43.7
@@ -3960,6 +3962,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_card_2_toronto
         latlon:
           - 43.7
@@ -4061,6 +4065,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_card_3_toronto
         latlon:
           - 43.7
@@ -4161,6 +4167,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_place_vancouver
         latlon:
           - 49.3
@@ -4505,6 +4513,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_card_1_vancouver
         latlon:
           - 49.3
@@ -4606,6 +4616,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_card_2_vancouver
         latlon:
           - 49.3
@@ -4707,6 +4719,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_card_3_vancouver
         latlon:
           - 49.3
@@ -4807,6 +4821,8 @@ cards:
               values:
                 drawer.place: true
                 drawer.layers: false
+            hold_action:
+              action: more-info
       - id: weather_console_place_halifax
         latlon:
           - 44.6
@@ -5370,7 +5386,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO SHUTTLE
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -5502,6 +5520,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_1_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -5510,7 +5530,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO SHUTTLE
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -5644,6 +5666,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_2_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -5652,7 +5676,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO SHUTTLE
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -5786,6 +5812,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_3_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -5794,7 +5822,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO SHUTTLE
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -5926,6 +5956,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_0_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -5935,7 +5967,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO AWAY TEAM
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -6067,6 +6101,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_1_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -6075,7 +6111,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO AWAY TEAM
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -6209,6 +6247,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_2_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -6217,7 +6257,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO AWAY TEAM
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -6351,6 +6393,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_3_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -6359,7 +6403,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO AWAY TEAM
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -6491,6 +6537,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_0_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6500,7 +6548,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO RUNABOUT
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -6632,6 +6682,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_1_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6640,7 +6692,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO RUNABOUT
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -6774,6 +6828,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_2_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6782,7 +6838,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO RUNABOUT
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -6916,6 +6974,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_tracker_3_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6924,7 +6984,9 @@ cards:
         marker:
           shape: dot
           size: 17
-        label: LCARDS DEMO RUNABOUT
+        label: >-
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -7056,6 +7118,8 @@ cards:
               values:
                 tracker: null
                 tracker.point: null
+            hold_action:
+              action: more-info
       - id: weather_console_street_selected
         object: weather_console_streets
         latlon:
@@ -9146,6 +9210,8 @@ cards:
                 tracker: null
                 tracker.point: null
                 alert.point: null
+            hold_action:
+              action: more-info
           - type: custom:lcards-button
             id: weather_console_strip_alert_toronto
             console: weather_console
@@ -9182,6 +9248,9 @@ cards:
                 tracker: null
                 tracker.point: null
                 alert.point: null
+            hold_action:
+              action: more-info
+              entity: weather.toronto
           - type: custom:lcards-button
             id: weather_console_strip_vancouver
             console: weather_console
@@ -9256,6 +9325,8 @@ cards:
                 tracker: null
                 tracker.point: null
                 alert.point: null
+            hold_action:
+              action: more-info
           - type: custom:lcards-button
             id: weather_console_strip_alert_vancouver
             console: weather_console
@@ -9292,6 +9363,9 @@ cards:
                 tracker: null
                 tracker.point: null
                 alert.point: null
+            hold_action:
+              action: more-info
+              entity: weather.engineering_vancouver_forecast
           - type: custom:lcards-button
             id: weather_console_strip_halifax
             console: weather_console
@@ -9396,165 +9470,402 @@ cards:
               card:
                 color:
                   background: theme:colors.card.topColor
-          - type: custom:lcards-button
-            id: weather_console_strip_tracker_lcards_demo_shuttle
+          - type: custom:lcards-layout-card
+            id: weather_console_strip_tracker_states_lcards_demo_shuttle
             console: weather_console
-            entity: device_tracker.lcards_demo_shuttle
-            preset: outline
-            min_height: 0
             view_layout:
               grid-column: '5'
               grid-row: '1'
-            text:
-              name:
-                show: false
-              label:
-                content: >-
-                  [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO SHUTTLE');
-                  ]]]
-                show: true
-                position: top-left
-                font_size: 20
-                color:
-                  map_range:
-                    key: tracker
-                    lcards_demo_shuttle: theme:colors.card.buttonOn
-                    default: var(--primary-text-color)
-                fit: true
-              where:
-                content: >-
-                  [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
-                  String(entity.state).toUpperCase(); ]]]
-                show: true
-                position: bottom-left
-                font_size: 14
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background:
-                    map_range:
+            layout:
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+              grid-template-areas: '"t_rest t_open"'
+              areas:
+                t_rest:
+                  visible:
+                    when:
                       key: tracker
-                      lcards_demo_shuttle: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
-                      default: var(--primary-background-color)
-              border:
-                color:
-                  map_range:
-                    key: tracker
-                    lcards_demo_shuttle: theme:colors.card.buttonOn
-                    default: theme:colors.card.buttonOff
-            tap_action:
-              action: set-state
-              values:
-                tracker: lcards_demo_shuttle
-                tracker.point: weather_console_tracker_0_lcards_demo_shuttle
-                alert.point: null
-          - type: custom:lcards-button
-            id: weather_console_strip_tracker_lcards_demo_away_team
+                      not_state: lcards_demo_shuttle
+                      default: true
+                t_open:
+                  visible:
+                    when:
+                      key: tracker
+                      state: lcards_demo_shuttle
+                      default: false
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_strip_tracker_lcards_demo_shuttle
+                console: weather_console
+                entity: device_tracker.lcards_demo_shuttle
+                preset: outline
+                min_height: 0
+                view_layout:
+                  grid-area: t_rest
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: >-
+                      [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+                      SHUTTLE'); ]]]
+                    show: true
+                    position: top-left
+                    font_size: 20
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_shuttle: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
+                    fit: true
+                  where:
+                    content: >-
+                      [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                      String(entity.state).toUpperCase(); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 14
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: tracker
+                          lcards_demo_shuttle: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
+                          default: var(--primary-background-color)
+                  border:
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_shuttle: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  values:
+                    tracker: lcards_demo_shuttle
+                    tracker.point: weather_console_tracker_0_lcards_demo_shuttle
+                    alert.point: null
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_strip_tracker_close_lcards_demo_shuttle
+                console: weather_console
+                entity: device_tracker.lcards_demo_shuttle
+                preset: outline
+                min_height: 0
+                view_layout:
+                  grid-area: t_open
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: >-
+                      [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+                      SHUTTLE'); ]]]
+                    show: true
+                    position: top-left
+                    font_size: 20
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_shuttle: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
+                    fit: true
+                  where:
+                    content: >-
+                      [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                      String(entity.state).toUpperCase(); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 14
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: tracker
+                          lcards_demo_shuttle: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
+                          default: var(--primary-background-color)
+                  border:
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_shuttle: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  values:
+                    tracker: null
+                    tracker.point: null
+                hold_action:
+                  action: more-info
+          - type: custom:lcards-layout-card
+            id: weather_console_strip_tracker_states_lcards_demo_away_team
             console: weather_console
-            entity: device_tracker.lcards_demo_away_team
-            preset: outline
-            min_height: 0
             view_layout:
               grid-column: '6'
               grid-row: '1'
-            text:
-              name:
-                show: false
-              label:
-                content: >-
-                  [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
-                  TEAM'); ]]]
-                show: true
-                position: top-left
-                font_size: 20
-                color:
-                  map_range:
-                    key: tracker
-                    lcards_demo_away_team: theme:colors.card.buttonOn
-                    default: var(--primary-text-color)
-                fit: true
-              where:
-                content: >-
-                  [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
-                  String(entity.state).toUpperCase(); ]]]
-                show: true
-                position: bottom-left
-                font_size: 14
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background:
-                    map_range:
+            layout:
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+              grid-template-areas: '"t_rest t_open"'
+              areas:
+                t_rest:
+                  visible:
+                    when:
                       key: tracker
-                      lcards_demo_away_team: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
-                      default: var(--primary-background-color)
-              border:
-                color:
-                  map_range:
-                    key: tracker
-                    lcards_demo_away_team: theme:colors.card.buttonOn
-                    default: theme:colors.card.buttonOff
-            tap_action:
-              action: set-state
-              values:
-                tracker: lcards_demo_away_team
-                tracker.point: weather_console_tracker_0_lcards_demo_away_team
-                alert.point: null
-          - type: custom:lcards-button
-            id: weather_console_strip_tracker_lcards_demo_runabout
+                      not_state: lcards_demo_away_team
+                      default: true
+                t_open:
+                  visible:
+                    when:
+                      key: tracker
+                      state: lcards_demo_away_team
+                      default: false
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_strip_tracker_lcards_demo_away_team
+                console: weather_console
+                entity: device_tracker.lcards_demo_away_team
+                preset: outline
+                min_height: 0
+                view_layout:
+                  grid-area: t_rest
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: >-
+                      [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+                      TEAM'); ]]]
+                    show: true
+                    position: top-left
+                    font_size: 20
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_away_team: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
+                    fit: true
+                  where:
+                    content: >-
+                      [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                      String(entity.state).toUpperCase(); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 14
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: tracker
+                          lcards_demo_away_team: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
+                          default: var(--primary-background-color)
+                  border:
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_away_team: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  values:
+                    tracker: lcards_demo_away_team
+                    tracker.point: weather_console_tracker_0_lcards_demo_away_team
+                    alert.point: null
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_strip_tracker_close_lcards_demo_away_team
+                console: weather_console
+                entity: device_tracker.lcards_demo_away_team
+                preset: outline
+                min_height: 0
+                view_layout:
+                  grid-area: t_open
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: >-
+                      [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+                      TEAM'); ]]]
+                    show: true
+                    position: top-left
+                    font_size: 20
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_away_team: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
+                    fit: true
+                  where:
+                    content: >-
+                      [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                      String(entity.state).toUpperCase(); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 14
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: tracker
+                          lcards_demo_away_team: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
+                          default: var(--primary-background-color)
+                  border:
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_away_team: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  values:
+                    tracker: null
+                    tracker.point: null
+                hold_action:
+                  action: more-info
+          - type: custom:lcards-layout-card
+            id: weather_console_strip_tracker_states_lcards_demo_runabout
             console: weather_console
-            entity: device_tracker.lcards_demo_runabout
-            preset: outline
-            min_height: 0
             view_layout:
               grid-column: '7'
               grid-row: '1'
-            text:
-              name:
-                show: false
-              label:
-                content: >-
-                  [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO RUNABOUT');
-                  ]]]
-                show: true
-                position: top-left
-                font_size: 20
-                color:
-                  map_range:
-                    key: tracker
-                    lcards_demo_runabout: theme:colors.card.buttonOn
-                    default: var(--primary-text-color)
-                fit: true
-              where:
-                content: >-
-                  [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
-                  String(entity.state).toUpperCase(); ]]]
-                show: true
-                position: bottom-left
-                font_size: 14
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background:
-                    map_range:
+            layout:
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+              grid-template-areas: '"t_rest t_open"'
+              areas:
+                t_rest:
+                  visible:
+                    when:
                       key: tracker
-                      lcards_demo_runabout: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
-                      default: var(--primary-background-color)
-              border:
-                color:
-                  map_range:
-                    key: tracker
-                    lcards_demo_runabout: theme:colors.card.buttonOn
-                    default: theme:colors.card.buttonOff
-            tap_action:
-              action: set-state
-              values:
-                tracker: lcards_demo_runabout
-                tracker.point: weather_console_tracker_0_lcards_demo_runabout
-                alert.point: null
+                      not_state: lcards_demo_runabout
+                      default: true
+                t_open:
+                  visible:
+                    when:
+                      key: tracker
+                      state: lcards_demo_runabout
+                      default: false
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_strip_tracker_lcards_demo_runabout
+                console: weather_console
+                entity: device_tracker.lcards_demo_runabout
+                preset: outline
+                min_height: 0
+                view_layout:
+                  grid-area: t_rest
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: >-
+                      [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+                      RUNABOUT'); ]]]
+                    show: true
+                    position: top-left
+                    font_size: 20
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_runabout: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
+                    fit: true
+                  where:
+                    content: >-
+                      [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                      String(entity.state).toUpperCase(); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 14
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: tracker
+                          lcards_demo_runabout: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
+                          default: var(--primary-background-color)
+                  border:
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_runabout: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  values:
+                    tracker: lcards_demo_runabout
+                    tracker.point: weather_console_tracker_0_lcards_demo_runabout
+                    alert.point: null
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_strip_tracker_close_lcards_demo_runabout
+                console: weather_console
+                entity: device_tracker.lcards_demo_runabout
+                preset: outline
+                min_height: 0
+                view_layout:
+                  grid-area: t_open
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: >-
+                      [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+                      RUNABOUT'); ]]]
+                    show: true
+                    position: top-left
+                    font_size: 20
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_runabout: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
+                    fit: true
+                  where:
+                    content: >-
+                      [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                      String(entity.state).toUpperCase(); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 14
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: tracker
+                          lcards_demo_runabout: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))
+                          default: var(--primary-background-color)
+                  border:
+                    color:
+                      map_range:
+                        key: tracker
+                        lcards_demo_runabout: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  values:
+                    tracker: null
+                    tracker.point: null
+                hold_action:
+                  action: more-info
       - type: custom:lcards-layout-card
         id: weather_console_readings
         console: weather_console
@@ -9661,6 +9972,8 @@ cards:
               key: deck.temperature
               toggle: true
               default: true
+            hold_action:
+              action: more-info
           - type: custom:lcards-button
             id: weather_console_precipitation
             console: weather_console
@@ -9717,6 +10030,8 @@ cards:
               key: deck.precipitation
               toggle: true
               default: true
+            hold_action:
+              action: more-info
           - type: custom:lcards-button
             id: weather_console_wind
             console: weather_console
@@ -9775,6 +10090,8 @@ cards:
               key: deck.wind
               toggle: true
               default: true
+            hold_action:
+              action: more-info
           - type: custom:lcards-button
             id: weather_console_humidity
             console: weather_console
@@ -9831,6 +10148,8 @@ cards:
               key: deck.humidity
               toggle: true
               default: false
+            hold_action:
+              action: more-info
           - type: custom:lcards-button
             id: weather_console_pressure
             console: weather_console
@@ -9887,6 +10206,8 @@ cards:
               key: deck.pressure
               toggle: true
               default: false
+            hold_action:
+              action: more-info
           - type: custom:lcards-button
             id: weather_console_cloud
             console: weather_console
@@ -9943,6 +10264,8 @@ cards:
               key: deck.cloud
               toggle: true
               default: false
+            hold_action:
+              action: more-info
       - type: custom:lcards-layout-card
         id: weather_console_charts
         console: weather_console

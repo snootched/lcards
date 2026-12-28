@@ -462,14 +462,16 @@ test('no card with an entity is left to a button\'s default tap, which toggles: 
     const consoles = {
         wide: { places: three, trackers: 'person.jay, device_tracker.car', lightning: 'blitzortung', zoom: 'area' },
         one: { places: three.slice(0, 1) },
-        narrow: { places: three, arrangement: 'narrow' }
+        phone: { places: three, arrangement: 'phone' }
     };
     for (const [name, typed] of Object.entries(consoles)) {
         const cards = every(build(typed).view.cards);
         const buttons = cards.filter((c) => /^custom:lcards-(button|elbow)$/.test(c.type) && (c.entity || c.entity_key));
-        assert.ok(buttons.length > 5, `${name}: the console has cards with an entity`);
+        assert.ok(buttons.length > 3, `${name}: the console has cards with an entity`);
         assert.deepEqual(buttons.filter((c) => !c.tap_action).map((c) => c.id), [], `${name}: each has an action of its own`);
         assert.deepEqual(buttons.filter((c) => c.tap_action.action === 'toggle').map((c) => c.id), [], `${name}: none toggles`);
+        // a hold on each opens Home Assistant's own dialog for its entity; the line under the strip is only read
+        assert.deepEqual(buttons.filter((c) => c.hold_action?.action !== 'more-info').map((c) => c.id.replace(/^weather_/, '')).filter((i) => !/^instrument_/.test(i)), ['place_status'], `${name}: a hold opens more info`);
     }
 });
 
@@ -811,9 +813,11 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     assert.deepEqual([out.declaration.keys['trackers.on'], out.declaration.keys.tracker], [{ type: 'boolean', default: true }, { type: 'string', default: null, saved: false }]);
     const tab = cards.find((c) => c.id === 'wx_trackers');
     assert.deepEqual([tab.preset, tab.text.label.content, tab.tap_action, tab.view_layout['grid-area']], ['toggle-tab', 'TRACKERS · 2', { action: 'set-state', key: 'trackers.on', toggle: true, default: true }, 'trackers']);
-    // a dot with its name on each level's map (not a place's brackets), while TRACKERS is on; a tap selects it
+    // a dot with its name on each level's map (not a place's brackets), while TRACKERS is on; a tap selects it.
+    // The name is the one Home Assistant gives it, in capitals; from its entity id while the entity is not there
     const dots = globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id));
-    assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 17 }, 'ANNA', { entity: 'person.anna' }, { action: 'set-state', values: { tracker: 'anna', 'tracker.point': 'wx_tracker_0_anna' } }]));
+    const onMap = "[[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'ANNA').toUpperCase(); ]]]";
+    assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 17 }, onMap, { entity: 'person.anna' }, { action: 'set-state', values: { tracker: 'anna', 'tracker.point': 'wx_tracker_0_anna' } }]));
     assert.deepEqual(dots[1].visible, { when: [{ key: 'trackers.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }] });
     assert.deepEqual(dots[1].selected, { when: { key: 'tracker', state: 'anna', default: false } });
     // its card, on a point of its own, while it is the selected one: who, where, how far and how old; a tap puts it away
@@ -823,6 +827,8 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     assert.deepEqual(pinned.visible.when.slice(1, 4), [{ key: 'trackers.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }, { key: 'cards.on', state: true, default: true }]);
     // (the card goes and the camera lets go of the tracker: it looks at what is marked, the selected place)
     assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', { width: 5 }, 'person.anna', { action: 'set-state', values: { tracker: null, 'tracker.point': null } }]);
+    // (a hold opens Home Assistant's own dialog for the person or device)
+    assert.deepEqual(pinned.card.card.hold_action, { action: 'more-info' });
     // a tap on a place puts the tracker's card away and lets go of its point: the map goes to the place
     assert.deepEqual(globe.points.find((p) => p.id === 'wx_region_the_cottage').tap_action.values, { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage', tracker: null, 'tracker.point': null });
     // the camera goes to it: its point is named in a key of this display's own, and a point stands where it stands,
@@ -836,8 +842,14 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     assert.equal(reticles(globe).filter((p) => /^wx_(place|region|street)_/.test(p.id)).length, PLACES.length * 3);
     // the strip: the places, a gap, then a tile for each tracker
     const strip = cards.find((c) => c.id === 'wx_strip');
-    assert.deepEqual(strip.cards.slice(-3).map((c) => c.id), ['wx_strip_gap', 'wx_strip_tracker_anna', 'wx_strip_tracker_car']);
-    assert.deepEqual(strip.cards.at(-1).tap_action, { action: 'set-state', values: { tracker: 'car', 'tracker.point': 'wx_tracker_0_car' } });
+    assert.deepEqual(strip.cards.slice(-3).map((c) => c.id), ['wx_strip_gap', 'wx_strip_tracker_states_anna', 'wx_strip_tracker_states_car']);
+    // a tracker's tile is two, of which the selection shows one: a tap opens its card, a tap on the selected one's closes it
+    const car = strip.cards.at(-1);
+    assert.deepEqual(car.layout.areas, { t_rest: { visible: { when: { key: 'tracker', not_state: 'car', default: true } } }, t_open: { visible: { when: { key: 'tracker', state: 'car', default: false } } } });
+    assert.deepEqual(car.cards.map((c) => [c.id, c.view_layout['grid-area'], c.entity, c.tap_action, c.hold_action]), [
+        ['wx_strip_tracker_car', 't_rest', 'device_tracker.car', { action: 'set-state', values: { tracker: 'car', 'tracker.point': 'wx_tracker_0_car' } }, { action: 'more-info' }],
+        ['wx_strip_tracker_close_car', 't_open', 'device_tracker.car', { action: 'set-state', values: { tracker: null, 'tracker.point': null } }, { action: 'more-info' }]
+    ]);
     assert.equal(strip.layout['grid-template-columns'].split(' ').filter((t) => t === '8px').length, 1);
     assert.deepEqual(issues({ views: [out.view] }), []);
     // none asked for: no switch, no key, no dots; the phone arrangement has none
