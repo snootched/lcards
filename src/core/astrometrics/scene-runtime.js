@@ -134,6 +134,7 @@ const KEY_COMMANDS = {
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
  * @property {(tap: { object: string, config: any, area: any | null, index?: number | null }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
  * @property {(report: { config: any, count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
+ * @property {(report: { config: any, count: number }) => void} [onGeo] - a geo_locations object with count_key counted its events again
  * @property {(config: any) => string | null} [areaConsole] - the console an areas object's select_key belongs to (its own, else the card's)
  * @property {(hit: AstroTapHit) => boolean | void} [onTap] - return true when handled (else a point flies to itself)
  * @property {(hit: AstroTapHit) => void} [onHold] - a press held HOLD_MS within the tap distance, on a point or an object with a `hold_action`
@@ -505,6 +506,8 @@ export function createAstroScene(host, config, options = {}) {
     latlonOf: (spec) => latlonOf(spec),
     // an areas object's count of areas in force, and the ones over the place it watches: the card writes them to its console
     areasReport: (config, report) => options.onAreas?.({ config, ...report }),
+    // a geo_locations object's count of events (count_key): the card writes it to its console
+    geoReport: (config, report) => options.onGeo?.({ config, ...report }),
     // how much an object shows now (its `opacity`, live or as written): a street map starts only once it does
     objectAlpha: (objectId) => liveAlpha.get(objectId) ?? Math.min(1, Math.max(0, num(world?.objects.get(objectId)?.config?.opacity, 1))),
     zoneRings: (objectId) => zoneRings(objectId),

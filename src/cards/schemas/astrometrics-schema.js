@@ -1813,6 +1813,8 @@ const geoLocationsObject = {
         alt: { type: 'number', default: 0, description: 'Height above the surface, scene units. Default: just clear of it.' },
         label: { type: 'boolean', default: false, description: 'true labels the newest ones with their entity\'s name (an earthquake\'s magnitude and place); a tap opens the entity. How many: labels.' },
         labels: scoped({ key: 'label', equals: true }, { type: 'integer', minimum: 0, maximum: 50, default: 12, description: 'With label: how many of the newest get a label. Default 12.' }),
+        count_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', examples: ['events.count'], description: 'A console key that gets how many events there are (the entities of the sources, up to max), so another card can say it: a switch that reads EVENTS and the number. It belongs to this page: it is not saved.' },
+        console: scoped({ key: 'count_key', set: true }, { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With count_key: the console the key belongs to. Default: the card\'s own console.' }),
         style: scoped({ key: 'label', equals: true }, styleNameSchema('With label: the label style (a built-in or one of yours in labels.styles). Default tiny.'))
     }
 };

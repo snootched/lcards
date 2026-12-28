@@ -3,6 +3,7 @@
 # America and a few earthquakes (tests/helpers/sample-geo.js); the spec adds and removes more.
 type: custom:lcards-astrometrics-card
 height: 460
+console: geo_test
 camera:
   controls: false
   view: both
@@ -25,6 +26,8 @@ objects:
     color: var(--lcars-yellow)
     size: 6
     max_age: 30
+    # how many strikes there are, for another card to say
+    count_key: strikes.count
   - type: geo_locations
     id: quakes
     object: earth

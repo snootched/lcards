@@ -950,6 +950,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             onHold: (hit) => { this._onSceneAction(hit, 'hold_action'); },
             onArea: (tap) => this._onAreaTap(tap),
             onAreas: (report) => this._onAreasReport(report),
+            onGeo: (report) => this._onGeoReport(report),
             areaConsole: (areas) => this._areaConsole(areas),
             onFail: (reason) => this._onSceneFail(reason),
             onSky: () => { this._refreshLabels({ sky: true }); },
@@ -1785,6 +1786,20 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const b = this._settings.find((x) => x.scope === 'object' && x.id === id && x.liveKey === liveKey);
         const value = b && this._runtime ? this._settingValues.get(this._runtime.bindingKey(b)) : null;
         return typeof value === 'boolean' ? (value ? 1 : 0) : typeof value === 'number' ? value : null;
+    }
+
+    /**
+     * A geo_locations object counted its events (`count_key`): the number goes to the console (its own,
+     * else the card's), on this page only as an areas object's count is, so a switch can say EVENTS · 12.
+     * @private
+     * @param {{ config: any, count: number }} report
+     */
+    _onGeoReport(report) {
+        const consoleId = this._areaConsole(report.config);
+        const key = report.config?.count_key;
+        const consoles = window.lcards?.core?.consoleStateService;
+        if (!consoleId || typeof key !== 'string' || !consoles) return;
+        consoles.set(consoleId, { [key]: report.count }, { local: true });
     }
 
     /** The console an areas object writes to: its own, else the card's @private @param {any} areas @returns {string | null} */

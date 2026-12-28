@@ -162,6 +162,8 @@ export function buildGeoLocations(cfg, ctx) {
     }
   };
 
+  /** How many events were last reported (count_key) */
+  let counted = -1;
   const stop = ctx.geo?.watch({ sources: geoSources(cfg.source), max }, (/** @type {import('./geo-feed.js').GeoLocation[]} */ next) => {
     const now = Date.now() / 1000;
     const ids = new Set(next.map((g) => g.id));
@@ -175,6 +177,8 @@ export function buildGeoLocations(cfg, ctx) {
     first = false;
     list = next;
     due = true;
+    // beside the drawing: how many events there are (the card writes it to the console: a switch that says EVENTS · 12)
+    if (typeof cfg.count_key === 'string' && list.length !== counted) { counted = list.length; ctx.geoReport?.(cfg, { count: counted }); }
     ctx.requestFrame();
   }) ?? null;
 

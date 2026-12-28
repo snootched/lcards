@@ -17,6 +17,9 @@ const strike = (n, more = {}) => ({ state: '120', attributes: { latitude: 40 + n
 test('entities of a source become dots on a globe and a map, and follow the set as it changes', async ({ page }) => {
     await mountCase(page, 'astro-geo');
     await expect.poll(async () => (await info(page, 'strikes'))?.listed, { timeout: 30_000 }).toBe(60);
+    // (and the console has how many there are, on this page only: count_key)
+    const counted = () => page.evaluate(() => { const s = /** @type {any} */ (window).lcards.core.consoleStateService; return [s.get('geo_test', 'strikes.count'), s.snapshot('geo_test').local.includes('strikes.count')]; });
+    await expect.poll(counted, { timeout: 10_000 }).toEqual([60, true]);
     // every strike has a place on the globe; the map draws the ones inside its edge
     // (the list arrives first; the dots are filled before the next frame is drawn)
     await expect.poll(async () => (await info(page, 'strikes')).shown, { timeout: 10_000 }).toBe(60);

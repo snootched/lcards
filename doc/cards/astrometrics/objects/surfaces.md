@@ -1118,6 +1118,7 @@ objects:
 - **The time of an event** is the entity's `publication_date`, `time` or `from_date` attribute when it has one, else the moment the entity last changed.
 - **Many events:** the dots are drawn as one set, so several hundred strikes cost little. `max` keeps the newest ones (1,000 at most). Labels are ordinary labels, so keep `labels` small.
 - **One place of its own** (a marker shape, a card, actions) is a [point](../points) with `latlon`, not this object.
+- **How many there are:** `count_key: events.count` writes the number of events to that key of the card's console, and a button's text shows it with `{console:events.count}`.
 - `at`, `rotation`, `spin` and `face` do not apply: the dots stand on their object and turn with it.
 :::
 
@@ -1136,6 +1137,8 @@ objects:
 | `labels` | number | `12` | With `label`: how many of the newest get a label (`0` to `50`) |
 | `style` | string | `tiny` | With `label`: the label style |
 | `opacity` | number | `1` | Opacity of the dots, `0` to `1` |
+| `count_key` | string | - | A [console](../../../core/console-state) key that gets how many events there are, so another card can say it (`{console:events.count}`) |
+| `console` | string | the card's `console` | With `count_key`: the console the key belongs to |
 
 ## areas
 
