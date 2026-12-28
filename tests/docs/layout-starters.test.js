@@ -11,7 +11,7 @@ import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schema
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
-import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, feedCovering, readingText, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, feedCovering, readingText, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 const issues = (config) => checker.validateConfig(config).filter((i) => i.severity !== 'info').map((i) => `${i.severity} ${i.path}: ${i.message}`);
@@ -24,7 +24,7 @@ const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterPa
 /** Every card in a layout, nested layout cards included */
 /** A globe's reticles: its points without the ones that only carry a place's card */
 // (a place's or a tracker's own marks: not a card's carrier, and not one of the points the camera looks at)
-const reticles = (globe) => (globe['points'] ?? []).filter((p) => !p.card && !/_focus_/.test(p.id));
+const reticles = (globe) => (globe['points'] ?? []).filter((p) => !p.card && p.marker !== 'none');
 const flat = (cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
 
 test('the registry: every starter has what a gallery shows and a builder', () => {
@@ -251,7 +251,8 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const pinned = carriers[0].card;
     assert.deepEqual([pinned.show, pinned.position, pinned.leader, pinned.width], ['always', 'bottom-right', { width: 3 }, 278]);
     assert.deepEqual([pinned.card.entity, pinned.card.text.label.content, pinned.card.text.value.content, pinned.card.text.value.font_size], ['weather.home', 'HOME', readingText('temperature'), 86]);
-    assert.match(pinned.card.text.more.content, /^\{entity\.state\} · WIND /);
+    // (its line: the sky, the wind rounded with the way it blows from, the humidity)
+    assert.match(pinned.card.text.more.content, /^\[\[\[ .*formatEntityState.*'WIND ' \+ Math\.round\(w\).*wind_bearing.*'NW'.*humidity.* \]\]\]$/);
     // (away from now it reads the forecast, like the deck; a tap opens the deck)
     assert.deepEqual(pinned.card.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
     // (a tap opens the place deck, and closes the layers drawer: one at a time)
@@ -635,8 +636,13 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(globe.points.find((p) => p.id === 'wx_region_the_cottage').tap_action, letGo);
     assert.deepEqual(cards.find((c) => c.id === 'wx_strip_the_cottage').tap_action, letGo);
     // every place is counted for: the areas over it, whichever place is selected
-    const counted = globe.objects.filter((o) => o.type === 'areas').map((o) => o.places);
+    const counted = globe.objects.filter((o) => o.type === 'areas' && o.select_key).map((o) => o.places);
     assert.deepEqual(counted, [1, 2].map(() => Object.fromEntries(consolePlaces(PLACES).map((pl) => [pl.id, `wx_place_${pl.id}`]))));
+    // the street map has the areas too, as a tint (at its scale the frame lies inside an area) that takes no tap:
+    // a tap anywhere would select it and take the map to its middle
+    const onStreets = globe.objects.find((o) => o.id === 'wx_alerts_streets');
+    assert.deepEqual([onStreets.type, onStreets.object, onStreets.feed, onStreets.select_key, onStreets.places], ['areas', 'wx_streets', 'alerts_canada', undefined, undefined]);
+    assert.deepEqual(onStreets.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } });
     // and its tile has a bar along its left edge in the most severe one's colour, in the tile's own cell (clear without an alert)
     const tile = cards.find((c) => c.id === 'wx_strip_the_cottage'), bar = cards.find((c) => c.id === 'wx_strip_alert_the_cottage');
     assert.deepEqual([bar.view_layout['grid-column'], bar.view_layout['grid-row']], [tile.view_layout['grid-column'], tile.view_layout['grid-row']]);
@@ -670,14 +676,15 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const count = cards.find((c) => c.id === 'wx_drawer_alert_count');
     assert.equal(count.text.label.content, '{console:alert.count}');
     assert.deepEqual(count.style.card.color.background, { map_range: { key: 'alert.count', non_zero: 'theme:colors.status.error', default: 'theme:colors.card.topColor' } });
-    // the feed is drawn on the globe and on the regional map; a tap on either writes the same keys
+    // the feed is drawn on the globe and on the regional map, where a tap on either writes the same keys, and on
+    // the street map, where it takes no tap
     const areas = globe.objects.filter((o) => o.type === 'areas');
-    assert.deepEqual(areas.map((o) => [o.id, o.object, o.feed, o.select_key]), [['wx_alerts_earth', 'wx_earth', 'alerts_canada', 'alert'], ['wx_alerts_region', 'wx_region', 'alerts_canada', 'alert']]);
+    assert.deepEqual(areas.map((o) => [o.id, o.object, o.feed, o.select_key]), [['wx_alerts_earth', 'wx_earth', 'alerts_canada', 'alert'], ['wx_alerts_region', 'wx_region', 'alerts_canada', 'alert'], ['wx_alerts_streets', 'wx_streets', 'alerts_canada', undefined]]);
     for (const o of areas) assert.deepEqual(o.visible, { when: { key: 'alerts.on', state: true, default: true } });
     // the globe's areas also report on the selected place, and a band over the map says the most severe alert over
     // it, in its severity's colour, while there is one; a tap opens the alert drawer
     // (both watch the place: their lists start with the alerts over it, in one order)
-    assert.deepEqual(areas.map((o) => o.place), [{ point_key: 'place.point', point: 'wx_place_home' }, { point_key: 'place.point', point: 'wx_place_home' }]);
+    assert.deepEqual(areas.filter((o) => o.select_key).map((o) => o.place), [{ point_key: 'place.point', point: 'wx_place_home' }, { point_key: 'place.point', point: 'wx_place_home' }]);
     // (and closed while the place deck is open: the deck is about the place already)
     assert.deepEqual(out.view.layout.areas.band, { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, { key: 'drawer.place', state: false, default: true }] } });
     const band = out.view.cards.find((c) => c.id === 'wx_band');
@@ -691,9 +698,9 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(areas[1].opacity, region.opacity);
     // lightning: one set of dots on each, from the sources named (once each, lowercase)
     const dots = globe.objects.filter((o) => o.type === 'geo_locations');
-    assert.deepEqual(dots.map((o) => [o.id, o.object, o.source]), [['wx_lightning_earth', 'wx_earth', ['blitzortung', 'usgs_earthquakes_feed']], ['wx_lightning_region', 'wx_region', ['blitzortung', 'usgs_earthquakes_feed']]]);
+    assert.deepEqual(dots.map((o) => [o.id, o.object, o.source]), [['wx_lightning_earth', 'wx_earth', ['blitzortung', 'usgs_earthquakes_feed']], ['wx_lightning_region', 'wx_region', ['blitzortung', 'usgs_earthquakes_feed']], ['wx_lightning_streets', 'wx_streets', ['blitzortung', 'usgs_earthquakes_feed']]]);
     // (the globe's dots count the events, for the switch on the rail)
-    assert.deepEqual(dots.map((o) => o.count_key), ['events.count', undefined]);
+    assert.deepEqual(dots.map((o) => o.count_key), ['events.count', undefined, undefined]);
     for (const o of dots) assert.deepEqual(o.visible, { when: { key: 'lightning.on', state: true, default: true } });
     // each stands after what it is drawn on
     const order = globe.objects.map((o) => o.id);
@@ -876,3 +883,40 @@ test('which layers: following Weather sources, a row for every layer of the cata
     // both arrangements are clean in the checker (the helper at the top of the file checks every starter's default build)
 });
 
+
+test('the local level: rings round the selected place, zones, events and the alert on the street map, and your own instruments beside it', () => {
+    assert.deepEqual(consoleZones('zone.work, zone.home, person.anna, zone.work', ['zone.home']), [{ id: 'work', entity: 'zone.work', name: 'WORK' }], 'zones only, each once, not a place\'s own');
+    assert.deepEqual(consoleInstruments(['sensor.outside_temperature', 'nonsense', 'sensor.outside_temperature']), [{ id: 'sensor_outside_temperature', entity: 'sensor.outside_temperature', name: 'OUTSIDE TEMPERATURE' }]);
+    const out = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', zones: ['zone.work', 'zone.home'], instruments: 'sensor.outside_temperature, sensor.rain_gauge' });
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    const local = { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } };
+    // the selected place on the street map: a point that stands where the place the key names stands
+    assert.deepEqual(globe.points.find((p) => p.id === 'wx_street_selected'), { id: 'wx_street_selected', object: 'wx_streets', latlon: { point_key: 'place.point', point: 'wx_place_home' }, marker: 'none' });
+    // rings round it, one a kilometre out to three, with the bearings at the rim (the street map is 8 km across 60 units)
+    const rings = globe.objects.find((o) => o.id === 'wx_rings');
+    assert.deepEqual([rings.type, rings.shape, rings.pattern, rings.at, rings.radius, rings.line_spacing, rings.ring_labels.step], ['grid', 'disc', 'polar', 'wx_street_selected', 22.5, 7.5, 90]);
+    assert.deepEqual(rings.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [0, 0.7], default: 0 } });
+    // the events' dots on the street map too, as many as the object takes; the globe's count them
+    const dots = globe.objects.filter((o) => o.type === 'geo_locations');
+    assert.deepEqual(dots.map((o) => [o.object, o.max, o.count_key]), [['wx_earth', 1000, 'events.count'], ['wx_region', 1000, undefined], ['wx_streets', 1000, undefined]]);
+    assert.deepEqual(dots[2].opacity, local);
+    // the other zone (home is a place already): a dot with its radius and its name, at the local level
+    const zone = globe.points.find((p) => p.id === 'wx_zone_work');
+    assert.deepEqual([zone.entity, zone.latlon, zone.object, zone.zone_radius, zone.label, zone.visible], ['zone.work', { entity: 'zone.work' }, 'wx_streets', true, 'WORK', { when: { key: 'view.level', above: 1.5, default: false } }]);
+    assert.equal(globe.points.find((p) => p.id === 'wx_zone_home'), undefined);
+    // your own instruments: a column between the layers drawer and the map, open at the local level while the first place is selected
+    assert.match(out.view.layout['grid-template-areas'], /"rail layers band band alert"\n"rail layers inst globe alert"/);
+    assert.equal(out.view.layout['grid-template-columns'].split(') ').length, 5);
+    assert.deepEqual(out.view.layout.areas.inst, { visible: { when: [{ key: 'view.level', above: 1.5, default: false }, { key: 'place', state: 'home', default: true }] } });
+    const column = out.view.cards.find((c) => c.id === 'wx_inst');
+    assert.deepEqual(column.cards.map((c) => [c.id, c.entity]), [['wx_inst_head', undefined], ['wx_inst_sensor_outside_temperature', 'sensor.outside_temperature'], ['wx_inst_sensor_rain_gauge', 'sensor.rain_gauge']]);
+    assert.equal(column.cards[0].text.label.content, 'AT HOME');
+    assert.deepEqual(column.cards[1].tap_action, { action: 'more-info' });
+    assert.match(column.cards[1].text.value.content, /formatEntityState/);
+    // without them, and without the local level, none of it
+    const plain = build({ console_id: 'wx', places: PLACES, zoom: 'region', instruments: 'sensor.outside_temperature' });
+    assert.equal(plain.view.cards.find((c) => c.id === 'wx_inst'), undefined);
+    assert.equal(flat(plain.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects.find((o) => o.id === 'wx_rings'), undefined);
+    assert.deepEqual(issues({ views: [out.view] }), []);
+});

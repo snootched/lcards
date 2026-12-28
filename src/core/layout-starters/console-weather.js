@@ -125,6 +125,51 @@ export function consoleTrackers(typed) {
   return out;
 }
 
+/**
+ * The zones the street map marks beside the places: `zone.*` entity ids from a list or a comma
+ * list, each once, without the ones named in `not` (the places' own entities).
+ * @param {any} typed @param {string[]} [not]
+ * @returns {{ id: string, entity: string, name: string }[]}
+ */
+export function consoleZones(typed, not = []) {
+  const list = Array.isArray(typed) ? typed : String(typed ?? '').split(/[,\s]+/);
+  const out = [];
+  const seen = new Set(not);
+  for (const written of list) {
+    const entity = String(written ?? '').trim().toLowerCase();
+    if (!/^zone\.[a-z0-9_]+$/.test(entity) || seen.has(entity)) continue;
+    seen.add(entity);
+    const object = entity.split('.')[1];
+    out.push({ id: object.slice(0, 32), entity, name: object.replace(/_/g, ' ').toUpperCase() });
+  }
+  return out;
+}
+
+/**
+ * Your own instruments beside the street map: entity ids from a list or a comma list, each once.
+ * @param {any} typed
+ * @returns {{ id: string, entity: string, name: string }[]}
+ */
+export function consoleInstruments(typed) {
+  const list = Array.isArray(typed) ? typed : String(typed ?? '').split(/[,\s]+/);
+  const out = [];
+  const seen = new Set();
+  for (const written of list) {
+    const entity = String(written ?? '').trim().toLowerCase();
+    if (!/^[a-z0-9_]+\.[a-z0-9_]+$/.test(entity) || seen.has(entity)) continue;
+    seen.add(entity);
+    out.push({ id: entity.replace('.', '_').slice(0, 48), entity, name: entity.split('.')[1].replace(/_/g, ' ').toUpperCase() });
+  }
+  return out;
+}
+
+/** How wide the street map of the local level is, km */
+const LOCAL_SPAN = 8;
+/** How far the rings round the place reach on the street map, km (a ring each kilometre) */
+const LOCAL_RINGS = 3;
+/** The most event dots a map draws (the object's own limit): the rail's count says no more than this */
+const EVENTS_MAX = 1000;
+
 /** A catalogue layer id as written: lowercase, hyphens as underscores @param {any} id @returns {string} */
 const clean = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
 /** Hours in an ISO 8601 duration (days and hours), 0 when there is none @param {any} text */
@@ -342,14 +387,16 @@ const TEXT = /** @type {const} */ ({
  * alert column and no band.
  * @param {{ row: number }} text @param {boolean} alert @param {boolean} deck - a place to show (without one there is no deck)
  * @param {number} lanes - the height of the layers' lanes under the timeline, px (0: none)
+ * @param {boolean} [inst] - a column for your own instruments, beside the map
  */
-const wideGrid = (text, alert, deck, lanes = 0) => {
-  const across = (/** @type {string} */ name) => `"rail ${Array(alert ? 3 : 2).fill(name).join(' ')}"`;
+const wideGrid = (text, alert, deck, lanes = 0, inst = false) => {
+  const across = (/** @type {string} */ name) => `"rail ${Array((alert ? 3 : 2) + (inst ? 1 : 0)).fill(name).join(' ')}"`;
   return {
-    'grid-template-columns': `clamp(96px, 9%, 132px) clamp(190px, 19%, 300px) minmax(0, 1fr)${alert ? ' clamp(260px, 26%, 420px)' : ''}`,
+    // (the instruments' column stands between the layers drawer and the map, and is open at the local level only)
+    'grid-template-columns': `clamp(96px, 9%, 132px) clamp(190px, 19%, 300px)${inst ? ' clamp(150px, 15%, 220px)' : ''} minmax(0, 1fr)${alert ? ' clamp(260px, 26%, 420px)' : ''}`,
     'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(240px, 42%, 430px)' : ''} clamp(104px, 15%, 132px)${lanes ? ` ${lanes}px` : ''}`,
     // (the deck is as wide as the timeline under it: its chart lies over the timeline's own hours)
-    'grid-template-areas': [across('header'), ...(alert ? ['"rail layers band alert"'] : []), `"rail layers globe${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time'), ...(lanes ? [across('lanes')] : [])].join('\n')
+    'grid-template-areas': [across('header'), ...(alert ? [`"rail layers ${inst ? 'band ' : ''}band alert"`] : []), `"rail layers ${inst ? 'inst ' : ''}globe${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time'), ...(lanes ? [across('lanes')] : [])].join('\n')
   };
 };
 
@@ -389,6 +436,8 @@ export default {
     { key: 'longitude', group: 'map', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', group: 'map', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
     { key: 'places', group: 'map', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with' },
+    { key: 'zones', group: 'map', label: 'Zones on the street map', type: 'entities', domain: ['zone'], default: '', helper: 'Zones to mark at the local level, each with its radius and its name (work, school). A place that is a zone is marked already. Empty: none' },
+    { key: 'instruments', group: 'map', label: 'Your own instruments', type: 'entities', default: '', helper: 'Entities to list beside the street map of the first place: an outdoor sensor, a rain gauge, a wind sensor, anything with a state. The house\'s own readings beside the forecast. Empty: none. Wide arrangement only' },
     { key: 'zoom', group: 'map', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'local', label: 'Orbit, region and local' }, { value: 'region', label: 'Orbit and region' }, { value: 'none', label: 'Orbit only' }], helper: 'Orbit is the globe. Region adds a regional map, local also a street map of the selected place. The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
     { key: 'detail', group: 'map', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], helper: 'Low: coast, large lakes, borders, a few names. Medium: also rivers, state borders, motorways. High: smaller lakes, finer lines, trunk roads, more names' },
     { key: 'region_width', group: 'map', label: 'Region width', type: 'text', default: '1500', options: [{ value: '500', label: '500 km' }, { value: '1000', label: '1,000 km' }, { value: '1500', label: '1,500 km' }, { value: '2500', label: '2,500 km' }], helper: 'How wide the regional map is: the frame the map shows of the selected place and returns to. 500 km: a city and its surroundings. 1,000 km: a province or a small country. 1,500 km: a region, a weather system across it. 2,500 km: most of a continent' },
@@ -646,12 +695,42 @@ export default {
     });
     const dotsOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => ({
       // (the globe's dots count the events for the rail's switch: EVENTS and how many)
-      type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, ...shows, ...(host === 'earth' ? { count_key: 'events.count' } : {}),
+      // (as many as the object takes: the count is honest up to there)
+      type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, max: EVENTS_MAX, ...shows, ...(host === 'earth' ? { count_key: 'events.count' } : {}),
       visible: { when: { key: 'lightning.on', state: true, default: true } }
     });
     // (the globe's areas also report on the selected place: which alerts cover it, for the band)
     const overEarth = [...(feed ? [{ ...areasOn('earth', onGlobe), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
     const overRegion = hasRegion ? [...(feed ? [{ ...areasOn('region', onRegion), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
+
+    // ── The local level: what stands on the street map round the selected place ──
+    const hasStreets = levels > 1 && places.length > 0;
+    const onStreets = { opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } } };
+    /** A kilometre on the street map, scene units */
+    const KM = (R * 3) / LOCAL_SPAN;
+    /** The selected place on the street map: the rings stand round it, wherever the map is centred */
+    const streetSelected = `${id}_street_selected`;
+    const zones = hasStreets ? consoleZones(params.zones, places.map((p) => p.entity).filter(Boolean)) : [];
+    const overStreets = hasStreets ? [
+      // the alert areas: at this scale the frame lies inside an area, so it is a tint in the alert's colour, with the
+      // band over the map. Not selectable here: a tap anywhere would select it and take the map to its middle
+      ...(feed ? [{ type: 'areas', id: `${id}_alerts_streets`, object: `${id}_streets`, feed, ...onStreets, visible: { when: { key: 'alerts.on', state: true, default: true } } }] : []),
+      ...(sources.length ? [dotsOn('streets', onStreets)] : []),
+      // range rings round the place, one a kilometre, with the bearings at their rim: a street map has no scale of its own
+      {
+        type: 'grid', id: `${id}_rings`, shape: 'disc', pattern: 'polar', at: streetSelected, radius: Math.round(LOCAL_RINGS * KM * 100) / 100, line_spacing: Math.round(KM * 100) / 100, spoke_count: 8,
+        color: 'theme:colors.ui.secondary', ring_labels: { step: 90, style: 'tiny' },
+        opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 0.7], default: 0 } }
+      }
+    ] : [];
+    const streetPoints = hasStreets ? [
+      { id: streetSelected, object: `${id}_streets`, latlon: { point_key: 'place.point', point: pointOf(places[0]) }, marker: 'none' },
+      // the other zones, each with its radius and its name
+      ...zones.map((z) => ({
+        id: `${id}_zone_${z.id}`, entity: z.entity, latlon: { entity: z.entity }, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 4) }, label: z.name, style: 'place',
+        text: { label: { position: 'bottom-right' } }, color: 'theme:colors.ui.secondary', zone_radius: true, visible: { when: { key: 'view.level', above: 1.5, default: false } }
+      }))
+    ] : [];
 
     /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
     const weatherLayers = (lit) => [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
@@ -667,6 +746,8 @@ export default {
     // position is; a tap on the card puts it away. The selected place stays the selected place ──
     const trackerLevels = [{ key: 'view.level', below: 0.5, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }, { key: 'view.level', above: 1.5, default: false }];
     const trackersShown = { key: 'trackers.on', state: true, default: true };
+    /** A place's conditions in a line: the sky, the wind rounded with the way it blows from, the humidity */
+    const CONDITIONS = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]";
     /** How far from home and how old the position is, in words (the zone home; nothing while either place is unknown) */
     const FAR = "[[[ const home = hass && hass.states && hass.states['zone.home']; const a = entity && entity.attributes; if (!entity) return ''; const mins = Math.max(0, Math.round((Date.now() - new Date(entity.last_updated).getTime()) / 60000)); const age = mins < 60 ? mins + ' MIN AGO' : mins < 2880 ? Math.round(mins / 60) + ' H AGO' : Math.round(mins / 1440) + ' D AGO'; if (!home || !a || typeof a.latitude !== 'number' || typeof a.longitude !== 'number') return age; const rad = Math.PI / 180, dLat = (a.latitude - home.attributes.latitude) * rad, dLon = (a.longitude - home.attributes.longitude) * rad; const x = Math.sin(dLat / 2) ** 2 + Math.cos(home.attributes.latitude * rad) * Math.cos(a.latitude * rad) * Math.sin(dLon / 2) ** 2; const km = 12742 * Math.asin(Math.sqrt(x)); return (km < 10 ? km.toFixed(1) : Math.round(km)) + ' KM FROM HOME · ' + age; ]]]";
     /** Where it is: its zone's name, or AWAY */
@@ -800,7 +881,7 @@ export default {
                   open: { content: 'PLACE ▸', show: true, position: 'top-right', font_size: T.fine, color: ON },
                   ...(p.weather ? {
                     value: { content: readingText('temperature'), show: true, position: 'center-left', font_size: Math.round(T.glance * 0.9), color: LIGHT },
-                    more: { content: '{entity.state} · WIND {entity.attributes.wind_speed} · {entity.attributes.humidity}', show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
+                    more: { content: CONDITIONS, show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
                   } : {
                     // (a place with no weather entity says so)
                     none: { content: 'NO WEATHER ENTITY', show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
@@ -827,7 +908,7 @@ export default {
             ...(levels ? cardOn(1, `${id}_region`) : []),
             ...(levels > 1 ? cardOn(2, `${id}_streets`) : [])
           ];
-        }), ...trackerPoints, ...focusPoints]
+        }), ...trackerPoints, ...streetPoints, ...focusPoints]
       } : {}),
       objects: [{
         type: 'sphere', id: `${id}_earth`, radius: R, line_width: 0,
@@ -854,9 +935,10 @@ export default {
       // LOCAL: a street map of a few kilometres round what the camera looks at, standing at that spot of
       // the regional map, so the level changes on one target. It starts the first time it shows.
       ...(levels > 1 && places.length ? [{
-        type: 'map', id: `${id}_streets`, render: 'streets', at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: 8, size: R * 3, endless: true,
+        type: 'map', id: `${id}_streets`, render: 'streets', at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: LOCAL_SPAN, size: R * 3, endless: true,
         opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } }
-      }] : [])]
+      }] : []),
+      ...overStreets]
     };
 
     // ── The level: a block for each stop (the highest on top), and a step either side. On a phone, a
@@ -1572,16 +1654,42 @@ export default {
       tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.index': 1 } }
     } : null;
 
+    // ── Your own instruments: a column beside the street map of the first place, at the local level only.
+    // The house's own readings (an outdoor sensor, a rain gauge) beside the forecast in the place's card ──
+    const instruments = wide && levels > 1 && first ? consoleInstruments(params.instruments) : [];
+    const instColumn = instruments.length ? {
+      type: 'custom:lcards-layout-card', id: `${id}_inst`, console: id, view_layout: { 'grid-area': 'inst', 'overflow-y': 'auto' },
+      layout: {
+        'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
+        'grid-template-rows': `${T.fine + 12}px ${instruments.map(() => `${Math.round(T.row * 1.3)}px`).join(' ')} minmax(0, 1fr)`
+      },
+      cards: [
+        { type: 'custom:lcards-button', id: `${id}_inst_head`, preset: 'text-only', min_height: 0, text: { name: { show: false }, label: { content: `AT ${/** @type {any} */ (first).name.toUpperCase()}`, show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF, fit: true } } },
+        ...instruments.map((e) => ({
+          // a deep tile as a reading's: the entity's own name, and its state as Home Assistant writes it; a tap opens the entity
+          type: 'custom:lcards-button', id: `${id}_inst_${e.id}`, entity: e.entity, preset: 'toggle-tab', min_height: 0,
+          text: {
+            name: { show: false },
+            label: { content: `[[[ return entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${e.name}'; ]]]`, show: true, position: 'top-left', font_size: T.fine, color: ON, fit: true },
+            value: { content: "[[[ if (!entity) return 'ENTITY NOT FOUND'; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]", show: true, position: 'bottom-right', font_size: T.value, fit: true, color: LIGHT }
+          },
+          style: { card: { color: { background: DEEP } }, border: { color: ON } },
+          tap_action: { action: 'more-info' }
+        }))
+      ]
+    } : null;
+
     const cards = wide
-      ? [header, wideLayerColumn, ...(band ? [band] : []), globe, .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time, ...(lanesBlock ? [lanesBlock] : [])]
+      ? [header, wideLayerColumn, ...(instColumn ? [instColumn] : []), ...(band ? [band] : []), globe, .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time, ...(lanesBlock ? [lanesBlock] : [])]
       : [header, globe, ...(levelRow ? [levelRow] : []), time, layerColumn, ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : [])];
     const open = (/** @type {string} */ name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     const layout = {
       padding: '8px', 'grid-gap': '8px',
-      ...(wide ? wideGrid(T, !!feed, !!deck, lanesBlock ? Math.min(layers.length, LANES_SHOWN) * (laneRow + 2) + 4 : 0) : phoneGrid(!!levelRow, !!feed, !!deck)),
+      ...(wide ? wideGrid(T, !!feed, !!deck, lanesBlock ? Math.min(layers.length, LANES_SHOWN) * (laneRow + 2) + 4 : 0, !!instColumn) : phoneGrid(!!levelRow, !!feed, !!deck)),
       // the drawers: each an area that follows its key, opened from the rail
       // (and the band, while an alert is in force over the selected place and the place deck is closed)
-      ...(wide ? { areas: { layers: open('layers'), ...(lanesBlock ? { lanes: open('layers') } : {}), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
+      // (and the instruments' column, at the local level while the first place is the selected one)
+      ...(wide ? { areas: { layers: open('layers'), ...(instColumn ? { inst: { visible: { when: [{ key: 'view.level', above: 1.5, default: false }, ...(places.length > 1 ? [{ key: 'place', state: /** @type {any} */ (first).id, default: true }] : [])] } } } : {}), ...(lanesBlock ? { lanes: open('layers') } : {}), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
     };
     return {
       console: id,
