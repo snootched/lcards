@@ -14,12 +14,12 @@
 import { Group, LineSegments, Mesh, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, MeshBasicMaterial, Color, SRGBColorSpace, DoubleSide, Matrix4, Vector3 } from 'three';
 import { built, num } from '../objects/common.js';
 import { latlonToLocal } from '../placements.js';
-import { AREA_SEVERITIES } from '../names.js';
+import { AREA_SEVERITIES, AREA_COLORS } from '../names.js';
 import { tagLine, tagStatus } from '../layers/frames.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 /** Severity colours: none, then 1 to 3 (yellow, orange and red in the Canadian scheme; minor to extreme elsewhere) */
-const DEFAULT_COLORS = ['theme:colors.ui.secondary', 'var(--lcars-yellow, var(--lcards-yellow-medium))', 'var(--lcars-orange, var(--lcards-orange-medium))', 'var(--lcars-red, var(--lcards-orange-dark))'];
+const DEFAULT_COLORS = AREA_COLORS;
 /** The most areas that get a name (a label each) */
 const MAX_NAMES = 200;
 /** How far an outline stands off a sphere, in radii */

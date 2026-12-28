@@ -11,9 +11,12 @@ import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schema
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
+import { AREA_COLORS } from '../../src/core/astrometrics/names.js';
 import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, feedCovering, readingText, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
+// an alert's colour by its severity: the map's own (yellow, orange, red), the resting colour without a level
+const severity = (key, none = AREA_COLORS[0]) => ({ map_range: { key, 'above:2.5': AREA_COLORS[3], 'between:1.5:2.5': AREA_COLORS[2], 'between:0.5:1.5': AREA_COLORS[1], 'below:0.5': AREA_COLORS[0], default: none } });
 const issues = (config) => checker.validateConfig(config).filter((i) => i.severity !== 'info').map((i) => `${i.severity} ${i.path}: ${i.message}`);
 // the catalogue as the weather layer service gives it: every layer with a `sources` list and the source in use
 const raw = JSON.parse(readFileSync(new URL('../../custom_components/lcards/weather_layers/catalogue.json', import.meta.url), 'utf8'));
@@ -301,6 +304,8 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const daysLane = cards.find((c) => c.id === 'wx_chart_days');
     assert.deepEqual([daysLane.chart_type, daysLane.view_layout['grid-area'], daysLane.sources], ['rangeBar', 'p_days', [{ entity: 'weather.home', entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: 'theme:colors.card.topColor' }]]);
     assert.match(cards.find((c) => c.id === 'wx_charts').layout['grid-template-areas'], /^"p_days"\n"p_temperature"/);
+    // (no popup on the days: each cell says it all, and a popup from this low lane lay under the next pane's)
+    assert.equal(daysLane.style.display.tooltip.show, false);
     for (const c of [...panes, daysLane]) assert.deepEqual([c.sync_group, c.graph_span, c.cursor], [chart.sync_group, chart.graph_span, chart.cursor]);
     // (a wide console has a span control: the chart's window follows the span's name, a time span for each)
     assert.equal(chart.console, 'wx');
@@ -659,7 +664,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const tile = cards.find((c) => c.id === 'wx_strip_the_cottage'), bar = cards.find((c) => c.id === 'wx_strip_alert_the_cottage');
     assert.deepEqual([bar.view_layout['grid-column'], bar.view_layout['grid-row']], [tile.view_layout['grid-column'], tile.view_layout['grid-row']]);
     assert.deepEqual([bar.view_layout.margin, bar.view_layout['z-index']], ['0 calc(100% - 6px) 0 0', '1']);
-    assert.deepEqual(bar.style.card.color.background, { map_range: { key: 'alert.places.the_cottage.severity', 'above:1': 'theme:colors.status.error', 'between:0:1': 'theme:colors.status.warning', default: 'transparent' } });
+    assert.deepEqual(bar.style.card.color.background, severity('alert.places.the_cottage.severity', 'transparent'));
     assert.deepEqual(bar.tap_action, tile.tap_action);
     const column = cards.find((c) => c.id === 'wx_layers');
     // (the alert areas: a mark of the layers drawer, with how many are in force and the feed's short name)
@@ -702,7 +707,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(out.view.layout.areas.band, { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, { key: 'drawer.place', state: false, default: true }] } });
     const band = out.view.cards.find((c) => c.id === 'wx_band');
     assert.deepEqual([band.view_layout['grid-area'], band.text.label.content, band.text.label.font_size], ['band', '{console:alert.place.title}', 32]);
-    assert.deepEqual(band.style.card.color.background, { map_range: { key: 'alert.place.severity', 'above:1': 'theme:colors.status.error', default: 'theme:colors.status.warning' } });
+    assert.deepEqual(band.style.card.color.background, severity('alert.place.severity'));
     // (a tap opens the alerts on the place's own alert: the list's first row)
     assert.deepEqual(band.tap_action, { action: 'set-state', values: { 'drawer.alert': true, 'alert.index': 1 } });
     // each shows with what it stands on: the same opacity on the level as the globe and the map have
@@ -728,7 +733,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const rows = list.cards.filter((c) => /^wx_alert_row_\d+$/.test(c.id));
     assert.equal(rows.length, 24);
     assert.deepEqual([rows[2].text.label.content, rows[2].text.where.content, rows[2].tap_action], ['{console:alert.list.3.title}', '{console:alert.list.3.where}', { action: 'set-state', key: 'alert.index', value: 3 }]);
-    assert.deepEqual(rows[2].style.border.color, { map_range: { key: 'alert.list.3.severity', 'above:1': 'theme:colors.status.error', default: 'theme:colors.status.warning' } });
+    assert.deepEqual(rows[2].style.border.color, severity('alert.list.3.severity'));
     // (its area's line is lit while it covers the selected place; a row is there while the list has that many)
     assert.deepEqual(rows[2].text.where.color, { map_range: { key: 'alert.list.3.over', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' } });
     assert.deepEqual(list.layout.areas.r_3, { visible: { when: { key: 'alert.list.3.title', not_state: '', default: false } } });

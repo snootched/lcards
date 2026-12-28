@@ -25,6 +25,8 @@
  * @module core/layout-starters/console-weather
  */
 
+import { AREA_COLORS } from '../astrometrics/names.js';
+
 /** The Earth's radius in scene units */
 const R = 20;
 /** A play step, ms: an hour of the timeline */
@@ -37,6 +39,12 @@ const OFF = 'theme:colors.card.buttonOff';
 const DARK = 'theme:colors.card.topColor';
 /** What asks for attention: an alert in force */
 const ALERT = 'theme:colors.status.error';
+/**
+ * An alert's colour by its severity, as the map draws its area: the yellow, orange and red a weather
+ * service names it with (the maintainer, 2026-12-28), and the resting colour for one without a level.
+ * @param {string} key - the console key that holds the severity (0 to 3) @param {string} [none] - the colour while there is no alert
+ */
+const bySeverity = (key, none = AREA_COLORS[0]) => ({ map_range: { key, 'above:2.5': AREA_COLORS[3], 'between:1.5:2.5': AREA_COLORS[2], 'between:0.5:1.5': AREA_COLORS[1], 'below:0.5': AREA_COLORS[0], default: none } });
 /** How wide the bar on a place's tile is while an alert is over the place, px */
 const ALERT_BAR = 6;
 /** A tile inside the content area (a reading, a place, a switch that is off): nearly the page's own background */
@@ -1342,7 +1350,7 @@ export default {
           type: 'custom:lcards-button', id: `${id}_strip_alert_${p.id}`, console: id, preset: 'filled', min_height: 0,
           view_layout: { ...cell, margin: `0 calc(100% - ${ALERT_BAR}px) 0 0`, 'z-index': '1' },
           text: { name: { show: false } },
-          style: { card: { color: { background: { map_range: { key: `alert.places.${p.id}.severity`, 'above:1': ALERT, 'between:0:1': 'theme:colors.status.warning', default: 'transparent' } } } }, border: { radius: 0 } },
+          style: { card: { color: { background: bySeverity(`alert.places.${p.id}.severity`, 'transparent') } }, border: { radius: 0 } },
           ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
         }] : [])];
       }),
@@ -1419,7 +1427,8 @@ export default {
       chart_type: 'rangeBar', ...window,
       cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
       // (no name at its side: each cell names its day)
-      style: { typography: { font_size: T.fine }, yaxis: { labels: { show: false, width: CHART_AXIS } }, xaxis: { labels: { show: false } } },
+      // (and no popup: a cell says all a popup would, and one hanging from this low lane lay under the pane's below)
+      style: { typography: { font_size: T.fine }, yaxis: { labels: { show: false, width: CHART_AXIS } }, xaxis: { labels: { show: false } }, display: { tooltip: { show: false } } },
       sources: [{ ...own, entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: DARK }]
     };
     const charts = {
@@ -1550,7 +1559,7 @@ export default {
       // a deep tile with its severity's colour along its left edge
       style: {
         card: { color: { background: DEEP } },
-        border: { width: { left: 6, top: 0, right: 0, bottom: 0 }, color: { map_range: { key: `alert.list.${n}.severity`, 'above:1': ALERT, default: 'theme:colors.status.warning' } } }
+        border: { width: { left: 6, top: 0, right: 0, bottom: 0 }, color: bySeverity(`alert.list.${n}.severity`) }
       },
       tap_action: { action: 'set-state', key: 'alert.index', value: n }
     });
@@ -1587,7 +1596,7 @@ export default {
           // the alert's title, on its severity's colour
           type: 'custom:lcards-button', id: `${id}_alert_title`, console: id, preset: 'filled', min_height: 0,
           text: { name: { show: false }, label: { content: '{console:alert.title}', show: true, position: 'center-left', font_size: T.control, fit: true } },
-          style: { card: { color: { background: { map_range: { key: 'alert.severity', 'above:1': ALERT, default: 'theme:colors.status.warning' } } } } }
+          style: { card: { color: { background: bySeverity('alert.severity') } } }
         },
         {
           type: 'custom:lcards-button', id: `${id}_alert_where`, console: id, preset: 'text-only', min_height: 0,
@@ -1779,7 +1788,7 @@ export default {
         // (how many cover the place, and when the most severe one ends)
         more: { content: '{console:alert.place.count} OVER {console:place.name} · UNTIL {console:alert.place.until} ▸', show: true, position: 'center-right', font_size: T.fine }
       },
-      style: { card: { color: { background: { map_range: { key: 'alert.place.severity', 'above:1': ALERT, default: 'theme:colors.status.warning' } } } } },
+      style: { card: { color: { background: bySeverity('alert.place.severity') } } },
       tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.index': 1 } }
     } : null;
 

@@ -319,6 +319,8 @@ export const LABEL_STYLE_NAMES = /** @type {const} */ (['title', 'major', 'minor
 /** `areas`: the kinds an area can be, and the colour that names each of its three severity steps (1 to 3) */
 export const AREA_KINDS = /** @type {const} */ (['warning', 'watch', 'advisory', 'statement']);
 export const AREA_SEVERITIES = /** @type {const} */ (['yellow', 'orange', 'red']);
+/** The colour of each severity, from the theme: none, then yellow, orange and red (the map's areas, and whatever lists them) */
+export const AREA_COLORS = /** @type {const} */ (['theme:colors.ui.secondary', 'var(--lcars-yellow, var(--lcards-yellow-medium))', 'var(--lcars-orange, var(--lcards-orange-medium))', 'var(--lcars-red, var(--lcards-orange-dark))']);
 
 /** Sky bodies a point or path can follow */
 export const SKY_BODIES = /** @type {const} */ (['sun', 'moon']);

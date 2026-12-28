@@ -3425,8 +3425,11 @@ cards:
           background:
             map_range:
               key: alert.place.severity
-              above:1: theme:colors.status.error
-              default: theme:colors.status.warning
+              above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+              between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+              between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+              below:0.5: theme:colors.ui.secondary
+              default: theme:colors.ui.secondary
     tap_action:
       action: set-state
       values:
@@ -9162,8 +9165,10 @@ cards:
                   background:
                     map_range:
                       key: alert.places.toronto.severity
-                      above:1: theme:colors.status.error
-                      between:0:1: theme:colors.status.warning
+                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      below:0.5: theme:colors.ui.secondary
                       default: transparent
               border:
                 radius: 0
@@ -9270,8 +9275,10 @@ cards:
                   background:
                     map_range:
                       key: alert.places.vancouver.severity
-                      above:1: theme:colors.status.error
-                      between:0:1: theme:colors.status.warning
+                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      below:0.5: theme:colors.ui.secondary
                       default: transparent
               border:
                 radius: 0
@@ -9361,8 +9368,10 @@ cards:
                   background:
                     map_range:
                       key: alert.places.halifax.severity
-                      above:1: theme:colors.status.error
-                      between:0:1: theme:colors.status.warning
+                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      below:0.5: theme:colors.ui.secondary
                       default: transparent
               border:
                 radius: 0
@@ -10051,6 +10060,9 @@ cards:
               xaxis:
                 labels:
                   show: false
+              display:
+                tooltip:
+                  show: false
             sources:
               - entity: weather.toronto
                 entity_key: place.weather
@@ -10651,8 +10663,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.1.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -10700,8 +10715,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.2.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -10749,8 +10767,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.3.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -10798,8 +10819,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.4.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -10847,8 +10871,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.5.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -10896,8 +10923,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.6.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -10945,8 +10975,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.7.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -10994,8 +11027,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.8.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11043,8 +11079,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.9.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11092,8 +11131,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.10.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11141,8 +11183,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.11.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11190,8 +11235,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.12.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11239,8 +11287,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.13.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11288,8 +11339,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.14.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11337,8 +11391,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.15.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11386,8 +11443,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.16.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11435,8 +11495,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.17.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11484,8 +11547,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.18.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11533,8 +11599,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.19.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11582,8 +11651,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.20.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11631,8 +11703,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.21.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11680,8 +11755,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.22.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11729,8 +11807,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.23.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11778,8 +11859,11 @@ cards:
                 color:
                   map_range:
                     key: alert.list.24.severity
-                    above:1: theme:colors.status.error
-                    default: theme:colors.status.warning
+                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    below:0.5: theme:colors.ui.secondary
+                    default: theme:colors.ui.secondary
             tap_action:
               action: set-state
               key: alert.index
@@ -11814,8 +11898,11 @@ cards:
                   background:
                     map_range:
                       key: alert.severity
-                      above:1: theme:colors.status.error
-                      default: theme:colors.status.warning
+                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      below:0.5: theme:colors.ui.secondary
+                      default: theme:colors.ui.secondary
           - type: custom:lcards-button
             id: weather_console_alert_where
             console: weather_console
