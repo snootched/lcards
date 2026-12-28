@@ -32,6 +32,8 @@
  * @element lcards-weather-sources-tab
  */
 import { LitElement, html, svg, css, nothing } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
+import { live } from 'lit/directives/live.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
@@ -593,7 +595,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const group = (/** @type {string} */ name, /** @type {string} */ key, /** @type {import('./weather-layer-gallery.js').LayerTile[]} */ list) => (list.length ? html`
             <div class="group-head" data-group-head=${key}>${name} · ${list.length}</div>
             <div class="tiles" data-group=${key}>
-                ${list.map((t) => html`
+                ${repeat(list, (t) => t.id, (t) => html`
                     ${this._renderTile(t, admin, picked?.id === t.id)}
                     ${!this._wide && picked?.id === t.id ? html`<div class="detail in-grid">${this._renderDetail(t, admin)}</div>` : nothing}`)}
             </div>` : nothing);
@@ -642,7 +644,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     /** @param {import('./weather-layer-gallery.js').LayerTile} t @param {boolean} admin */
     _renderSwitch(t, admin) {
         return html`
-            <ha-switch aria-label=${`${t.name}: on or off`} .checked=${t.on} ?disabled=${!admin || this._busy === `enable:${t.id}`} data-switch=${t.id}
+            <ha-switch aria-label=${`${t.name}: on or off`} .checked=${live(t.on)} ?disabled=${!admin || this._busy === `enable:${t.id}`} data-switch=${t.id}
                 @click=${(/** @type {Event} */ e) => e.stopPropagation()}
                 @change=${(/** @type {any} */ e) => this._toggleLayer(t, e.target)}></ha-switch>`;
     }
@@ -742,7 +744,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     const line = [step === '-' ? '' : `Every ${step}`, Array.isArray(f.coverage) ? 'covers a region' : 'covers the globe', credit].filter(Boolean).join(' · ');
                     return html`
                         <label class="choice-row" data-source-choice=${f.source} ?data-picked=${here}>
-                            <input type="radio" name=${`source-${id}`} .checked=${here} ?disabled=${!admin || sources.length < 2 || this._busy === `source:${id}`}
+                            <input type="radio" name=${`source-${id}`} .checked=${live(here)} ?disabled=${!admin || sources.length < 2 || this._busy === `source:${id}`}
                                 @change=${() => { if (!here) this._set({ layers: { [id]: { source: f.source } } }, `source:${id}`); }}>
                             <span class="feed-name">${nameOf(f.source)} <span class="tag">${own ? 'your own' : 'built in'}</span>${f.opt_in ? html` <span class="tag">optional</span>` : nothing}</span>
                             <span class="facts">${line}</span>
@@ -869,12 +871,12 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                         <div class="group-head own-head" data-group-head="own">
                             <span>Your own · ${own.length}</span>
                             <label class="permit">Allow your own sources
-                                <ha-switch data-setting="allow_user_layers" .checked=${allowed} ?disabled=${this._busy === 'user:allow'}
+                                <ha-switch data-setting="allow_user_layers" .checked=${live(allowed)} ?disabled=${this._busy === 'user:allow'}
                                     @change=${(/** @type {any} */ e) => { if (e.target.checked !== allowed) this._set({ allow_user_layers: !!e.target.checked }, 'user:allow'); }}></ha-switch>
                             </label>
                             ${allowed ? html`
                                 <label class="permit" title="For a tile or map server you run yourself. On, a source may use plain http and an address on your own network.">Allow local sources
-                                    <ha-switch data-setting="allow_local_sources" .checked=${local}
+                                    <ha-switch data-setting="allow_local_sources" .checked=${live(local)}
                                         @change=${(/** @type {any} */ e) => { if (e.target.checked !== local) this._set({ allow_local_sources: !!e.target.checked }, 'user:local'); }}></ha-switch>
                                 </label>` : nothing}
                         </div>
@@ -970,7 +972,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                     <span class="feed-name">${layer.name}</span>
                                     <span class="facts">${layer.enabled ? 'On' : 'Off'}${here ? '' : ` · from ${sourceName(layer.source)}`}${optional ? ' · optional' : ''}</span>
                                     ${here
-                                        ? html`<ha-switch aria-label=${`${layer.name}: on or off`} .checked=${!!layer.enabled} ?disabled=${!admin || this._busy === `enable:${lid}`} data-switch=${lid}
+                                        ? html`<ha-switch aria-label=${`${layer.name}: on or off`} .checked=${live(!!layer.enabled)} ?disabled=${!admin || this._busy === `enable:${lid}`} data-switch=${lid}
                                             @change=${(/** @type {any} */ e) => this._toggleLayer(/** @type {any} */ ({ id: lid, name: layer.name, on: !!layer.enabled, layer }), e.target)}></ha-switch>`
                                         : admin ? html`<ha-button appearance="plain" data-action="use-source" ?loading=${this._busy === `source:${lid}`}
                                             @click=${() => this._set({ layers: { [lid]: { source: id } } }, `source:${lid}`)}>Use this source</ha-button>` : nothing}
@@ -1146,7 +1148,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     ${section(2, 'What it feeds', 'feeds', html`
                         <div class="choice-row" data-feeds-choice="builtin" ?data-picked=${!!d.replaces}>
                             <label class="choice-label">
-                                <input type="radio" name="feeds" .checked=${!!d.replaces} ?disabled=${!builtIn.length} @change=${() => feed(d.replaces || builtIn[0]?.[0] || '')}>
+                                <input type="radio" name="feeds" .checked=${live(!!d.replaces)} ?disabled=${!builtIn.length} @change=${() => feed(d.replaces || builtIn[0]?.[0] || '')}>
                                 <span class="feed-name">A built-in layer</span>
                                 <span class="facts">Dashboards that show that layer can show yours, with no change to them.</span>
                             </label>
@@ -1157,7 +1159,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                         </div>
                         <div class="choice-row" data-feeds-choice="own" ?data-picked=${!d.replaces}>
                             <label class="choice-label">
-                                <input type="radio" name="feeds" .checked=${!d.replaces} @change=${() => feed('')}>
+                                <input type="radio" name="feeds" .checked=${live(!d.replaces)} @change=${() => feed('')}>
                                 <span class="feed-name">A layer of its own</span>
                                 <span class="facts">It gets a tile under Layers and an id for your cards.</span>
                             </label>
@@ -1533,7 +1535,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const sourceName = (/** @type {any} */ feed) => feed.credit?.name ?? this._catalogue?.sources?.[feed.source]?.name ?? feed.source ?? 'Your own';
         const word = (/** @type {any} */ feed) => (!feed.enabled ? null : feed.error ? ['Fetch failed', 'warn'] : [`${feed.count ?? 0} ${feed.count === 1 ? 'area' : 'areas'}`, 'ok']);
         const toggle = (/** @type {string} */ id, /** @type {any} */ feed) => html`
-            <ha-switch aria-label=${`${feed.name}: on or off`} .checked=${!!feed.enabled} ?disabled=${!admin || this._busy === `area:${id}`} data-area-switch=${id}
+            <ha-switch aria-label=${`${feed.name}: on or off`} .checked=${live(!!feed.enabled)} ?disabled=${!admin || this._busy === `area:${id}`} data-area-switch=${id}
                 @click=${(/** @type {Event} */ e) => e.stopPropagation()}
                 @change=${(/** @type {any} */ e) => this._set({ areas: { [id]: { enabled: e.target.checked } } }, `area:${id}`)}></ha-switch>`;
         const form = () => html`
@@ -1608,7 +1610,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const group = (/** @type {string} */ name, /** @type {string} */ key, /** @type {[string, any][]} */ list, /** @type {boolean} */ withAdd = false) => (list.length || withAdd ? html`
             <div class="group-head" data-group-head=${key}>${name} · ${list.length}</div>
             <div class="tiles" data-group=${key}>
-                ${list.map(([id, feed]) => {
+                ${repeat(list, ([id]) => id, ([id, feed]) => {
                     const chip = word(feed);
                     return html`
                         <div class="tile" role="button" tabindex="0" data-area-feed=${id} ?data-picked=${pickedId === id} aria-pressed=${pickedId === id ? 'true' : 'false'}

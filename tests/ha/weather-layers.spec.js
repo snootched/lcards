@@ -441,9 +441,16 @@ test('the Layers sub-tab: tiles with the layers that are on first; a pick shows 
     await expect.poll(async () => (await admin.call({ type: 'lcards/weather/catalogue' })).layers.test_clouds.enabled, { timeout: 15_000 }).toBe(false);
     await expect(tab.locator('.tiles[data-group="off"] .tile[data-layer="test_clouds"]')).toHaveCount(1, { timeout: 15_000 });
     expect((await frames('test_clouds')).length).toBe(0);
+    // (the tiles that stay keep their own switches: the one that takes the moved tile's place is not shown switched)
+    const switches = (/** @type {string} */ group) => tab.locator(`.tiles[data-group="${group}"] .tile ha-switch`).evaluateAll((els) => els.map((el) => /** @type {any} */ (el).checked));
+    expect((await switches('on')).every((x) => x === true)).toBe(true);
+    expect((await switches('off')).every((x) => x === false)).toBe(true);
     // a layer with no pictures is switched off without a question (and on again with none)
     await tile('test_clouds').locator('ha-switch').click();
     await expect.poll(async () => (await admin.call({ type: 'lcards/weather/catalogue' })).layers.test_clouds.enabled, { timeout: 15_000 }).toBe(true);
+    await expect(tab.locator('.tiles[data-group="on"] .tile[data-layer="test_clouds"]')).toHaveCount(1, { timeout: 15_000 });
+    expect((await switches('on')).every((x) => x === true)).toBe(true);
+    expect((await switches('off')).every((x) => x === false)).toBe(true);
     expect(errors).toEqual([]);
 
     // a narrow page: the detail opens under the picked tile's row, and a second pick closes it
