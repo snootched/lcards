@@ -65,9 +65,9 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     // the questions, answered with the keyboard and the mouse; the layer question offers the enabled layers
     const enabled = Object.entries((await admin.call({ type: 'lcards/weather/catalogue' })).layers).filter(([, l]) => l.enabled).map(([id]) => id);
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
-    await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared: every display shows the same');
+    await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared');
     await typeInto(page, `${STUDIO} ha-selector[data-param="longitude"]`, '-79.4');
-    await choose(page, `${STUDIO} ha-selector[data-param="arrangement"]`, 'Phone: one column, everything open');
+    await choose(page, `${STUDIO} ha-selector[data-param="arrangement"]`, 'Phone');
 
     // Try: the preview shows the console, nothing is committed, and the other tabs and Save wait
     await clickOn(page, `${STUDIO} ha-button[data-action="try"]`);

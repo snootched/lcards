@@ -97,6 +97,8 @@ export function renderStartersTab(studio) {
  * @param {Record<string, any>} values - the answers shown (defaults filled in)
  */
 function renderField(studio, starter, p, values) {
+    // (a question that only applies with another one's answer: the list of layers, when the console keeps to a list)
+    if (p.when && values[p.when.key] !== p.when.equals) return nothing;
     if (p.type === 'places') return renderPlaces(studio, starter, p, values);
     const enabled = enabledLayers(studio._catalogue);
     let value = values[p.key];
@@ -105,6 +107,15 @@ function renderField(studio, starter, p, values) {
     if (p.options) selector = { select: { mode: 'dropdown', options: p.options } };
     else if (p.type === 'number') selector = { number: { mode: 'box', step: 'any' } };
     else if (p.type === 'entity') selector = { entity: p.domain ? { domain: p.domain } : {} };
+    else if (p.type === 'entities') {
+        // several entities, picked (the answer is a list; a typed comma list from before is read as one)
+        selector = { entity: { multiple: true, ...(p.domain ? { filter: { domain: p.domain } } : {}) } };
+        value = (Array.isArray(value) ? value : String(value ?? '').split(/[,\s]+/)).filter(Boolean);
+    } else if (p.type === 'choices') {
+        // several of a starter's own choices, in the order they are picked (dragged to another order)
+        selector = { select: { multiple: true, reorder: true, mode: 'dropdown', options: p.choices ?? [] } };
+        value = (Array.isArray(value) ? value : String(value ?? '').split(/[,\s]+/)).filter(Boolean);
+    }
     else if (p.type === 'area_feed') {
         // the area feeds the integration lists (an id of your own can be typed); none: no alert areas
         const feeds = Object.entries(studio._areaFeeds ?? {});
@@ -224,7 +235,13 @@ function renderDetail(studio, starter) {
                     Open Weather sources<ha-icon icon="mdi:open-in-new" slot="end"></ha-icon></ha-button></div>` : nothing}
             ${starter.params.length ? html`
                 <lcards-form-section header="Settings" icon="mdi:tune-variant" outlined expanded>
-                    <div class="starter-fields">${starter.params.map((/** @type {any} */ p) => renderField(studio, starter, p, values))}</div>
+                    ${Array.isArray(starter.groups) && starter.groups.length
+                        // a starter with many questions has them in groups: a section each, the first ones open
+                        ? starter.groups.map((/** @type {any} */ g) => html`
+                            <lcards-form-section nested outlined ?expanded=${g.expanded === true} header=${g.title} icon=${g.icon ?? 'mdi:tune'} data-question-group=${g.id}>
+                                <div class="starter-fields">${starter.params.filter((/** @type {any} */ p) => p.group === g.id).map((/** @type {any} */ p) => renderField(studio, starter, p, values))}</div>
+                            </lcards-form-section>`)
+                        : html`<div class="starter-fields">${starter.params.map((/** @type {any} */ p) => renderField(studio, starter, p, values))}</div>`}
                 </lcards-form-section>` : nothing}
             <lcards-form-section header="YAML" icon="mdi:code-braces" description=${`What it puts into the ${what}`} outlined>
                 <pre class="starter-yaml">${starterYaml(studio, starter)}</pre>

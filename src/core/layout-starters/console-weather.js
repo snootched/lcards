@@ -45,6 +45,10 @@ const DEEP = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-d
 const TINT = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))';
 /** Text on a dark block or tile */
 const LIGHT = 'var(--primary-text-color)';
+/** A selected place's reticle: an orange that stands off a map drawn in the lit colour (the maintainer, 2026-12-27) */
+const MARK = 'var(--lcars-orange, var(--lcards-orange-medium))';
+/** How thick the line from a point to its card is, px */
+const LEAD = 3;
 /**
  * The spans a wide console's timeline offers, in hours from now [back, ahead], and the ruler's
  * marks for each (hours between the named marks, and between the small ones). The buttons write
@@ -75,6 +79,12 @@ export const READINGS = /** @type {const} */ ({
   dew_point: { label: 'Dew point', attribute: 'dew_point' },
   gusts: { label: 'Gusts', attribute: 'wind_gust_speed' }
 });
+/** How a reading is written: the places after the point, and its unit (one of the weather entity's unit attributes, or the unit itself) */
+const READING_FORMAT = /** @type {Record<string, [number, string]>} */ ({
+  temperature: [1, 'temperature_unit'], apparent_temperature: [1, 'temperature_unit'], dew_point: [1, 'temperature_unit'],
+  wind_speed: [0, 'wind_speed_unit'], wind_gust_speed: [0, 'wind_speed_unit'], pressure: [0, 'pressure_unit'],
+  precipitation: [1, 'precipitation_unit'], humidity: [0, '%'], cloud_coverage: [0, '%'], uv_index: [0, '']
+});
 /** The readings a deck has unless the starter is told otherwise */
 const READINGS_DEFAULT = 'temperature, precipitation, wind, humidity, pressure, cloud';
 
@@ -91,7 +101,7 @@ export function consoleReadings(typed) {
 }
 
 /** A source's short name on a layer's row (the built-in sources; another one's id, in words) */
-const SOURCE_SHORT = /** @type {Record<string, string>} */ ({ nasa_gibs: 'NASA', eccc: 'ECCC', live_cloud_maps: 'EUMETSAT', cloudy_marble: 'CLOUDY MARBLE', alerts_canada: 'ECCC' });
+const SOURCE_SHORT = /** @type {Record<string, string>} */ ({ nasa_gibs: 'NASA', eccc: 'ECCC', live_cloud_maps: 'EUMETSAT', cloudy_marble: 'MARBLE', alerts_canada: 'ECCC' });
 /** @param {string} id - a source or feed id @returns {string} */
 export const sourceShort = (id) => SOURCE_SHORT[id] ?? String(id ?? '').replace(/_/g, ' ').toUpperCase();
 
@@ -170,12 +180,17 @@ export function consoleLayers(ids, catalogue) {
 export const NO_WEATHER = 'none';
 
 /**
- * A reading as a card writes it: the weather entity's attribute with its unit (as Home Assistant
- * formats it), or `-` where there is none: no weather entity for the place, no forecast for the
- * timeline's time, or an attribute the entity does not report.
+ * A reading as a card writes it: the weather entity's attribute, rounded as a display reads it
+ * (a temperature to a tenth, a wind or a pressure to a whole number) with its unit, the wind with
+ * the way it blows from (9 km/h NW); or `-` where there is none: no weather entity for the place,
+ * no forecast for the timeline's time, or an attribute the entity does not report.
  * @param {string} attribute @returns {string} a JavaScript template
  */
-export const readingText = (attribute) => `[[[ const a = entity && entity.attributes ? entity.attributes['${attribute}'] : undefined; if (a === undefined || a === null || a === '') return '-'; return hass && hass.formatEntityAttributeValue ? hass.formatEntityAttributeValue(entity, '${attribute}') : String(a); ]]]`;
+export const readingText = (attribute) => {
+  const [digits, unit] = READING_FORMAT[attribute] ?? [1, ''];
+  // (a unit is one of the entity's own unit attributes, or written here; inches of mercury keep two places)
+  return `[[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['${attribute}'] : undefined; if (a === undefined || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = ${unit.endsWith('_unit') ? `at['${unit}'] || ''` : `'${unit}'`}; const places = unit === 'inHg' ? 2 : ${digits}; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : '');${attribute === 'wind_speed' ? " const b = at.wind_bearing; if (b !== undefined && b !== null && b !== '') text += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b));" : ''} return text; ]]]`;
+};
 
 /** An entity id @param {any} v @returns {string} */
 const entityId = (v) => (typeof v === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(v.trim()) ? v.trim() : '');
@@ -358,23 +373,31 @@ export default {
   summary: 'A globe with live weather layers, drawers for the layers, the place and an alert, and a timeline',
   description: 'A whole weather console as one layout of ordinary cards: the Earth with real day and night and the weather layers you choose as the main viewer, with the selected place\'s name and temperature over it in large text. Buttons beside the map open drawers that make room for themselves: the layers (a button each, an opacity slider while it is on), the selected place (its readings and a chart on the timeline\'s own hours) and the alert you tapped. A slider takes the view from orbit down to a regional map and a street map of the place, and a timeline moves everything in time. The cards are yours to edit afterwards. Enable the layers in LCARdS Config > Weather sources first.',
   icon: 'mdi:weather-partly-cloudy',
+  // The questions come in groups (the Studio draws a section for each, in this order)
+  groups: [
+    { id: 'console', title: 'The console', icon: 'mdi:monitor-dashboard', expanded: true },
+    { id: 'map', title: 'The map and its places', icon: 'mdi:earth', expanded: true },
+    { id: 'layers', title: 'Weather layers', icon: 'mdi:layers-outline' },
+    { id: 'marks', title: 'Alerts, events and trackers', icon: 'mdi:map-marker-alert-outline' },
+    { id: 'deck', title: 'The place deck', icon: 'mdi:chart-line' }
+  ],
   params: [
-    { key: 'console_id', label: 'Console id', type: 'text', default: 'weather', helper: 'The name the controls and the globe share. Lowercase letters, digits, - and _' },
-    { key: 'scope', label: 'Where control values are kept', type: 'text', default: 'device', options: [{ value: 'device', label: 'Per device: each display has its own' }, { value: 'user', label: 'Per user: they follow you' }, { value: 'shared', label: 'Shared: every display shows the same' }] },
-    { key: 'longitude', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
-    { key: 'latitude', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
-    { key: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with' },
-    { key: 'zoom', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'local', label: 'Orbit, region and local: a regional map and a street map of the selected place' }, { value: 'region', label: 'Orbit and region: a regional map of the selected place' }, { value: 'none', label: 'Orbit only: the globe' }], helper: 'The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
-    { key: 'detail', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low: coast, large lakes, borders, a few names' }, { value: 'medium', label: 'Medium: also rivers, state borders, motorways' }, { value: 'high', label: 'High: smaller lakes, finer lines, trunk roads, more names' }] },
-    { key: 'region_width', label: 'Region width', type: 'text', default: '1500', options: [{ value: '500', label: '500 km: a city and its surroundings' }, { value: '1000', label: '1,000 km: a province or a small country' }, { value: '1500', label: '1,500 km: a region, a weather system across it' }, { value: '2500', label: '2,500 km: most of a continent' }], helper: 'How wide the regional map is. It is the frame the map shows of the selected place and returns to' },
-    { key: 'alerts', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the regional map, from an area feed, with an ALERTS button and a drawer for the one you tap. Choose a feed that covers your places. Enable it in LCARdS Config > Weather sources' },
-    { key: 'lightning', label: 'Lightning and other events', type: 'text', default: '', helper: 'Dots for the geo_location entities of these sources, such as blitzortung (lightning) or usgs_earthquakes_feed: the source names of the integrations you have, comma separated. Empty: none. LCARdS only draws what your Home Assistant already has' },
-    { key: 'trackers', label: 'People and devices', type: 'text', default: '', helper: 'Person and device tracker entities to mark on the maps, comma separated (person.anna, device_tracker.car). Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them. Empty: none. Wide arrangement only' },
-    { key: 'layer_set', label: 'Which weather layers', type: 'text', default: 'enabled', options: [{ value: 'enabled', label: 'Every layer that is switched on: the console follows LCARdS Config > Weather sources' }, { value: 'chosen', label: 'Only the layers chosen below' }], helper: 'Following Weather sources, a layer has a row while it is switched on there, with no change to the dashboard: switch a layer on and it is on the console. Choose your own list to keep the console to a set, whatever is switched on later' },
-    { key: 'layers', label: 'Weather layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for, when it does not follow Weather sources. Only layers that are switched on show a picture' },
-    { key: 'readings', label: 'Readings in the place deck', type: 'text', default: READINGS_DEFAULT, helper: `The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. Names, comma separated: ${Object.keys(READINGS).join(', ')}. A reading the place's weather entity does not report stays empty` },
-    { key: 'arrangement', label: 'Arrangement', type: 'text', default: 'wide', options: [{ value: 'wide', label: 'Wide: the map with drawers for the layers, the place and an alert (tablets and desktops)' }, { value: 'phone', label: 'Phone: one column, everything open' }] },
-    { key: 'text_size', label: 'Text size', type: 'text', default: 'standard', options: [{ value: 'standard', label: 'Standard: read from about two metres' }, { value: 'large', label: 'Large: read from further away, taller rows' }], helper: 'The sizes are written into the cards: change any of them afterwards' }
+    { key: 'console_id', group: 'console', label: 'Console id', type: 'text', default: 'weather', helper: 'The name the controls and the globe share. Lowercase letters, digits, - and _' },
+    { key: 'scope', group: 'console', label: 'Where control values are kept', type: 'text', default: 'device', options: [{ value: 'device', label: 'Per device' }, { value: 'user', label: 'Per user' }, { value: 'shared', label: 'Shared' }], helper: 'Per device: each display has its own. Per user: they follow you. Shared: every display shows the same' },
+    { key: 'arrangement', group: 'console', label: 'Arrangement', type: 'text', default: 'wide', options: [{ value: 'wide', label: 'Wide' }, { value: 'phone', label: 'Phone' }], helper: 'Wide: the map with drawers for the layers, the place and the alerts (tablets and desktops). Phone: one column, everything open' },
+    { key: 'text_size', group: 'console', label: 'Text size', type: 'text', default: 'standard', options: [{ value: 'standard', label: 'Standard' }, { value: 'large', label: 'Large' }], helper: 'Standard is read from about two metres; large from further away, with taller rows. The sizes are written into the cards: change any of them afterwards' },
+    { key: 'longitude', group: 'map', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
+    { key: 'latitude', group: 'map', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
+    { key: 'places', group: 'map', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with' },
+    { key: 'zoom', group: 'map', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'local', label: 'Orbit, region and local' }, { value: 'region', label: 'Orbit and region' }, { value: 'none', label: 'Orbit only' }], helper: 'Orbit is the globe. Region adds a regional map, local also a street map of the selected place. The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
+    { key: 'detail', group: 'map', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], helper: 'Low: coast, large lakes, borders, a few names. Medium: also rivers, state borders, motorways. High: smaller lakes, finer lines, trunk roads, more names' },
+    { key: 'region_width', group: 'map', label: 'Region width', type: 'text', default: '1500', options: [{ value: '500', label: '500 km' }, { value: '1000', label: '1,000 km' }, { value: '1500', label: '1,500 km' }, { value: '2500', label: '2,500 km' }], helper: 'How wide the regional map is: the frame the map shows of the selected place and returns to. 500 km: a city and its surroundings. 1,000 km: a province or a small country. 1,500 km: a region, a weather system across it. 2,500 km: most of a continent' },
+    { key: 'layer_set', group: 'layers', label: 'Which weather layers', type: 'text', default: 'enabled', options: [{ value: 'enabled', label: 'Follow Weather sources' }, { value: 'chosen', label: 'Only the layers below' }], helper: 'Follow Weather sources: every layer has a row while it is switched on in LCARdS Config > Weather sources, with no change to the dashboard (switch a layer on there and it is on the console). Only the layers below: the console keeps to your list, whatever is switched on later' },
+    { key: 'layers', group: 'layers', when: { key: 'layer_set', equals: 'chosen' }, label: 'Layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are switched on show a picture' },
+    { key: 'alerts', group: 'marks', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the regional map, from an area feed, with an ALERTS button and a drawer for the one you tap. Choose a feed that covers your places. Enable it in LCARdS Config > Weather sources' },
+    { key: 'lightning', group: 'marks', label: 'Lightning and other events', type: 'text', default: '', helper: 'Dots for the geo_location entities of these sources, such as blitzortung (lightning) or usgs_earthquakes_feed: the source names of the integrations you have, comma separated. Empty: none. LCARdS only draws what your Home Assistant already has' },
+    { key: 'trackers', group: 'marks', label: 'People and devices', type: 'entities', domain: ['person', 'device_tracker'], default: '', helper: 'People and device trackers to mark on the maps. Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them. Wide arrangement only' },
+    { key: 'readings', group: 'deck', label: 'Readings', type: 'choices', choices: Object.entries(READINGS).map(([value, r]) => ({ value, label: r.label })), default: READINGS_DEFAULT, helper: 'The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. A reading the place\'s weather entity does not report stays empty' }
   ],
   /**
    * Answers the installation gives: the home's longitude, home with the first weather entity as the one place, the enabled layers.
@@ -422,6 +445,10 @@ export default {
     const places = consolePlaces(params.places);
     const levels = ZOOMS[/** @type {keyof typeof ZOOMS} */ (Object.prototype.hasOwnProperty.call(ZOOMS, params.zoom) ? params.zoom : 'local')];
     const detail = ['low', 'medium', 'high'].includes(params.detail) ? params.detail : 'medium';
+    /** While the level is one that shows weather layers (the street map shows none): a condition for a layer's level, state and lane */
+    const notLocal = levels > 1 ? [{ key: 'view.level', below: 1.5, default: true }] : [];
+    /** Several conditions as one `when`: the one itself, or the list of them @param {...any} conds */
+    const allOf = (...conds) => { const list = conds.flat(); return list.length === 1 ? list[0] : list; };
     /** How wide the regional map is, km (`region_width`: the frame it shows of the selected place) */
     const regionWidth = [500, 1000, 1500, 2500].includes(Number(params.region_width)) ? Number(params.region_width) : 1500;
     /** The point the maps centre on for a place: its reticle on the globe (a point keeps its latitude and longitude wherever it stands) */
@@ -531,7 +558,7 @@ export default {
             type: 'custom:lcards-button', id: `${id}_source_${l.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `c_${l.id}` },
             text: {
               name: { show: false },
-              label: { content: sourceShort(l.source), position: 'center', font_size: T.fine - 2, color: LIGHT, show: levels > 1 ? { when: { key: 'view.level', below: 1.5, default: true } } : true },
+              label: { content: sourceShort(l.source), position: 'center', font_size: T.fine - 2, color: LIGHT, fit: true, show: levels > 1 ? { when: { key: 'view.level', below: 1.5, default: true } } : true },
               ...(levels > 1 ? { local: { content: 'NOT AT LOCAL', position: 'center', font_size: T.fine - 4, color: OFF, show: { when: { key: 'view.level', above: 1.5, default: false } } } } : {})
             },
             style: { card: { color: { background: { map_range: follow(LIT_CELL, DARK) } } } },
@@ -539,11 +566,13 @@ export default {
           },
           {
             type: 'custom:lcards-slider', id: `${id}_opacity_${l.id}`, console: id, preset: 'pills-basic', min_height: 0, view_layout: { 'grid-area': `o_${l.id}` },
-            control: { key: `layer.${l.id}.opacity`, min: 0, max: 1, step: 0.05, default: l.opacity }
+            control: { key: `layer.${l.id}.opacity`, min: 0, max: 1, step: 0.05, default: l.opacity },
+            // (pills in the lit colour, not the preset's run from green to red: a level, not a warning)
+            style: { track: { segments: { gradient: { start: ON, end: ON } } } }
           },
           {
             type: 'custom:lcards-button', id: `${id}_status_${l.id}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `s_${l.id}` },
-            text: { name: { show: false }, status: { content: `{console:layer.${l.id}.status}`, show: true, position: 'center-right', font_size: T.fine - 2, fit: true } }
+            text: { name: { show: false }, status: { content: `{console:layer.${l.id}.status}`, show: true, position: 'center-right', font_size: T.fine, color: LIGHT, fit: { min_font_size: 11 } } }
           }
         ]
       };
@@ -570,7 +599,7 @@ export default {
         // (the level and the state close while their layer is off)
         areas: Object.fromEntries(wideRows.flatMap((r) => [
           ...(whileEnabled(byId(r.id)) ? [[`b_${r.id}`, whileEnabled(byId(r.id))], [`c_${r.id}`, whileEnabled(byId(r.id))]] : []),
-          [`o_${r.id}`, { visible: { when: whileOn(byId(r.id)) } }], [`s_${r.id}`, { visible: { when: whileOn(byId(r.id)) } }]
+          [`o_${r.id}`, { visible: { when: allOf(whileOn(byId(r.id)), notLocal) } }], [`s_${r.id}`, { visible: { when: allOf(whileOn(byId(r.id)), notLocal) } }]
         ]))
       },
       cards: [
@@ -659,7 +688,7 @@ export default {
           id: `${id}_tcard_${level}_${t.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
           visible: { when: [{ key: 'tracker', state: t.id, default: false }, trackersShown, ...(levels ? [trackerLevels[level]] : [])] },
           card: {
-            show: 'always', position: 'top-right', offset: [Math.round(T.reticle * 1.6), -Math.round(T.reticle)], width: Math.round(T.glance * 2.6), leader: true,
+            show: 'always', position: 'top-right', offset: [Math.round(T.reticle * 1.6), -Math.round(T.reticle)], width: Math.round(T.glance * 2.6), leader: { width: LEAD },
             card: {
               type: 'custom:lcards-button', id: `${id}_tcard_card_${level}_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, height: Math.round(T.control * 1.6 + T.place * 1.3 + T.fine * 1.9),
               text: {
@@ -706,14 +735,17 @@ export default {
       // (the date glides to each new offset in the time a play step takes: an even sweep, not hourly frames)
       clock: { date: 'now', rate: 'live', offset: { map_range: { key: 'time.offset_h', default: 0, smooth: PLAY_INTERVAL } } },
       camera: {
+        // (a pan moves across the ground)
+        ...(levels ? { pan: 'ground' } : {}),
         // with zoom levels the view follows the level the buttons write
         view: levels ? { key: 'view.level', views: ['orbit', 'region', ...(levels > 1 ? ['local'] : [])] } : 'orbit',
         views: {
           // (over the selected place, and home's angle until that place is known)
           orbit: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 3.1) },
           // (the maps lie flat where the globe is, north away from the camera)
-          ...(levels ? { region: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.6) } } : {}),
-          ...(levels > 1 ? { local: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3) } } : {}),
+          // (on a map a drag moves across it, as on a touch-screen map: two fingers pinch, twist to turn and move together to tilt)
+          ...(levels ? { region: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.6), drag: 'pan' } } : {}),
+          ...(levels > 1 ? { local: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3), drag: 'pan' } } : {}),
           close: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 1.9) }
         }
       },
@@ -737,7 +769,8 @@ export default {
             opacity: { map_range: { key: 'place', [p.id]: 1, ...Object.fromEntries(places.filter((o) => o !== p).map((o) => [o.id, 0.6])), default: p === first ? 1 : 0.6 } },
             tap_action: selectPlace(p)
           } : { selected: true };
-          const colours = { color: { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' } };
+          // (the selected one in an orange that stands off the map's lines; its card and the line to it stay in the lit colour)
+          const colours = { color: { default: 'theme:colors.ui.secondary', selected: MARK } };
           // corner brackets with the name up and to the right on a line
           const reticle = { marker: { shape: 'corners', size: T.reticle }, label: p.name.toUpperCase(), style: 'place', text: { label: { position: 'top-right' } }, leader: { length: 16 }, overlap: true, ...colours };
           const hold = (/** @type {number} */ level) => (levels ? { hold_action: { action: 'set-state', key: 'view.level', value: level < levels ? level + 1 : 0 } } : {});
@@ -755,7 +788,7 @@ export default {
               ...(levels ? [onLevel[level]] : [])
             ] },
             card: {
-              show: 'always', position: 'bottom-right', offset: [Math.round(T.reticle * 1.6), Math.round(T.reticle)], width: Math.round(T.glance * 2.9), leader: true,
+              show: 'always', position: 'bottom-right', offset: [Math.round(T.reticle * 1.6), Math.round(T.reticle)], width: Math.round(T.glance * 2.9), leader: { width: LEAD },
               card: {
                 type: 'custom:lcards-button', id: `${id}_pcard_${level}_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
                 preset: 'outline', min_height: 0, height: p.weather ? Math.round(T.control * 1.6 + T.glance * 1.05 + T.fine * 1.9) : Math.round(T.control * 2.2 + T.fine * 1.6),
@@ -773,7 +806,7 @@ export default {
                 },
                 // (on the page's own background, so it reads over the map; outlined in the lit colour)
                 style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
-                tap_action: { action: 'set-state', key: 'drawer.place', value: true }
+                tap_action: { action: 'set-state', values: { 'drawer.place': true, ...(drawers.includes('layers') ? { 'drawer.layers': false } : {}) } }
               }
             }
           }] : []);
@@ -889,13 +922,25 @@ export default {
           }
         ];
       }
+      // LAYERS and PLACE are one at a time (both open leave the map no room): opening one closes the
+      // other. Two blocks, of which the drawer's state shows one: the shut one opens, the open one closes
+      const other = name === 'layers' ? 'place' : 'layers';
+      const opens = drawers.includes(other) ? { values: { [`drawer.${name}`]: true, [`drawer.${other}`]: false } } : { key: `drawer.${name}`, value: true };
+      const state = (/** @type {boolean} */ isOpen) => ({ visible: { when: { key: `drawer.${name}`, state: isOpen, default: !isOpen } } });
       return [
         {
-          // the count's cell: for the alerts, in the alert colour while any is in force
-          ...block(`drawer_${name}_count`, '', name === 'alert' ? { key: 'alert.count', non_zero: ALERT, default: DARK } : null, toggle, `c_${name}`),
-          text: { label: { content: drawerNames[name].count, show: true, position: 'center', font_size: T.value, ...(name === 'alert' ? {} : { color: LIGHT }) } }
+          // the count's cell opens the drawer
+          ...block(`drawer_${name}_count`, '', null, opens, `c_${name}`),
+          text: { label: { content: drawerNames[name].count, show: true, position: 'center', font_size: T.value, color: LIGHT } }
         },
-        block(`drawer_${name}`, drawerNames[name].text, open, toggle, `d_${name}`)
+        {
+          type: 'custom:lcards-layout-card', id: `${id}_drawer_${name}_states`, console: id, view_layout: { 'grid-area': `d_${name}` },
+          layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"s_shut s_open"', areas: { s_shut: state(false), s_open: state(true) } },
+          cards: [
+            block(`drawer_${name}`, drawerNames[name].text, open, opens, 's_shut'),
+            block(`drawer_${name}_close`, drawerNames[name].text, open, { key: `drawer.${name}`, value: false }, 's_open')
+          ]
+        }
       ];
     };
     // (the events' switch: a dark tab whose line says on or off)
@@ -993,12 +1038,11 @@ export default {
     // (`forecast.offset` follows the timeline's key, in whole hours: no glide), so the same
     // templates show it; with no forecast for that time the entity reads as unavailable.
     const forecast = { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } };
-    // While the key has no value (a console pasted with no declaration, before a reticle is tapped) a card
-    // stays on its own entity: the first place's weather, which is also the key's declared default. A key
-    // that names no entity leaves a card on its own entity too, and a place with no weather entity writes
-    // NO_WEATHER: so the cards have an entity of their own only when every place has weather. With a place
-    // that has none they have none, and that place's readouts are empty, not the first place's.
-    const own = first?.weather && places.every((p) => p.weather) ? { entity: first.weather } : {};
+    // While the key has no value (a console pasted with no declaration, a display that opens it for the
+    // first time, the Studio's preview) a card stays on its own entity: the first place's weather, which is
+    // also the key's declared default. A place with no weather entity writes NO_WEATHER, which is not an
+    // entity id: the cards then have no entity, and that place's readouts are empty, not the first place's.
+    const own = first?.weather ? { entity: first.weather } : {};
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: template, show: true, position: 'bottom-right', font_size: T.value } }
@@ -1134,6 +1178,8 @@ export default {
       },
       cards: [{ ...status, view_layout: { 'grid-area': 'status' } }, ...picked.map(readingSwitch)]
     };
+    /** While the selected place has a weather entity */
+    const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: !!first?.weather };
     const window = { graph_span: bySpan((sp) => `${sp.to - sp.from}h`, `${to - from}h`), span: { offset: bySpan((sp) => `+${sp.to}h`, `+${to}h`) } };
     const readingChart = (/** @type {keyof typeof READINGS} */ name) => {
       const r = /** @type {any} */ (READINGS[name]);
@@ -1147,8 +1193,9 @@ export default {
         style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'inside' } },
         // (what was recorded in the resting grey, the forecast in the lit colour, as the timeline's lanes)
         sources: [
+          // (both carry the reading's name: one entry in the pane's corner, its title)
           ...(r.recorded === false ? [] : [{ ...source, name: r.label.toUpperCase(), color: OFF }]),
-          { ...source, forecast: { type: 'hourly' }, name: r.recorded === false ? r.label.toUpperCase() : 'FORECAST', color: ON }
+          { ...source, forecast: { type: 'hourly' }, name: r.label.toUpperCase(), color: ON }
         ]
       };
     };
@@ -1159,7 +1206,8 @@ export default {
       type: 'custom:lcards-chart', id: `${id}_chart_days`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': 'p_days' },
       chart_type: 'rangeBar', ...window,
       cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
-      style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } }, xaxis: { labels: { show: false } } },
+      // (no name at its side: each cell names its day)
+      style: { typography: { font_size: T.fine }, yaxis: { labels: { show: false, width: CHART_AXIS } }, xaxis: { labels: { show: false } } },
       sources: [{ ...own, entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: DARK }]
     };
     const charts = {
@@ -1170,7 +1218,11 @@ export default {
         'grid-template-rows': [`${Math.round(T.row * 0.9)}px`, ...picked.map(() => 'minmax(0, 1fr)')].join(' '),
         'grid-template-areas': ['"p_days"', ...picked.map((name) => `"p_${name}"`)].join('\n'),
         // a chart's row is open while its reading is switched on
-        areas: Object.fromEntries(picked.map((name) => [`p_${name}`, { visible: { when: { key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true } } }]))
+        // (and all of them, the days too, while the place has a weather entity: without one a line over the readings says so)
+        areas: Object.fromEntries([
+          ['p_days', { visible: { when: hasWeather } }],
+          ...picked.map((name) => [`p_${name}`, { visible: { when: [{ key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true }, hasWeather] } }])
+        ])
       },
       cards: [daysChart, ...picked.map(readingChart)]
     };
@@ -1281,7 +1333,7 @@ export default {
         name: { show: false },
         label: { content: `{console:alert.list.${n}.title}`, show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: true },
         // (lit while the alert covers the selected place)
-        where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: true, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } }
+        where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: { min_font_size: 11 }, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } }
       },
       // a deep tile with its severity's colour along its left edge
       style: {
@@ -1316,7 +1368,7 @@ export default {
     });
     const alertDetail = {
       type: 'custom:lcards-layout-card', id: `${id}_alert_detail`, console: id, view_layout: { 'grid-area': 'detail' },
-      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row}px ${Math.round(T.row * 1.1)}px minmax(0, 1fr) ${T.row - 8}px` },
+      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${T.row}px ${Math.round(T.control * 2.5 + T.fine * 1.6)}px minmax(0, 1fr) ${T.row - 8}px` },
       cards: [
         {
           // the alert's title, on its severity's colour
@@ -1328,8 +1380,9 @@ export default {
           type: 'custom:lcards-button', id: `${id}_alert_where`, console: id, preset: 'text-only', min_height: 0,
           text: {
             name: { show: false },
-            area: { content: '{console:alert.area}', show: true, position: 'top-left', font_size: T.fine, color: LIGHT, fit: true },
-            until: { content: 'UNTIL {console:alert.until}', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF }
+            area: { content: '{console:alert.area}', show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: { max_lines: 2, min_font_size: 12 } },
+            // (when it ends, and whose alert it is)
+            until: { content: `UNTIL {console:alert.until} · ${sourceShort(feed)}`, show: true, position: 'bottom-left', font_size: T.fine, color: ON }
           }
         },
         // the alert's own words, as they were received, in the room that is left: a data grid of one cell
@@ -1337,7 +1390,7 @@ export default {
         {
           type: 'custom:lcards-data-grid', id: `${id}_alert_text`, console: id, data_mode: 'data',
           grid: { 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
-          rows: [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: T.control, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', overflow_y: 'auto' } }]]
+          rows: [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: T.control, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', color: LIGHT, overflow_y: 'auto' } }]]
         },
         {
           type: 'custom:lcards-layout-card', id: `${id}_alert_steps`,
@@ -1383,8 +1436,8 @@ export default {
     const playButton = spans.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_play_spans`, console: id,
       layout: oneOf('time.span', spans.map((n) => [n, {}]), SPAN),
-      cards: spans.map((n) => ({ ...button(`play_${n}`, 'Play', playLit, play(SPANS[n].from, SPANS[n].to)), view_layout: { 'grid-area': `s_${n}` } }))
-    } : button('play', 'Play', playLit, play(from, to));
+      cards: spans.map((n) => ({ ...button(`play_${n}`, '▶ Play', playLit, play(SPANS[n].from, SPANS[n].to)), view_layout: { 'grid-area': `s_${n}` } }))
+    } : button('play', '▶ Play', playLit, play(from, to));
     /** A small block of the transport: its text centred, in the fine size */
     const small = (/** @type {Record<string, any>} */ card, /** @type {Record<string, any>} */ colour = {}) => ({ ...card, text: { label: { ...card.text.label, position: 'center', font_size: T.fine, ...colour } } });
     // the rate steps on a tap: 1, 4 and 12 hours a second, a block for each of which the one in use shows
@@ -1446,6 +1499,8 @@ export default {
           ...(wide ? { drag_badge: { enabled: true, always: true, position: 'above', font_size: T.fine } } : {}),
           style: {
             gauge: {
+              // (no strip from the start to the cursor: past now it would read as observed. The lanes say what is)
+              progress_bar: { color: 'transparent' },
               scale: {
                 labels: { font_size: T.fine },
                 // (a mark every three hours on the day's span, a day on the others)
@@ -1481,7 +1536,7 @@ export default {
         'grid-template-columns': `${TIME_SIDE} minmax(0, 1fr)`,
         'grid-template-rows': `${layers.map(() => `${laneRow}px`).join(' ')} minmax(0, 1fr)`,
         'grid-template-areas': [...layers.map((l) => `". n_${l.id}"`), '". ."'].join('\n'),
-        areas: Object.fromEntries(layers.map((l) => [`n_${l.id}`, { visible: { when: whileOn(l) } }]))
+        areas: Object.fromEntries(layers.map((l) => [`n_${l.id}`, { visible: { when: allOf(whileOn(l), notLocal) } }]))
       },
       cards: layers.map((l) => ({
         // (a timeline that is only read: the same ends and margins as the one above, no marks, no names of days)
@@ -1507,8 +1562,9 @@ export default {
     const band = wide && feed ? {
       type: 'custom:lcards-button', id: `${id}_band`, console: id, preset: 'filled', min_height: 0, ...place('band'),
       text: {
-        label: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.value },
-        more: { content: '{console:alert.place.count} OVER {console:place.name}', show: true, position: 'center-right', font_size: T.fine }
+        label: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.value, fit: true },
+        // (how many cover the place, and when the most severe one ends)
+        more: { content: '{console:alert.place.count} OVER {console:place.name} · UNTIL {console:alert.place.until} ▸', show: true, position: 'center-right', font_size: T.fine }
       },
       style: { card: { color: { background: { map_range: { key: 'alert.place.severity', 'above:1': ALERT, default: 'theme:colors.status.warning' } } } } },
       tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.index': 1 } }

@@ -311,7 +311,9 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             this._previewEl = document.createElement('lcards-layout-card');
             canvas.appendChild(this._previewEl);
         }
-        this._previewEl.editing = true;
+        // (a starter being tried is shown as it will be used: its areas follow their keys, so a console's
+        // drawers are closed and open on a tap. Editing the grid, every area is open)
+        this._previewEl.editing = !this._trying;
         this._previewEl.hass = this.hass;
         this._previewEl.setConfig?.(JSON.parse(JSON.stringify(this._shown)));
 
