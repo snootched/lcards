@@ -567,13 +567,11 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     // name in a cell at its end; under a layer that is on, its level and what its source tag says, in rows that
     // are areas shown only while the layer is on. Fields and overlays are groups
     const column = out.view.cards.find((c) => c.id === 'wx_layers');
-    // (and only at a level that shows layers: the street map shows none)
-    const level = { key: 'view.level', below: 1.5, default: true };
     const shows = {
-        air_temperature: { visible: { when: [{ key: 'layer.air_temperature.on', state: true, default: false }, level] } },
-        clouds: { visible: { when: [{ key: 'layer.clouds.on', state: true, default: true }, level] } },
-        precipitation: { visible: { when: [{ key: 'layer.precipitation.on', state: true, default: false }, level] } },
-        radar_north_america: { visible: { when: [{ key: 'layer.radar_north_america.on', state: true, default: false }, level] } }
+        air_temperature: { visible: { when: { key: 'layer.air_temperature.on', state: true, default: false } } },
+        clouds: { visible: { when: { key: 'layer.clouds.on', state: true, default: true } } },
+        precipitation: { visible: { when: { key: 'layer.precipitation.on', state: true, default: false } } },
+        radar_north_america: { visible: { when: { key: 'layer.radar_north_america.on', state: true, default: false } } }
     };
     assert.deepEqual(column.layout.areas, Object.fromEntries(Object.entries(shows).flatMap(([layer, v]) => [[`o_${layer}`, v], [`s_${layer}`, v]])));
     assert.equal(column.console, 'wx');
@@ -599,8 +597,10 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     const lanes = out.view.cards.find((c) => c.id === 'wx_lanes');
     assert.equal(lanes.view_layout['grid-area'], 'lanes');
     assert.match(out.view.layout['grid-template-areas'], /"rail time time"\n"rail lanes lanes"$/);
-    assert.deepEqual(lanes.layout.areas.n_clouds, shows.clouds);
-    assert.deepEqual(lanes.layout.areas.n_air_temperature, shows.air_temperature);
+    // (and while the level is one that shows layers: the street map shows none)
+    const level = { key: 'view.level', below: 1.5, default: true };
+    assert.deepEqual(lanes.layout.areas.n_clouds, { visible: { when: [shows.clouds.visible.when, level] } });
+    assert.deepEqual(lanes.layout.areas.n_air_temperature, { visible: { when: [shows.air_temperature.visible.when, level] } });
     const airLane = lanes.cards.find((c) => c.id === 'wx_lane_air_temperature');
     assert.deepEqual([airLane.control.key, airLane.control.locked, airLane.control.min, airLane.view_layout.margin], ['time.offset_h', true, timeline.control.min, '0 16px 0 52px']);
     assert.deepEqual(airLane.style.ranges.map((r) => [r.min, r.max, r.hatch, r.label?.text]), [[-72, 0, undefined, 'AIR TEMPERATURE'], [0, 240, true, undefined]]);
@@ -652,7 +652,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.equal(column.cards.find((c) => c.id === 'wx_layers_marks').text.label.content, 'MARKS');
     // (the events' switch is on the rail: a dark tab whose line says on or off)
     const events = cards.find((c) => c.id === 'wx_events');
-    assert.deepEqual([events.preset, events.text.label.content, events.tap_action, events.view_layout['grid-area']], ['toggle-tab', 'EVENTS', { action: 'set-state', key: 'lightning.on', toggle: true, default: true }, 'events']);
+    assert.deepEqual([events.preset, events.text.label.content, events.tap_action, events.view_layout['grid-area']], ['toggle-tab', 'EVENTS · {console:events.count}', { action: 'set-state', key: 'lightning.on', toggle: true, default: true }, 'events']);
     assert.equal(cards.find((c) => c.id === 'wx_lightning'), undefined);
     // the alert drawer: a column of the layout at the map's right, on its own key and button; the band over the map
     assert.match(out.view.layout['grid-template-areas'], /"rail layers band alert"\n"rail layers globe alert"/);
@@ -692,6 +692,8 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // lightning: one set of dots on each, from the sources named (once each, lowercase)
     const dots = globe.objects.filter((o) => o.type === 'geo_locations');
     assert.deepEqual(dots.map((o) => [o.id, o.object, o.source]), [['wx_lightning_earth', 'wx_earth', ['blitzortung', 'usgs_earthquakes_feed']], ['wx_lightning_region', 'wx_region', ['blitzortung', 'usgs_earthquakes_feed']]]);
+    // (the globe's dots count the events, for the switch on the rail)
+    assert.deepEqual(dots.map((o) => o.count_key), ['events.count', undefined]);
     for (const o of dots) assert.deepEqual(o.visible, { when: { key: 'lightning.on', state: true, default: true } });
     // each stands after what it is drawn on
     const order = globe.objects.map((o) => o.id);
@@ -855,10 +857,10 @@ test('which layers: following Weather sources, a row for every layer of the cata
     const enabled = (id, now) => ({ key: `layer.${id}.enabled`, state: true, default: now });
     assert.deepEqual(column.layout.areas.b_clouds, { visible: { when: enabled('clouds', true) } });
     assert.deepEqual(column.layout.areas.c_pressure, { visible: { when: enabled('pressure', false) } });
-    // (a layer's level and state also close at the local level, where the street map shows no layers)
-    assert.deepEqual(column.layout.areas.o_air_temperature, { visible: { when: [enabled('air_temperature', true), { key: 'layer.air_temperature.on', state: true, default: false }, { key: 'view.level', below: 1.5, default: true }] } });
+    assert.deepEqual(column.layout.areas.o_air_temperature, { visible: { when: [enabled('air_temperature', true), { key: 'layer.air_temperature.on', state: true, default: false }] } });
     // (the lanes under the timeline: the same, in a block with room for a few that scrolls)
     const lanes = cards.find((c) => c.id === 'wx_lanes');
+    // (a lane also closes at the local level, where the street map shows no layers)
     assert.deepEqual(lanes.layout.areas.n_pressure, { visible: { when: [enabled('pressure', false), { key: 'layer.pressure.on', state: true, default: false }, { key: 'view.level', below: 1.5, default: true }] } });
     assert.equal(lanes.view_layout['overflow-y'], 'auto');
     assert.match(out.view.layout['grid-template-rows'], / 114px$/, 'room for five lanes, however many layers there are');

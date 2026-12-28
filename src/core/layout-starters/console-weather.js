@@ -445,7 +445,8 @@ export default {
     const places = consolePlaces(params.places);
     const levels = ZOOMS[/** @type {keyof typeof ZOOMS} */ (Object.prototype.hasOwnProperty.call(ZOOMS, params.zoom) ? params.zoom : 'local')];
     const detail = ['low', 'medium', 'high'].includes(params.detail) ? params.detail : 'medium';
-    /** While the level is one that shows weather layers (the street map shows none): a condition for a layer's level, state and lane */
+    /** While the level is one that shows weather layers (the street map shows none): a condition for a layer's lane.
+     * (Not for its level and state in the drawer: with every level closed their column would close, and the rows' names with it) */
     const notLocal = levels > 1 ? [{ key: 'view.level', below: 1.5, default: true }] : [];
     /** Several conditions as one `when`: the one itself, or the list of them @param {...any} conds */
     const allOf = (...conds) => { const list = conds.flat(); return list.length === 1 ? list[0] : list; };
@@ -599,7 +600,7 @@ export default {
         // (the level and the state close while their layer is off)
         areas: Object.fromEntries(wideRows.flatMap((r) => [
           ...(whileEnabled(byId(r.id)) ? [[`b_${r.id}`, whileEnabled(byId(r.id))], [`c_${r.id}`, whileEnabled(byId(r.id))]] : []),
-          [`o_${r.id}`, { visible: { when: allOf(whileOn(byId(r.id)), notLocal) } }], [`s_${r.id}`, { visible: { when: allOf(whileOn(byId(r.id)), notLocal) } }]
+          [`o_${r.id}`, { visible: { when: whileOn(byId(r.id)) } }], [`s_${r.id}`, { visible: { when: whileOn(byId(r.id)) } }]
         ]))
       },
       cards: [
@@ -644,7 +645,8 @@ export default {
       visible: { when: { key: 'alerts.on', state: true, default: true } }
     });
     const dotsOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => ({
-      type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, ...shows,
+      // (the globe's dots count the events for the rail's switch: EVENTS and how many)
+      type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, ...shows, ...(host === 'earth' ? { count_key: 'events.count' } : {}),
       visible: { when: { key: 'lightning.on', state: true, default: true } }
     });
     // (the globe's areas also report on the selected place: which alerts cover it, for the band)
@@ -946,7 +948,7 @@ export default {
     // (the events' switch: a dark tab whose line says on or off)
     const eventsSwitch = sources.length ? [{
       type: 'custom:lcards-button', id: `${id}_events`, console: id, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': 'events' },
-      text: { label: { content: 'EVENTS', show: true, position: 'bottom-right', font_size: T.fine, color: { map_range: { key: 'lightning.on', active: ON, inactive: OFF, default: ON } } } },
+      text: { label: { content: 'EVENTS · {console:events.count}', show: true, position: 'bottom-right', font_size: T.fine, color: { map_range: { key: 'lightning.on', active: ON, inactive: OFF, default: ON } } } },
       style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: 'lightning.on', active: ON, inactive: DARK, default: ON } } } },
       tap_action: { action: 'set-state', key: 'lightning.on', toggle: true, default: true }
     }] : [];

@@ -236,9 +236,6 @@ cards:
               - key: layer.air_temperature.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_air_temperature:
           visible:
             when:
@@ -248,9 +245,6 @@ cards:
               - key: layer.air_temperature.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_sea_temperature:
           visible:
             when:
@@ -272,9 +266,6 @@ cards:
               - key: layer.sea_temperature.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_sea_temperature:
           visible:
             when:
@@ -284,9 +275,6 @@ cards:
               - key: layer.sea_temperature.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_true_colour:
           visible:
             when:
@@ -308,9 +296,6 @@ cards:
               - key: layer.true_colour.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_true_colour:
           visible:
             when:
@@ -320,9 +305,6 @@ cards:
               - key: layer.true_colour.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_pressure:
           visible:
             when:
@@ -344,9 +326,6 @@ cards:
               - key: layer.pressure.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_pressure:
           visible:
             when:
@@ -356,9 +335,6 @@ cards:
               - key: layer.pressure.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_wave_height:
           visible:
             when:
@@ -380,9 +356,6 @@ cards:
               - key: layer.wave_height.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_wave_height:
           visible:
             when:
@@ -392,9 +365,6 @@ cards:
               - key: layer.wave_height.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_clouds:
           visible:
             when:
@@ -416,9 +386,6 @@ cards:
               - key: layer.clouds.on
                 state: true
                 default: true
-              - key: view.level
-                below: 1.5
-                default: true
         s_clouds:
           visible:
             when:
@@ -427,9 +394,6 @@ cards:
                 default: false
               - key: layer.clouds.on
                 state: true
-                default: true
-              - key: view.level
-                below: 1.5
                 default: true
         b_precipitation:
           visible:
@@ -452,9 +416,6 @@ cards:
               - key: layer.precipitation.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_precipitation:
           visible:
             when:
@@ -464,9 +425,6 @@ cards:
               - key: layer.precipitation.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_radar_north_america:
           visible:
             when:
@@ -488,9 +446,6 @@ cards:
               - key: layer.radar_north_america.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_radar_north_america:
           visible:
             when:
@@ -500,9 +455,6 @@ cards:
               - key: layer.radar_north_america.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_wind:
           visible:
             when:
@@ -524,9 +476,6 @@ cards:
               - key: layer.wind.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_wind:
           visible:
             when:
@@ -536,9 +485,6 @@ cards:
               - key: layer.wind.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_air_quality:
           visible:
             when:
@@ -560,9 +506,6 @@ cards:
               - key: layer.air_quality.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_air_quality:
           visible:
             when:
@@ -572,9 +515,6 @@ cards:
               - key: layer.air_quality.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_radar_snow_north_america:
           visible:
             when:
@@ -596,9 +536,6 @@ cards:
               - key: layer.radar_snow_north_america.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_radar_snow_north_america:
           visible:
             when:
@@ -608,9 +545,6 @@ cards:
               - key: layer.radar_snow_north_america.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_lightning_canada:
           visible:
             when:
@@ -632,9 +566,6 @@ cards:
               - key: layer.lightning_canada.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_lightning_canada:
           visible:
             when:
@@ -644,9 +575,6 @@ cards:
               - key: layer.lightning_canada.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_cloud_forecast:
           visible:
             when:
@@ -668,9 +596,6 @@ cards:
               - key: layer.cloud_forecast.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_cloud_forecast:
           visible:
             when:
@@ -680,9 +605,6 @@ cards:
               - key: layer.cloud_forecast.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_precipitation_forecast:
           visible:
             when:
@@ -704,9 +626,6 @@ cards:
               - key: layer.precipitation_forecast.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_precipitation_forecast:
           visible:
             when:
@@ -716,9 +635,6 @@ cards:
               - key: layer.precipitation_forecast.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_fires:
           visible:
             when:
@@ -740,9 +656,6 @@ cards:
               - key: layer.fires.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_fires:
           visible:
             when:
@@ -752,9 +665,6 @@ cards:
               - key: layer.fires.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_sea_ice:
           visible:
             when:
@@ -776,9 +686,6 @@ cards:
               - key: layer.sea_ice.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_sea_ice:
           visible:
             when:
@@ -788,9 +695,6 @@ cards:
               - key: layer.sea_ice.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_snow:
           visible:
             when:
@@ -812,9 +716,6 @@ cards:
               - key: layer.snow.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_snow:
           visible:
             when:
@@ -824,9 +725,6 @@ cards:
               - key: layer.snow.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_water_vapour:
           visible:
             when:
@@ -848,9 +746,6 @@ cards:
               - key: layer.water_vapour.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_water_vapour:
           visible:
             when:
@@ -860,9 +755,6 @@ cards:
               - key: layer.water_vapour.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_smoke:
           visible:
             when:
@@ -884,9 +776,6 @@ cards:
               - key: layer.smoke.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_smoke:
           visible:
             when:
@@ -896,9 +785,6 @@ cards:
               - key: layer.smoke.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         b_dust:
           visible:
             when:
@@ -920,9 +806,6 @@ cards:
               - key: layer.dust.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
         s_dust:
           visible:
             when:
@@ -932,9 +815,6 @@ cards:
               - key: layer.dust.on
                 state: true
                 default: false
-              - key: view.level
-                below: 1.5
-                default: true
     cards:
       - type: custom:lcards-button
         id: weather_console_layers_fields
@@ -5945,6 +5825,7 @@ cards:
               - 1
               - 0
             default: 1
+        count_key: events.count
         visible:
           when:
             key: lightning.on
@@ -6610,7 +6491,7 @@ cards:
           grid-area: events
         text:
           label:
-            content: EVENTS
+            content: EVENTS · {console:events.count}
             show: true
             position: bottom-right
             font_size: 16

@@ -67,7 +67,10 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared');
     await typeInto(page, `${STUDIO} ha-selector[data-param="longitude"]`, '-79.4');
-    await choose(page, `${STUDIO} ha-selector[data-param="arrangement"]`, 'Phone');
+    // (the field is at the top of its host: under it stands a helper of three lines, where a click in the host's middle would land)
+    await page.locator(`${STUDIO} ha-selector[data-param="arrangement"]`).click({ position: { x: 80, y: 26 } });
+    await page.locator('text="Phone" >> visible=true').last().click({ timeout: 5000 });
+    await page.waitForTimeout(600);
 
     // Try: the preview shows the console, nothing is committed, and the other tabs and Save wait
     await clickOn(page, `${STUDIO} ha-button[data-action="try"]`);
