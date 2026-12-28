@@ -153,9 +153,9 @@ const PLACES = [
 
 test('places: an entity or typed coordinates, a name, a weather entity; ids from the names, unique', () => {
     assert.deepEqual(consolePlaces(PLACES), [
-        { id: 'home', name: 'Home', entity: 'zone.home', latitude: null, longitude: null, weather: 'weather.home' },
-        { id: 'the_cottage', name: 'The Cottage', entity: '', latitude: 45.3, longitude: -79.9, weather: 'weather.cottage' },
-        { id: 'jay', name: 'jay', entity: 'person.jay', latitude: null, longitude: null, weather: '' },
+        { id: 'home', name: 'Home', entity: 'zone.home', latitude: null, longitude: null, weather: 'weather.home', instruments: [] },
+        { id: 'the_cottage', name: 'The Cottage', entity: '', latitude: 45.3, longitude: -79.9, weather: 'weather.cottage', instruments: [] },
+        { id: 'jay', name: 'jay', entity: 'person.jay', latitude: null, longitude: null, weather: '', instruments: [] },
     ]);
     // the same list as JSON text (the skill's starter tool)
     assert.deepEqual(consolePlaces(JSON.stringify(PLACES)), consolePlaces(PLACES));
@@ -357,7 +357,7 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     assert.equal(rail.view_layout['grid-area'], 'rail');
     // (the rail is the first column, the whole height of the console)
     assert.ok(out.view.layout['grid-template-areas'].split('\n').every((row) => row.startsWith('"rail ')));
-    assert.match(rail.layout['grid-template-areas'], /"l_2 l_2 l_2 l_2 l_2 l_2"\n"l_1 l_1 l_1 l_1 l_1 l_1"\n"l_0 l_0 l_0 l_0 l_0 l_0"\n"zin zin zin zout zout zout"\n"fill fill fill fill fill fill"\n"cap_b cap_b cap_b cap_b cap_b cap_b"$/);
+    assert.match(rail.layout['grid-template-areas'], /"l_2 l_2 l_2 l_2 l_2 l_2"\n"l_1 l_1 l_1 l_1 l_1 l_1"\n"l_0 l_0 l_0 l_0 l_0 l_0"\n"zin zin zin zout zout zout"\n"north north north north north north"\n"fill fill fill fill fill fill"\n"cap_b cap_b cap_b cap_b cap_b cap_b"$/);
     // (a cap at its top and its foot, and a filler for what is left)
     assert.match(rail.layout['grid-template-areas'], /^"cap_t cap_t cap_t cap_t cap_t cap_t"/);
     assert.deepEqual(rail.cards.find((c) => c.id === 'wx_rail_cap_t').style.border.radius, { top_left: 29, top_right: 0, bottom_right: 0, bottom_left: 0 });
@@ -368,7 +368,7 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     const selects = { place: 'home', 'place.weather': 'weather.home', 'place.name': 'HOME', 'place.point': 'wx_place_home' };
     assert.deepEqual(reticles(globe).filter((p) => /_home$/.test(p.id)).map((p) => p.hold_action), [1, 2, 0].map((level) => ({ action: 'set-state', values: { ...selects, 'view.level': level } })));
     assert.deepEqual(globe.camera.view, { key: 'view.level', views: ['orbit', 'region', 'local'] });
-    assert.deepEqual(Object.keys(globe.camera.views), ['orbit', 'region', 'local', 'close']);
+    assert.deepEqual(Object.keys(globe.camera.views), ['orbit', 'region', 'local', 'north', 'close']);
     // the level opens on the globe and is not saved; the maps centre on the first place's point
     assert.deepEqual(out.declaration.keys['view.level'], { type: 'number', default: 0, saved: false });
     assert.deepEqual(out.declaration.keys['place.point'], { type: 'string', default: 'wx_place_home' });
@@ -902,7 +902,10 @@ test('which layers: following Weather sources, a row for every layer of the cata
 test('the local level: rings round the selected place, zones, events and the alert on the street map, and your own instruments beside it', () => {
     assert.deepEqual(consoleZones('zone.work, zone.home, person.anna, zone.work', ['zone.home']), [{ id: 'work', entity: 'zone.work', name: 'WORK' }], 'zones only, each once, not a place\'s own');
     assert.deepEqual(consoleInstruments(['sensor.outside_temperature', 'nonsense', 'sensor.outside_temperature']), [{ id: 'sensor_outside_temperature', entity: 'sensor.outside_temperature', name: 'OUTSIDE TEMPERATURE' }]);
-    const out = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', zones: ['zone.work', 'zone.home'], instruments: 'sensor.outside_temperature, sensor.rain_gauge' });
+    // (instruments are a place's own: the house has two, the cottage one, the third place none)
+    const OWN = [{ ...PLACES[0], instruments: 'sensor.outside_temperature, sensor.rain_gauge' }, { ...PLACES[1], instruments: ['sensor.lake_temperature'] }, PLACES[2]];
+    assert.deepEqual(consolePlaces(OWN).map((p) => p.instruments.map((e) => e.entity)), [['sensor.outside_temperature', 'sensor.rain_gauge'], ['sensor.lake_temperature'], []]);
+    const out = build({ console_id: 'wx', places: OWN, alerts: 'alerts_canada', lightning: 'blitzortung', zones: ['zone.work', 'zone.home'] });
     const cards = flat(out.view.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     const local = { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } };
@@ -930,17 +933,28 @@ test('the local level: rings round the selected place, zones, events and the ale
     const zone = globe.points.find((p) => p.id === 'wx_zone_work');
     assert.deepEqual([zone.entity, zone.latlon, zone.object, zone.zone_radius, zone.label, zone.visible], ['zone.work', { entity: 'zone.work' }, 'wx_streets', true, 'WORK', { when: [{ key: 'view.level', above: 1.5, default: false }, { key: 'places.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }] }]);
     assert.equal(globe.points.find((p) => p.id === 'wx_zone_home'), undefined);
-    // your own instruments: a column between the layers drawer and the map, open at the local level while the first place is selected
+    // a place's own instruments: a column between the layers drawer and the map, open at the local level while the
+    // selected place has any (here: not while it is the third place)
     assert.match(out.view.layout['grid-template-areas'], /"rail layers band band alert"\n"rail layers inst globe alert"/);
     assert.equal(out.view.layout['grid-template-columns'].split(') ').length, 5);
-    assert.deepEqual(out.view.layout.areas.inst, { visible: { when: [{ key: 'view.level', above: 1.5, default: false }, { key: 'place', state: 'home', default: true }] } });
+    assert.deepEqual(out.view.layout.areas.inst, { visible: { when: [{ key: 'view.level', above: 1.5, default: false }, { key: 'place', not_state: 'jay', default: true }] } });
+    // in it a column for each place that has some, of which the selected place's shows
     const column = out.view.cards.find((c) => c.id === 'wx_inst');
-    assert.deepEqual(column.cards.map((c) => [c.id, c.entity]), [['wx_inst_head', undefined], ['wx_inst_sensor_outside_temperature', 'sensor.outside_temperature'], ['wx_inst_sensor_rain_gauge', 'sensor.rain_gauge']]);
-    assert.equal(column.cards[0].text.label.content, 'AT HOME');
-    assert.deepEqual(column.cards[1].tap_action, { action: 'more-info' });
-    assert.match(column.cards[1].text.value.content, /formatEntityState/);
+    assert.deepEqual(column.layout.areas, { s_home: { visible: { when: { key: 'place', state: 'home', default: true } } }, s_the_cottage: { visible: { when: { key: 'place', state: 'the_cottage', default: false } } } });
+    assert.deepEqual(column.cards.map((c) => [c.id, c.view_layout['grid-area'], c.cards.map((t) => [t.id, t.entity])]), [
+        ['wx_inst_home', 's_home', [['wx_inst_home_head', undefined], ['wx_inst_home_sensor_outside_temperature', 'sensor.outside_temperature'], ['wx_inst_home_sensor_rain_gauge', 'sensor.rain_gauge']]],
+        ['wx_inst_the_cottage', 's_the_cottage', [['wx_inst_the_cottage_head', undefined], ['wx_inst_the_cottage_sensor_lake_temperature', 'sensor.lake_temperature']]]
+    ]);
+    assert.deepEqual(column.cards.map((c) => c.cards[0].text.label.content), ['AT HOME', 'AT THE COTTAGE']);
+    const tile = column.cards[0].cards[1];
+    assert.deepEqual(tile.tap_action, { action: 'more-info' });
+    assert.match(tile.text.value.content, /formatEntityState/);
+    // every place has some: the column is open at the local level whatever is selected
+    assert.deepEqual(build({ console_id: 'wx', places: OWN.slice(0, 2) }).view.layout.areas.inst, { visible: { when: [{ key: 'view.level', above: 1.5, default: false }] } });
+    // no place has any: no column
+    assert.equal(build({ console_id: 'wx', places: PLACES }).view.cards.find((c) => c.id === 'wx_inst'), undefined);
     // without them, and without the local level, none of it
-    const plain = build({ console_id: 'wx', places: PLACES, zoom: 'region', instruments: 'sensor.outside_temperature' });
+    const plain = build({ console_id: 'wx', places: OWN, zoom: 'region' });
     assert.equal(plain.view.cards.find((c) => c.id === 'wx_inst'), undefined);
     assert.equal(flat(plain.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects.find((o) => o.type === 'ring'), undefined);
     assert.deepEqual(issues({ views: [out.view] }), []);
@@ -1049,10 +1063,48 @@ test('the resting level and what returns when the console is left alone are aske
     assert.deepEqual(issues({ views: [home.view] }), []);
 });
 
+test('the alert list: a row is tall enough for its title over two lines of where and until when', () => {
+    for (const [text_size, row, title, where] of [['standard', 48, 20, 11], ['large', 56, 24, 11]]) {
+        const out = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', text_size });
+        const list = flat(out.view.cards).find((c) => c.id === 'wx_alert_list');
+        const rows = list.layout['grid-template-rows'].split(' ');
+        const height = parseInt(rows[1], 10);
+        assert.equal(height, Math.round(row * 1.4));
+        const first = list.cards.find((c) => c.id === 'wx_alert_row_1');
+        assert.deepEqual([first.text.label.font_size, first.text.where.fit], [title, { min_font_size: where }]);
+        // the title's line, two lines of the smallest where, and the text's padding top and bottom
+        assert.ok(height >= title * 1.2 + 2 * where * 1.2 + 16, `${text_size}: ${height}px`);
+    }
+});
+
+test('north up: a block on the rail turns a twisted map back, on the maps only', () => {
+    const out = build({ console_id: 'wx', places: PLACES, zoom: 'area' });
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // a view of the heading alone (the target, the tilt and the distance stay as they are), still a map to drag
+    assert.deepEqual(globe.camera.views.north, { yaw: 0, drag: 'pan' });
+    const north = cards.find((c) => c.id === 'wx_north');
+    assert.deepEqual(north.tap_action, { action: 'fly-to', card: globe.id, view: 'north', duration: 600 });
+    assert.equal(north.text.label.content, 'NORTH UP');
+    // its row is under the level's steps, and closed over the globe
+    const rail = out.view.cards.find((c) => c.id === 'wx_rail');
+    const rows = rail.layout['grid-template-areas'].split('\n');
+    assert.equal(rows[rows.findIndex((r) => r.includes('zin')) + 1], '"north north north north north north"');
+    assert.deepEqual(rail.layout.areas, { north: { visible: { when: { key: 'view.level', above: 0.5, default: false } } } });
+    // a display that rests on a map opens with it
+    assert.equal(build({ console_id: 'wx', places: PLACES, zoom: 'area', rest_level: 'region' }).view.cards.find((c) => c.id === 'wx_rail').layout.areas.north.visible.when.default, true);
+    // the globe alone: nothing to turn back
+    const orbit = build({ console_id: 'wx', places: PLACES, zoom: 'none' });
+    assert.equal(flat(orbit.view.cards).find((c) => c.id === 'wx_north'), undefined);
+    assert.equal(flat(orbit.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').camera.views.north, undefined);
+    assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
 test('a resting level below orbit asks its place: the one a fresh display has selected, and the one the map returns to', () => {
     const globeOf = (out) => flat(out.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
     const selected = (out) => ['place', 'place.weather', 'place.name', 'place.point'].map((k) => out.declaration.keys[k].default);
-    const ask = (more) => build({ console_id: 'wx', places: PLACES, zoom: 'area', instruments: 'sensor.rain', rest: 'view', ...more });
+    // (the first place has instruments of its own, the others none)
+    const ask = (more) => build({ console_id: 'wx', places: [{ ...PLACES[0], instruments: 'sensor.rain' }, PLACES[1], PLACES[2]], zoom: 'area', rest: 'view', ...more });
     // the question: asked with a resting level below orbit, its answers the places' own names
     const q = starter.params.find((p) => p.key === 'rest_place');
     assert.deepEqual(q.when, { key: 'rest_level', not: 'orbit' });
@@ -1074,10 +1126,9 @@ test('a resting level below orbit asks its place: the one a fresh display has se
     assert.deepEqual(g.points.find((p) => p.id === 'wx_focus_place').latlon, { point_key: 'place.point', point: 'wx_place_the_cottage' });
     const cards = flat(cottage.view.cards);
     assert.ok(cards.filter((c) => c.entity_key === 'place.weather').every((c) => c.entity === 'weather.cottage'));
-    // the instruments stay with the first place of the list (the house), so their column is closed on a fresh display
-    const inst = cottage.view.layout.areas.inst.visible.when.find((w) => w.key === 'place');
-    assert.deepEqual(inst, { key: 'place', state: 'home', default: false });
-    assert.equal(ask({ rest_level: 'local' }).view.layout.areas.inst.visible.when.find((w) => w.key === 'place').default, true);
+    // the instruments are the first place's own here, so their column is closed on a fresh display at the cottage
+    assert.deepEqual(cottage.view.layout.areas.inst.visible.when.filter((w) => w.key === 'place'), [{ key: 'place', not_state: 'the_cottage', default: false }, { key: 'place', not_state: 'jay', default: true }]);
+    assert.deepEqual(ask({ rest_level: 'local' }).view.layout.areas.inst.visible.when.filter((w) => w.key === 'place').map((w) => w.default), [true, true]);
     // from orbit there is no place to go to: an answer left over from another resting level is not used
     assert.deepEqual(selected(ask({ rest_level: 'orbit', rest_place: 'the_cottage' })), ['home', 'weather.home', 'HOME', 'wx_place_home']);
     // a name no place has (renamed since) is the first place

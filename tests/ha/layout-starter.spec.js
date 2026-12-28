@@ -225,6 +225,8 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     // the installation's answer: home, as one place
     await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(1);
     await expect(studio.locator('[data-place="0"] ha-button[data-value="entity"]')).toBeVisible();
+    // (a place has its own instruments: a picker for several entities in its row)
+    await expect(studio.locator('ha-selector[data-place-field="0.instruments"]')).toBeVisible();
     // a second place at typed coordinates
     await clickOn(page, `${STUDIO} ha-button[data-action="add-place"]`);
     await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(2);

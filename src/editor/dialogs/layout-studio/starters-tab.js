@@ -182,6 +182,7 @@ function renderPlaces(studio, starter, p, values) {
                         : field(i, 'entity', 'Entity', { entity: {} }, row.entity ?? '', 'An entity with a latitude and longitude')}
                         ${field(i, 'name', 'Name', { text: {} }, row.name ?? '', 'Shown at the reticle and as the panel\'s title')}
                         ${field(i, 'weather', 'Weather entity', { entity: { domain: 'weather' } }, row.weather ?? '', 'This place\'s weather, for the readouts. Leave empty for none')}
+                        ${field(i, 'instruments', 'Your own instruments', { entity: { multiple: true } }, (Array.isArray(row.instruments) ? row.instruments : String(row.instruments ?? '').split(/[,\s]+/)).filter(Boolean), 'Entities of this place to list beside its street map: an outdoor sensor, a rain gauge, anything with a state. Leave empty for none')}
                         <div class="starter-actions">
                             <ha-button appearance="plain" variant="danger" size="s" data-action="remove-place" @click=${() => write(rows.filter((_, n) => n !== i))}>
                                 <ha-icon icon="mdi:map-marker-remove-outline" slot="start"></ha-icon>

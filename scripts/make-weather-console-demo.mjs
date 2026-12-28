@@ -28,10 +28,10 @@ const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([
 
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
 const { view, declaration } = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', longitude: -100, latitude: 40, arrangement: 'wide', zoom: 'area', alerts: 'alerts_canada', lightning: 'lcards_demo_lightning, blitzortung', trackers: 'device_tracker.lcards_demo_shuttle, device_tracker.lcards_demo_away_team, device_tracker.lcards_demo_runabout',
-    // (the local level: home's zone on the street map, and three of the test helpers as the house's own instruments)
-    zones: 'zone.home', instruments: 'input_number.lcards_test_temperature, input_number.lcards_test_humidity, input_number.lcards_test_power', // (two places have a weather entity, so the readouts and the forecast chart with its cursor show; on an
+    // (the local level: home's zone on the street map, and test helpers as two places' own instruments: three in Toronto, two in Vancouver, none in Halifax)
+    zones: 'zone.home', // (two places have a weather entity, so the readouts and the forecast chart with its cursor show; on an
     // instance without these entities they read as unavailable. Halifax has none: NO WEATHER ENTITY FOR THIS PLACE)
-    places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto', weather: 'weather.toronto' }, { latitude: 49.3, longitude: -123.1, name: 'Vancouver', weather: 'weather.engineering_vancouver_forecast' }, { latitude: 44.6, longitude: -63.6, name: 'Halifax' }] }), { catalogue });
+    places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto', weather: 'weather.toronto', instruments: ['input_number.lcards_test_temperature', 'input_number.lcards_test_humidity', 'input_number.lcards_test_power'] }, { latitude: 49.3, longitude: -123.1, name: 'Vancouver', weather: 'weather.engineering_vancouver_forecast', instruments: ['input_number.lcards_test_shields', 'input_number.lcards_test_warp_factor'] }, { latitude: 44.6, longitude: -63.6, name: 'Halifax' }] }), { catalogue });
 // The demo view is the console alone, as a weather dashboard's view would be: no demo board header over it
 // (the maintainer, 2026-12-27). A least height, for a short window.
 view.layout['min-height'] = '640px';

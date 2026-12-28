@@ -424,6 +424,30 @@ test('a map: both fingers up or down together tilt the view, down to a floor ove
   assert.equal(rig.keys.tilt, MAP_TILT_MIN);
 });
 
+test('a map with a mouse: shift or the right button turns and tilts it, and the camera stays above the ground', () => {
+  for (const held of [{ shiftKey: true, button: 0 }, { shiftKey: false, button: 2 }]) {
+    const rig = new CameraRig();
+    Object.assign(rig.keys, { tx: 0, ty: 0, tz: 0, yaw: 0, tilt: 60, distance: 50 });
+    rig.panMode = 'ground';
+    rig.dragMode = 'pan';
+    /** @type {Record<string, Function>} */
+    const on = {};
+    rig.attach(/** @type {any} */ ({ clientWidth: 800, clientHeight: 600, addEventListener: (n, f) => { on[n] = f; }, removeEventListener() {}, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) }));
+    const fire = (name, x, y) => on[name]({ pointerId: 1, clientX: x, clientY: y, ...held, preventDefault() {} });
+    fire('pointerdown', 400, 300);
+    fire('pointermove', 300, 300);
+    // the view turned and did not move across the ground
+    assert.equal(rig.keys.yaw, 30);
+    assert.deepEqual([rig.keys.tx, rig.keys.tz], [0, 0]);
+    // dragged far up: the tilt stops at the floor a two-finger tilt has; far down: straight above at most
+    fire('pointermove', 300, -400);
+    assert.equal(rig.keys.tilt, MAP_TILT_MIN);
+    fire('pointermove', 300, 900);
+    assert.equal(rig.keys.tilt, 90);
+    fire('pointerup', 300, 900);
+  }
+});
+
 test('an orbit view (drag: orbit) is as it was: one finger turns, two fingers pan and pinch without a twist', () => {
   const { rig, fire } = mapRig('orbit');
   fire('pointerdown', 1, 400, 300);

@@ -801,6 +801,8 @@ export class CameraRig {
         } else {
           this.keys.yaw -= dx * 0.3;
           this.keys.tilt += dy * 0.3;
+          // (a map turned with shift or the right button, as two fingers tilt it: the camera stays above the ground)
+          if (this.dragMode === 'pan' && this.panMode === 'ground') this.keys.tilt = Math.max(MAP_TILT_MIN, Math.min(90, this.keys.tilt));
         }
       } else if (pts.size === 2) {
         const m = mid();
@@ -858,6 +860,7 @@ export class CameraRig {
         if (e.shiftKey && !this.panOnly) {
           this.keys.yaw += dx * 0.3;
           this.keys.tilt -= dy * 0.3;
+          if (this.dragMode === 'pan' && this.panMode === 'ground') this.keys.tilt = Math.max(MAP_TILT_MIN, Math.min(90, this.keys.tilt));
         } else {
           this.pan(-dx, -dy, el.clientHeight || 1);
           onPan?.();
