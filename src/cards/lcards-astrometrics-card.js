@@ -680,6 +680,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._scene = null;
         /** @type {(import('../core/astrometrics/layers/frames.js').LayerTag & { line: string })[]} */
         this._layerTags = [];
+        /** @type {(() => void) | null} stops hearing the weather layer service (source_tags.state_key) */
+        this._weatherOff = null;
+        /** @type {ResizeObserver | null} the frame's size, for where the legend stands in it (_tellKeepOut) */
+        this._keepOutObserver = null;
+        /** @type {Element | null} */
+        this._keepOutSeen = null;
         /** Areas objects that select: the `<key>.index` each follows (a followSource() id), with its console and key @type {{ source: string, console: string, key: string }[]} */
         this._areaSources = [];
         /** The index last written for a group (`<console>|<key>`): a change that is not ours is a step @type {Map<string, number | null>} */
@@ -982,6 +988,15 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         }
         this._rebuildPointData();
         this._syncBackground();
+        // (with source_tags.state_key: a layer switched on or off in the integration is told to the console, shown here or not)
+        this._weatherOff?.();
+        this._weatherOff = null;
+        const weather = window.lcards?.core?.weatherLayerService;
+        if (weather?.listen && typeof this.config?.source_tags?.state_key === 'string') {
+            this._weatherOff = weather.listen(() => this._writeTagStates(this._layerTags ?? []));
+            // (the catalogue may not be read yet: reading it tells the listener)
+            Promise.resolve(weather.catalogue?.()).then(() => { if (this._scene) this._writeTagStates(this._layerTags ?? []); }, () => {});
+        }
         const waiters = this._sceneWaiters;
         this._sceneWaiters = [];
         for (const w of waiters) w(this._scene);
@@ -1026,6 +1041,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._tourAt = null;
         this._scene?.dispose();
         this._scene = null;
+        this._weatherOff?.();
+        this._weatherOff = null;
         this._layerTags = [];
         this._writeTagStates([]);
         this._showCredits(false);
@@ -1841,7 +1858,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * An areas object with `select_key` counted again: how many areas are in force goes to the console
      * as `<key>.count`, and with `place` the ones that cover that place as `<key>.place.count`,
      * `.place.title` (the most severe), `.place.severity` and, in hours from now, `.place.from_h` and
-     * `.place.until_h` (a band on a timeline). The first areas in force are a list, those over the place
+     * `.place.until_h` (a band on a timeline: the hours of the most severe area the feed has over the place,
+     * whatever the scene's time, so the band stays while a timeline is moved). The first areas in force are a list, those over the place
      * first: `<key>.list.count` and for each row `<key>.list.<n>.title`, `.where` (its area and when it
      * ends), `.severity` and `.over` (it covers the place); row n is the area `<key>.index: n` selects.
      * On this page only, as a tapped area is.
@@ -1890,8 +1908,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 [`${key}.place.count`]: here.count,
                 [`${key}.place.title`]: here.title || null,
                 [`${key}.place.severity`]: here.count ? here.severity : null,
-                [`${key}.place.from_h`]: here.count ? hoursFromNow(here.from) : null,
-                [`${key}.place.until_h`]: here.count ? hoursFromNow(here.until) : null
+                // (of the most severe area the feed has over the place, in force at the scene's time or not)
+                [`${key}.place.from_h`]: hoursFromNow(here.from),
+                [`${key}.place.until_h`]: hoursFromNow(here.until)
             } : {})
         }, { local: true });
     }
@@ -2090,7 +2109,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         return html`
             <div class="astro-legend" data-pos=${position} data-layer=${legend.layer}>
                 <span>${`${legend.name}${legend.unit ? ` · ${legend.unit}` : ''}`.toUpperCase()}</span>
-                ${legend.url ? html`<img src=${legend.url} alt=${`Colour scale of ${legend.name}`}>` : ''}
+                ${legend.url ? html`<img src=${legend.url} alt=${`Colour scale of ${legend.name}`} @load=${() => this._tellKeepOut()}>` : ''}
             </div>`;
     }
 
@@ -2166,7 +2185,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * `source_tags.state_key`: what each tag says about its layer goes to the card's console,
      * as `<key>.<layer id>.state` (ok, loading, held, nodata, stale, failing, noservice, off) and
      * `<key>.<layer id>.status` (the words the tag shows: the time of the data, and its state),
-     * and `<key>.count`: how many of the scene's layers show. A layer that stops showing loses its keys. On this page only, as the tags are.
+     * and `<key>.count`: how many of the scene's layers show. A layer that stops showing loses its keys.
+     * For every catalogue layer of the scene, shown or not, `<key>.<layer id>.enabled`: whether the
+     * integration has it switched on. On this page only, as the tags are.
      * @private
      * @param {any[]} tags
      */
@@ -2188,6 +2209,17 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const own = new Set((Array.isArray(this.config?.objects) ? this.config.objects : [])
             .flatMap((/** @type {any} */ o) => (Array.isArray(o?.layers) ? o.layers : []).map((/** @type {any} */ l) => l?.id ?? l?.layer)).filter((/** @type {any} */ id) => typeof id === 'string' && id));
         next[`${key}.count`] = new Set(tags.filter((t) => t.id && own.has(t.id) && t.state !== 'off').map((t) => t.id)).size;
+        // whether the integration has each of the scene's catalogue layers switched on, shown here or not
+        // (a console's list of layers follows it: a row for a layer that is switched on in Weather sources)
+        const weather = window.lcards?.core?.weatherLayerService;
+        const cfgLayers = (Array.isArray(this.config?.objects) ? this.config.objects : []).flatMap((/** @type {any} */ o) => (Array.isArray(o?.layers) ? o.layers : []));
+        if (this._scene && weather?.catalogueNow) {
+            for (const l of cfgLayers) {
+                const info = typeof l?.layer === 'string' ? weather.layer(l.layer) : null;
+                const lid = l?.id ?? l?.layer;
+                if (info && typeof lid === 'string' && lid) next[`${key}.${lid}.enabled`] = info.enabled;
+            }
+        }
         const now = Object.keys(next);
         for (const gone of this._tagKeys ?? []) if (!(gone in next)) next[gone] = null;
         this._tagKeys = now;
@@ -2704,6 +2736,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         clearTimeout(this._buttonsTimer);
         this._buttonsTimer = undefined;
         unregisterAstrometricsCard(this);
+        this._keepOutObserver?.disconnect();
+        this._keepOutObserver = null;
+        this._keepOutSeen = null;
         this._endPick(null);
         if (this._webglRestoreListener) window.removeEventListener(WEBGL_RESTORED_EVENT, this._webglRestoreListener);
         this._webglRestoreListener = null;
@@ -2722,6 +2757,29 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     updated(changedProperties) {
         super.updated(changedProperties);
         if (this._buttonsTimer === undefined && !this._buttonsIdle && this.renderRoot?.querySelector('.astro-buttons')) this._wakeButtons();
+        this._tellKeepOut();
+    }
+
+    /**
+     * Where the legend stands, for the scene: a pointer at the frame's edge (a place outside the
+     * frame) stays clear of it. Read again when the legend's picture has loaded.
+     * @private
+     */
+    _tellKeepOut() {
+        const scene = this._scene;
+        if (!scene?.setKeepOut) return;
+        const host = this.renderRoot?.querySelector('.astro-host');
+        const legend = this.renderRoot?.querySelector('.astro-legend');
+        // (the frame is resized by its layout, a drawer that opens, with no update of the card: measured again then)
+        if (host && typeof ResizeObserver === 'function' && this._keepOutSeen !== host) {
+            this._keepOutObserver?.disconnect();
+            this._keepOutObserver = new ResizeObserver(() => this._tellKeepOut());
+            this._keepOutObserver.observe(host);
+            this._keepOutSeen = host;
+        }
+        if (!host || !legend) { scene.setKeepOut([]); return; }
+        const frame = host.getBoundingClientRect(), box = legend.getBoundingClientRect();
+        scene.setKeepOut(box.width > 0 && box.height > 0 ? [[box.left - frame.left, box.top - frame.top, box.right - frame.left, box.bottom - frame.top]] : []);
     }
 
     /** @protected */

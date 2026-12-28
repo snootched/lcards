@@ -192,3 +192,35 @@ test('a span control: the window follows a console key, in the chart that is the
     await expect.poll(() => page.evaluate(() => (/** @type {any} */ (window).__card._seriesPoints?.[0] ?? []).length), { timeout: 10_000 }).toBeGreaterThan(0);
     await expectNoErrors(page);
 });
+
+test('sources on a console key: no entity behind the key is "No data", not a data source by the source\'s name; an entity draws; one with no values says so', async ({ page }) => {
+    /** @type {string[]} */
+    const warned = [];
+    page.on('console', (m) => { if (/DataSource .* not found/.test(m.text())) warned.push(m.text()); });
+    await mountCase(page, 'chart-source-key', { width: '600', height: '300' });
+    const write = (/** @type {any} */ value) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('source_key_test', { 'place.sensor': v }), value);
+    const card = page.locator('lcards-chart');
+    // the key has no value: nothing to draw, said quietly (not the "add a series" picture of a chart still to set up)
+    await expect(card.locator('.chart-empty[data-empty="entity"]')).toHaveText('No data');
+    await expect(card.locator('.chart-placeholder')).toHaveCount(0);
+    // a word that is not an entity id (a place with no weather entity): the same
+    await write('none');
+    await page.waitForTimeout(2600);
+    await expect(card.locator('.chart-empty[data-empty="entity"]')).toHaveText('No data');
+    expect(warned).toEqual([]);
+    // an entity: the chart draws it
+    await write('sensor.demo_temperature');
+    await page.waitForFunction(() => window.__card?._chartReady && window.__card?._dataArrived, null, { timeout: 15000 });
+    await expect(card.locator('.chart-empty')).toHaveCount(0);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__card._seriesPoints[0].length)).toBeGreaterThan(0);
+    // nothing recorded in the window (the harness has history for every entity, so the series is handed an
+    // empty answer): the chart stays, and says there is no data, after a moment
+    const points = await page.evaluate(() => { const c = /** @type {any} */ (window).__card; const kept = c._seriesPoints[0]; c._onSeriesUpdate(0, []); return kept; });
+    await expect(card.locator('.chart-empty')).toHaveCount(0);
+    await expect(card.locator('.chart-empty[data-empty="values"]')).toHaveText('No data', { timeout: 8000 });
+    await expect(card.locator('.chart-container')).toHaveCount(1);
+    // values again: the note goes at once
+    await page.evaluate((kept) => /** @type {any} */ (window).__card._onSeriesUpdate(0, kept), points);
+    await expect(card.locator('.chart-empty')).toHaveCount(0, { timeout: 2000 });
+    await expectNoErrors(page);
+});

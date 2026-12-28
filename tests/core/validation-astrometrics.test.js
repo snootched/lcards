@@ -36,3 +36,16 @@ test('objects are checked against their own type only (the discriminator): a neb
     const bad = v.validate({ type: 'custom:lcards-astrometrics-card', objects: [{ type: 'grid', size: [1, 2, 3] }] }, astrometricsSchema);
     assert.ok([...bad.errors, ...bad.warnings].some((e) => e.field === 'objects[0].size'));
 });
+
+test('a setting that follows a console key has no warning about a missing entity (either an entity or a key is asked for)', () => {
+    const v = new CoreValidationService({ cacheResults: false });
+    const keyed = v.validate({
+        type: 'custom:lcards-astrometrics-card',
+        clock: { date: 'now', offset: { map_range: { key: 'time.offset_h', default: 0 } } },
+        points: [{ id: 'a', xyz: [0, 0, 0], opacity: { map_range: { key: 'place', a: 1, default: 0.6 } } }]
+    }, astrometricsSchema);
+    assert.deepEqual(keyed.warnings.filter((w) => w.type === 'missing_recommended_field'), []);
+    // neither an entity nor a key: still said
+    const neither = v.validate({ type: 'custom:lcards-astrometrics-card', points: [{ id: 'a', xyz: [0, 0, 0], opacity: { map_range: { default: 0.6 } } }] }, astrometricsSchema);
+    assert.ok(neither.warnings.some((w) => w.type === 'missing_recommended_field'), JSON.stringify(neither.warnings));
+});

@@ -296,9 +296,10 @@ export function rayHitsBox(p, dir, reach, inverse, half) {
  * @param {number} height
  * @param {Occluder[]} [occluders]
  * @param {number} [dt] - ms since the last layout: a label eases to its range's alpha over FADE_MS (none: at once)
+ * @param {number[][]} [keepOut] - boxes of the frame a pointer stays clear of ([x0, y0, x1, y1], CSS px: the card's legend)
  * @returns {{ visible: number, culled: number, occluded: number, fading: number }}
  */
-export function layoutLabels(items, camera, width, height, occluders = [], dt = Infinity) {
+export function layoutLabels(items, camera, width, height, occluders = [], dt = Infinity, keepOut = []) {
   const v = new Vector3();
   const dir = new Vector3();
   const oc = new Vector3();
@@ -419,15 +420,18 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
     it.reason = 'ok';
   }
   // Pointers: each stands where the line from the middle of the frame toward its point leaves the frame,
-  // whole inside it. The nearer first: one that would cover another is counted on that one and not drawn.
+  // whole inside it. The nearer first: one that lies the same way as a nearer one (or would cover it) is
+  // counted on that one and not drawn.
   away.sort((a, b) => a.depth - b.depth);
   /** @type {{ it: LabelItem, box: number[] }[]} */
   const edges = [];
   for (const it of away) {
     const w = it.pw || POINTER_SIZE[0], h = it.ph || POINTER_SIZE[1];
     const [dx, dy] = /** @type {number[]} */ (it.edgeDir);
-    const box = pointerBox(dx, dy, w, h, width, height);
-    const under = edges.find((e) => box[0] < e.box[2] && box[2] > e.box[0] && box[1] < e.box[3] && box[3] > e.box[1]);
+    const box = clearOf(pointerBox(dx, dy, w, h, width, height), keepOut, width, height);
+    // (the same way: over a nearer one's box, or within POINTER_SAME_WAY of its direction)
+    const under = edges.find((e) => (box[0] < e.box[2] && box[2] > e.box[0] && box[1] < e.box[3] && box[3] > e.box[1])
+      || /** @type {number[]} */ (e.it.edgeDir)[0] * dx + /** @type {number[]} */ (e.it.edgeDir)[1] * dy > POINTER_SAME_WAY);
     if (under) { /** @type {any} */ (under.it.edge).more++; it.reason = 'culled'; culled++; continue; }
     it.edge = { x: box[0], y: box[1], w, h, angle: Math.atan2(dy, dx), more: 0 };
     it.reason = 'away';
@@ -435,6 +439,9 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
   }
   return { visible: placed.length, culled, occluded, fading };
 }
+
+/** Two points lie the same way when their directions from the middle of the frame are within 20 degrees (its cosine) */
+const POINTER_SAME_WAY = Math.cos((20 * Math.PI) / 180);
 
 /** How far (CSS px) a pointer stays from the frame's edge */
 const POINTER_PAD = 6;
@@ -453,6 +460,38 @@ export function pointerBox(dx, dy, w, h, width, height) {
   const cx = width / 2 + dx * t, cy = height / 2 + dy * t;
   return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
 }
+/** Room (CSS px) between a pointer and a box it stays clear of */
+const KEEP_OUT_GAP = 4;
+
+/**
+ * A pointer's box moved clear of the boxes it must not cover (the card's legend): along the edge it
+ * stands on, the shorter way that keeps it in the frame; with no room there, inward.
+ * @param {number[]} box - [x0, y0, x1, y1]
+ * @param {number[][]} keepOut
+ * @param {number} width @param {number} height - the frame's
+ * @returns {number[]}
+ */
+export function clearOf(box, keepOut, width, height) {
+  let out = box;
+  for (const r of keepOut) {
+    if (!(out[0] < r[2] && out[2] > r[0] && out[1] < r[3] && out[3] > r[1])) continue;
+    const w = out[2] - out[0], h = out[3] - out[1];
+    // the edge it stands on: left or right (it slides up or down), else top or bottom (it slides sideways)
+    const side = Math.min(out[0], width - out[2]) <= Math.min(out[1], height - out[3]);
+    /** @type {number[][]} */
+    const ways = side
+      ? [[out[0], r[1] - KEEP_OUT_GAP - h], [out[0], r[3] + KEEP_OUT_GAP]]
+      : [[r[0] - KEEP_OUT_GAP - w, out[1]], [r[2] + KEEP_OUT_GAP, out[1]]];
+    // (and inward, when the box it avoids fills the edge)
+    ways.push(side ? [out[0] < width / 2 ? r[2] + KEEP_OUT_GAP : r[0] - KEEP_OUT_GAP - w, out[1]] : [out[0], out[1] < height / 2 ? r[3] + KEEP_OUT_GAP : r[1] - KEEP_OUT_GAP - h]);
+    const fits = ways.filter(([x, y]) => x >= POINTER_PAD && y >= POINTER_PAD && x + w <= width - POINTER_PAD && y + h <= height - POINTER_PAD);
+    const inward = ways[2];
+    const best = fits.filter((p) => p !== inward).sort((a, b) => Math.hypot(a[0] - out[0], a[1] - out[1]) - Math.hypot(b[0] - out[0], b[1] - out[1]))[0] ?? (fits.includes(inward) ? inward : null);
+    if (best) out = [best[0], best[1], best[0] + w, best[1] + h];
+  }
+  return out;
+}
+
 /** A pointer's size before it is measured, CSS px */
 const POINTER_SIZE = [120, 24];
 
@@ -582,6 +621,8 @@ export class LabelLayer {
     this.snap = snap;
     /** @type {LabelItem[]} */
     this.items = [];
+    /** Boxes of the frame a pointer stays clear of ([x0, y0, x1, y1], CSS px): the card says where its legend is @type {number[][]} */
+    this.keepOut = [];
     /** @type {Map<string, LabelItem>} */
     this._byId = new Map();
     /** @type {Map<string, LabelEls>} */
@@ -852,7 +893,7 @@ export class LabelLayer {
   update(camera, width, height, occluders, dt = Infinity) {
     if (this._dirtyAll || this._dirty.size) this.measure();
     const measured = this.stats.measured;
-    this.stats = { ...layoutLabels(this.items, camera, width, height, occluders, dt), measured };
+    this.stats = { ...layoutLabels(this.items, camera, width, height, occluders, dt, this.keepOut), measured };
     for (const it of this.items) {
       const e = this._els.get(it.id);
       if (!e) continue;
@@ -916,7 +957,7 @@ export class LabelLayer {
       // (laid out with the size it had before: put where its real size belongs now, not a frame later.
       // A scene that stands still draws no later frame)
       if (it.pw > 0 && it.ph > 0 && it.edgeDir && (it.pw !== edge.w || it.ph !== edge.h)) {
-        const box = pointerBox(it.edgeDir[0], it.edgeDir[1], it.pw, it.ph, width, height);
+        const box = clearOf(pointerBox(it.edgeDir[0], it.edgeDir[1], it.pw, it.ph, width, height), this.keepOut, width, height);
         Object.assign(edge, { x: box[0], y: box[1], w: it.pw, h: it.ph });
       }
     }

@@ -607,7 +607,8 @@ objects:
 
 - The pointer stands where the line from the middle of the frame toward the point leaves the frame: at the left or right edge, the top or the bottom, or near a corner.
 - A tap on the pointer is a tap on the point: it runs the point's `tap_action`.
-- Where two pointers would cover each other, the nearer point keeps the spot and says `+1` for the one behind it.
+- Points that lie the same way (within about 20 degrees, or where their pointers would cover each other) share one pointer: the nearer point keeps the spot and says `+1` for the one behind it.
+- A pointer stays clear of the card's legend: it slides along the edge to the nearest free spot.
 - The distance is over the ground from the middle of the view, in kilometres, on a map. `pointer: { distance: false }` leaves it out.
 - A point without a label names its pointer with `pointer.label`.
 - A point that is hidden (its `visible` is off) has no pointer.

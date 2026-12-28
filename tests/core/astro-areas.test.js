@@ -127,6 +127,12 @@ test('a report: how many areas are in force, and the ones over a place, the most
     // the place's leading alert carries its hours; the list stops at its limit
     const timed = areasReport([{ ...inForce[1], from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z', area: 'City of Toronto' }], [43.7, -79.4]);
     assert.deepEqual([timed.place.from, timed.place.until, timed.list[0].area, timed.list[0].until], ['2026-12-27T08:00:00Z', '2026-12-28T14:00:00Z', 'City of Toronto', '2026-12-28T14:00:00Z']);
+    // the hours are of the most severe area the feed has over the place, whatever the scene's time: with the
+    // timeline moved to before it starts nothing is in force, and a band on the timeline still has its hours
+    // (as chooseAreas gives them: the least severe first)
+    const known = [{ ...inForce[0], from: '2026-12-27T02:00:00Z', until: '2026-12-29T00:00:00Z' }, { ...inForce[1], from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z' }];
+    assert.deepEqual(areasReport([], [43.7, -79.4], known).place, { count: 0, title: '', severity: 0, id: '', from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z' });
+    assert.deepEqual(areasReport([], [49.3, -123.1], known).place, { count: 0, title: '', severity: 0, id: '', from: null, until: null });
     const many = Array.from({ length: 40 }, (_, n) => ({ id: `z${n}`, title: 't', severity: 1, shape: [square(0, 0, 1, 1)] }));
     assert.equal(areasReport(many, null).list.length, AREAS_LIST_MAX);
 });

@@ -120,12 +120,14 @@ export function areasInOrder(inForce, place) {
 /**
  * What an areas object reports beside drawing: how many areas are in force, the first of them as a
  * list (areasInOrder: a row each), and for a place (`place`) the ones that cover it, the most
- * severe first, with when that one starts and ends.
+ * severe first, with when the most severe area the feed has over it starts and ends (`known`:
+ * whatever the scene's time, so a band on a timeline stays while the timeline is moved).
  * @param {any[]} inForce - the areas in force now (chooseAreas)
  * @param {[number, number] | null} place - [lat, lon], or null when there is none (or it is not known)
+ * @param {any[]} [known] - the areas of the feed that pass its kinds and severity, at any time (default: those in force)
  * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }}
  */
-export function areasReport(inForce, place) {
+export function areasReport(inForce, place, known = inForce) {
   const count = inForce.length;
   const over = place ? inForce.filter((a) => areaHolds(a, place[1], place[0])) : [];
   const held = new Set(over);
@@ -134,7 +136,9 @@ export function areasReport(inForce, place) {
   }));
   if (!place) return { count, list, place: null };
   const first = areasInOrder(over, null)[0];
-  return { count, list, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: first?.from ?? null, until: first?.until ?? null } };
+  // (its hours: of the most severe area the feed has over the place, in force at the scene's time or not)
+  const timed = known === inForce ? first : areasInOrder(known.filter((a) => areaHolds(a, place[1], place[0])), null)[0];
+  return { count, list, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: timed?.from ?? null, until: timed?.until ?? null } };
 }
 
 /** The middle of an area's box: [lat, lon] (where its label stands) */
@@ -209,7 +213,7 @@ export function buildAreas(cfg, ctx) {
       const at = cfg.place !== undefined ? ctx.latlonOf?.(cfg.place) ?? null : null;
       placeWas = JSON.stringify(at);
       placeAt = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
-      const report = areasReport(inForce, Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
+      const report = areasReport(inForce, Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, chooseAreas(set.areas ?? [], { kinds, minSeverity, at: NaN }));
       const told = JSON.stringify(report);
       if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
     }

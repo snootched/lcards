@@ -201,7 +201,7 @@ objects:
 - **Many layers:** with more lines than `max`, the last line counts the rest (`+ 2 MORE`); the panel still lists every source.
 - **One line:** `mode: sources` shows each source's credit once on one line, with a mark at its end. The panel a tap opens lists each layer with the time of its data and its state, then whose it is. The mark turns orange when a layer has no data, is out of date or failed to update.
 - **In the panel** each source lists its layers first, then its name, its full credit and its links.
-- **On another card:** `state_key: layer` writes what each tag says to the card's `console`: `layer.<layer id>.state` (`ok`, `loading`, `held`, `nodata`, `stale`, `failing`, `noservice`, `off`) and `layer.<layer id>.status` (the tag's words, such as `23 DEC 14:30 · HELD`). A button beside the map can show `{console:layer.clouds.status}`. The keys belong to the display they were written on, and a layer that stops showing loses its keys.
+- **On another card:** `state_key: layer` writes what each tag says to the card's `console`: `layer.<layer id>.state` (`ok`, `loading`, `held`, `nodata`, `stale`, `failing`, `noservice`, `off`) and `layer.<layer id>.status` (the tag's words, such as `23 DEC 14:30 · HELD`). A button beside the map can show `{console:layer.clouds.status}`. The keys belong to the display they were written on, and a layer that stops showing loses its keys. For every catalogue layer of the scene, shown or not, `layer.<layer id>.enabled` says whether the layer is switched on in LCARdS Config > Weather sources: a row of controls can follow it, so it is there only for a layer that has pictures.
 - **Text sizes:** `font_size` for the tags and `credits.font_size` for the panel, for a card read from across a room.
 - **A map's credit** ("© OpenStreetMap contributors") is always the first line, so it shows however short the list is.
 - **Pictures of your own** (`src`, `frames`) show no tag.
@@ -216,7 +216,7 @@ objects:
 | `source_tags.font_size` | number | `12` | Text size of the tags, px, `8` to `48` |
 | `source_tags.credits` | boolean / object | `true` | A tap opens the credits panel. `false`: plain text |
 | `source_tags.credits.font_size` | number | `12` | Text size of the panel, px, `8` to `48` |
-| `source_tags.state_key` | string | | Writes each tag's state and words to console keys under this name, and `<name>.count`: how many layers show |
+| `source_tags.state_key` | string | | Writes each tag's state and words to console keys under this name, `<name>.count` (how many layers show) and `<name>.<layer id>.enabled` (the layer is switched on in Weather sources) |
 
 ## Field Legend
 

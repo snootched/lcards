@@ -184,6 +184,7 @@ const KEY_COMMANDS = {
  * @property {(config: any) => void} setConfig
  * @property {(hass: any) => void} setHass
  * @property {() => (import('./layers/frames.js').LayerTag & { line: string })[]} layerTags - a source tag for every visible catalogue layer
+ * @property {(boxes: number[][]) => void} setKeepOut - boxes of the frame the pointers at its edge stay clear of (the card's legend)
  * @property {(view: string | Record<string, any>, opts?: { duration?: number, warp?: boolean }) => Promise<void>} flyTo
  * @property {(scale: number) => void} setTimeScale - how fast the scene's motion runs (1 as configured, 0 holds it)
  * @property {(id: string, mode?: 'open' | 'close' | 'toggle') => boolean} pointCard - open, close or toggle a point's tap card (and select the point); false when the point has no tap card
@@ -2979,6 +2980,13 @@ export function createAstroScene(host, config, options = {}) {
     refreshCentres,
     selectAreaAt,
     clearArea,
+    /** Boxes of the frame the pointers at its edge stay clear of ([x0, y0, x1, y1], CSS px from the scene's top left): the card's legend */
+    setKeepOut(boxes) {
+      const next = (Array.isArray(boxes) ? boxes : []).filter((b) => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite));
+      if (JSON.stringify(next) === JSON.stringify(labels.keepOut)) return;
+      labels.keepOut = next;
+      requestFrame();
+    },
     /** A source tag for every map, feed and catalogue layer that shows: the map's credit, area feeds (once each, and never the ones a short list leaves out), then layers in object and list order */
     layerTags() {
       // (an object that does not show has no tag: a globe faded out for the map that took its place carries the same layers)

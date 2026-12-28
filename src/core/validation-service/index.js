@@ -460,8 +460,11 @@ export class CoreValidationService {
     // Surface the warnings (e.g. deprecated keys) of the branch that matched,
     // and warn when that branch is itself a deprecated (legacy) form.
     if (matchedSchemas.length > 0) {
-      const matched = options[matchedSchemas[0]];
-      result.warnings.push(...optionResults[matchedSchemas[0]].warnings);
+      // (of the branches that matched, the one with the fewest warnings: a missing `required` key is only
+      // a warning here, so "an entity or a key" matches on its first branch with a warning about the entity)
+      const best = matchedSchemas.reduce((a, b) => (optionResults[b].warnings.length < optionResults[a].warnings.length ? b : a));
+      const matched = options[best];
+      result.warnings.push(...optionResults[best].warnings);
       if (matched.deprecated) {
         const replacement = matched['x-replacement'];
         result.warnings.push({

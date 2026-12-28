@@ -27,10 +27,15 @@ test('a source\'s entity from a console key: the key\'s entity, else its own, el
     const at = (value) => resolveSourceKeys(config, () => value).sources.map((s) => s.entity);
     assert.deepEqual(at('weather.cottage'), ['weather.cottage', 'weather.cottage', 'sensor.a']);
     // no value: the source's own entity, or none
-    assert.deepEqual(at(undefined), ['weather.home', undefined, 'sensor.a']);
+    assert.deepEqual(at(undefined), ['weather.home', 'sensor.a']);
     // a word that is not an entity id (a place with no weather): nothing to plot
-    assert.deepEqual(at('none'), [undefined, undefined, 'sensor.a']);
+    assert.deepEqual(at('none'), ['sensor.a']);
     assert.deepEqual(normalizeChartSources(resolveSourceKeys(config, () => 'none')).map((s) => s.entity), ['sensor.a']);
+    // (a named source with no entity is not read as the name of a data source: it is left out, with no series)
+    const named = { console: 'wx', chart_type: 'rangeBar', sources: [{ entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS' }, { entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE' }] };
+    assert.deepEqual(normalizeChartSources(resolveSourceKeys(named, () => 'none')), []);
+    assert.deepEqual(normalizeChartSources(resolveSourceKeys(named, () => undefined)), []);
+    assert.deepEqual(normalizeChartSources(resolveSourceKeys(named, () => 'weather.cottage')).map((s) => [s.kind, s.entity]), [['forecast', 'weather.cottage'], ['history', 'weather.cottage']]);
     // the key never reaches a series, and a config without one is returned as it is
     assert.equal(JSON.stringify(resolveSourceKeys(config, () => 'weather.cottage')).includes('entity_key'), false);
     const plain = { sources: [{ entity: 'sensor.a' }] };

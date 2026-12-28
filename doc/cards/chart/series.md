@@ -150,7 +150,7 @@ sources:
 |-----|------|---------|-------------|
 | `forecast.type` | string | `hourly` | `hourly`, `twice_daily` or `daily` |
 | `attribute` | string | `temperature` | The reading of each forecast entry to plot |
-| `entity_key` | string | - | A key of the card's console that holds the entity id to plot. Without a value the source plots `entity`, or nothing when it has none |
+| `entity_key` | string | - | A key of the card's console that holds the entity id to plot. Without a value the source plots `entity`, or nothing when it has none. A chart with nothing to plot says "No data" |
 
 ## Data sources
 

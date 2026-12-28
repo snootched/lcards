@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, OrthographicCamera, Vector3, Matrix4, Euler } from 'three';
-import { layoutLabels, labelItem, pickLabel, labelBox, rayHitsBox, leaderLine, pointerBox, LEADER_PX } from '../../src/core/astrometrics/label-layer.js';
+import { layoutLabels, labelItem, pickLabel, labelBox, rayHitsBox, leaderLine, pointerBox, clearOf, LEADER_PX } from '../../src/core/astrometrics/label-layer.js';
 import { decodeViewDepth, depthNear } from '../../src/core/astrometrics/depth-occlusion.js';
 
 /** Camera at (0, 0, 100) looking at the origin, 800 x 600 */
@@ -420,6 +420,11 @@ test('a pointer: behind the camera has a side too, the nearer keeps a shared spo
   assert.equal(near.edge.more, 1);
   assert.equal(far.edge, null);
   assert.equal(far.reason, 'culled');
+  // the same way without touching (a few degrees apart on a wide frame): still one pointer, the nearer
+  const beside = item('beside', [-900, -150, -100], { pointer: { distance: true }, ...size });
+  layoutLabels([beside, near], camera(), 800, 600);
+  assert.equal(near.edge.more, 1);
+  assert.equal(beside.edge, null);
   // apart on the edge, both stand
   const lower = item('lower', [-400, -300, 0], { pointer: { distance: true }, ...size });
   layoutLabels([near, lower], camera(), 800, 600);
@@ -437,3 +442,20 @@ test('a pointer\'s box: as far out as it goes whole inside the frame, for any si
   const [x0, y0, x1, y1] = pointerBox(Math.SQRT1_2, Math.SQRT1_2, 100, 20, 800, 600);
   assert.ok(x1 <= 794 + 1e-9 && y1 <= 594 + 1e-9 && x0 > 400 && y0 > 300);
 });
+
+test('a pointer stays clear of a box of the frame (the legend): it slides along its edge, the shorter way that fits', () => {
+  // on the right edge, over a legend in the bottom right corner: up, clear of it
+  const legend = [700, 380, 800, 600];
+  const moved = clearOf([694, 420, 794, 440], [legend], 800, 600);
+  assert.deepEqual(moved, [694, 356, 794, 376]);
+  // not over it: as it was
+  assert.deepEqual(clearOf([694, 100, 794, 120], [legend], 800, 600), [694, 100, 794, 120]);
+  // on the bottom edge: sideways
+  assert.deepEqual(clearOf([650, 574, 750, 594], [legend], 800, 600), [596, 574, 696, 594]);
+  // through layoutLabels: a point to the right, a legend over the middle of the right edge
+  const right = item('right', [400, 0, 0], { pointer: { distance: true }, pw: 100, ph: 20 });
+  layoutLabels([right], camera(), 800, 600, [], Infinity, [[680, 250, 800, 350]]);
+  assert.ok(right.edge.y + right.edge.h <= 250 - 4 + 1e-6 || right.edge.y >= 350 + 4 - 1e-6, JSON.stringify(right.edge));
+  assert.ok(right.edge.x + right.edge.w > 700);
+});
+

@@ -53,8 +53,8 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
 /**
  * A chart's sources with each `entity_key` source's entity resolved: the entity id
  * the console key holds, else the source's own `entity`. A key that holds something
- * that is not an entity id (a place with no weather entity) leaves the source with
- * no entity, so it gives no series.
+ * that is not an entity id (a place with no weather entity) leaves the source out,
+ * as does a key with no value on a source with no entity of its own: no series.
  * @param {any} config - the card config
  * @param {(key: string) => unknown} read - a key's value in the card's console
  * @returns {any} the config, or a copy with the sources resolved
@@ -70,8 +70,10 @@ export function resolveSourceKeys(config, read) {
       const value = read(s.entity_key);
       if (typeof value === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(value)) return { ...rest, entity: value };
       // a value that is not an entity id: no entity; no value at all: the source's own
-      return value === undefined || value === null || value === '' ? { ...rest, ...(own ? { entity: own } : {}) } : rest;
-    })
+      const entity = value === undefined || value === null || value === '' ? own : undefined;
+      // (with no entity the source is left out: what is left of it, a name, must not be read as a data source's)
+      return entity ? { ...rest, entity } : null;
+    }).filter(Boolean)
   };
 }
 

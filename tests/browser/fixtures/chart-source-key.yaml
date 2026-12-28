@@ -1,0 +1,9 @@
+# A chart whose sources take their entity from a console key (chart-redraws.spec.js): with no entity
+# behind the key the chart has nothing to draw and says so; a named source is never read as a data source.
+type: custom:lcards-chart
+console: source_key_test
+chart_type: line
+graph_span: 24h
+sources:
+  - entity_key: place.sensor
+    name: TEMPERATURE

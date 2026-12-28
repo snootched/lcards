@@ -2079,7 +2079,7 @@ export const astrometricsSchema = {
                                 }
                             ]
                         },
-                        state_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['layer'], description: 'Writes what each tag says to the card\'s console, so other cards can show it: <key>.<layer id>.state (ok, loading, held, nodata, stale, failing, noservice, off) and <key>.<layer id>.status (the words of the tag: the time of the data, and its state). On this display only; a layer that stops showing loses its keys. Also <key>.count: how many of the scene\'s layers show.' }
+                        state_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['layer'], description: 'Writes what each tag says to the card\'s console, so other cards can show it: <key>.<layer id>.state (ok, loading, held, nodata, stale, failing, noservice, off) and <key>.<layer id>.status (the words of the tag: the time of the data, and its state). On this display only; a layer that stops showing loses its keys. Also <key>.count: how many of the scene\'s layers show, and for every catalogue layer of the scene, shown or not, <key>.<layer id>.enabled: whether the layer is switched on in LCARdS Config > Weather sources.' }
                     }
                 }
             ]

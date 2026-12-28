@@ -61,6 +61,8 @@ import { TracerLayer } from '../charts/chart-tracer.js';
 
 /** How long the first draw waits for every series' initial data (ms). */
 const FIRST_DATA_WAIT_MS = 2500;
+/** A chart with no value in its window says so after this long, ms (a series that loads again is empty meanwhile) */
+const NO_DATA_WAIT_MS = 1500;
 
 /** How long a split or join takes, ms. */
 const SPLIT_MORPH_MS = 600;
@@ -130,6 +132,15 @@ export class LCARdSChart extends LCARdSCard {
 
         .chart-error {
           color: var(--error-color, #ff0000);
+        }
+
+        /* nothing to draw (no entity behind a source, or no values in the window): a quiet note,
+           small enough for a lane, that takes no taps */
+        .chart-empty {
+          padding: 0 var(--ha-space-2);
+          font-size: var(--ha-font-size-s, 12px);
+          color: var(--secondary-text-color, var(--lcards-gray-medium-light, #999));
+          pointer-events: none;
         }
 
         /* no series yet: the chart type's own picture (the Chart Studio's), dimmed, with
@@ -276,6 +287,10 @@ export class LCARdSChart extends LCARdSCard {
     /** @type {Array<Array<{t: number, v: any}>|undefined>} Latest points per series */
     this._seriesPoints = [];
     this._dataArrived = false;
+    /** Data is in and nothing has a value in the window: the chart says so (_noteEmpty) */
+    this._noData = false;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    this._emptyTimer = undefined;
     /** @type {ChartSeriesFetcher|null} */
     this._fetcher = null;
     this._firstUpdateDone = false;
@@ -487,6 +502,10 @@ export class LCARdSChart extends LCARdSCard {
         this._seriesPoints[i] = [];
         this._fetcher?.replaceSeries(i, series);
       });
+      // (a problem named for the series before, a timeline of a source with no entity, is judged again;
+      // and a series that brings nothing for its new entity leaves the chart saying so)
+      this._noteEmpty();
+      this.requestUpdate();
     });
   }
 
@@ -497,6 +516,30 @@ export class LCARdSChart extends LCARdSCard {
     this._fetcher?.stop();
     this._fetcher = null;
     clearTimeout(this._firstDataTimer);
+    clearTimeout(this._emptyTimer);
+    this._noData = false;
+  }
+
+  /**
+   * Whether the chart has nothing to draw: data is in and no series (and no band) has a value in
+   * the window. Said after a moment (a series that loads again is empty until its data is in),
+   * unsaid at once.
+   * @private
+   */
+  _noteEmpty() {
+    const empty = this._series.length > 0 && this._series.every((_, i) => !this._seriesPoints[i]?.length)
+      && !this._bandPoints.some((points) => points?.length);
+    clearTimeout(this._emptyTimer);
+    if (!empty) {
+      if (this._noData) { this._noData = false; this.requestUpdate(); }
+      return;
+    }
+    if (this._noData) return;
+    this._emptyTimer = setTimeout(() => {
+      if (!this.isConnected || !this._dataArrived) return;
+      this._noData = true;
+      this.requestUpdate();
+    }, NO_DATA_WAIT_MS);
   }
 
   /**
@@ -507,6 +550,7 @@ export class LCARdSChart extends LCARdSCard {
     if (this._dataArrived || !this._fetcher) return;
     clearTimeout(this._firstDataTimer);
     this._dataArrived = true;
+    this._noteEmpty();
     this.requestUpdate();
   }
 
@@ -522,6 +566,7 @@ export class LCARdSChart extends LCARdSCard {
       return;
     }
     this._seriesPoints[index] = points;
+    this._noteEmpty();
     if (!this._dataArrived) {
       // Drawing with the first series alone and adding the rest as they arrive
       // rescales the axis mid-animation: the chart visibly jumps.
@@ -600,6 +645,7 @@ export class LCARdSChart extends LCARdSCard {
    */
   _onBandUpdate(index, points) {
     this._bandPoints[index] = points;
+    this._noteEmpty();
     if (!this._chart || !this._chartReady) return;
     // once for every band delivered together (each redraw builds all the bands)
     if (this._bandRedrawQueued) return;
@@ -1227,6 +1273,11 @@ export class LCARdSChart extends LCARdSCard {
       return renderPickerPicture('chart', 'A chart: a temperature area, a smoothed line and a comfort threshold');
     }
     if (this._showPlaceholder()) {
+      // sources that take their entity from a console key, and the key names none (a place with no
+      // weather entity): nothing to draw, which is not a chart still to be set up
+      if (sourceEntityKeys(this.config).length) {
+        return html`<div class="lcards-card-container"><div class="chart-overlay chart-empty" data-empty="entity">No data</div></div>`;
+      }
       return this._renderPreview();
     }
 
@@ -1253,7 +1304,9 @@ export class LCARdSChart extends LCARdSCard {
           ? html`<div class="chart-overlay chart-error">${this._error ?? problems[0]}</div>`
           : !this._dataArrived
             ? html`<div class="chart-overlay chart-loading">Loading chart data...</div>`
-            : ''}
+            : this._noData
+              ? html`<div class="chart-overlay chart-empty" data-empty="values">No data</div>`
+              : ''}
       </div>
     `;
   }
