@@ -233,6 +233,11 @@ export class LCARdSChart extends LCARdSCard {
           outline-offset: 2px;
         }
 
+        /* a popup with nothing to say (a time past every series' data) is not drawn */
+        .lcards-chart-tooltip:empty {
+          display: none !important;
+        }
+
         /* rangeBar timeline tooltip: the row, the state, its times and duration */
         .lcards-timeline-tooltip {
           display: grid;

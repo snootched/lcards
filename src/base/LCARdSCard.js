@@ -1993,6 +1993,9 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._ruleOverlayPatches = null;
         // worked out again (and applied) at the next registration
         this._dynamicPatch = null;
+        // (worked out again even when the values are the ones it had: without this a card taken off
+        // the page and put back, as a view left and returned to, kept its config's resting values)
+        this._dynamicTargetKey = null;
         this._overlayRegistered = false;
     }
 

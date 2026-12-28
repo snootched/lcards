@@ -1079,6 +1079,11 @@ test('the alert list: a row is tall enough for its title over two lines of where
         assert.deepEqual([first.text.label.font_size, first.text.where.fit], [title, { min_font_size: where }]);
         // the title's line, two lines of the smallest where, and the text's padding top and bottom
         assert.ok(height >= title * 1.2 + 2 * where * 1.2 + 16, `${text_size}: ${height}px`);
+        // a line at the list's foot while more alerts are in force than it holds
+        const more = list.cards.find((c) => c.id === 'wx_alert_list_more');
+        assert.equal(more.text.label.content, '{console:alert.list.more} MORE ON THE MAP');
+        assert.deepEqual(list.layout.areas.more, { visible: { when: { key: 'alert.list.more', above: 0, default: false } } });
+        assert.match(list.layout['grid-template-areas'], /"r_24"\n"more"\n"\."$/);
     }
 });
 

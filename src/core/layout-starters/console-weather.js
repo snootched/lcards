@@ -1569,17 +1569,26 @@ export default {
       layout: {
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
         // (a row holds its title and two lines of where and until when: a long area's second line stood on the title)
-        'grid-template-rows': `${T.fine + 12}px ${rowNumbers.map(() => `${Math.round(T.row * 1.4)}px`).join(' ')} minmax(0, 1fr)`,
-        'grid-template-areas': ['"head"', ...rowNumbers.map((n) => `"r_${n}"`), '"."'].join('\n'),
-        // a row is there while the list has that many alerts
-        areas: Object.fromEntries(rowNumbers.map((n) => [`r_${n}`, { visible: { when: { key: `alert.list.${n}.title`, not_state: '', default: false } } }]))
+        'grid-template-rows': `${T.fine + 12}px ${rowNumbers.map(() => `${Math.round(T.row * 1.4)}px`).join(' ')} ${T.fine + 12}px minmax(0, 1fr)`,
+        'grid-template-areas': ['"head"', ...rowNumbers.map((n) => `"r_${n}"`), '"more"', '"."'].join('\n'),
+        areas: {
+          // a row is there while the list has that many alerts
+          ...Object.fromEntries(rowNumbers.map((n) => [`r_${n}`, { visible: { when: { key: `alert.list.${n}.title`, not_state: '', default: false } } }])),
+          // and a line at its foot while more are in force than it holds
+          more: { visible: { when: { key: 'alert.list.more', above: 0, default: false } } }
+        }
       },
       cards: [
         {
           type: 'custom:lcards-button', id: `${id}_alert_list_head`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'head' },
           text: { name: { show: false }, label: { content: first ? '{console:alert.place.count} OVER THE PLACE · THEN THE MOST SEVERE' : '{console:alert.count} IN FORCE · THE MOST SEVERE FIRST', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF } }
         },
-        ...rowNumbers.map(alertRow)
+        ...rowNumbers.map(alertRow),
+        {
+          // (the list holds the first of them: the rest are on the map, a tap away)
+          type: 'custom:lcards-button', id: `${id}_alert_list_more`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'more' },
+          text: { name: { show: false }, label: { content: '{console:alert.list.more} MORE ON THE MAP', show: true, position: 'center-left', font_size: T.fine - 2, color: OFF } }
+        }
       ]
     };
     const alertStepBlock = (/** @type {string} */ name, /** @type {string} */ text, /** @type {Record<string, any>} */ action) => ({

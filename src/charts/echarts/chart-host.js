@@ -19,6 +19,7 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 
 const ZOOM_ID = 'lcards-zoom';
 const TOUCH_EVENTS = ['touchstart', 'touchmove', 'touchend'];
+const POINTER_TIME_EVENTS = ['pointerdown', 'pointermove', 'pointerleave'];
 /** How much wider a 3D scatter dot answers a pointer that missed every dot. */
 const POINT_HIT_SCALE = 4;
 
@@ -146,6 +147,30 @@ export class ChartHost {
       }
     };
     for (const type of TOUCH_EVENTS) el.addEventListener(type, this._onTouch, { capture: true, passive: true });
+    // The time under the pointer, for the popup: ECharts hands a popup the nearest point of each
+    // series, however far off, so a series with no data at that time would show its last value.
+    // (capture: before ECharts works the popup out for the same move)
+    /** @type {number|null} */
+    this._pointerTime = null;
+    this._overPlot = false;
+    /** @type {((time: number|null) => void)|null} */
+    this._hoverCallback = null;
+    this._onPointerTime = (/** @type {PointerEvent} */ event) => {
+      this._pointerTime = event.type === 'pointerleave' ? null : this._timeAt(event.clientX - this.el.getBoundingClientRect().left);
+      // (ECharts reports no move while the nearest point stays the same: the others are told all the same)
+      if (this._overPlot && this._pointerTime !== null && event.type === 'pointermove') this._hoverCallback?.(this._pointerTime);
+    };
+    for (const type of POINTER_TIME_EVENTS) el.addEventListener(type, this._onPointerTime, { capture: true, passive: true });
+  }
+
+  /** @private The x axis value at a px from the chart's left edge (null without a cartesian x axis) @param {number} x @returns {number|null} */
+  _timeAt(x) {
+    try {
+      const value = this.chart.convertFromPixel({ xAxisIndex: 0 }, x);
+      return typeof value === 'number' && Number.isFinite(value) ? value : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -161,6 +186,15 @@ export class ChartHost {
     const zoom = this._zoomed ? this._keptZoom : null;
     this._hasZoom = Array.isArray(option.dataZoom) && option.dataZoom.some((z) => z.id === ZOOM_ID);
     if (option.tooltip) this._axisTooltip = option.tooltip.trigger === 'axis';
+    // each entry of an axis popup is told the pointer's own time (see _pointerTime)
+    const format = option.tooltip?.formatter;
+    if (this._axisTooltip && typeof format === 'function') {
+      option = { ...option, tooltip: { ...option.tooltip, formatter: (/** @type {any} */ params, /** @type {any[]} */ ...rest) => {
+        const time = this._pointerTime;
+        const list = Array.isArray(params) ? params : [params];
+        return format(time === null ? params : list.map((p) => ({ ...p, pointerTime: time })), ...rest);
+      } } };
+    }
     // a replace drops the global cursor along with the toolbox
     if (replace) this._dragToZoom = false;
     this._withRemote(() => {
@@ -281,12 +315,18 @@ export class ChartHost {
     }
     const x = this.chart.convertToPixel({ xAxisIndex: 0 }, time);
     if (!Number.isFinite(x)) return;
+    this._pointerTime = time;
     const y = rect.y + rect.height / 2;
     // An axis tooltip shows every series at that time; a chart with a tooltip per
     // item (timelines) shows the time as its axis line only.
-    this._withRemote(() => this.chart.dispatchAction(this._axisTooltip
-      ? { type: 'showTip', x, y }
-      : { type: 'updateAxisPointer', currTrigger: 'mousemove', x, y }));
+    this._withRemote(() => {
+      // (ECharts keeps a popup whose nearest points have not changed, without asking what it says
+      // again: put away first, the popup is written for this time)
+      if (this._axisTooltip) this.chart.dispatchAction({ type: 'hideTip' });
+      this.chart.dispatchAction(this._axisTooltip
+        ? { type: 'showTip', x, y }
+        : { type: 'updateAxisPointer', currTrigger: 'mousemove', x, y });
+    });
   }
 
   /**
@@ -298,11 +338,16 @@ export class ChartHost {
     this.chart.on('updateAxisPointer', (/** @type {any} */ event) => {
       if (this._remote) return;
       const info = (event?.axesInfo ?? []).find((/** @type {any} */ a) => a.axisDim === 'x');
-      callback(info && Number.isFinite(info.value) ? info.value : null);
+      // (the pointer's own time where it is known: the axis value is the nearest point's, and past
+      // the data's end it stays there while the pointer moves on)
+      this._overPlot = !!info && Number.isFinite(info.value);
+      callback(this._overPlot ? (this._pointerTime ?? info.value) : null);
     });
     this.chart.getZr().on('globalout', () => {
+      this._overPlot = false;
       if (!this._remote) callback(null);
     });
+    this._hoverCallback = callback;
   }
 
   /**
@@ -331,6 +376,7 @@ export class ChartHost {
     this.el.removeEventListener('pointerdown', this._onPointerDown, { capture: true });
     this.el.removeEventListener('wheel', this._onWheel, { capture: true });
     for (const type of TOUCH_EVENTS) this.el.removeEventListener(type, this._onTouch, { capture: true });
+    for (const type of POINTER_TIME_EVENTS) this.el.removeEventListener(type, this._onPointerTime, { capture: true });
     try {
       this.chart.dispose();
     } catch (error) {

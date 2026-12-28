@@ -1875,7 +1875,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * `.place.title` (the most severe), `.place.severity` and, in hours from now, `.place.from_h` and
      * `.place.until_h` (a band on a timeline: the hours of the most severe area the feed has over the place,
      * whatever the scene's time, so the band stays while a timeline is moved). The first areas in force are a list, those over the place
-     * first: `<key>.list.count` and for each row `<key>.list.<n>.title`, `.where` (its area and when it
+     * first: `<key>.list.count`, `<key>.list.more` (the areas in force it leaves out) and for each row `<key>.list.<n>.title`, `.where` (its area and when it
      * ends), `.severity` and `.over` (it covers the place); row n is the area `<key>.index: n` selects.
      * On this page only, as a tapped area is.
      * Named places (`places`) each get `<key>.places.<name>.count` and `.severity`.
@@ -1919,6 +1919,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             ...mark,
             [`${key}.count`]: report.count,
             [`${key}.list.count`]: list.length,
+            // (how many areas in force the list leaves out)
+            [`${key}.list.more`]: Math.max(0, Number(report.count ?? 0) - list.length),
             ...rows,
             ...(here ? {
                 [`${key}.place.count`]: here.count,

@@ -157,6 +157,8 @@ test('the card entity is the default entity, and a reconnect keeps the binding w
     await expect.poll(() => at(page, 'style.border.width')).toBe(5);
     // Home Assistant moves cards by disconnecting and reconnecting them
     await page.evaluate(async () => { const c = /** @type {any} */ (window).__card; const parent = c.parentElement; c.remove(); await new Promise((r) => setTimeout(r, 50)); parent.appendChild(c); await c.updateComplete; });
+    // (the value it had is the value it has, with no change of the entity: a view left and returned to)
+    await expect.poll(() => at(page, 'style.border.width')).toBe(5);
     await setLevel(page, '50');
     await expect.poll(() => at(page, 'style.border.width')).toBe(10);
     await expectNoErrors(page);

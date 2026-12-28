@@ -160,3 +160,18 @@ test('radar: the automatic rim is the next round step at or above the highest va
     const { niceMax } = await import('../../src/charts/echarts/families/radar.js');
     assert.deepEqual([100, 96, 77, 23, 1.7, 0].map((v) => niceMax([v])), [100, 100, 80, 24, 1.8, 1]);
 });
+
+test('a time past a series\' data: that series is left out of the popup, and a popup with no series says nothing', () => {
+    // one series to 30, one to 60 (a recording that ends now, a forecast that goes on)
+    const points = [[0, 10, 20, 30].map((t) => ({ t, v: 1 })), [0, 10, 20, 30, 40, 50, 60].map((t) => ({ t, v: 2 }))];
+    const o = buildChartOptions({ config: { chart_type: 'line' }, style: {}, series: [{ name: 'Recorded' }, { name: 'Forecast' }], points });
+    const at = (time) => o.tooltip.formatter([
+        { seriesId: 's0', dataIndex: 3, value: [30, 1], axisValue: 30, pointerTime: time, marker: '' },
+        { seriesId: 's1', dataIndex: 5, value: [50, 2], axisValue: 50, pointerTime: time, marker: '' }
+    ]);
+    assert.match(at(25), /Recorded/);
+    assert.match(at(38), /Recorded/, 'within a gap of its last point it still holds');
+    assert.doesNotMatch(at(55), /Recorded/);
+    assert.match(at(55), /Forecast/);
+    assert.equal(at(90), '');
+});

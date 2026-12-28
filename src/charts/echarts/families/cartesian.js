@@ -608,6 +608,23 @@ export function buildCartesian(ctx) {
   const headerTime = ctx.wallClock
     ? tooltipTimeFormatter(hass, ctx.span)
     : (/** @type {number} */ v) => new Date(v).toLocaleString(hass?.locale?.language || undefined);
+  /** @type {Map<string, [number, number] | null>} each drawn series' first and last time, with its widest gap either side */
+  const spans = new Map();
+  const hasDataAt = (/** @type {string} */ id, /** @type {any} */ time) => {
+    if (typeof time !== 'number' || !Number.isFinite(time)) return true;
+    if (!spans.has(id)) {
+      const xs = (echartsSeries.find((e) => e.id === id)?.data ?? []).map((/** @type {any} */ d) => Number(Array.isArray(d) ? d[0] : d?.value?.[0])).filter(Number.isFinite);
+      xs.sort((/** @type {number} */ m, /** @type {number} */ n) => m - n);
+      const low = xs[0];
+      const high = xs[xs.length - 1];
+      // (its widest gap: a recorded state that held for hours still holds that long after its last point)
+      let room = 0;
+      for (let i = 1; i < xs.length; i++) room = Math.max(room, xs[i] - xs[i - 1]);
+      spans.set(id, xs.length ? [low - room, high + room] : null);
+    }
+    const span = spans.get(id);
+    return !span || (time >= span[0] && time <= span[1]);
+  };
   const tooltip = {
     ...tooltipBox(ctx),
     trigger: 'axis',
@@ -615,7 +632,11 @@ export function buildCartesian(ctx) {
       ? { type: 'shadow' }
       : { type: 'line', lineStyle: { color: text.axisColor, type: [4, 4], width: 1 }, label: { show: false } },
     formatter: (/** @type {any} */ params) => {
-      const list = (Array.isArray(params) ? params : [params]).filter((p) => p.seriesId !== undefined && /^s\d+$/.test(p.seriesId));
+      const list = (Array.isArray(params) ? params : [params])
+        .filter((p) => p.seriesId !== undefined && /^s\d+$/.test(p.seriesId))
+        // a series says nothing at a time past its data: its nearest point is not that time's value
+        // (pointerTime: the pointer's own time, from the chart host; ECharts' axisValue is the nearest point's)
+        .filter((p) => categories || horizontal || hasDataAt(p.seriesId, p.pointerTime));
       if (!list.length) return '';
       const first = list[0];
       const xValue = categories ? categories[first.dataIndex] : (Array.isArray(first.value) ? first.value[0] : first.axisValue);

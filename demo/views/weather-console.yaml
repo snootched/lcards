@@ -10430,7 +10430,7 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: 28px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px minmax(0, 1fr)
+          grid-template-rows: 28px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 28px minmax(0, 1fr)
           grid-template-areas: |-
             "head"
             "r_1"
@@ -10457,6 +10457,7 @@ cards:
             "r_22"
             "r_23"
             "r_24"
+            "more"
             "."
           areas:
             r_1:
@@ -10602,6 +10603,12 @@ cards:
                 when:
                   key: alert.list.24.title
                   not_state: ''
+                  default: false
+            more:
+              visible:
+                when:
+                  key: alert.list.more
+                  above: 0
                   default: false
         cards:
           - type: custom:lcards-button
@@ -11868,6 +11875,22 @@ cards:
               action: set-state
               key: alert.index
               value: 24
+          - type: custom:lcards-button
+            id: weather_console_alert_list_more
+            console: weather_console
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: more
+            text:
+              name:
+                show: false
+              label:
+                content: '{console:alert.list.more} MORE ON THE MAP'
+                show: true
+                position: center-left
+                font_size: 14
+                color: theme:colors.card.buttonOff
       - type: custom:lcards-layout-card
         id: weather_console_alert_detail
         console: weather_console
