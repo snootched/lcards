@@ -81,8 +81,17 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill('weather.coast'));
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_showing=')) ?? '').toContain('COAST');
     await expect.poll(async () => (await panel(page)).join(' / ')).toContain('29');
-    // the selected reticle stands out: the others are dimmed
-    await expect.poll(async () => [(await point(page, 'wx_place_coast')).opacity > 0.9, (await point(page, 'wx_place_home')).opacity < 0.7, (await point(page, 'wx_place_camp')).opacity < 0.7]).toEqual([true, true, true]);
+    // the tap was taken: the place's mark (or its pointer at the frame's edge) flashed
+    expect((await deep(page, 'lcards-astrometrics-card', (c) => [...c._scene.debug().labelLayer._flashed.keys()]))[0]).toContain('wx_place_coast');
+    // the selected place stands out by its plate, not by dimming the others: its name is on a plate in the selected
+    // colour with dark text, the others' on dark plates with light text, all at full strength
+    const plates = async () => (await deep(page, '.astro-label', (el) => { const f = el.querySelector('.f'); return f ? { id: el.dataset.id, box: getComputedStyle(f).backgroundColor, text: getComputedStyle(f).color } : null; })).filter(Boolean);
+    await expect.poll(async () => {
+        const all = await plates();
+        const coast = all.find((x) => x.id === 'wx_place_coast'), home = all.find((x) => x.id === 'wx_place_home');
+        return !!coast && !!home && coast.box !== home.box && coast.text === home.box && coast.box !== 'rgba(0, 0, 0, 0)' && home.box !== 'rgba(0, 0, 0, 0)';
+    }, { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => [(await point(page, 'wx_place_coast')).opacity > 0.9, (await point(page, 'wx_place_home')).opacity > 0.9, (await point(page, 'wx_place_camp')).opacity > 0.9]).toEqual([true, true, true]);
     // the status line is empty: this place has weather, and the timeline is at now
     expect((await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=');
 

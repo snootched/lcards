@@ -9,6 +9,10 @@ title: Weather console
 path: weather-console
 console: weather_console
 reset_after: 300
+reset_keys:
+  - drawer.layers
+  - drawer.place
+  - drawer.alert
 layout:
   height: calc(100dvh - var(--header-height, 56px))
   padding: 8px
@@ -3392,7 +3396,7 @@ cards:
       state_key: layer
     labels:
       selected:
-        scale: 1.3
+        scale: 1.5
         hairlines: true
       styles:
         place:
@@ -3412,8 +3416,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -3423,13 +3433,6 @@ cards:
             key: place
             state: toronto
             default: true
-        opacity:
-          map_range:
-            key: place
-            toronto: 1
-            vancouver: 0.6
-            halifax: 0.6
-            default: 1
         tap_action:
           action: set-state
           values:
@@ -3442,8 +3445,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 1
+          values:
+            place: toronto
+            place.weather: weather.toronto
+            place.name: TORONTO
+            place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 1
         pointer: true
         visible:
           when:
@@ -3463,8 +3473,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -3474,13 +3490,6 @@ cards:
             key: place
             state: toronto
             default: true
-        opacity:
-          map_range:
-            key: place
-            toronto: 1
-            vancouver: 0.6
-            halifax: 0.6
-            default: 1
         tap_action:
           action: set-state
           values:
@@ -3493,8 +3502,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 2
+          values:
+            place: toronto
+            place.weather: weather.toronto
+            place.name: TORONTO
+            place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 2
         pointer: true
         visible:
           when:
@@ -3515,8 +3531,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -3526,13 +3548,6 @@ cards:
             key: place
             state: toronto
             default: true
-        opacity:
-          map_range:
-            key: place
-            toronto: 1
-            vancouver: 0.6
-            halifax: 0.6
-            default: 1
         tap_action:
           action: set-state
           values:
@@ -3545,8 +3560,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 3
+          values:
+            place: toronto
+            place.weather: weather.toronto
+            place.name: TORONTO
+            place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 3
         pointer: true
         visible:
           when:
@@ -3571,13 +3593,6 @@ cards:
             key: place
             state: toronto
             default: true
-        opacity:
-          map_range:
-            key: place
-            toronto: 1
-            vancouver: 0.6
-            halifax: 0.6
-            default: 1
         tap_action:
           action: set-state
           values:
@@ -3590,8 +3605,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 0
+          values:
+            place: toronto
+            place.weather: weather.toronto
+            place.name: TORONTO
+            place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 0
         pointer:
           label: TORONTO
         visible:
@@ -3616,6 +3638,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               below: 0.5
               default: true
@@ -3627,7 +3652,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -3707,6 +3732,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 0.5
               below: 1.5
@@ -3719,7 +3747,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -3799,6 +3827,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 1.5
               below: 2.5
@@ -3811,7 +3842,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -3891,6 +3922,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 2.5
               default: false
@@ -3902,7 +3936,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -3980,8 +4014,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -3991,13 +4031,6 @@ cards:
             key: place
             state: vancouver
             default: false
-        opacity:
-          map_range:
-            key: place
-            vancouver: 1
-            toronto: 0.6
-            halifax: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4010,8 +4043,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 1
+          values:
+            place: vancouver
+            place.weather: weather.engineering_vancouver_forecast
+            place.name: VANCOUVER
+            place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 1
         pointer: true
         visible:
           when:
@@ -4031,8 +4071,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -4042,13 +4088,6 @@ cards:
             key: place
             state: vancouver
             default: false
-        opacity:
-          map_range:
-            key: place
-            vancouver: 1
-            toronto: 0.6
-            halifax: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4061,8 +4100,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 2
+          values:
+            place: vancouver
+            place.weather: weather.engineering_vancouver_forecast
+            place.name: VANCOUVER
+            place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 2
         pointer: true
         visible:
           when:
@@ -4083,8 +4129,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -4094,13 +4146,6 @@ cards:
             key: place
             state: vancouver
             default: false
-        opacity:
-          map_range:
-            key: place
-            vancouver: 1
-            toronto: 0.6
-            halifax: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4113,8 +4158,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 3
+          values:
+            place: vancouver
+            place.weather: weather.engineering_vancouver_forecast
+            place.name: VANCOUVER
+            place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 3
         pointer: true
         visible:
           when:
@@ -4139,13 +4191,6 @@ cards:
             key: place
             state: vancouver
             default: false
-        opacity:
-          map_range:
-            key: place
-            vancouver: 1
-            toronto: 0.6
-            halifax: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4158,8 +4203,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 0
+          values:
+            place: vancouver
+            place.weather: weather.engineering_vancouver_forecast
+            place.name: VANCOUVER
+            place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 0
         pointer:
           label: VANCOUVER
         visible:
@@ -4184,6 +4236,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               below: 0.5
               default: true
@@ -4195,7 +4250,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -4275,6 +4330,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 0.5
               below: 1.5
@@ -4287,7 +4345,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -4367,6 +4425,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 1.5
               below: 2.5
@@ -4379,7 +4440,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -4459,6 +4520,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 2.5
               default: false
@@ -4470,7 +4534,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -4548,8 +4612,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -4559,13 +4629,6 @@ cards:
             key: place
             state: halifax
             default: false
-        opacity:
-          map_range:
-            key: place
-            halifax: 1
-            toronto: 0.6
-            vancouver: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4578,8 +4641,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 1
+          values:
+            place: halifax
+            place.weather: none
+            place.name: HALIFAX
+            place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 1
         pointer: true
         visible:
           when:
@@ -4599,8 +4669,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -4610,13 +4686,6 @@ cards:
             key: place
             state: halifax
             default: false
-        opacity:
-          map_range:
-            key: place
-            halifax: 1
-            toronto: 0.6
-            vancouver: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4629,8 +4698,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 2
+          values:
+            place: halifax
+            place.weather: none
+            place.name: HALIFAX
+            place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 2
         pointer: true
         visible:
           when:
@@ -4651,8 +4727,14 @@ cards:
         text:
           label:
             position: top-right
-        leader:
-          length: 16
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         overlap: true
         color:
           default: theme:colors.ui.secondary
@@ -4662,13 +4744,6 @@ cards:
             key: place
             state: halifax
             default: false
-        opacity:
-          map_range:
-            key: place
-            halifax: 1
-            toronto: 0.6
-            vancouver: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4681,8 +4756,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 3
+          values:
+            place: halifax
+            place.weather: none
+            place.name: HALIFAX
+            place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 3
         pointer: true
         visible:
           when:
@@ -4707,13 +4789,6 @@ cards:
             key: place
             state: halifax
             default: false
-        opacity:
-          map_range:
-            key: place
-            halifax: 1
-            toronto: 0.6
-            vancouver: 0.6
-            default: 0.6
         tap_action:
           action: set-state
           values:
@@ -4726,8 +4801,15 @@ cards:
             alert.point: null
         hold_action:
           action: set-state
-          key: view.level
-          value: 0
+          values:
+            place: halifax
+            place.weather: none
+            place.name: HALIFAX
+            place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            view.level: 0
         pointer:
           label: HALIFAX
         visible:
@@ -4752,6 +4834,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               below: 0.5
               default: true
@@ -4763,7 +4848,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -4820,6 +4905,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 0.5
               below: 1.5
@@ -4832,7 +4920,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -4889,6 +4977,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 1.5
               below: 2.5
@@ -4901,7 +4992,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -4958,6 +5049,9 @@ cards:
             - key: drawer.place
               state: false
               default: true
+            - key: cards.on
+              state: true
+              default: true
             - key: view.level
               above: 2.5
               default: false
@@ -4969,7 +5063,7 @@ cards:
             - 40
           width: 278
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5018,12 +5112,20 @@ cards:
         alt: 0.3
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO SHUTTLE
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -5074,7 +5176,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5133,6 +5235,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -5140,12 +5243,20 @@ cards:
         object: weather_console_region
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO SHUTTLE
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -5198,7 +5309,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5257,6 +5368,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -5264,12 +5376,20 @@ cards:
         object: weather_console_area
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO SHUTTLE
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -5322,7 +5442,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5381,6 +5501,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_3_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -5388,12 +5509,20 @@ cards:
         object: weather_console_streets
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO SHUTTLE
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -5444,7 +5573,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5503,6 +5632,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_0_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -5511,12 +5641,20 @@ cards:
         alt: 0.3
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO AWAY TEAM
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -5567,7 +5705,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5626,6 +5764,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -5633,12 +5772,20 @@ cards:
         object: weather_console_region
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO AWAY TEAM
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -5691,7 +5838,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5750,6 +5897,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -5757,12 +5905,20 @@ cards:
         object: weather_console_area
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO AWAY TEAM
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -5815,7 +5971,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5874,6 +6030,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_3_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -5881,12 +6038,20 @@ cards:
         object: weather_console_streets
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO AWAY TEAM
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -5937,7 +6102,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -5996,6 +6161,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_0_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6004,12 +6170,20 @@ cards:
         alt: 0.3
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO RUNABOUT
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -6060,7 +6234,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -6119,6 +6293,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6126,12 +6301,20 @@ cards:
         object: weather_console_region
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO RUNABOUT
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -6184,7 +6367,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -6243,6 +6426,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6250,12 +6434,20 @@ cards:
         object: weather_console_area
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO RUNABOUT
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -6308,7 +6500,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -6367,6 +6559,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_tracker_3_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -6374,12 +6567,20 @@ cards:
         object: weather_console_streets
         marker:
           shape: dot
-          size: 13
+          size: 17
         label: LCARDS DEMO RUNABOUT
         style: place
         text:
           label:
             position: bottom-right
+            background:
+              default: var(--primary-background-color, black)
+              selected: var(--lcars-orange, var(--lcards-orange-medium))
+            background_padding: 5
+            background_radius: 0
+            color:
+              default: var(--primary-text-color)
+              selected: var(--primary-background-color, black)
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -6430,7 +6631,7 @@ cards:
             - -40
           width: 250
           leader:
-            width: 3
+            width: 5
           outward: true
           card:
             type: custom:lcards-button
@@ -6489,6 +6690,7 @@ cards:
               action: set-state
               values:
                 tracker: null
+                tracker.point: null
       - id: weather_console_street_selected
         object: weather_console_streets
         latlon:
@@ -7635,14 +7837,16 @@ cards:
     layout:
       grid-gap: 4px
       grid-template-columns: repeat(6, minmax(0, 1fr))
-      grid-template-rows: 48px 56px 56px 56px 44px 44px 6px 44px 44px 44px 44px 40px minmax(0, 1fr) 29px
+      grid-template-rows: 48px 56px 56px 56px 35px 35px 35px 35px 6px 44px 44px 44px 44px 40px minmax(0, 1fr) 29px
       grid-template-areas: |-
         "cap_t cap_t cap_t cap_t cap_t cap_t"
         "c_layers c_layers d_layers d_layers d_layers d_layers"
         "c_place c_place d_place d_place d_place d_place"
         "c_alert c_alert d_alert d_alert d_alert d_alert"
+        "areas areas areas areas areas areas"
         "events events events events events events"
         "trackers trackers trackers trackers trackers trackers"
+        "cards cards cards cards cards cards"
         ". . . . . ."
         "l_3 l_3 l_3 l_3 l_3 l_3"
         "l_2 l_2 l_2 l_2 l_2 l_2"
@@ -7971,6 +8175,41 @@ cards:
                 drawer.alert: false
                 alert.index: null
       - type: custom:lcards-button
+        id: weather_console_areas
+        console: weather_console
+        preset: toggle-tab
+        min_height: 0
+        view_layout:
+          grid-area: areas
+        text:
+          label:
+            content: AREAS
+            show: true
+            position: bottom-right
+            font_size: 16
+            color:
+              map_range:
+                key: alerts.on
+                active: theme:colors.card.buttonOn
+                inactive: theme:colors.card.buttonOff
+                default: theme:colors.card.buttonOn
+        style:
+          card:
+            color:
+              background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+          border:
+            color:
+              map_range:
+                key: alerts.on
+                active: theme:colors.card.buttonOn
+                inactive: theme:colors.card.topColor
+                default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: alerts.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
         id: weather_console_events
         console: weather_console
         preset: toggle-tab
@@ -8038,6 +8277,41 @@ cards:
         tap_action:
           action: set-state
           key: trackers.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_cards
+        console: weather_console
+        preset: toggle-tab
+        min_height: 0
+        view_layout:
+          grid-area: cards
+        text:
+          label:
+            content: CARDS
+            show: true
+            position: bottom-right
+            font_size: 16
+            color:
+              map_range:
+                key: cards.on
+                active: theme:colors.card.buttonOn
+                inactive: theme:colors.card.buttonOff
+                default: theme:colors.card.buttonOn
+        style:
+          card:
+            color:
+              background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+          border:
+            color:
+              map_range:
+                key: cards.on
+                active: theme:colors.card.buttonOn
+                inactive: theme:colors.card.topColor
+                default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: cards.on
           toggle: true
           default: true
       - type: custom:lcards-button

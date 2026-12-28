@@ -150,6 +150,9 @@ keys:
   lightning.on:
     type: boolean
     default: true
+  cards.on:
+    type: boolean
+    default: true
   trackers.on:
     type: boolean
     default: true

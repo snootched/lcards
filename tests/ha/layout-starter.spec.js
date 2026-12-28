@@ -245,12 +245,12 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     const { held: card } = await held(page);
     const cards = flat(card.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
-    // this Home Assistant has the Map tiles integration, so the starter answers all three zoom levels:
-    // each place has a reticle on the globe, on the regional map and on the street map
-    // (corner brackets on the globe and the regional map, a dot on the street map)
+    // this Home Assistant has the Map tiles integration, so the starter answers all four zoom levels:
+    // each place has a reticle on the globe, on the regional map, on the area's map and on the street map
+    // (corner brackets on the globe and the two wider maps, a dot on the street map)
     // (the other points have no mark of their own: a place's card, and the points the camera looks at)
     const marks = globe.points.filter((p) => p.marker?.shape);
-    expect(marks.map((p) => p.marker.shape)).toEqual(['corners', 'corners', 'dot', 'corners', 'corners', 'dot']);
+    expect(marks.map((p) => p.marker.shape)).toEqual(['corners', 'corners', 'corners', 'dot', 'corners', 'corners', 'corners', 'dot']);
     const onGlobe = marks.filter((p) => String(p.object).endsWith('_earth'));
     expect(onGlobe).toHaveLength(2);
     expect(onGlobe[0].latlon).toEqual({ entity: 'zone.home' });
@@ -260,14 +260,14 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id, 'alert.point': null } });
     expect(onGlobe[0].tap_action.values.place).toBeTruthy();
     // the maps: a regional one round the first place (it keeps that centre: the camera flies across it to what is
-    // selected) and a street one; the zone shows its radius on the street map
+    // selected), the area's of 150 km and a street one; the zone shows its radius on the street map
     // (an installation with an alert feed or lightning entities answers those too: areas and dots stand between the maps)
-    expect(globe.objects.filter((o) => o.type === 'sphere' || o.type === 'map').map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'streets']]);
+    expect(globe.objects.filter((o) => o.type === 'sphere' || o.type === 'map').map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'lines'], ['map', 'streets']]);
     expect(globe.objects.find((o) => o.type === 'map').latlon).toEqual({ point: onGlobe[0].id });
     expect(globe.points.filter((p) => p.zone_radius).map((p) => p.latlon)).toEqual([{ entity: 'zone.home' }]);
-    // the level: a block for each of the three named stops
+    // the level: a block for each of the four named stops
     // (the highest on top in the rail: whatever their order, one for each level)
-    expect(cards.filter((c) => /_level_(orbit|region|local)$/.test(c.id ?? '')).map((c) => [c.text.label.content, c.tap_action.value]).sort((a, b) => a[1] - b[1])).toEqual([['ORBIT', 0], ['REGION', 1], ['LOCAL', 2]]);
+    expect(cards.filter((c) => /_level_(orbit|region|area|local)$/.test(c.id ?? '')).map((c) => [c.text.label.content, c.tap_action.value]).sort((a, b) => a[1] - b[1])).toEqual([['ORBIT', 0], ['REGION', 1], ['AREA', 2], ['LOCAL', 3]]);
     // the panel's title reads the selected place's name
     expect(JSON.stringify(cards)).toContain('{console:place.name}');
     expect(errors).toEqual([]);

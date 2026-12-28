@@ -20,7 +20,8 @@ const raw = JSON.parse(readFileSync(new URL('../../custom_components/lcards/weat
 const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([id, l]) => [id, { ...l, sources: l.sources ?? [l], source: (l.sources ?? [l])[0].source }])) };
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
 // (the chosen layers, unless a test asks for the console that follows Weather sources: every layer of the catalogue)
-const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, { layer_set: 'chosen', ...typed }), ctx);
+// (three levels unless a test asks for the area: the starter's own default is four, tested on its own)
+const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, { layer_set: 'chosen', zoom: 'local', ...typed }), ctx);
 /** Every card in a layout, nested layout cards included */
 /** A globe's reticles: its points without the ones that only carry a place's card */
 // (a place's or a tracker's own marks: not a card's carrier, and not one of the points the camera looks at)
@@ -165,13 +166,22 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const out = build({ console_id: 'wx', places: PLACES, zoom: 'none' });
     const cards = flat(out.view.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
-    // corner brackets at the size of the text tier, the name up and to the right on a line
+    // corner brackets at the size of the text tier, the name up and to the right against them (no line between)
     assert.deepEqual(reticles(globe).map((p) => [p.id, p.label, p.marker, p.leader, p.text.label.position, p.style]), [
-        ['wx_place_home', 'HOME', { shape: 'corners', size: 40 }, { length: 16 }, 'top-right', 'place'],
-        ['wx_place_the_cottage', 'THE COTTAGE', { shape: 'corners', size: 40 }, { length: 16 }, 'top-right', 'place'],
-        ['wx_place_jay', 'JAY', { shape: 'corners', size: 40 }, { length: 16 }, 'top-right', 'place']
+        ['wx_place_home', 'HOME', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place'],
+        ['wx_place_the_cottage', 'THE COTTAGE', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place'],
+        ['wx_place_jay', 'JAY', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place']
     ]);
-    assert.deepEqual(globe.labels, { selected: { scale: 1.3, hairlines: true }, styles: { place: { font_size: 20 } } });
+    // a name is on a plate, so it reads over any map: dark with light text, and the selected one's in the selected
+    // orange with dark text (the page's own background, with black beside it: the variable alone is see-through there)
+    const page = 'var(--primary-background-color, black)', mark = 'var(--lcars-orange, var(--lcards-orange-medium))';
+    for (const p of reticles(globe)) {
+        assert.deepEqual([p.text.label.background, p.text.label.color, p.text.label.background_radius], [{ default: page, selected: mark }, { default: 'var(--primary-text-color)', selected: page }, 0]);
+        // (and none is dimmed: the others are at full strength)
+        assert.equal(p.opacity, undefined);
+    }
+    // the selected one's brackets are half as large again
+    assert.deepEqual(globe.labels, { selected: { scale: 1.5, hairlines: true }, styles: { place: { font_size: 20 } } });
     // an entity's reticle follows the entity; typed coordinates stand still
     assert.deepEqual([reticles(globe)[0].latlon, reticles(globe)[0].entity], [{ entity: 'zone.home' }, 'zone.home']);
     assert.deepEqual([reticles(globe)[1].latlon, reticles(globe)[1].entity], [[45.3, -79.9], undefined]);
@@ -188,13 +198,6 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
         { when: { key: 'place', state: 'home', default: true } },
         { when: { key: 'place', state: 'the_cottage', default: false } },
         { when: { key: 'place', state: 'jay', default: false } },
-    ]);
-    // the selected place is whole and every other one fainter: the first one too, once another is selected
-    // (`default` is what a place gets while the key has no value: the first is the selected one then)
-    assert.deepEqual(reticles(globe).map((p) => p.opacity), [
-        { map_range: { key: 'place', home: 1, the_cottage: 0.6, jay: 0.6, default: 1 } },
-        { map_range: { key: 'place', the_cottage: 1, home: 0.6, jay: 0.6, default: 0.6 } },
-        { map_range: { key: 'place', jay: 1, home: 0.6, the_cottage: 0.6, default: 0.6 } },
     ]);
     // (the selected one in an orange that stands off the map's lines)
     for (const p of reticles(globe)) assert.deepEqual(p.color, { default: 'theme:colors.ui.secondary', selected: 'var(--lcars-orange, var(--lcards-orange-medium))' });
@@ -246,10 +249,11 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(carriers.map((p) => [p.id, p.object, p.marker, p.latlon]), [
         ['wx_card_0_home', 'wx_earth', 'none', { entity: 'zone.home' }], ['wx_card_0_the_cottage', 'wx_earth', 'none', [45.3, -79.9]], ['wx_card_0_jay', 'wx_earth', 'none', carriers[2].latlon]
     ]);
-    assert.deepEqual(carriers[0].visible, { when: [{ key: 'place', state: 'home', default: true }, { key: 'drawer.place', state: false, default: true }] });
+    // (while it is the selected place, the place deck is closed and the rail's CARDS switch is on)
+    assert.deepEqual(carriers[0].visible, { when: [{ key: 'place', state: 'home', default: true }, { key: 'drawer.place', state: false, default: true }, { key: 'cards.on', state: true, default: true }] });
     assert.deepEqual(carriers[1].visible.when[0], { key: 'place', state: 'the_cottage', default: false });
     const pinned = carriers[0].card;
-    assert.deepEqual([pinned.show, pinned.position, pinned.leader, pinned.width], ['always', 'bottom-right', { width: 3 }, 278]);
+    assert.deepEqual([pinned.show, pinned.position, pinned.leader, pinned.width], ['always', 'bottom-right', { width: 5 }, 278]);
     assert.deepEqual([pinned.card.entity, pinned.card.text.label.content, pinned.card.text.value.content, pinned.card.text.value.font_size], ['weather.home', 'HOME', readingText('temperature'), 86]);
     // (its line: the sky, the wind rounded with the way it blows from, the humidity)
     assert.match(pinned.card.text.more.content, /^\[\[\[ .*formatEntityState.*'WIND ' \+ Math\.round\(w\).*wind_bearing.*'NW'.*humidity.* \]\]\]$/);
@@ -351,10 +355,10 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     assert.deepEqual(rail.cards.find((c) => c.id === 'wx_rail_cap_t').style.border.radius, { top_left: 29, top_right: 0, bottom_right: 0, bottom_left: 0 });
     // no camera pad on the map: the rail and the fingers are the controls
     assert.equal(globe.camera.buttons, undefined);
-    // a hold on a place goes one level down, and back to orbit from the last
-    assert.deepEqual(reticles(globe).filter((p) => /_home$/.test(p.id)).map((p) => p.hold_action), [
-        { action: 'set-state', key: 'view.level', value: 1 }, { action: 'set-state', key: 'view.level', value: 2 }, { action: 'set-state', key: 'view.level', value: 0 }
-    ]);
+    // a hold on a place selects it and goes one level down at it (and back to orbit from the last): the map never
+    // goes to what was tapped before
+    const selects = { place: 'home', 'place.weather': 'weather.home', 'place.name': 'HOME', 'place.point': 'wx_place_home' };
+    assert.deepEqual(reticles(globe).filter((p) => /_home$/.test(p.id)).map((p) => p.hold_action), [1, 2, 0].map((level) => ({ action: 'set-state', values: { ...selects, 'view.level': level } })));
     assert.deepEqual(globe.camera.view, { key: 'view.level', views: ['orbit', 'region', 'local'] });
     assert.deepEqual(Object.keys(globe.camera.views), ['orbit', 'region', 'local', 'close']);
     // the level opens on the globe and is not saved; the maps centre on the first place's point
@@ -775,14 +779,14 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     assert.deepEqual([tab.preset, tab.text.label.content, tab.tap_action, tab.view_layout['grid-area']], ['toggle-tab', 'TRACKERS · 2', { action: 'set-state', key: 'trackers.on', toggle: true, default: true }, 'trackers']);
     // a dot with its name on each level's map (not a place's brackets), while TRACKERS is on; a tap selects it
     const dots = globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id));
-    assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 13 }, 'ANNA', { entity: 'person.anna' }, { action: 'set-state', values: { tracker: 'anna', 'tracker.point': 'wx_tracker_0_anna' } }]));
+    assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 17 }, 'ANNA', { entity: 'person.anna' }, { action: 'set-state', values: { tracker: 'anna', 'tracker.point': 'wx_tracker_0_anna' } }]));
     assert.deepEqual(dots[1].visible, { when: [{ key: 'trackers.on', state: true, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }] });
     assert.deepEqual(dots[1].selected, { when: { key: 'tracker', state: 'anna', default: false } });
     // its card, on a point of its own, while it is the selected one: who, where, how far and how old; a tap puts it away
     const pinned = globe.points.find((p) => p.id === 'wx_tcard_1_anna');
     assert.deepEqual(pinned.visible.when[0], { key: 'tracker', state: 'anna', default: false });
-    // (the card goes and the map stays where it is: the tracker's point is kept until something else is tapped)
-    assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', { width: 3 }, 'person.anna', { action: 'set-state', values: { tracker: null } }]);
+    // (the card goes and the camera lets go of the tracker: it looks at what is marked, the selected place)
+    assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', { width: 5 }, 'person.anna', { action: 'set-state', values: { tracker: null, 'tracker.point': null } }]);
     // a tap on a place puts the tracker's card away and lets go of its point: the map goes to the place
     assert.deepEqual(globe.points.find((p) => p.id === 'wx_region_the_cottage').tap_action.values, { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage', tracker: null, 'tracker.point': null });
     // the camera goes to it: its point is named in a key of this display's own, and a point stands where it stands,
@@ -850,7 +854,7 @@ test('alert areas and lightning are asked for: none unless a feed covers home, o
 test('which layers: following Weather sources, a row for every layer of the catalogue, there while the layer is switched on; or the chosen ones', () => {
     // (the catalogue as an installation gives it: two layers switched on)
     const live = { layers: Object.fromEntries(Object.entries(catalogue.layers).map(([id, l]) => [id, { ...l, enabled: id === 'clouds' || id === 'air_temperature' }])) };
-    const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] }), { catalogue: live });
+    const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', zoom: 'local', places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] }), { catalogue: live });
     const ids = Object.keys(catalogue.layers);
     // the question's default follows Weather sources: every layer has a row, a globe layer and its keys
     assert.equal(starter.params.find((p) => p.key === 'layer_set').default, 'enabled');
@@ -956,7 +960,8 @@ test('four levels: an area map of 150 km between the region and the streets, wit
         ['wx_streets', 'dot', { key: 'view.level', above: 2.5, default: false }]
     ]);
     // a hold goes one level closer, and back to the globe from the last
-    assert.deepEqual(home.map((p) => p.hold_action.value), [1, 2, 3, 0]);
+    assert.deepEqual(home.map((p) => p.hold_action.values['view.level']), [1, 2, 3, 0]);
+    assert.deepEqual(home.map((p) => p.hold_action.values.place), ['home', 'home', 'home', 'home']);
     // its card on each level's map; a tracker's dot on each too
     assert.deepEqual(globe.points.filter((p) => /^wx_card_\d_home$/.test(p.id)).map((p) => p.object), ['wx_earth', 'wx_region', 'wx_area', 'wx_streets']);
     assert.deepEqual(globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id)).map((p) => p.object), ['wx_earth', 'wx_region', 'wx_area', 'wx_streets']);
@@ -969,5 +974,29 @@ test('four levels: an area map of 150 km between the region and the streets, wit
     // what belongs to the street map waits for the last level: the rings, a layer's lane closes there
     assert.deepEqual(globe.objects.find((o) => o.id === 'wx_ring_near').opacity, { map_range: { key: 'view.level', input: [2, 3], output: [0, 0.8], default: 0 } });
     assert.deepEqual(cards.find((c) => c.id === 'wx_lanes').layout.areas.n_clouds.visible.when.at(-1), { key: 'view.level', below: 2.5, default: true });
+    assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
+test('the starter\'s own defaults: four levels, and at rest only the drawers return', () => {
+    assert.equal(starter.params.find((p) => p.key === 'zoom').default, 'area');
+    const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', trackers: 'person.anna' }), { catalogue });
+    const cards = flat(out.view.cards);
+    assert.deepEqual(cards.find((c) => c.type === 'custom:lcards-astrometrics-card').camera.view.views, ['orbit', 'region', 'area', 'local']);
+    // left alone, the drawers close and nothing else returns: the layout's areas also follow the selected place and
+    // the level, and returning one key of a selection without the others left the highlight on one place and the map on another
+    assert.deepEqual([out.view.reset_after, out.view.reset_keys], [300, ['drawer.layers', 'drawer.place', 'drawer.alert']]);
+    assert.deepEqual([out.card.reset_after, out.card.reset_keys], [300, ['drawer.layers', 'drawer.place', 'drawer.alert']]);
+    // the rail's switches for what stands on the map: the alert areas, the events, the trackers and the places' cards
+    const rail = out.view.cards.find((c) => c.id === 'wx_rail');
+    assert.deepEqual(rail.cards.filter((c) => c.preset === 'toggle-tab').map((c) => [c.id, c.text.label.content, c.tap_action.key]), [
+        ['wx_areas', 'AREAS', 'alerts.on'], ['wx_events', 'EVENTS · {console:events.count}', 'lightning.on'], ['wx_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_cards', 'CARDS', 'cards.on']
+    ]);
+    assert.deepEqual(out.declaration.keys['cards.on'], { type: 'boolean', default: true });
+    // a place's card shows while CARDS is on
+    const card = cards.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.id === 'wx_card_0_home');
+    assert.ok(card.visible.when.some((w) => w.key === 'cards.on' && w.state === true && w.default === true));
+    assert.equal(card.card.outward, true);
+    // closing a tracker's card lets go of its point: the camera looks at what is marked
+    assert.deepEqual(cards.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.id === 'wx_tcard_1_anna').card.card.tap_action, { action: 'set-state', values: { tracker: null, 'tracker.point': null } });
     assert.deepEqual(issues({ views: [out.view] }), []);
 });
