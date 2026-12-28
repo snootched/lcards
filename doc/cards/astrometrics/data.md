@@ -245,7 +245,7 @@ objects:
 **A number can take a value per state instead of a range: a glow wide while a player is playing, a shield bubble clear while the doors are open.** Inside `map_range`, the keys are the [state colour](/core/colours) words, each with a number, as on every card ([By State](/core/follow-an-entity#by-state)): `active`, `inactive`, `unavailable`, `zero`, `non_zero`, ranges (`above:80`, `below:20`, `between:20:80`) and any state of the entity (`playing`, `home`, `heat`).
 
 - The first key that matches wins, in the order the state colours use: the exact state (or the `attribute`'s value), `zero`, a range (`above`, `at_least`, `below`, `at_most`, `between`, `between_exclusive`; the narrowest wins), `non_zero`, then `active`, `inactive` or `unavailable`.
-- No key matching, a number is still mapped by `input` and `output` when the binding has them; else `default` applies.
+- No key matching, a number is still mapped by `input` and `output` when the binding has them, and is used as it is when it has not; a state that is not a number gives `default`.
 - The value eases like any other: `smooth` works the same way.
 
 ```yaml live controls

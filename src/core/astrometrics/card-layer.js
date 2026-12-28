@@ -50,6 +50,7 @@ const ALIASES = /** @type {Record<string, string>} */ ({
  * @property {number | null} height - px (the content scrolls), else the card's own
  * @property {boolean} leader - a line from the point to the card
  * @property {number} leaderWidth - how thick that line is, CSS px
+ * @property {boolean} outward - the card goes on the side of its point away from the middle of the scene
  * @property {Record<string, any>} card - the Lovelace card config
  * @property {string} key - what the element is built from (a change rebuilds it)
  */
@@ -71,6 +72,7 @@ export function pointCard(def) {
     width: Math.max(80, num(c.width, DEFAULT_WIDTH)),
     height: c.height !== undefined && c.height !== null && num(c.height, 0) > 0 ? Math.max(40, num(c.height, 0)) : null,
     leader: c.leader === true || (!!c.leader && typeof c.leader === 'object'),
+    outward: c.outward === true,
     leaderWidth: c.leader && typeof c.leader === 'object' ? Math.max(LEADER_WIDTH_MIN, Math.min(LEADER_WIDTH_MAX, num(c.leader.width, LEADER_WIDTH))) : LEADER_WIDTH,
     card: c.card,
     key: JSON.stringify(c.card)
@@ -87,13 +89,17 @@ export function pointCard(def) {
  * @param {number} h
  * @param {number} width - the scene
  * @param {number} height
+ * @param {'left' | 'right' | null} [side] - the side an `outward` card takes (cardSide); null: the position's own
  * @returns {[number, number]} left, top
  */
-export function cardBox(pc, sx, sy, w, h, width, height) {
-  const [row, col] = LABEL_POSITIONS[pc.position] ?? LABEL_POSITIONS['center-right'];
+export function cardBox(pc, sx, sy, w, h, width, height, side = null) {
+  const [row, own] = LABEL_POSITIONS[pc.position] ?? LABEL_POSITIONS['center-right'];
+  // (a card that is over or under its point has no side to change)
+  const col = side && own !== 2 ? (side === 'left' ? 1 : 3) : own;
   let x = col === 1 ? sx - GAP - w : col === 3 ? sx + GAP : sx - w / 2;
   let y = row === 1 ? sy - GAP - h : row === 3 ? sy + GAP : sy - h / 2;
-  x += pc.offset[0];
+  // (on the other side its offset is mirrored: it still moves the card away from the point)
+  x += col === own ? pc.offset[0] : -pc.offset[0];
   y += pc.offset[1];
   x = Math.min(Math.max(EDGE, x), Math.max(EDGE, width - EDGE - w));
   y = Math.min(Math.max(EDGE, y), Math.max(EDGE, height - EDGE - h));
@@ -120,6 +126,25 @@ export function cardClearOf(x, y, w, h, keepOut, width, height) {
     if (best) [x, y] = best;
   }
   return [x, y];
+}
+
+/** How far past the middle of the scene (a share of its width) a point goes before its `outward` card changes side */
+const SIDE_BAND = 0.06;
+
+/**
+ * The side an `outward` card takes: away from the middle of the scene, so a card on a globe stands
+ * toward space and not over the land. It keeps the side it has until its point is clearly past the
+ * middle (a point near it does not make the card jump back and forth); a point that starts in the
+ * middle band has no side yet, and the card takes its position's own. Pure, for tests.
+ * @param {number} sx - the point, CSS px @param {number} width - the scene
+ * @param {'left' | 'right' | null} was - the side it had
+ * @returns {'left' | 'right' | null}
+ */
+export function cardSide(sx, width, was) {
+  const mid = width / 2, band = width * SIDE_BAND;
+  if (sx < mid - band) return 'left';
+  if (sx > mid + band) return 'right';
+  return was;
 }
 
 const CSS = `
@@ -168,6 +193,7 @@ export function leaderLine(sx, sy, x, y, w, h) {
  * @property {number} y
  * @property {number} op
  * @property {SVGLineElement | null} [line] - its leader
+ * @property {'left' | 'right' | null} [side] - the side an `outward` card has taken (cardSide)
  */
 
 export class CardLayer {
@@ -359,7 +385,8 @@ export class CardLayer {
         if (c.line) c.line.style.opacity = '0';
         continue;
       }
-      const [bx, by] = cardBox(c.pc, it.sx, it.sy, c.w, c.h, width, height);
+      if (c.pc.outward) c.side = cardSide(it.sx, width, c.side ?? null);
+      const [bx, by] = cardBox(c.pc, it.sx, it.sy, c.w, c.h, width, height, c.pc.outward ? c.side ?? null : null);
       const [rx, ry] = this.keepOut.length ? cardClearOf(bx, by, c.w, c.h, this.keepOut, width, height) : [bx, by];
       const x = Math.round(rx);
       const y = Math.round(ry);

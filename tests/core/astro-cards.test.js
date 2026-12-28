@@ -12,7 +12,7 @@ import { installJsdom } from '../helpers/jsdom-env.js';
 
 const env = installJsdom();
 after(() => env.restore());
-const { pointCard, cardBox, leaderLine, cardClearOf } = await import('../../src/core/astrometrics/card-layer.js');
+const { pointCard, cardBox, leaderLine, cardClearOf, cardSide } = await import('../../src/core/astrometrics/card-layer.js');
 const { layoutLabels, labelItem } = await import('../../src/core/astrometrics/label-layer.js');
 const { makeLabelItem } = await import('../../src/core/astrometrics/scene-builder.js');
 
@@ -27,7 +27,7 @@ function camera() {
 
 test('pointCard: defaults, aliases, and no card without a card config with a type', () => {
   const pc = pointCard({ id: 'a', card: { card: { type: 'tile', entity: 'light.x' } } });
-  assert.deepEqual({ ...pc, card: undefined, key: undefined }, { id: 'a', show: 'tap', position: 'center-right', offset: [0, 0], width: 280, height: null, leader: false, leaderWidth: 1.5, card: undefined, key: undefined });
+  assert.deepEqual({ ...pc, card: undefined, key: undefined }, { id: 'a', show: 'tap', position: 'center-right', offset: [0, 0], width: 280, height: null, leader: false, outward: false, leaderWidth: 1.5, card: undefined, key: undefined });
   assert.equal(pointCard({ id: 'a', card: { show: 'always', position: 'top', width: 10, card: { type: 'x' } } })?.position, 'top-center');
   assert.equal(pointCard({ id: 'a', card: { show: 'always', width: 10, card: { type: 'x' } } })?.width, 80);
   assert.equal(pointCard({ id: 'a', card: { position: 'nowhere', card: { type: 'x' } } })?.position, 'center-right');
@@ -119,4 +119,25 @@ test('cardClearOf: a card moves clear of a box it must not cover by the shortest
   // two boxes: clear of both
   const [x, y] = cardClearOf(560, 500, 200, 90, [legend, [8, 560, 720, 590]], 800, 600);
   assert.ok(y + 90 <= 480 - 4 || x + 200 <= 700 - 4, `${x},${y}`);
+});
+
+test('an outward card: on the side of its point away from the middle of the scene, and not back and forth near it', () => {
+  assert.equal(pointCard({ id: 'a', card: { outward: true, card: { type: 'x' } } })?.outward, true);
+  // which side: clearly left of the middle, clearly right of it, and in between the side it had (none at first)
+  assert.equal(cardSide(200, 1000, null), 'left');
+  assert.equal(cardSide(800, 1000, null), 'right');
+  assert.equal(cardSide(510, 1000, null), null);
+  assert.equal(cardSide(530, 1000, 'left'), 'left', 'just past the middle: it stays');
+  assert.equal(cardSide(570, 1000, 'left'), 'right', 'clearly past it: it changes');
+  assert.equal(cardSide(470, 1000, 'right'), 'right');
+  // where the box goes: a card that is right of its point by its position, 30 px further by its offset
+  const pc = { position: 'bottom-right', offset: /** @type {[number, number]} */ ([30, 10]) };
+  const [rx, ry] = cardBox(pc, 300, 300, 200, 100, 1000, 700, 'right');
+  assert.deepEqual([rx, ry], cardBox(pc, 300, 300, 200, 100, 1000, 700), 'its own side: as without');
+  const [lx, ly] = cardBox(pc, 300, 300, 200, 100, 1000, 700, 'left');
+  // on the left its right edge is as far from the point as its left edge was on the right
+  assert.equal(300 - (lx + 200), rx - 300);
+  assert.equal(ly, ry, 'the row is kept');
+  // a card over its point has no side
+  assert.deepEqual(cardBox({ position: 'top-center', offset: [0, 0] }, 300, 300, 200, 100, 1000, 700, 'left'), cardBox({ position: 'top-center', offset: [0, 0] }, 300, 300, 200, 100, 1000, 700));
 });

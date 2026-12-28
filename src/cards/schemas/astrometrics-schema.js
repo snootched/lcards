@@ -640,6 +640,7 @@ const pointCardSchema = {
     properties: {
         show: { type: 'string', enum: ['tap', 'always'], default: 'tap', description: 'tap: a tap on the point opens the card and selects the point (one card open at a time; a tap elsewhere or Escape closes it); the tap_action then runs only when it is fly-to. A point-card action (on any LCARdS card) and fly-to with point_card open and close it too. always: the card is always shown.' },
         position: { type: 'string', enum: [...LABEL_POSITION_NAMES], default: 'center-right', description: 'Where the card sits round the point (the label position names). It stays inside the scene.' },
+        outward: { type: 'boolean', default: false, description: 'true puts the card on the side of its point away from the middle of the scene: left of a point in the left half, right of one in the right half, with its row and its offset kept (the offset mirrored). On a globe the card then stands toward space, not over the land. It changes side when its point is clearly past the middle. Default false: the side position names.' },
         offset: tuple(2, 'Moves the card by [x, y] px from where position puts it.'),
         width: number('Card width, px.', { minimum: 80, default: 280 }),
         height: number('Card height, px: the card scrolls inside it. Default: the card\'s own height.', { minimum: 40 }),

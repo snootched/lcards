@@ -913,6 +913,7 @@ objects:
 | `card.offset` | `[x, y]` | `[0, 0]` | Moves the card from where `position` puts it, px |
 | `card.width` | number | `280` | Card width, px (at least `80`) |
 | `card.height` | number | the card's own | Card height, px (at least `40`); the card scrolls inside it |
+| `card.outward` | boolean | `false` | `true`: the card goes on the side of its point away from the middle of the scene (left of a point in the left half), so on a globe it stands toward space. The row and the offset are kept |
 | `card.leader` | boolean / object | `false` | A thin line from the point to the card's nearest edge, in the point's colour |
 | `card.leader.width` | number | `1.5` | How thick that line is, px (0.5 to 8) |
 
