@@ -475,6 +475,24 @@ test('no card with an entity is left to a button\'s default tap, which toggles: 
     }
 });
 
+test('the transport: NOW over the span, PLAY over what it does while playing', () => {
+    // (the three spans and the rate were four equal blocks in a row, and the rate read as a fourth span, 2026-12-28)
+    const cards = flat(build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view.cards);
+    const transport = cards.find((c) => c.id === 'wx_transport');
+    const rows = transport.layout['grid-template-areas'].split('\n').map((r) => r.replace(/"/g, '').split(' '));
+    const spans = [...new Set(rows[3].slice(0, 6))];
+    assert.deepEqual(rows.slice(0, 3).map((r) => [...new Set(r)]), [['now', 'play'], ['cap_span', 'cap_play'], ['rule_span', '.']]);
+    // under NOW the spans, each as wide as the others; under PLAY the loop and the rate
+    assert.ok(spans.length >= 2 && spans.every((n) => /^span_/.test(n) && rows[3].filter((x) => x === n).length === 6 / spans.length));
+    assert.deepEqual([...new Set(rows[3].slice(6))], ['loop', 'rate']);
+    assert.deepEqual(['wx_cap_span', 'wx_cap_play'].map((i) => cards.find((c) => c.id === i).text.label.content), ['SPAN', 'WHILE PLAYING']);
+    // the rate is a tab with a lit line, as LOOP: a tap steps it (1, 4, 12 hours a second and round again)
+    const rates = cards.filter((c) => /^wx_rate_\d+$/.test(c.id));
+    assert.deepEqual(rates.map((c) => [c.preset, c.text.label.content, c.tap_action.value]), [['toggle-tab', '1 H/S', 4], ['toggle-tab', '4 H/S', 12], ['toggle-tab', '12 H/S', 1]]);
+    assert.equal(cards.find((c) => c.id === 'wx_loop').preset, 'toggle-tab');
+    assert.deepEqual(issues({ views: [build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view] }), []);
+});
+
 test('one place: a reticle with nothing to choose; no place has weather: no readouts, no glance reading', () => {
     const one = build({ places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] });
     const point = flat(one.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points[0];

@@ -12392,12 +12392,14 @@ cards:
       - type: custom:lcards-layout-card
         id: weather_console_transport
         layout:
-          grid-gap: 4px
+          grid-gap: 3px
           grid-template-columns: repeat(12, minmax(0, 1fr))
-          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-rows: minmax(0, 3fr) 14px 3px minmax(0, 2fr)
           grid-template-areas: |-
-            "now now now now play play play play play loop loop loop"
-            "span_24h span_24h span_24h span_3d span_3d span_3d span_10d span_10d span_10d rate rate rate"
+            "now now now now now now play play play play play play"
+            "cap_span cap_span cap_span cap_span cap_span cap_span cap_play cap_play cap_play cap_play cap_play cap_play"
+            "rule_span rule_span rule_span rule_span rule_span rule_span . . . . . ."
+            "span_24h span_24h span_3d span_3d span_10d span_10d loop loop loop rate rate rate"
         cards:
           - type: custom:lcards-button
             id: weather_console_now
@@ -12549,40 +12551,46 @@ cards:
             view_layout:
               grid-area: play
           - type: custom:lcards-button
-            id: weather_console_loop
-            console: weather_console
-            preset: toggle-tab
+            id: weather_console_cap_span
+            preset: text-only
             min_height: 0
+            view_layout:
+              grid-area: cap_span
             text:
               label:
-                content: LOOP
+                content: SPAN
                 show: true
-                position: bottom-right
-                font_size: 16
-                color:
-                  map_range:
-                    key: time.offset_h.loop
-                    active: theme:colors.card.buttonOn
-                    inactive: theme:colors.card.buttonOff
-                    default: theme:colors.card.buttonOff
+                position: bottom-left
+                font_size: 13
+                color: var(--primary-text-color)
+          - type: custom:lcards-button
+            id: weather_console_cap_play
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: cap_play
+            text:
+              label:
+                content: WHILE PLAYING
+                show: true
+                position: bottom-left
+                font_size: 13
+                color: var(--primary-text-color)
+          - type: custom:lcards-button
+            id: weather_console_rule_span
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: rule_span
+            text:
+              name:
+                show: false
             style:
               card:
                 color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  background: theme:colors.card.topColor
               border:
-                color:
-                  map_range:
-                    key: time.offset_h.loop
-                    active: theme:colors.card.buttonOn
-                    inactive: theme:colors.card.topColor
-                    default: theme:colors.card.buttonOff
-            tap_action:
-              action: set-state
-              key: time.offset_h.loop
-              toggle: true
-              default: false
-            view_layout:
-              grid-area: loop
+                radius: 0
           - type: custom:lcards-button
             id: weather_console_span_24h
             console: weather_console
@@ -12685,6 +12693,41 @@ cards:
               action: set-state
               key: time.span
               value: 10d
+          - type: custom:lcards-button
+            id: weather_console_loop
+            console: weather_console
+            preset: toggle-tab
+            min_height: 0
+            text:
+              label:
+                content: LOOP
+                show: true
+                position: bottom-right
+                font_size: 16
+                color:
+                  map_range:
+                    key: time.offset_h.loop
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                color:
+                  map_range:
+                    key: time.offset_h.loop
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.buttonOff
+            tap_action:
+              action: set-state
+              key: time.offset_h.loop
+              toggle: true
+              default: false
+            view_layout:
+              grid-area: loop
           - type: custom:lcards-layout-card
             id: weather_console_rates
             console: weather_console
@@ -12716,7 +12759,7 @@ cards:
               - type: custom:lcards-button
                 id: weather_console_rate_1
                 console: weather_console
-                preset: filled
+                preset: toggle-tab
                 min_height: 0
                 view_layout:
                   grid-area: s_1
@@ -12724,13 +12767,15 @@ cards:
                   label:
                     content: 1 H/S
                     show: true
-                    position: center
+                    position: bottom-right
                     font_size: 16
-                    color: var(--primary-text-color)
+                    color: theme:colors.card.buttonOn
                 style:
                   card:
                     color:
-                      background: theme:colors.card.topColor
+                      background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  border:
+                    color: theme:colors.card.buttonOn
                 tap_action:
                   action: set-state
                   key: time.offset_h.rate
@@ -12738,7 +12783,7 @@ cards:
               - type: custom:lcards-button
                 id: weather_console_rate_4
                 console: weather_console
-                preset: filled
+                preset: toggle-tab
                 min_height: 0
                 view_layout:
                   grid-area: s_4
@@ -12746,13 +12791,15 @@ cards:
                   label:
                     content: 4 H/S
                     show: true
-                    position: center
+                    position: bottom-right
                     font_size: 16
-                    color: var(--primary-text-color)
+                    color: theme:colors.card.buttonOn
                 style:
                   card:
                     color:
-                      background: theme:colors.card.topColor
+                      background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  border:
+                    color: theme:colors.card.buttonOn
                 tap_action:
                   action: set-state
                   key: time.offset_h.rate
@@ -12760,7 +12807,7 @@ cards:
               - type: custom:lcards-button
                 id: weather_console_rate_12
                 console: weather_console
-                preset: filled
+                preset: toggle-tab
                 min_height: 0
                 view_layout:
                   grid-area: s_12
@@ -12768,13 +12815,15 @@ cards:
                   label:
                     content: 12 H/S
                     show: true
-                    position: center
+                    position: bottom-right
                     font_size: 16
-                    color: var(--primary-text-color)
+                    color: theme:colors.card.buttonOn
                 style:
                   card:
                     color:
-                      background: theme:colors.card.topColor
+                      background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  border:
+                    color: theme:colors.card.buttonOn
                 tap_action:
                   action: set-state
                   key: time.offset_h.rate

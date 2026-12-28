@@ -1698,13 +1698,24 @@ export default {
     } : button('play', '▶ Play', playLit, play(from, to));
     /** A small block of the transport: its text centred, in the fine size */
     const small = (/** @type {Record<string, any>} */ card, /** @type {Record<string, any>} */ colour = {}) => ({ ...card, text: { label: { ...card.text.label, position: 'center', font_size: T.fine, ...colour } } });
-    // the rate steps on a tap: 1, 4 and 12 hours a second, a block for each of which the one in use shows
+    // the rate steps on a tap: 1, 4 and 12 hours a second, a tab for each of which the one in use shows.
+    // A tab with a lit line, as LOOP beside it: the two say what PLAY does, and neither reads as a span
     const RATES = [1, 4, 12];
     const rateButton = {
       type: 'custom:lcards-layout-card', id: `${id}_rates`, console: id,
       layout: oneOf('time.offset_h.rate', RATES.map((r) => [r, {}]), PLAY_RATE),
-      cards: RATES.map((r, n) => small(block(`rate_${r}`, `${r} H/S`, null, { key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }, `s_${r}`)))
+      cards: RATES.map((r, n) => ({
+        type: 'custom:lcards-button', id: `${id}_rate_${r}`, console: id, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': `s_${r}` },
+        text: { label: { content: `${r} H/S`, show: true, position: 'bottom-right', font_size: T.fine, color: ON } },
+        style: { card: { color: { background: DEEP } }, border: { color: ON } },
+        tap_action: { action: 'set-state', key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }
+      }))
     };
+    /** The name of a group of the transport, over a rule */
+    const caption = (/** @type {string} */ name, /** @type {string} */ text) => ({
+      type: 'custom:lcards-button', id: `${id}_cap_${name}`, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `cap_${name}` },
+      text: { label: { content: text, show: true, position: 'bottom-left', font_size: T.fine - 3, color: LIGHT } }
+    });
     const loopSwitch = {
       type: 'custom:lcards-button', id: `${id}_loop`, console: id, preset: 'toggle-tab', min_height: 0,
       text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.fine, color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: OFF, default: OFF } } } },
@@ -1716,21 +1727,27 @@ export default {
       { color: { map_range: { key: 'time.span', ...Object.fromEntries(spans.map((o) => [o, o === n ? 'var(--primary-background-color)' : LIGHT])), default: n === SPAN ? 'var(--primary-background-color)' : LIGHT } } }));
     const transport = spans.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_transport`,
-      // (twelve columns: NOW, PLAY and LOOP over the spans and the rate)
+      // Two groups, each under the button it belongs to: NOW over the SPAN (both say where the timeline is),
+      // PLAY over what it does WHILE PLAYING (LOOP and the rate). Twelve columns, six a group
       layout: {
-        'grid-gap': '4px',
+        'grid-gap': '3px',
         'grid-template-columns': 'repeat(12, minmax(0, 1fr))',
-        'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)',
+        'grid-template-rows': `minmax(0, 3fr) ${T.fine - 2}px 3px minmax(0, 2fr)`,
         'grid-template-areas': [
-          `"${[...Array(4).fill('now'), ...Array(5).fill('play'), ...Array(3).fill('loop')].join(' ')}"`,
-          `"${[...spans.flatMap((n) => Array(spans.length === 3 ? 3 : 4).fill(`span_${n}`)), ...Array(spans.length === 3 ? 3 : 4).fill('rate')].join(' ')}"`
+          `"${[...Array(6).fill('now'), ...Array(6).fill('play')].join(' ')}"`,
+          `"${[...Array(6).fill('cap_span'), ...Array(6).fill('cap_play')].join(' ')}"`,
+          // (the tabs under WHILE PLAYING carry their own line: the rule is the spans')
+          `"${[...Array(6).fill('rule_span'), ...Array(6).fill('.')].join(' ')}"`,
+          `"${[...spans.flatMap((n) => Array(6 / spans.length).fill(`span_${n}`)), ...Array(3).fill('loop'), ...Array(3).fill('rate')].join(' ')}"`
         ].join('\n')
       },
       cards: [
         { ...nowButton, view_layout: { 'grid-area': 'now' } },
         { ...playButton, view_layout: { 'grid-area': 'play' } },
-        { ...loopSwitch, view_layout: { 'grid-area': 'loop' } },
+        caption('span', 'SPAN'), caption('play', 'WHILE PLAYING'),
+        { type: 'custom:lcards-button', id: `${id}_rule_span`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule_span' }, text: { name: { show: false } }, style: { card: { color: { background: DARK } }, border: { radius: 0 } } },
         ...spanButtons,
+        { ...loopSwitch, view_layout: { 'grid-area': 'loop' } },
         { ...rateButton, view_layout: { 'grid-area': 'rate' } }
       ]
     } : {
