@@ -237,6 +237,21 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(3);
     await clickOn(page, `${STUDIO} [data-place="2"] ha-button[data-action="remove-place"]`);
     await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(2);
+    // the resting place: not asked from orbit (there is no place to go to); with a resting level below it,
+    // one of the places above
+    await expect(studio.locator('ha-selector[data-param="rest_place"]')).toHaveCount(0);
+    // (each field is at the top of its host, over a helper of several lines)
+    const pick = async (/** @type {string} */ param, /** @type {string} */ option) => {
+        const field = page.locator(`${STUDIO} ha-selector[data-param="${param}"]`);
+        await field.scrollIntoViewIfNeeded();
+        await field.click({ position: { x: 80, y: 26 } });
+        // (the option inside this field's own list: a place's name also stands in its row further down)
+        await field.locator(`text="${option}" >> visible=true`).last().click({ timeout: 5000 });
+        await page.waitForTimeout(600);
+    };
+    await pick('rest_level', 'Local');
+    await expect(studio.locator('ha-selector[data-param="rest_place"]')).toBeVisible();
+    await pick('rest_place', 'Cottage');
 
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
@@ -259,11 +274,18 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     // (a tap on a place lets go of the selected alert's point, so the map goes to the place: this Home Assistant has an area feed over home)
     expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id, 'alert.point': null } });
     expect(onGlobe[0].tap_action.values.place).toBeTruthy();
-    // the maps: a regional one round the first place (it keeps that centre: the camera flies across it to what is
+    // left alone, only the drawers return (the starter's own answer): the keys come into the card with the time
+    expect(card.reset_after).toBe(300);
+    expect(card.reset_keys.length).toBeGreaterThan(0);
+    expect(card.reset_keys.every((/** @type {string} */ k) => k.startsWith('drawer.'))).toBe(true);
+    // the resting place is the selected one while nothing is: a display opens on it, at the resting level
+    expect(onGlobe.map((p) => p.selected.when.default)).toEqual([false, true]);
+    expect(cards.filter((c) => /_level_(orbit|region|area|local)$/.test(c.id ?? '')).sort((a, b) => a.tap_action.value - b.tap_action.value).map((c) => c.style.card.color.background.map_range.default)).toEqual(['theme:colors.card.buttonOff', 'theme:colors.card.buttonOff', 'theme:colors.card.buttonOff', 'theme:colors.card.buttonOn']);
+    // the maps: a regional one round the resting place (it keeps that centre: the camera flies across it to what is
     // selected), the area's of 150 km and a street one; the zone shows its radius on the street map
     // (an installation with an alert feed or lightning entities answers those too: areas and dots stand between the maps)
     expect(globe.objects.filter((o) => o.type === 'sphere' || o.type === 'map').map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'lines'], ['map', 'streets']]);
-    expect(globe.objects.find((o) => o.type === 'map').latlon).toEqual({ point: onGlobe[0].id });
+    expect(globe.objects.find((o) => o.type === 'map').latlon).toEqual({ point: onGlobe[1].id });
     expect(globe.points.filter((p) => p.zone_radius).map((p) => p.latlon)).toEqual([{ entity: 'zone.home' }]);
     // the level: a block for each of the four named stops
     // (the highest on top in the rail: whatever their order, one for each level)

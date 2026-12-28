@@ -286,6 +286,17 @@ export function consolePlaces(list) {
   return out;
 }
 
+/**
+ * The place an answer names, by its id or its name as written (any case); null when none does.
+ * @param {ReturnType<typeof consolePlaces>} places @param {any} answer
+ * @returns {ReturnType<typeof consolePlaces>[number] | null}
+ */
+export function restingPlace(places, answer) {
+  const asked = typeof answer === 'string' ? answer.trim().toLowerCase() : '';
+  if (!asked) return null;
+  return places.find((p) => p.id === asked) ?? places.find((p) => p.name.toLowerCase() === asked) ?? null;
+}
+
 /** An area feed's id as written (`alerts_canada`, `user_my_alerts`), or '' @param {any} v @returns {string} */
 export const consoleFeed = (v) => (typeof v === 'string' && /^[a-z0-9]+(_[a-z0-9]+)*$/.test(v.trim()) && v.trim() !== 'none' ? v.trim() : '');
 
@@ -320,9 +331,9 @@ export function feedCovering(feeds, latitude, longitude) {
  * The console's declaration: every key with its type, default and whether it is saved.
  * @param {ReturnType<typeof consoleLayers>} layers
  * @param {string} scope - device, user or shared
- * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display
+ * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display, unless `extras.place` names another
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alerts?: boolean, lightning?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
+ * @param {{ alerts?: boolean, lightning?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -333,12 +344,14 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
     // the level is never saved: a display opens on its resting level (the globe unless another is asked for)
     keys['view.level'] = { type: 'number', default: extras.level ?? 0, saved: false };
   }
+  // the place a fresh display has selected, and the one a selection returns to: the resting place, else the first
+  const home = extras.place && places.includes(extras.place) ? extras.place : places[0];
   // the selected place's point: the maps centre on it, and the alert areas report on it
-  if (places.length && point) keys['place.point'] = { type: 'string', default: point(places[0]) };
+  if (places.length && point) keys['place.point'] = { type: 'string', default: point(home) };
   if (places.length) {
-    keys.place = { type: 'string', default: places[0].id };
-    keys['place.weather'] = { type: 'string', default: places[0].weather || NO_WEATHER };
-    keys['place.name'] = { type: 'string', default: places[0].name.toUpperCase() };
+    keys.place = { type: 'string', default: home.id };
+    keys['place.weather'] = { type: 'string', default: home.weather || NO_WEATHER };
+    keys['place.name'] = { type: 'string', default: home.name.toUpperCase() };
   }
   for (const l of layers) {
     // (a switch for every layer, fields too: several can show, each at its own level)
@@ -455,12 +468,13 @@ export default {
     { key: 'scope', group: 'console', label: 'Where control values are kept', type: 'text', default: 'device', options: [{ value: 'device', label: 'Per device' }, { value: 'user', label: 'Per user' }, { value: 'shared', label: 'Shared' }], helper: 'Per device: each display has its own. Per user: they follow you. Shared: every display shows the same' },
     { key: 'arrangement', group: 'console', label: 'Arrangement', type: 'text', default: 'wide', options: [{ value: 'wide', label: 'Wide' }, { value: 'phone', label: 'Phone' }], helper: 'Wide: the map with drawers for the layers, the place and the alerts (tablets and desktops). Phone: one column, everything open' },
     { key: 'rest_level', group: 'console', label: 'Resting level', type: 'text', default: 'orbit', options: [{ value: 'orbit', label: 'Orbit' }, { value: 'region', label: 'Region' }, { value: 'area', label: 'Area' }, { value: 'local', label: 'Local' }], helper: 'The level a display opens on, and returns to when it is left alone (if you ask for that below). A level the console does not have is the globe' },
-    { key: 'rest', group: 'console', label: 'When it is left alone', type: 'text', default: 'drawers', options: [{ value: 'none', label: 'Nothing returns' }, { value: 'drawers', label: 'The drawers close' }, { value: 'view', label: 'The drawers close and the map returns' }], helper: 'What happens once nobody has touched the console for a while. The drawers close: and the timeline goes back to now. The map returns: also the resting level, the first place, and no tracker or alert selected' },
+    { key: 'rest_place', group: 'console', when: { key: 'rest_level', not: 'orbit' }, label: 'Resting place', type: 'text', default: '', choicesOf: (/** @type {Record<string, any>} */ values) => consolePlaces(values.places).map((p) => ({ value: p.id, label: p.name })), helper: 'The place the resting level shows: the one selected on a fresh display, and the one the map returns to when it is left alone (if you ask for that below). One of the names under Places. Empty: the first place' },
+    { key: 'rest', group: 'console', label: 'When it is left alone', type: 'text', default: 'drawers', options: [{ value: 'none', label: 'Nothing returns' }, { value: 'drawers', label: 'The drawers close' }, { value: 'view', label: 'The drawers close and the map returns' }], helper: 'What happens once nobody has touched the console for a while. The drawers close: and the timeline goes back to now. The map returns: also the resting level with its resting place (from orbit, the first place), and no tracker or alert selected' },
     { key: 'rest_after', group: 'console', when: { key: 'rest', not: 'none' }, label: 'After how many minutes', type: 'number', default: 5, helper: 'Minutes without a touch before it returns' },
     { key: 'text_size', group: 'console', label: 'Text size', type: 'text', default: 'standard', options: [{ value: 'standard', label: 'Standard' }, { value: 'large', label: 'Large' }], helper: 'Standard is read from about two metres; large from further away, with taller rows. The sizes are written into the cards: change any of them afterwards' },
     { key: 'longitude', group: 'map', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', group: 'map', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
-    { key: 'places', group: 'map', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with' },
+    { key: 'places', group: 'map', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with, unless a resting level below orbit names another' },
     { key: 'zones', group: 'map', label: 'Zones on the street map', type: 'entities', domain: ['zone'], default: '', helper: 'Zones to mark at the local level, each with its radius and its name (work, school). A place that is a zone is marked already. Empty: none' },
     { key: 'instruments', group: 'map', label: 'Your own instruments', type: 'entities', default: '', helper: 'Entities to list beside the street map of the first place: an outdoor sensor, a rain gauge, a wind sensor, anything with a state. The house\'s own readings beside the forecast. Empty: none. Wide arrangement only' },
     { key: 'zoom', group: 'map', label: 'Zoom levels', type: 'text', default: 'area', options: [{ value: 'area', label: 'Orbit, region, area and local' }, { value: 'local', label: 'Orbit, region and local' }, { value: 'region', label: 'Orbit and region' }, { value: 'none', label: 'Orbit only' }], helper: 'Orbit is the globe. Region adds a regional map, local also a street map of the selected place, and area a map of about 150 km between the two (where a radar shows what is coming). The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
@@ -526,6 +540,9 @@ export default {
     /** The resting level: the one a display opens on, and the one it returns to when it is left alone and asked to
      * (the globe unless another is asked for and the console has it). It is the default of the level's key everywhere */
     const rest = /** @type {number} */ (/** @type {Record<string, number>} */ ({ orbit: 0, ...LV })[String(params.rest_level ?? 'orbit')] ?? 0);
+    // The resting place: the one a fresh display has selected, and the one the map returns to. Asked with a resting
+    // level below orbit (from orbit there is no place to go to: the first of the list stays the selected one)
+    const resting = (rest > 0 ? restingPlace(places, params.rest_place) : null) ?? places[0] ?? null;
     /** While the level is n: the globe below a half, the nearest level above its own half, one between from half under to half over */
     const atLevel = (/** @type {number} */ n) => (n === 0 ? { key: 'view.level', below: 0.5, default: rest === 0 }
       : n === levels && n > 1 ? { key: 'view.level', above: n - 0.5, default: rest === n }
@@ -566,7 +583,7 @@ export default {
     const placesShown = wide && places.length ? marked('places.on') : [];
     /** While the cards on the map show: a place's, and a tracker's open one */
     const cardsShown = wide && places.length ? [{ key: 'cards.on', state: true, default: true }] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: wide && places.length > 0, level: rest, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: wide && places.length > 0, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -756,8 +773,8 @@ export default {
       visible: { when: allOf(marked('lightning.on')) }
     });
     // (the globe's areas also report on the selected place: which alerts cover it, for the band)
-    const overEarth = [...(feed ? [{ ...areasOn('earth', onGlobe), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
-    const overRegion = hasRegion ? [...(feed ? [{ ...areasOn('region', onRegion), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
+    const overEarth = [...(feed ? [{ ...areasOn('earth', onGlobe), ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {}) }] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
+    const overRegion = hasRegion ? [...(feed ? [{ ...areasOn('region', onRegion), ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {}) }] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
 
     // ── The local level: what stands on the street map round the selected place ──
     const hasStreets = hasLocal && places.length > 0;
@@ -788,7 +805,7 @@ export default {
       text: { label: { position: 'center', font_size: T.fine } }, color: LIGHT, visible: { when: allOf(atLevel(LV.local), placesShown) }
     });
     const streetPoints = hasStreets ? [
-      { id: streetSelected, object: `${id}_streets`, latlon: { point_key: 'place.point', point: pointOf(places[0]) }, marker: 'none' },
+      { id: streetSelected, object: `${id}_streets`, latlon: { point_key: 'place.point', point: pointOf(resting) }, marker: 'none' },
       // (north, east, south and west just outside the outer ring; each ring's distance on it, to the north-east)
       ringWord('n', 'N', LOCAL_RINGS + 0.35, 0, 'far'), ringWord('e', 'E', LOCAL_RINGS + 0.35, 90, 'far'), ringWord('s', 'S', LOCAL_RINGS + 0.35, 180, 'far'), ringWord('w', 'W', LOCAL_RINGS + 0.35, 270, 'far'),
       ringWord('near_km', '1 KM', 1, 45, 'near'), ringWord('far_km', `${LOCAL_RINGS} KM`, LOCAL_RINGS, 45, 'far'),
@@ -800,7 +817,7 @@ export default {
     ] : [];
 
     // (the area's map has the alert areas and the events as the regional map has them)
-    const overArea = hasArea && places.length ? [...(feed ? [{ ...areasOn('area', onArea), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('area', onArea)] : [])] : [];
+    const overArea = hasArea && places.length ? [...(feed ? [{ ...areasOn('area', onArea), ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {}) }] : []), ...(sources.length ? [dotsOn('area', onArea)] : [])] : [];
 
     /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
     const weatherLayers = (lit) => [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
@@ -870,7 +887,7 @@ export default {
     // its centre: a place change is a flight across it, not a new map. ──
     const focusOn = hasRegion ? `${id}_region` : `${id}_earth`;
     const focusChain = places.length ? [
-      { id: `${id}_focus_place`, latlon: { point_key: 'place.point', point: pointOf(places[0]) } },
+      { id: `${id}_focus_place`, latlon: { point_key: 'place.point', point: pointOf(resting) } },
       ...(trackers.length ? [{ id: `${id}_focus_tracker`, latlon: { point_key: 'tracker.point', point: `${id}_focus_place` } }] : []),
       ...(feed ? [{ id: `${id}_focus_alert`, latlon: { point_key: 'alert.point', point: trackers.length ? `${id}_focus_tracker` : `${id}_focus_place` } }] : [])
     ] : [];
@@ -919,7 +936,7 @@ export default {
           const at = p.entity ? { entity: p.entity, latlon: { entity: p.entity } } : { latlon: [p.latitude, p.longitude] };
           const select = places.length > 1 ? {
             // the place the key names is the selected one, on every level and every display that shares the console
-            selected: { when: { key: 'place', state: p.id, default: p === first } },
+            selected: { when: { key: 'place', state: p.id, default: p === resting } },
             // (the others are at full strength too: dimmed, they sank into the map)
             tap_action: selectPlace(p)
           } : { selected: true };
@@ -938,7 +955,7 @@ export default {
             // (its colour is the line's: the lit colour, as the selected reticle's)
             id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
             visible: { when: [
-              ...(places.length > 1 ? [{ key: 'place', state: p.id, default: p === first }] : []),
+              ...(places.length > 1 ? [{ key: 'place', state: p.id, default: p === resting }] : []),
               { key: 'drawer.place', state: false, default: true },
               // (and the rail's CARDS and PLACES switches are on)
               ...cardsShown, ...placesShown,
@@ -1000,11 +1017,11 @@ export default {
         layers: weatherLayers(true)
       },
       ...overEarth,
-      // REGION: a map round the first place where the globe was, with the same weather layers on
+      // REGION: a map round the resting place where the globe was, with the same weather layers on
       // the same keys. It keeps that centre: the camera flies across it to whatever is selected. It
       // fades in as the level goes from 0 to 1 (and out again toward 2).
       ...(levels && places.length ? [{
-        type: 'map', id: `${id}_region`, latlon: { point: pointOf(places[0]) }, span: regionWidth, size: R * 3, endless: true, detail,
+        type: 'map', id: `${id}_region`, latlon: { point: pointOf(resting) }, span: regionWidth, size: R * 3, endless: true, detail,
         opacity: { map_range: shownAt(1) },
         ...(layers.length ? { layers: weatherLayers(false) } : {})
       }] : []),
@@ -1176,7 +1193,7 @@ export default {
     // (the moment the timeline is at: NOW, or its day and hour)
     const shown = { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-right', font_size: T.control };
     const levelTitle = Object.fromEntries(levelNames.map((name, n) => [`level_${n}`, { content: `· ${name.toUpperCase()} ·`, position: 'center', font_size: T.place, show: { when: { key: 'view.level', above: n - 0.5, below: n + 0.5, default: n === rest } } }]));
-    const firstName = (/** @type {string} */ position, /** @type {number} */ size) => (first ? { first: { content: first.name.toUpperCase(), position, font_size: size, show: { when: { key: 'place', state: '', default: true } } } } : {});
+    const firstName = (/** @type {string} */ position, /** @type {number} */ size) => (resting ? { first: { content: resting.name.toUpperCase(), position, font_size: size, show: { when: { key: 'place', state: '', default: true } } } } : {});
     const header = wide ? {
       // the wide console's title: two bars, and what the map shows in large text at the right (the
       // place, the level and the time, each in a cell of its own so they read as one line)
@@ -1217,16 +1234,16 @@ export default {
     const anyWeather = places.some((p) => p.weather);
     // The readouts show the selected place: their cards take their entity from the key the
     // reticles write (entity_key) and have none of their own, so a place without a weather
-    // entity leaves the readouts empty. The first place is the key's declared default.
+    // entity leaves the readouts empty. The resting place is the key's declared default.
     // Away from now on the timeline the cards read the forecast for that hour as their entity
     // (`forecast.offset` follows the timeline's key, in whole hours: no glide), so the same
     // templates show it; with no forecast for that time the entity reads as unavailable.
     const forecast = { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } };
     // While the key has no value (a console pasted with no declaration, a display that opens it for the
-    // first time, the Studio's preview) a card stays on its own entity: the first place's weather, which is
+    // first time, the Studio's preview) a card stays on its own entity: the resting place's weather, which is
     // also the key's declared default. A place with no weather entity writes NO_WEATHER, which is not an
-    // entity id: the cards then have no entity, and that place's readouts are empty, not the first place's.
-    const own = first?.weather ? { entity: first.weather } : {};
+    // entity id: the cards then have no entity, and that place's readouts are empty, not the resting place's.
+    const own = resting?.weather ? { entity: resting.weather } : {};
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: template, show: true, position: 'bottom-right', font_size: T.value } }
@@ -1238,7 +1255,7 @@ export default {
     const status = {
       type: 'custom:lcards-button', id: `${id}_place_status`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: {
-        none: { content: 'NO WEATHER ENTITY FOR THIS PLACE', position: 'center-left', font_size: T.fine, show: { when: { key: 'place.weather', state: NO_WEATHER, default: !first?.weather } } },
+        none: { content: 'NO WEATHER ENTITY FOR THIS PLACE', position: 'center-left', font_size: T.fine, show: { when: { key: 'place.weather', state: NO_WEATHER, default: !resting?.weather } } },
         // (the card's entity is the forecast while the timeline is away from now)
         forecast: { content: "[[[ if (!entity || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]", position: 'center-left', font_size: T.fine, show: true }
       }
@@ -1287,8 +1304,8 @@ export default {
       layout: { 'grid-gap': '4px', 'grid-template-columns': [...places.map(() => 'clamp(170px, 22%, 260px)'), ...(trackers.length ? ['8px', ...trackers.map(() => 'clamp(140px, 18%, 220px)')] : [])].join(' '), 'grid-template-rows': 'minmax(0, 1fr)' },
       // (every card is placed by its column: a place's alert bar shares its tile's cell)
       cards: [...places.flatMap((p, n) => {
-        /** By the selected place: `lit` for this one, `rest` for the others (the first is the selected one on a fresh display) */
-        const bySelected = (/** @type {string} */ lit, /** @type {string} */ rest) => ({ map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? lit : rest])), default: p === first ? lit : rest } });
+        /** By the selected place: `lit` for this one, `rest` for the others (the resting place is the selected one on a fresh display) */
+        const bySelected = (/** @type {string} */ lit, /** @type {string} */ rest) => ({ map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? lit : rest])), default: p === resting ? lit : rest } });
         const cell = { 'grid-column': String(n + 1), 'grid-row': '1' };
         return [{
           // an outlined tile on the page's background: lit, with a tint, while it is the selected place
@@ -1363,7 +1380,7 @@ export default {
       cards: [{ ...status, view_layout: { 'grid-area': 'status' } }, ...picked.map(readingSwitch)]
     };
     /** While the selected place has a weather entity */
-    const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: !!first?.weather };
+    const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: !!resting?.weather };
     const window = { graph_span: bySpan((sp) => `${sp.to - sp.from}h`, `${to - from}h`), span: { offset: bySpan((sp) => `+${sp.to}h`, `+${to}h`) } };
     const readingChart = (/** @type {keyof typeof READINGS} */ name) => {
       const r = /** @type {any} */ (READINGS[name]);
@@ -1789,12 +1806,12 @@ export default {
       // the drawers: each an area that follows its key, opened from the rail
       // (and the band, while an alert is in force over the selected place and the place deck is closed)
       // (and the instruments' column, at the local level while the first place is the selected one)
-      ...(wide ? { areas: { layers: open('layers'), ...(instColumn ? { inst: { visible: { when: [atLevel(LV.local), ...(places.length > 1 ? [{ key: 'place', state: /** @type {any} */ (first).id, default: true }] : [])] } } } : {}), ...(lanesBlock ? { lanes: open('layers') } : {}), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
+      ...(wide ? { areas: { layers: open('layers'), ...(instColumn ? { inst: { visible: { when: [atLevel(LV.local), ...(places.length > 1 ? [{ key: 'place', state: /** @type {any} */ (first).id, default: first === resting }] : [])] } } } : {}), ...(lanesBlock ? { lanes: open('layers') } : {}), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
     };
     // Left alone for five minutes the drawers close (the timeline returns to now by its own setting). Only the
     // drawers: the layout's areas also follow the selected place and the level, which stay as they were left
     // (returning one key of a selection and not the others would leave the highlight on one place and the map on another)
-    // What returns is asked: nothing; the drawers; or the drawers and the map (the resting level, the first place,
+    // What returns is asked: nothing; the drawers; or the drawers and the map (the resting level, the resting place,
     // no tracker and no alert). A selection returns whole, never one key of it.
     const atRest = !wide || !restSeconds ? {} : {
       reset_after: restSeconds,

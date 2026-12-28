@@ -103,6 +103,12 @@ test('applying: the starter replaces the grid and the cards; what the card or vi
     // a frame, which has none, takes the old one away
     assert.deepEqual([card.console, view.console], [built.console, built.console]);
     assert.deepEqual([card.reset_after, view.reset_after], [300, 300]);
+    // with the keys that return (without them every key the layout's areas follow would: one key of a selection
+    // alone); a starter with none takes the old ones away with the old time
+    assert.deepEqual([card.reset_keys, view.reset_keys], [built.card.reset_keys, built.view.reset_keys]);
+    assert.ok(card.reset_keys.length > 0 && card.reset_keys.every((k) => k.startsWith('drawer.')));
+    const frame = applyLayoutStarter({ type: 'custom:lcards-layout-card', reset_after: 60, reset_keys: ['old'] }, { view: { layout: {}, cards: [] }, card: { layout: {}, cards: [] } }, 'card');
+    assert.deepEqual([frame.reset_after, frame.reset_keys], [undefined, undefined]);
     assert.equal(applyLayoutStarter({ type: 'custom:lcards-layout-card', console: 'old' }, { view: { layout: {}, cards: [] }, card: { layout: {}, cards: [] } }, 'card').console, undefined);
     assert.deepEqual(applyLayoutStarter({ id: 'kept' }, built, 'card').id, 'kept');
 });
@@ -1041,4 +1047,40 @@ test('the resting level and what returns when the console is left alone are aske
     // a level the console does not have is the globe
     assert.equal(build({ console_id: 'wx', places: PLACES, zoom: 'region', rest_level: 'local' }).declaration.keys['view.level'].default, 0);
     assert.deepEqual(issues({ views: [home.view] }), []);
+});
+
+test('a resting level below orbit asks its place: the one a fresh display has selected, and the one the map returns to', () => {
+    const globeOf = (out) => flat(out.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    const selected = (out) => ['place', 'place.weather', 'place.name', 'place.point'].map((k) => out.declaration.keys[k].default);
+    const ask = (more) => build({ console_id: 'wx', places: PLACES, zoom: 'area', instruments: 'sensor.rain', rest: 'view', ...more });
+    // the question: asked with a resting level below orbit, its answers the places' own names
+    const q = starter.params.find((p) => p.key === 'rest_place');
+    assert.deepEqual(q.when, { key: 'rest_level', not: 'orbit' });
+    assert.deepEqual(q.choicesOf({ places: PLACES }), [{ value: 'home', label: 'Home' }, { value: 'the_cottage', label: 'The Cottage' }, { value: 'jay', label: 'jay' }]);
+    // not answered: the first place, as before
+    assert.deepEqual(selected(ask({ rest_level: 'local' })), ['home', 'weather.home', 'HOME', 'wx_place_home']);
+    // answered by its id, or by its name as written: every key of the selection has that place as its default, so
+    // a fresh display opens on it and the keys that return at rest return to it
+    const cottage = ask({ rest_level: 'local', rest_place: 'the_cottage' });
+    assert.deepEqual(selected(cottage), ['the_cottage', 'weather.cottage', 'THE COTTAGE', 'wx_place_the_cottage']);
+    assert.deepEqual(selected(ask({ rest_level: 'region', rest_place: ' The cottage ' })), selected(cottage));
+    assert.ok(['place', 'place.weather', 'place.name', 'place.point', 'view.level'].every((k) => cottage.view.reset_keys.includes(k)));
+    // and every setting that reads the selection shows that place while the key has no value: its reticle is the
+    // selected one, the maps stand on its point, the cards take its weather entity, its tile is the lit one
+    const g = globeOf(cottage);
+    const reticles = g.points.filter((p) => /^wx_place_/.test(p.id) && p.selected);
+    assert.deepEqual(reticles.map((p) => [p.id, p.selected.when.default]), [['wx_place_home', false], ['wx_place_the_cottage', true], ['wx_place_jay', false]]);
+    assert.deepEqual(g.objects.find((o) => o.id === 'wx_region').latlon, { point: 'wx_place_the_cottage' });
+    assert.deepEqual(g.points.find((p) => p.id === 'wx_focus_place').latlon, { point_key: 'place.point', point: 'wx_place_the_cottage' });
+    const cards = flat(cottage.view.cards);
+    assert.ok(cards.filter((c) => c.entity_key === 'place.weather').every((c) => c.entity === 'weather.cottage'));
+    // the instruments stay with the first place of the list (the house), so their column is closed on a fresh display
+    const inst = cottage.view.layout.areas.inst.visible.when.find((w) => w.key === 'place');
+    assert.deepEqual(inst, { key: 'place', state: 'home', default: false });
+    assert.equal(ask({ rest_level: 'local' }).view.layout.areas.inst.visible.when.find((w) => w.key === 'place').default, true);
+    // from orbit there is no place to go to: an answer left over from another resting level is not used
+    assert.deepEqual(selected(ask({ rest_level: 'orbit', rest_place: 'the_cottage' })), ['home', 'weather.home', 'HOME', 'wx_place_home']);
+    // a name no place has (renamed since) is the first place
+    assert.deepEqual(selected(ask({ rest_level: 'local', rest_place: 'cabin' })), ['home', 'weather.home', 'HOME', 'wx_place_home']);
+    assert.deepEqual(issues({ views: [cottage.view] }), []);
 });

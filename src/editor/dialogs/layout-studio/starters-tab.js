@@ -104,7 +104,16 @@ function renderField(studio, starter, p, values) {
     let value = values[p.key];
     /** @type {Record<string, any>} */
     let selector = { text: {} };
-    if (p.options) selector = { select: { mode: 'dropdown', options: p.options } };
+    if (p.choicesOf) {
+        // one of what another answer lists (the resting place, of the places): nothing to ask with fewer than two;
+        // an answer that names none of them (a place renamed since) shows the first, which is what is built
+        const options = p.choicesOf(values);
+        if (options.length < 2) return nothing;
+        selector = { select: { mode: 'dropdown', options } };
+        const asked = String(value ?? '').trim().toLowerCase();
+        value = (options.find((/** @type {any} */ o) => o.value === asked) ?? options.find((/** @type {any} */ o) => String(o.label).toLowerCase() === asked) ?? options[0]).value;
+    }
+    else if (p.options) selector = { select: { mode: 'dropdown', options: p.options } };
     else if (p.type === 'number') selector = { number: { mode: 'box', step: 'any' } };
     else if (p.type === 'entity') selector = { entity: p.domain ? { domain: p.domain } : {} };
     else if (p.type === 'entities') {
