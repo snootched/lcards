@@ -90,7 +90,7 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await tap('wx_place_camp');
     await expect.poll(() => keys(page)).toEqual(['camp', 'none', 'CAMP']);
     await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill(null));
-    await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=NO WEATHER FOR THIS PLACE');
+    await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=NO WEATHER ENTITY FOR THIS PLACE');
     expect((await panel(page)).join(' / ')).not.toContain('29');
 
     // away from now on the timeline the readouts show the forecast for that hour (the harness's
@@ -107,11 +107,11 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 72 }));
     await expect.poll(temperature).toMatch(/13[0-3]/);
     expect(await status()).toBe('wx_place_status=FORECAST');
-    // the past, and further than any forecast reaches: none, and no reading is shown
+    // the past, and further than any forecast reaches: none, and a reading is a dash
     for (const offset of [-6, 400]) {
         await page.evaluate((o) => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': o }), offset);
         await expect.poll(status).toBe('wx_place_status=NO FORECAST FOR THIS TIME');
-        await expect.poll(temperature).toBe('wx_temperature=TEMPERATURE');
+        await expect.poll(temperature).toBe('wx_temperature=TEMPERATURE|-');
     }
     // back at now: the weather as it is, and nothing in the status line
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 0 }));

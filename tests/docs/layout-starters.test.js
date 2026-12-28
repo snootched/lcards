@@ -11,7 +11,7 @@ import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schema
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
-import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, feedCovering, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, feedCovering, readingText, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 const issues = (config) => checker.validateConfig(config).filter((i) => i.severity !== 'info').map((i) => `${i.severity} ${i.path}: ${i.message}`);
@@ -19,7 +19,8 @@ const issues = (config) => checker.validateConfig(config).filter((i) => i.severi
 const raw = JSON.parse(readFileSync(new URL('../../custom_components/lcards/weather_layers/catalogue.json', import.meta.url), 'utf8'));
 const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([id, l]) => [id, { ...l, sources: l.sources ?? [l], source: (l.sources ?? [l])[0].source }])) };
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
-const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, typed), ctx);
+// (the chosen layers, unless a test asks for the console that follows Weather sources: every layer of the catalogue)
+const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, { layer_set: 'chosen', ...typed }), ctx);
 /** Every card in a layout, nested layout cards included */
 /** A globe's reticles: its points without the ones that only carry a place's card */
 // (a place's or a tracker's own marks: not a card's carrier, and not one of the points the camera looks at)
@@ -118,11 +119,12 @@ test('the declaration: every key with its type and default; clouds on, the time 
     const d = consoleDeclaration(consoleLayers('clouds, precipitation, air_temperature', catalogue), 'shared');
     assert.equal(d.scope, 'shared');
     assert.deepEqual(d.keys, {
-        field: { type: 'string', default: null },
         'layer.clouds.on': { type: 'boolean', default: true },
         'layer.clouds.opacity': { type: 'number', default: 0.5 },
         'layer.precipitation.on': { type: 'boolean', default: false },
         'layer.precipitation.opacity': { type: 'number', default: 1 },
+        // (a field is a switch like an overlay: several can show, each at its own level)
+        'layer.air_temperature.on': { type: 'boolean', default: false },
         'layer.air_temperature.opacity': { type: 'number', default: 0.7 },
         'time.offset_h': { type: 'number', default: 0, saved: false },
         // how PLAY runs: four hours a second, no loop
@@ -230,7 +232,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(strip.cards[1].style.border.color.map_range, { key: 'place', home: 'theme:colors.card.buttonOff', the_cottage: 'theme:colors.card.buttonOn', jay: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' });
     assert.equal(strip.cards[0].style.border.color.map_range.default, 'theme:colors.card.buttonOn', 'the first place is the selected one on a fresh display');
     assert.equal(strip.cards[1].style.card.color.background.map_range.home, 'var(--primary-background-color)');
-    // a first place with no weather entity gives the cards none (NO WEATHER FOR THIS PLACE)
+    // a first place with no weather entity gives the cards none (NO WEATHER ENTITY FOR THIS PLACE)
     const dryFirst = flat(build({ console_id: 'wx', places: [PLACES[2], PLACES[0]] }).view.cards).filter((c) => c.entity_key);
     assert.ok(dryFirst.length > 0 && dryFirst.every((c) => c.entity === undefined));
     // away from now they read the forecast for the timeline's hour (whole hours, no glide)
@@ -245,13 +247,14 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(carriers[1].visible.when[0], { key: 'place', state: 'the_cottage', default: false });
     const pinned = carriers[0].card;
     assert.deepEqual([pinned.show, pinned.position, pinned.leader, pinned.width], ['always', 'bottom-right', true, 278]);
-    assert.deepEqual([pinned.card.entity, pinned.card.text.label.content, pinned.card.text.value.content, pinned.card.text.value.font_size], ['weather.home', 'HOME', '{entity.attributes.temperature}', 86]);
+    assert.deepEqual([pinned.card.entity, pinned.card.text.label.content, pinned.card.text.value.content, pinned.card.text.value.font_size], ['weather.home', 'HOME', readingText('temperature'), 86]);
     assert.match(pinned.card.text.more.content, /^\{entity\.state\} · WIND /);
     // (away from now it reads the forecast, like the deck; a tap opens the deck)
     assert.deepEqual(pinned.card.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
     assert.deepEqual(pinned.card.tap_action, { action: 'set-state', key: 'drawer.place', value: true });
-    // a place with no weather entity: its name alone
-    assert.deepEqual(Object.keys(carriers[2].card.card.text), ['name', 'label', 'open']);
+    // a place with no weather entity: its name, and that it has none
+    assert.deepEqual(Object.keys(carriers[2].card.card.text), ['name', 'label', 'open', 'none']);
+    assert.equal(carriers[2].card.card.text.none.content, 'NO WEATHER ENTITY');
     // (the line to it and its outline are in the lit colour; a mark says it opens the place)
     assert.deepEqual([carriers[0].color, pinned.card.style.border.color, pinned.card.text.open.content], ['theme:colors.ui.tertiary', 'theme:colors.card.buttonOn', 'PLACE ▸']);
     assert.equal(out.view.cards.find((c) => c.id === 'wx_glance'), undefined, 'no glance in the map\'s corner');
@@ -485,14 +488,11 @@ test('controls and the globe meet on the same keys, with the declared defaults i
         // each layer's opacity follows its key, from the declared default
         assert.deepEqual(l.opacity, { map_range: { key: `layer.${l.id}.opacity`, default: d[`layer.${l.id}.opacity`].default } });
         assert.ok(written.has(`layer.${l.id}.opacity`), `a slider writes layer.${l.id}.opacity`);
-        if (l.id === 'air_temperature') {
-            assert.deepEqual(l.visible, { when: { key: 'field', state: 'air_temperature' } });
-        } else {
-            assert.deepEqual(l.visible, { when: { key: `layer.${l.id}.on`, state: true, default: d[`layer.${l.id}.on`].default } });
-            assert.ok(written.has(`layer.${l.id}.on`), `a button writes layer.${l.id}.on`);
-        }
+        // (fields and overlays alike: a switch each)
+        assert.deepEqual(l.visible, { when: { key: `layer.${l.id}.on`, state: true, default: d[`layer.${l.id}.on`].default } });
+        assert.ok(written.has(`layer.${l.id}.on`), `a button writes layer.${l.id}.on`);
     }
-    assert.ok(written.has('field') && written.has('time.offset_h'));
+    assert.ok(!written.has('field') && written.has('time.offset_h'));
     // every key a control writes or a display follows is declared (the play flag is the service's own)
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
     for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing', `${key} is declared`);
@@ -552,10 +552,10 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.match(out.view.layout['grid-template-columns'], /^clamp\(.+\) clamp\(.+\) minmax\(0, 1fr\)$/);
     // the layers drawer: a row for each layer, a block with its name (lit while it is on) and its source's short
     // name in a cell at its end; under a layer that is on, its level and what its source tag says, in rows that
-    // are areas shown only while the layer is on (a field: while it is the one chosen). Fields and overlays are groups
+    // are areas shown only while the layer is on. Fields and overlays are groups
     const column = out.view.cards.find((c) => c.id === 'wx_layers');
     const shows = {
-        air_temperature: { visible: { when: { key: 'field', state: 'air_temperature' } } },
+        air_temperature: { visible: { when: { key: 'layer.air_temperature.on', state: true, default: false } } },
         clouds: { visible: { when: { key: 'layer.clouds.on', state: true, default: true } } },
         precipitation: { visible: { when: { key: 'layer.precipitation.on', state: true, default: false } } },
         radar_north_america: { visible: { when: { key: 'layer.radar_north_america.on', state: true, default: false } } }
@@ -564,9 +564,9 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.equal(column.console, 'wx');
     assert.deepEqual(column.layout['grid-template-areas'].split('\n').slice(0, 7), [
         '"h_fields h_fields h_fields"', '"b_air_temperature b_air_temperature c_air_temperature"', '"o_air_temperature s_air_temperature s_air_temperature"',
-        '"x_none x_none x_none"', '"h_overlays h_overlays h_overlays"', '"b_clouds b_clouds c_clouds"', '"o_clouds s_clouds s_clouds"'
+        '"h_overlays h_overlays h_overlays"', '"b_clouds b_clouds c_clouds"', '"o_clouds s_clouds s_clouds"', '"b_precipitation b_precipitation c_precipitation"'
     ]);
-    assert.deepEqual(['fields', 'overlays'].map((g) => column.cards.find((c) => c.id === `wx_layers_${g}`).text.label.content), ['FIELDS · ONE AT A TIME', 'OVERLAYS']);
+    assert.deepEqual(['fields', 'overlays'].map((g) => column.cards.find((c) => c.id === `wx_layers_${g}`).text.label.content), ['FIELDS', 'OVERLAYS']);
     // (a layer's block and its source's cell both switch it)
     const cloudsRow = ['wx_layer_clouds', 'wx_source_clouds'].map((cardId) => column.cards.find((c) => c.id === cardId));
     assert.deepEqual(cloudsRow.map((c) => [c.text.label.content, c.tap_action]), [
@@ -575,7 +575,9 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(['air_temperature', 'precipitation', 'radar_north_america'].map((l) => column.cards.find((c) => c.id === `wx_source_${l}`).text.label.content), ['ECCC', 'NASA', 'ECCC']);
     // (at the local level the street map shows no layers: the cell says so)
     assert.deepEqual(cloudsRow[1].text.local, { content: 'NOT AT LOCAL', position: 'center', font_size: 12, color: 'theme:colors.card.buttonOff', show: { when: { key: 'view.level', above: 1.5, default: false } } });
-    assert.deepEqual(column.cards.find((c) => c.id === 'wx_field_none').tap_action, { action: 'set-state', key: 'field', value: null });
+    // (a field is switched on and off on its own row: there is no row to clear the fields)
+    assert.equal(column.cards.find((c) => c.id === 'wx_field_none'), undefined);
+    assert.deepEqual(column.cards.find((c) => c.id === 'wx_layer_air_temperature').tap_action, { action: 'set-state', key: 'layer.air_temperature.on', toggle: true, default: false });
     assert.deepEqual(column.cards.find((c) => c.id === 'wx_status_clouds').text.status, { content: '{console:layer.clouds.status}', show: true, position: 'center-right', font_size: 14, fit: true });
     // a lane for each layer under the timeline while LAYERS is open: a timeline that is only read, on the same
     // hours, in a row that is open while its layer is on; solid as far back as its pictures, hatched as far ahead
@@ -745,7 +747,7 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     // with the selected place's beside it for when no card is open
     assert.deepEqual(out.declaration.keys['tracker.point'], { type: 'string', default: null, saved: false });
     assert.deepEqual(globe.points.find((p) => p.id === 'wx_focus_tracker').latlon, { point_key: 'tracker.point', point: 'wx_focus_place' });
-    assert.equal(pinned.card.card.text.label.content, '● {entity.attributes.friendly_name}');
+    assert.match(pinned.card.card.text.label.content, /^\[\[\[ return '● ' \+ \(entity && entity\.attributes && entity\.attributes\.friendly_name \? entity\.attributes\.friendly_name : 'ANNA'\); \]\]\]$/);
     assert.match(pinned.card.card.text.value.content, /AWAY/);
     assert.match(pinned.card.card.text.more.content, /KM FROM HOME/);
     // the reticles are as they were (a tracker is not a place)
@@ -802,3 +804,39 @@ test('alert areas and lightning are asked for: none unless a feed covers home, o
     // the questions are there, with None first for the feed
     assert.deepEqual(starter.params.filter((p) => ['alerts', 'lightning'].includes(p.key)).map((p) => [p.key, p.type, p.default]), [['alerts', 'area_feed', ''], ['lightning', 'text', '']]);
 });
+
+test('which layers: following Weather sources, a row for every layer of the catalogue, there while the layer is switched on; or the chosen ones', () => {
+    // (the catalogue as an installation gives it: two layers switched on)
+    const live = { layers: Object.fromEntries(Object.entries(catalogue.layers).map(([id, l]) => [id, { ...l, enabled: id === 'clouds' || id === 'air_temperature' }])) };
+    const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] }), { catalogue: live });
+    const ids = Object.keys(catalogue.layers);
+    // the question's default follows Weather sources: every layer has a row, a globe layer and its keys
+    assert.equal(starter.params.find((p) => p.key === 'layer_set').default, 'enabled');
+    assert.deepEqual(out.layers.map((l) => l.id).sort(), [...ids].sort());
+    const cards = [];
+    const walk = (list) => { for (const c of list ?? []) { cards.push(c); walk(c.cards); } };
+    walk(out.view.cards);
+    const column = cards.find((c) => c.id === 'wx_layers');
+    // a layer's row is there while the integration has it switched on (the globe says so: layer.<id>.enabled),
+    // from what the catalogue said when the console was built; its level and state while it is also on
+    const enabled = (id, now) => ({ key: `layer.${id}.enabled`, state: true, default: now });
+    assert.deepEqual(column.layout.areas.b_clouds, { visible: { when: enabled('clouds', true) } });
+    assert.deepEqual(column.layout.areas.c_pressure, { visible: { when: enabled('pressure', false) } });
+    assert.deepEqual(column.layout.areas.o_air_temperature, { visible: { when: [enabled('air_temperature', true), { key: 'layer.air_temperature.on', state: true, default: false }] } });
+    // (the lanes under the timeline: the same, in a block with room for a few that scrolls)
+    const lanes = cards.find((c) => c.id === 'wx_lanes');
+    assert.deepEqual(lanes.layout.areas.n_pressure, { visible: { when: [enabled('pressure', false), { key: 'layer.pressure.on', state: true, default: false }] } });
+    assert.equal(lanes.view_layout['overflow-y'], 'auto');
+    assert.match(out.view.layout['grid-template-rows'], / 114px$/, 'room for five lanes, however many layers there are');
+    // the globe tells the console which layers are switched on
+    assert.equal(cards.find((c) => c.id === 'wx_globe').source_tags.state_key, 'layer');
+    // the chosen ones: only those, and their rows are always there
+    const chosen = build({ console_id: 'wx', layers: 'clouds, air_temperature', places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] }, { catalogue: live });
+    assert.deepEqual(chosen.layers.map((l) => l.id), ['clouds', 'air_temperature']);
+    const chosenColumn = chosen.view.cards.find((c) => c.id === 'wx_layers');
+    assert.equal(chosenColumn.layout.areas.b_clouds, undefined);
+    // without a catalogue (no integration when the console is built) the chosen ones too
+    assert.deepEqual(starter.build(layoutStarterParams(starter, { layers: 'clouds' }), {}).layers.map((l) => l.id), ['clouds']);
+    // both arrangements are clean in the checker (the helper at the top of the file checks every starter's default build)
+});
+

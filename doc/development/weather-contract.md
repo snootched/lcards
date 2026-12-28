@@ -89,7 +89,7 @@ The catalogue file and its schema exist. The endpoint, the console state command
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `name` | string | Display name |
-| `kind` | `field` or `overlay` | A field covers the planet, one at a time; an overlay is mostly transparent |
+| `kind` | `field` or `overlay` | A field covers the planet (with two shown, the upper one's opacity decides what is seen); an overlay is mostly transparent |
 | `aliases` | list of ids, optional | Other ids that resolve to this layer |
 | `unit` | string, optional | The unit of a field's values, for the legend |
 | `legend` | object, optional | `{ "stops": [[value, colour], ...] }`, or `{ "image": address }` for a legend picture the integration fetches and caches with the layer |
