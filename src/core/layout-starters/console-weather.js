@@ -366,7 +366,11 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
  * selected place under it, or a street map under that. The maps need Home Assistant's
  * Map tiles integration.
  */
-const ZOOMS = /** @type {const} */ ({ none: 0, region: 1, local: 2 });
+// The maps under the globe by the answer to "Zoom levels", the widest first: a level each, counted from 1
+// (the globe is 0)
+const ZOOMS = /** @type {Record<string, ('region' | 'area' | 'local')[]>} */ ({ none: [], region: ['region'], local: ['region', 'local'], area: ['region', 'area', 'local'] });
+/** How wide the map of the area level is, km: the radar shows a cell of rain and which side of the town it is on */
+const AREA_SPAN = 150;
 
 /**
  * Text sizes by use, px (the starter's `text_size`): what is read from across a room, what is
@@ -438,7 +442,7 @@ export default {
     { key: 'places', group: 'map', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with' },
     { key: 'zones', group: 'map', label: 'Zones on the street map', type: 'entities', domain: ['zone'], default: '', helper: 'Zones to mark at the local level, each with its radius and its name (work, school). A place that is a zone is marked already. Empty: none' },
     { key: 'instruments', group: 'map', label: 'Your own instruments', type: 'entities', default: '', helper: 'Entities to list beside the street map of the first place: an outdoor sensor, a rain gauge, a wind sensor, anything with a state. The house\'s own readings beside the forecast. Empty: none. Wide arrangement only' },
-    { key: 'zoom', group: 'map', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'local', label: 'Orbit, region and local' }, { value: 'region', label: 'Orbit and region' }, { value: 'none', label: 'Orbit only' }], helper: 'Orbit is the globe. Region adds a regional map, local also a street map of the selected place. The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
+    { key: 'zoom', group: 'map', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'area', label: 'Orbit, region, area and local' }, { value: 'local', label: 'Orbit, region and local' }, { value: 'region', label: 'Orbit and region' }, { value: 'none', label: 'Orbit only' }], helper: 'Orbit is the globe. Region adds a regional map, local also a street map of the selected place, and area a map of about 150 km between the two (where a radar shows what is coming). The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
     { key: 'detail', group: 'map', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], helper: 'Low: coast, large lakes, borders, a few names. Medium: also rivers, state borders, motorways. High: smaller lakes, finer lines, trunk roads, more names' },
     { key: 'region_width', group: 'map', label: 'Region width', type: 'text', default: '1500', options: [{ value: '500', label: '500 km' }, { value: '1000', label: '1,000 km' }, { value: '1500', label: '1,500 km' }, { value: '2500', label: '2,500 km' }], helper: 'How wide the regional map is: the frame the map shows of the selected place and returns to. 500 km: a city and its surroundings. 1,000 km: a province or a small country. 1,500 km: a region, a weather system across it. 2,500 km: most of a continent' },
     { key: 'layer_set', group: 'layers', label: 'Which weather layers', type: 'text', default: 'enabled', options: [{ value: 'enabled', label: 'Follow Weather sources' }, { value: 'chosen', label: 'Only the layers below' }], helper: 'Follow Weather sources: every layer has a row while it is switched on in LCARdS Config > Weather sources, with no change to the dashboard (switch a layer on there and it is on the console). Only the layers below: the console keeps to your list, whatever is switched on later' },
@@ -492,11 +496,26 @@ export default {
     const whileEnabled = (/** @type {typeof layers[number]} */ l) => (follows ? { visible: { when: { key: `layer.${l.id}.enabled`, state: true, default: l.enabled } } } : null);
     const byId = (/** @type {string} */ lid) => /** @type {typeof layers[number]} */ (layers.find((l) => l.id === lid));
     const places = consolePlaces(params.places);
-    const levels = ZOOMS[/** @type {keyof typeof ZOOMS} */ (Object.prototype.hasOwnProperty.call(ZOOMS, params.zoom) ? params.zoom : 'local')];
+    const maps = ZOOMS[Object.prototype.hasOwnProperty.call(ZOOMS, params.zoom) ? params.zoom : 'local'];
+    /** How many levels there are under the globe */
+    const levels = maps.length;
+    /** The level each map shows at (0: the console has none) */
+    const LV = { region: maps.indexOf('region') + 1, area: maps.indexOf('area') + 1, local: maps.indexOf('local') + 1 };
+    const hasLocal = LV.local > 0, hasArea = LV.area > 0;
+    /** While the level is n: the globe below a half, the nearest level above its own half, one between from half under to half over */
+    const atLevel = (/** @type {number} */ n) => (n === 0 ? { key: 'view.level', below: 0.5, default: true }
+      : n === levels && n > 1 ? { key: 'view.level', above: n - 0.5, default: false }
+        : { key: 'view.level', above: n - 0.5, below: n + 0.5, default: false });
+    /** How much a map's own things show by the level (`full` at its own, nothing at the others) */
+    const shownAt = (/** @type {number} */ n, full = 1) => (n === levels ? { key: 'view.level', input: [n - 1, n], output: [0, full], default: 0 }
+      : n === 1 ? { key: 'view.level', input: [1, 2], output: [full, 0], zero: 0, default: 0 }
+        // (a level between: a range of its own, as a setting by state reads a number; every other level is
+        // mapped to nothing, since a number that matches no state is otherwise used as it is)
+        : { key: 'view.level', [`between:${n - 0.5}:${n + 0.5}`]: full, input: [0, 1], output: [0, 0], default: 0 });
     const detail = ['low', 'medium', 'high'].includes(params.detail) ? params.detail : 'medium';
     /** While the level is one that shows weather layers (the street map shows none): a condition for a layer's lane.
      * (Not for its level and state in the drawer: with every level closed their column would close, and the rows' names with it) */
-    const notLocal = levels > 1 ? [{ key: 'view.level', below: 1.5, default: true }] : [];
+    const notLocal = hasLocal ? [{ key: 'view.level', below: LV.local - 0.5, default: true }] : [];
     /** Several conditions as one `when`: the one itself, or the list of them @param {...any} conds */
     const allOf = (...conds) => { const list = conds.flat(); return list.length === 1 ? list[0] : list; };
     /** How wide the regional map is, km (`region_width`: the frame it shows of the selected place) */
@@ -608,8 +627,8 @@ export default {
             type: 'custom:lcards-button', id: `${id}_source_${l.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `c_${l.id}` },
             text: {
               name: { show: false },
-              label: { content: sourceShort(l.source), position: 'center', font_size: T.fine - 2, color: LIGHT, fit: true, show: levels > 1 ? { when: { key: 'view.level', below: 1.5, default: true } } : true },
-              ...(levels > 1 ? { local: { content: 'NOT AT LOCAL', position: 'center', font_size: T.fine - 4, color: OFF, show: { when: { key: 'view.level', above: 1.5, default: false } } } } : {})
+              label: { content: sourceShort(l.source), position: 'center', font_size: T.fine - 2, color: LIGHT, fit: true, show: hasLocal ? { when: { key: 'view.level', below: LV.local - 0.5, default: true } } : true },
+              ...(hasLocal ? { local: { content: 'NOT AT LOCAL', position: 'center', font_size: T.fine - 4, color: OFF, show: { when: { key: 'view.level', above: LV.local - 0.5, default: false } } } } : {})
             },
             style: { card: { color: { background: { map_range: follow(LIT_CELL, DARK) } } } },
             tap_action: { action: 'set-state', ...action }
@@ -676,7 +695,8 @@ export default {
     };
     // An object that stands on the globe or on the regional map shows with it: the same opacity on the level
     const onGlobe = levels ? { opacity: { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } } } : {};
-    const onRegion = { opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } } };
+    const onRegion = { opacity: { map_range: shownAt(1) } };
+    const onArea = { opacity: { map_range: shownAt(LV.area) } };
     const hasRegion = !!levels && places.length > 0;
     // The map goes to what was tapped last. The camera looks at the alert being read, else the tracker
     // that was tapped, else the selected place (the focus chain below), so a tap on a place lets go of
@@ -704,33 +724,45 @@ export default {
     const overRegion = hasRegion ? [...(feed ? [{ ...areasOn('region', onRegion), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
 
     // ── The local level: what stands on the street map round the selected place ──
-    const hasStreets = levels > 1 && places.length > 0;
-    const onStreets = { opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } } };
+    const hasStreets = hasLocal && places.length > 0;
+    const onStreets = { opacity: { map_range: shownAt(LV.local) } };
     /** A kilometre on the street map, scene units */
     const KM = (R * 3) / LOCAL_SPAN;
     /** The selected place on the street map: the rings stand round it, wherever the map is centred */
     const streetSelected = `${id}_street_selected`;
+    /** The rings show with the street map, fainter than it */
+    const ringsShown = { map_range: shownAt(LV.local, 0.8) };
     const zones = hasStreets ? consoleZones(params.zones, places.map((p) => p.entity).filter(Boolean)) : [];
     const overStreets = hasStreets ? [
       // the alert areas: at this scale the frame lies inside an area, so it is a tint in the alert's colour, with the
       // band over the map. Not selectable here: a tap anywhere would select it and take the map to its middle
       ...(feed ? [{ type: 'areas', id: `${id}_alerts_streets`, object: `${id}_streets`, feed, ...onStreets, visible: { when: { key: 'alerts.on', state: true, default: true } } }] : []),
       ...(sources.length ? [dotsOn('streets', onStreets)] : []),
-      // range rings round the place, one a kilometre, with the bearings at their rim: a street map has no scale of its own
-      {
-        type: 'grid', id: `${id}_rings`, shape: 'disc', pattern: 'polar', at: streetSelected, radius: Math.round(LOCAL_RINGS * KM * 100) / 100, line_spacing: Math.round(KM * 100) / 100, spoke_count: 8,
-        color: 'theme:colors.ui.secondary', ring_labels: { step: 90, style: 'tiny' },
-        opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 0.7], default: 0 } }
-      }
+      // range rings round the place: a street map has no scale of its own. A solid ring at one kilometre
+      // and a dashed one at three, each named, with the compass points outside the outer one
+      { type: 'ring', id: `${id}_ring_near`, at: streetSelected, radius: Math.round(KM * 100) / 100, width: 1.5, color: 'theme:colors.ui.secondary', opacity: ringsShown },
+      { type: 'ring', id: `${id}_ring_far`, at: streetSelected, radius: Math.round(LOCAL_RINGS * KM * 100) / 100, width: 1.5, dash: [3, 6], color: 'theme:colors.ui.secondary', opacity: ringsShown }
     ] : [];
+    /** A word on the rings: it stands at a distance and a bearing from the selected place (on the ring it names) */
+    const ringWord = (/** @type {string} */ name, /** @type {string} */ text, /** @type {number} */ km, /** @type {number} */ bearing, /** @type {string} */ ring) => ({
+      // (in the fine print's size and the light colour: read at a glance over the map's lines)
+      id: `${id}_ring_${name}`, object: `${id}_ring_${ring}`, polar: [Math.round(km * KM * 100) / 100, bearing], marker: 'none', label: text, style: 'tiny', overlap: true,
+      text: { label: { position: 'center', font_size: T.fine } }, color: LIGHT, visible: { when: atLevel(LV.local) }
+    });
     const streetPoints = hasStreets ? [
       { id: streetSelected, object: `${id}_streets`, latlon: { point_key: 'place.point', point: pointOf(places[0]) }, marker: 'none' },
+      // (north, east, south and west just outside the outer ring; each ring's distance on it, to the north-east)
+      ringWord('n', 'N', LOCAL_RINGS + 0.35, 0, 'far'), ringWord('e', 'E', LOCAL_RINGS + 0.35, 90, 'far'), ringWord('s', 'S', LOCAL_RINGS + 0.35, 180, 'far'), ringWord('w', 'W', LOCAL_RINGS + 0.35, 270, 'far'),
+      ringWord('near_km', '1 KM', 1, 45, 'near'), ringWord('far_km', `${LOCAL_RINGS} KM`, LOCAL_RINGS, 45, 'far'),
       // the other zones, each with its radius and its name
       ...zones.map((z) => ({
         id: `${id}_zone_${z.id}`, entity: z.entity, latlon: { entity: z.entity }, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 4) }, label: z.name, style: 'place',
-        text: { label: { position: 'bottom-right' } }, color: 'theme:colors.ui.secondary', zone_radius: true, visible: { when: { key: 'view.level', above: 1.5, default: false } }
+        text: { label: { position: 'bottom-right' } }, color: 'theme:colors.ui.secondary', zone_radius: true, visible: { when: atLevel(LV.local) }
       }))
     ] : [];
+
+    // (the area's map has the alert areas and the events as the regional map has them)
+    const overArea = hasArea && places.length ? [...(feed ? [{ ...areasOn('area', onArea), ...(first ? { place: { point_key: 'place.point', point: pointOf(first) } } : {}) }] : []), ...(sources.length ? [dotsOn('area', onArea)] : [])] : [];
 
     /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
     const weatherLayers = (lit) => [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
@@ -744,7 +776,6 @@ export default {
     // ── People and devices: a dot with its name on each level's map, while TRACKERS is on. A tap opens a
     // card on a line from the dot: who, where (its zone, or AWAY), how far from home and how old the
     // position is; a tap on the card puts it away. The selected place stays the selected place ──
-    const trackerLevels = [{ key: 'view.level', below: 0.5, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }, { key: 'view.level', above: 1.5, default: false }];
     const trackersShown = { key: 'trackers.on', state: true, default: true };
     /** A place's conditions in a line: the sky, the wind rounded with the way it blows from, the humidity */
     const CONDITIONS = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]";
@@ -761,17 +792,18 @@ export default {
           id: `${id}_tracker_${level}_${t.id}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, label: t.name, style: 'place', text: { label: { position: 'bottom-right' } },
           // (on a map, a pointer at the frame's edge while it is outside the frame)
           ...(level > 0 ? { pointer: true } : {}),
-          color: { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' },
+          // (the one whose card is open in the orange of a selected place: the lit colour is the map's own)
+          color: { default: 'theme:colors.ui.secondary', selected: MARK },
           selected: { when: { key: 'tracker', state: t.id, default: false } },
-          visible: { when: [trackersShown, ...(levels ? [trackerLevels[level]] : [])] },
+          visible: { when: [trackersShown, ...(levels ? [atLevel(level)] : [])] },
           // (and its point, which the camera goes to)
           tap_action: selectTracker(t)
         },
         {
           id: `${id}_tcard_${level}_${t.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
-          visible: { when: [{ key: 'tracker', state: t.id, default: false }, trackersShown, ...(levels ? [trackerLevels[level]] : [])] },
+          visible: { when: [{ key: 'tracker', state: t.id, default: false }, trackersShown, ...(levels ? [atLevel(level)] : [])] },
           card: {
-            show: 'always', position: 'top-right', offset: [Math.round(T.reticle * 1.6), -Math.round(T.reticle)], width: Math.round(T.glance * 2.6), leader: { width: LEAD },
+            show: 'always', position: 'top-right', offset: [Math.round(T.reticle * 1.6), -Math.round(T.reticle)], width: Math.round(T.glance * 2.6), leader: { width: LEAD }, outward: true,
             card: {
               type: 'custom:lcards-button', id: `${id}_tcard_card_${level}_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, height: Math.round(T.control * 1.6 + T.place * 1.3 + T.fine * 1.9),
               text: {
@@ -789,7 +821,7 @@ export default {
           }
         }
       ];
-      return [...on(0, `${id}_earth`, { alt: 0.3 }), ...(levels && places.length ? on(1, `${id}_region`) : []), ...(levels > 1 && places.length ? on(2, `${id}_streets`) : [])];
+      return [...on(0, `${id}_earth`, { alt: 0.3 }), ...(levels && places.length ? on(1, `${id}_region`) : []), ...(hasArea && places.length ? on(LV.area, `${id}_area`) : []), ...(hasLocal && places.length ? on(LV.local, `${id}_streets`) : [])];
     });
 
     // ── Where the camera looks: the alert being read, else the tracker whose card is open, else the
@@ -821,14 +853,15 @@ export default {
         // (a pan moves across the ground)
         ...(levels ? { pan: 'ground' } : {}),
         // with zoom levels the view follows the level the buttons write
-        view: levels ? { key: 'view.level', views: ['orbit', 'region', ...(levels > 1 ? ['local'] : [])] } : 'orbit',
+        view: levels ? { key: 'view.level', views: ['orbit', ...maps] } : 'orbit',
         views: {
           // (over the selected place, and home's angle until that place is known)
           orbit: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 3.1) },
           // (the maps lie flat where the globe is, north away from the camera)
           // (on a map a drag moves across it, as on a touch-screen map: two fingers pinch, twist to turn and move together to tilt)
           ...(levels ? { region: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.6), drag: 'pan' } } : {}),
-          ...(levels > 1 ? { local: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3), drag: 'pan' } } : {}),
+          ...(hasArea ? { area: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.4), drag: 'pan' } } : {}),
+          ...(hasLocal ? { local: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3), drag: 'pan' } } : {}),
           close: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 1.9) }
         }
       },
@@ -861,17 +894,16 @@ export default {
           // line of conditions, on a line from its reticle; a tap opens the place deck. It stands on a
           // point of its own at the place, shown while that place is the selected one, the deck is
           // closed and its level shows (a `when` with a list), so the reticle itself never hides.
-          const onLevel = [{ key: 'view.level', below: 0.5, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }, { key: 'view.level', above: 1.5, default: false }];
           const cardOn = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => (wide ? [{
             // (its colour is the line's: the lit colour, as the selected reticle's)
             id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
             visible: { when: [
               ...(places.length > 1 ? [{ key: 'place', state: p.id, default: p === first }] : []),
               { key: 'drawer.place', state: false, default: true },
-              ...(levels ? [onLevel[level]] : [])
+              ...(levels ? [atLevel(level)] : [])
             ] },
             card: {
-              show: 'always', position: 'bottom-right', offset: [Math.round(T.reticle * 1.6), Math.round(T.reticle)], width: Math.round(T.glance * 2.9), leader: { width: LEAD },
+              show: 'always', position: 'bottom-right', offset: [Math.round(T.reticle * 1.6), Math.round(T.reticle)], width: Math.round(T.glance * 2.9), leader: { width: LEAD }, outward: true,
               card: {
                 type: 'custom:lcards-button', id: `${id}_pcard_${level}_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
                 preset: 'outline', min_height: 0, height: p.weather ? Math.round(T.control * 1.6 + T.glance * 1.05 + T.fine * 1.9) : Math.round(T.control * 2.2 + T.fine * 1.6),
@@ -896,17 +928,20 @@ export default {
           return [
             // on the globe (with zoom levels: while the globe shows)
             // (the globe turns to the selected place, so another one can leave the frame of a short card: it has a pointer too)
-            { id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...select, ...hold(0), ...(places.length > 1 ? { pointer: true } : {}), ...(levels ? { visible: { when: { key: 'view.level', below: 0.5, default: true } } } : {}) },
+            { id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...select, ...hold(0), ...(places.length > 1 ? { pointer: true } : {}), ...(levels ? { visible: { when: atLevel(0) } } : {}) },
             // the same place on the regional map and the street map, each while its map shows. On the street map it
             // is a position mark with its zone's radius and no name: the map names the town itself, larger than a
             // reticle's label, and a reticle over streets hides what it marks
             // (outside the frame a place has a pointer at the frame's edge, with how far it is: a tap selects it, and the map goes there)
-            ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: { key: 'view.level', above: 0.5, below: 1.5, default: false } } }] : []),
-            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(2), ...(places.length > 1 ? { pointer: { label: p.name.toUpperCase() } } : {}), ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : []),
+            ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: atLevel(1) } }] : []),
+            // (the area's map: a reticle as on the regional map)
+            ...(hasArea ? [{ id: `${id}_area_${p.id}`, ...at, object: `${id}_area`, ...reticle, ...select, ...hold(LV.area), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: atLevel(LV.area) } }] : []),
+            ...(hasLocal ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(LV.local), ...(places.length > 1 ? { pointer: { label: p.name.toUpperCase() } } : {}), ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: atLevel(LV.local) } }] : []),
             // (the place's card, on each level's own map)
             ...cardOn(0, `${id}_earth`, { alt: 0.3 }),
             ...(levels ? cardOn(1, `${id}_region`) : []),
-            ...(levels > 1 ? cardOn(2, `${id}_streets`) : [])
+            ...(hasArea ? cardOn(LV.area, `${id}_area`) : []),
+            ...(hasLocal ? cardOn(LV.local, `${id}_streets`) : [])
           ];
         }), ...trackerPoints, ...streetPoints, ...focusPoints]
       } : {}),
@@ -928,22 +963,30 @@ export default {
       // fades in as the level goes from 0 to 1 (and out again toward 2).
       ...(levels && places.length ? [{
         type: 'map', id: `${id}_region`, latlon: { point: pointOf(places[0]) }, span: regionWidth, size: R * 3, endless: true, detail,
-        opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } },
+        opacity: { map_range: shownAt(1) },
         ...(layers.length ? { layers: weatherLayers(false) } : {})
       }] : []),
       ...overRegion,
+      // AREA: a map of the country round what the camera looks at, between the region and the streets, with
+      // the same weather layers: at this width the radar shows a cell of rain and which side of the town it is on
+      ...(hasArea && places.length ? [{
+        type: 'map', id: `${id}_area`, at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: AREA_SPAN, size: R * 3, endless: true, detail: 'high',
+        opacity: { map_range: shownAt(LV.area) },
+        ...(layers.length ? { layers: weatherLayers(false) } : {})
+      }] : []),
+      ...overArea,
       // LOCAL: a street map of a few kilometres round what the camera looks at, standing at that spot of
       // the regional map, so the level changes on one target. It starts the first time it shows.
-      ...(levels > 1 && places.length ? [{
+      ...(hasLocal && places.length ? [{
         type: 'map', id: `${id}_streets`, render: 'streets', at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: LOCAL_SPAN, size: R * 3, endless: true,
-        opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } }
+        opacity: { map_range: shownAt(LV.local) }
       }] : []),
       ...overStreets]
     };
 
     // ── The level: a block for each stop (the highest on top), and a step either side. On a phone, a
     // row of buttons under the globe ──
-    const levelNames = ['Orbit', 'Region', 'Local'].slice(0, levels + 1);
+    const levelNames = ['Orbit', ...maps.map((m) => m[0].toUpperCase() + m.slice(1))];
     const levelOn = (/** @type {number} */ n) => (n === 0 ? { key: 'view.level', zero: ON, default: OFF } : { key: 'view.level', [String(n)]: ON, default: OFF });
     const levelRow = levels && !wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_levels`, ...place('levels'),
@@ -1656,7 +1699,7 @@ export default {
 
     // ── Your own instruments: a column beside the street map of the first place, at the local level only.
     // The house's own readings (an outdoor sensor, a rain gauge) beside the forecast in the place's card ──
-    const instruments = wide && levels > 1 && first ? consoleInstruments(params.instruments) : [];
+    const instruments = wide && hasLocal && first ? consoleInstruments(params.instruments) : [];
     const instColumn = instruments.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_inst`, console: id, view_layout: { 'grid-area': 'inst', 'overflow-y': 'auto' },
       layout: {
@@ -1689,7 +1732,7 @@ export default {
       // the drawers: each an area that follows its key, opened from the rail
       // (and the band, while an alert is in force over the selected place and the place deck is closed)
       // (and the instruments' column, at the local level while the first place is the selected one)
-      ...(wide ? { areas: { layers: open('layers'), ...(instColumn ? { inst: { visible: { when: [{ key: 'view.level', above: 1.5, default: false }, ...(places.length > 1 ? [{ key: 'place', state: /** @type {any} */ (first).id, default: true }] : [])] } } } : {}), ...(lanesBlock ? { lanes: open('layers') } : {}), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
+      ...(wide ? { areas: { layers: open('layers'), ...(instColumn ? { inst: { visible: { when: [atLevel(LV.local), ...(places.length > 1 ? [{ key: 'place', state: /** @type {any} */ (first).id, default: true }] : [])] } } } : {}), ...(lanesBlock ? { lanes: open('layers') } : {}), ...(deck ? { deck: open('place') } : {}), ...(feed ? { alert: open('alert'), band: { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, ...(deck ? [{ key: 'drawer.place', state: false, default: true }] : [])] } } } : {}) } } : {})
     };
     return {
       console: id,

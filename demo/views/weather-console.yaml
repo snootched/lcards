@@ -33,7 +33,7 @@ layout:
       visible:
         when:
           - key: view.level
-            above: 1.5
+            above: 2.5
             default: false
           - key: place
             state: toronto
@@ -145,7 +145,7 @@ cards:
                 below: 1.5
                 default: false
           level_2:
-            content: · LOCAL ·
+            content: · AREA ·
             position: center
             font_size: 40
             show:
@@ -153,6 +153,16 @@ cards:
                 key: view.level
                 above: 1.5
                 below: 2.5
+                default: false
+          level_3:
+            content: · LOCAL ·
+            position: center
+            font_size: 40
+            show:
+              when:
+                key: view.level
+                above: 2.5
+                below: 3.5
                 default: false
       - type: custom:lcards-button
         id: weather_console_when
@@ -919,7 +929,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -929,7 +939,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1031,7 +1041,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1041,7 +1051,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1143,7 +1153,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1153,7 +1163,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1255,7 +1265,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1265,7 +1275,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1367,7 +1377,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1377,7 +1387,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1479,7 +1489,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1489,7 +1499,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1591,7 +1601,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1601,7 +1611,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1703,7 +1713,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1713,7 +1723,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1815,7 +1825,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1825,7 +1835,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -1927,7 +1937,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -1937,7 +1947,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2039,7 +2049,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2049,7 +2059,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2151,7 +2161,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2161,7 +2171,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2263,7 +2273,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2273,7 +2283,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2375,7 +2385,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2385,7 +2395,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2487,7 +2497,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2497,7 +2507,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2599,7 +2609,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2609,7 +2619,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2711,7 +2721,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2721,7 +2731,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2823,7 +2833,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2833,7 +2843,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -2935,7 +2945,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -2945,7 +2955,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -3047,7 +3057,7 @@ cards:
             show:
               when:
                 key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
           local:
             content: NOT AT LOCAL
@@ -3057,7 +3067,7 @@ cards:
             show:
               when:
                 key: view.level
-                above: 1.5
+                above: 2.5
                 default: false
         style:
           card:
@@ -3332,6 +3342,7 @@ cards:
         views:
           - orbit
           - region
+          - area
           - local
       views:
         orbit:
@@ -3348,6 +3359,12 @@ cards:
           yaw: 0
           tilt: 65
           distance: 72
+          drag: pan
+        area:
+          target: weather_console_focus_alert
+          yaw: 0
+          tilt: 65
+          distance: 68
           drag: pan
         local:
           target: weather_console_focus_alert
@@ -3485,6 +3502,58 @@ cards:
             above: 0.5
             below: 1.5
             default: false
+      - id: weather_console_area_toronto
+        latlon:
+          - 43.7
+          - -79.4
+        object: weather_console_area
+        marker:
+          shape: corners
+          size: 40
+        label: TORONTO
+        style: place
+        text:
+          label:
+            position: top-right
+        leader:
+          length: 16
+        overlap: true
+        color:
+          default: theme:colors.ui.secondary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
+        selected:
+          when:
+            key: place
+            state: toronto
+            default: true
+        opacity:
+          map_range:
+            key: place
+            toronto: 1
+            vancouver: 0.6
+            halifax: 0.6
+            default: 1
+        tap_action:
+          action: set-state
+          values:
+            place: toronto
+            place.weather: weather.toronto
+            place.name: TORONTO
+            place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
+        hold_action:
+          action: set-state
+          key: view.level
+          value: 3
+        pointer: true
+        visible:
+          when:
+            key: view.level
+            above: 1.5
+            below: 2.5
+            default: false
       - id: weather_console_street_toronto
         latlon:
           - 43.7
@@ -3528,7 +3597,7 @@ cards:
         visible:
           when:
             key: view.level
-            above: 1.5
+            above: 2.5
             default: false
       - id: weather_console_card_0_toronto
         latlon:
@@ -3559,6 +3628,7 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_0_toronto
@@ -3650,6 +3720,7 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_1_toronto
@@ -3716,7 +3787,7 @@ cards:
         latlon:
           - 43.7
           - -79.4
-        object: weather_console_streets
+        object: weather_console_area
         marker: none
         overlap: true
         color: theme:colors.ui.tertiary
@@ -3730,6 +3801,7 @@ cards:
               default: true
             - key: view.level
               above: 1.5
+              below: 2.5
               default: false
         card:
           show: always
@@ -3740,9 +3812,101 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_2_toronto
+            console: weather_console
+            entity: weather.toronto
+            forecast:
+              offset:
+                map_range:
+                  key: time.offset_h
+                  default: 0
+                  smooth: 0
+            preset: outline
+            min_height: 0
+            height: 163
+            text:
+              name:
+                show: false
+              label:
+                content: TORONTO
+                show: true
+                position: top-left
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
+              value:
+                content: >-
+                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
+                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
+                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
+                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                show: true
+                position: center-left
+                font_size: 86
+                color: var(--primary-text-color)
+              more:
+                content: >-
+                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
+                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
+                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
+                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
+                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                show: true
+                position: bottom-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
+            tap_action:
+              action: set-state
+              values:
+                drawer.place: true
+                drawer.layers: false
+      - id: weather_console_card_3_toronto
+        latlon:
+          - 43.7
+          - -79.4
+        object: weather_console_streets
+        marker: none
+        overlap: true
+        color: theme:colors.ui.tertiary
+        visible:
+          when:
+            - key: place
+              state: toronto
+              default: true
+            - key: drawer.place
+              state: false
+              default: true
+            - key: view.level
+              above: 2.5
+              default: false
+        card:
+          show: always
+          position: bottom-right
+          offset:
+            - 64
+            - 40
+          width: 278
+          leader:
+            width: 3
+          outward: true
+          card:
+            type: custom:lcards-button
+            id: weather_console_pcard_3_toronto
             console: weather_console
             entity: weather.toronto
             forecast:
@@ -3906,6 +4070,58 @@ cards:
             above: 0.5
             below: 1.5
             default: false
+      - id: weather_console_area_vancouver
+        latlon:
+          - 49.3
+          - -123.1
+        object: weather_console_area
+        marker:
+          shape: corners
+          size: 40
+        label: VANCOUVER
+        style: place
+        text:
+          label:
+            position: top-right
+        leader:
+          length: 16
+        overlap: true
+        color:
+          default: theme:colors.ui.secondary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
+        selected:
+          when:
+            key: place
+            state: vancouver
+            default: false
+        opacity:
+          map_range:
+            key: place
+            vancouver: 1
+            toronto: 0.6
+            halifax: 0.6
+            default: 0.6
+        tap_action:
+          action: set-state
+          values:
+            place: vancouver
+            place.weather: weather.engineering_vancouver_forecast
+            place.name: VANCOUVER
+            place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
+        hold_action:
+          action: set-state
+          key: view.level
+          value: 3
+        pointer: true
+        visible:
+          when:
+            key: view.level
+            above: 1.5
+            below: 2.5
+            default: false
       - id: weather_console_street_vancouver
         latlon:
           - 49.3
@@ -3949,7 +4165,7 @@ cards:
         visible:
           when:
             key: view.level
-            above: 1.5
+            above: 2.5
             default: false
       - id: weather_console_card_0_vancouver
         latlon:
@@ -3980,6 +4196,7 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_0_vancouver
@@ -4071,6 +4288,7 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_1_vancouver
@@ -4137,7 +4355,7 @@ cards:
         latlon:
           - 49.3
           - -123.1
-        object: weather_console_streets
+        object: weather_console_area
         marker: none
         overlap: true
         color: theme:colors.ui.tertiary
@@ -4151,6 +4369,7 @@ cards:
               default: true
             - key: view.level
               above: 1.5
+              below: 2.5
               default: false
         card:
           show: always
@@ -4161,9 +4380,101 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_2_vancouver
+            console: weather_console
+            entity: weather.engineering_vancouver_forecast
+            forecast:
+              offset:
+                map_range:
+                  key: time.offset_h
+                  default: 0
+                  smooth: 0
+            preset: outline
+            min_height: 0
+            height: 163
+            text:
+              name:
+                show: false
+              label:
+                content: VANCOUVER
+                show: true
+                position: top-left
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
+              value:
+                content: >-
+                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
+                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
+                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
+                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                show: true
+                position: center-left
+                font_size: 86
+                color: var(--primary-text-color)
+              more:
+                content: >-
+                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
+                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
+                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
+                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
+                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                show: true
+                position: bottom-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
+            tap_action:
+              action: set-state
+              values:
+                drawer.place: true
+                drawer.layers: false
+      - id: weather_console_card_3_vancouver
+        latlon:
+          - 49.3
+          - -123.1
+        object: weather_console_streets
+        marker: none
+        overlap: true
+        color: theme:colors.ui.tertiary
+        visible:
+          when:
+            - key: place
+              state: vancouver
+              default: false
+            - key: drawer.place
+              state: false
+              default: true
+            - key: view.level
+              above: 2.5
+              default: false
+        card:
+          show: always
+          position: bottom-right
+          offset:
+            - 64
+            - 40
+          width: 278
+          leader:
+            width: 3
+          outward: true
+          card:
+            type: custom:lcards-button
+            id: weather_console_pcard_3_vancouver
             console: weather_console
             entity: weather.engineering_vancouver_forecast
             forecast:
@@ -4327,6 +4638,58 @@ cards:
             above: 0.5
             below: 1.5
             default: false
+      - id: weather_console_area_halifax
+        latlon:
+          - 44.6
+          - -63.6
+        object: weather_console_area
+        marker:
+          shape: corners
+          size: 40
+        label: HALIFAX
+        style: place
+        text:
+          label:
+            position: top-right
+        leader:
+          length: 16
+        overlap: true
+        color:
+          default: theme:colors.ui.secondary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
+        selected:
+          when:
+            key: place
+            state: halifax
+            default: false
+        opacity:
+          map_range:
+            key: place
+            halifax: 1
+            toronto: 0.6
+            vancouver: 0.6
+            default: 0.6
+        tap_action:
+          action: set-state
+          values:
+            place: halifax
+            place.weather: none
+            place.name: HALIFAX
+            place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
+        hold_action:
+          action: set-state
+          key: view.level
+          value: 3
+        pointer: true
+        visible:
+          when:
+            key: view.level
+            above: 1.5
+            below: 2.5
+            default: false
       - id: weather_console_street_halifax
         latlon:
           - 44.6
@@ -4370,7 +4733,7 @@ cards:
         visible:
           when:
             key: view.level
-            above: 1.5
+            above: 2.5
             default: false
       - id: weather_console_card_0_halifax
         latlon:
@@ -4401,6 +4764,7 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_0_halifax
@@ -4469,6 +4833,7 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_1_halifax
@@ -4512,7 +4877,7 @@ cards:
         latlon:
           - 44.6
           - -63.6
-        object: weather_console_streets
+        object: weather_console_area
         marker: none
         overlap: true
         color: theme:colors.ui.tertiary
@@ -4526,6 +4891,7 @@ cards:
               default: true
             - key: view.level
               above: 1.5
+              below: 2.5
               default: false
         card:
           show: always
@@ -4536,9 +4902,78 @@ cards:
           width: 278
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_pcard_2_halifax
+            console: weather_console
+            preset: outline
+            min_height: 0
+            height: 70
+            text:
+              name:
+                show: false
+              label:
+                content: HALIFAX
+                show: true
+                position: top-left
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              open:
+                content: PLACE ▸
+                show: true
+                position: top-right
+                font_size: 16
+                color: theme:colors.card.buttonOn
+              none:
+                content: NO WEATHER ENTITY
+                show: true
+                position: bottom-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
+            tap_action:
+              action: set-state
+              values:
+                drawer.place: true
+                drawer.layers: false
+      - id: weather_console_card_3_halifax
+        latlon:
+          - 44.6
+          - -63.6
+        object: weather_console_streets
+        marker: none
+        overlap: true
+        color: theme:colors.ui.tertiary
+        visible:
+          when:
+            - key: place
+              state: halifax
+              default: false
+            - key: drawer.place
+              state: false
+              default: true
+            - key: view.level
+              above: 2.5
+              default: false
+        card:
+          show: always
+          position: bottom-right
+          offset:
+            - 64
+            - 40
+          width: 278
+          leader:
+            width: 3
+          outward: true
+          card:
+            type: custom:lcards-button
+            id: weather_console_pcard_3_halifax
             console: weather_console
             preset: outline
             min_height: 0
@@ -4591,7 +5026,7 @@ cards:
             position: bottom-right
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -4640,6 +5075,7 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_tcard_card_0_lcards_demo_shuttle
@@ -4713,7 +5149,7 @@ cards:
         pointer: true
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -4763,6 +5199,7 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_tcard_card_1_lcards_demo_shuttle
@@ -4824,7 +5261,7 @@ cards:
         entity: device_tracker.lcards_demo_shuttle
         latlon:
           entity: device_tracker.lcards_demo_shuttle
-        object: weather_console_streets
+        object: weather_console_area
         marker:
           shape: dot
           size: 13
@@ -4836,7 +5273,7 @@ cards:
         pointer: true
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -4849,6 +5286,7 @@ cards:
               default: true
             - key: view.level
               above: 1.5
+              below: 2.5
               default: false
         tap_action:
           action: set-state
@@ -4857,6 +5295,129 @@ cards:
             tracker.point: weather_console_tracker_0_lcards_demo_shuttle
             alert.point: null
       - id: weather_console_tcard_2_lcards_demo_shuttle
+        entity: device_tracker.lcards_demo_shuttle
+        latlon:
+          entity: device_tracker.lcards_demo_shuttle
+        object: weather_console_area
+        marker: none
+        overlap: true
+        color: theme:colors.ui.tertiary
+        visible:
+          when:
+            - key: tracker
+              state: lcards_demo_shuttle
+              default: false
+            - key: trackers.on
+              state: true
+              default: true
+            - key: view.level
+              above: 1.5
+              below: 2.5
+              default: false
+        card:
+          show: always
+          position: top-right
+          offset:
+            - 64
+            - -40
+          width: 250
+          leader:
+            width: 3
+          outward: true
+          card:
+            type: custom:lcards-button
+            id: weather_console_tcard_card_2_lcards_demo_shuttle
+            console: weather_console
+            entity: device_tracker.lcards_demo_shuttle
+            preset: outline
+            min_height: 0
+            height: 114
+            text:
+              name:
+                show: false
+              label:
+                content: >-
+                  [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO SHUTTLE');
+                  ]]]
+                show: true
+                position: top-left
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              close:
+                content: ✕
+                show: true
+                position: top-right
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              value:
+                content: >-
+                  [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                  String(entity.state).toUpperCase(); ]]]
+                show: true
+                position: center-left
+                font_size: 40
+                color: var(--primary-text-color)
+                fit: true
+              more:
+                content: >-
+                  [[[ const home = hass && hass.states && hass.states['zone.home']; const a = entity && entity.attributes; if (!entity) return ''; const mins =
+                  Math.max(0, Math.round((Date.now() - new Date(entity.last_updated).getTime()) / 60000)); const age = mins < 60 ? mins + ' MIN AGO' : mins <
+                  2880 ? Math.round(mins / 60) + ' H AGO' : Math.round(mins / 1440) + ' D AGO'; if (!home || !a || typeof a.latitude !== 'number' || typeof
+                  a.longitude !== 'number') return age; const rad = Math.PI / 180, dLat = (a.latitude - home.attributes.latitude) * rad, dLon = (a.longitude -
+                  home.attributes.longitude) * rad; const x = Math.sin(dLat / 2) ** 2 + Math.cos(home.attributes.latitude * rad) * Math.cos(a.latitude * rad) *
+                  Math.sin(dLon / 2) ** 2; const km = 12742 * Math.asin(Math.sqrt(x)); return (km < 10 ? km.toFixed(1) : Math.round(km)) + ' KM FROM HOME · ' +
+                  age; ]]]
+                show: true
+                position: bottom-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
+            tap_action:
+              action: set-state
+              values:
+                tracker: null
+      - id: weather_console_tracker_3_lcards_demo_shuttle
+        entity: device_tracker.lcards_demo_shuttle
+        latlon:
+          entity: device_tracker.lcards_demo_shuttle
+        object: weather_console_streets
+        marker:
+          shape: dot
+          size: 13
+        label: LCARDS DEMO SHUTTLE
+        style: place
+        text:
+          label:
+            position: bottom-right
+        pointer: true
+        color:
+          default: theme:colors.ui.secondary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
+        selected:
+          when:
+            key: tracker
+            state: lcards_demo_shuttle
+            default: false
+        visible:
+          when:
+            - key: trackers.on
+              state: true
+              default: true
+            - key: view.level
+              above: 2.5
+              default: false
+        tap_action:
+          action: set-state
+          values:
+            tracker: lcards_demo_shuttle
+            tracker.point: weather_console_tracker_0_lcards_demo_shuttle
+            alert.point: null
+      - id: weather_console_tcard_3_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
           entity: device_tracker.lcards_demo_shuttle
@@ -4873,7 +5434,7 @@ cards:
               state: true
               default: true
             - key: view.level
-              above: 1.5
+              above: 2.5
               default: false
         card:
           show: always
@@ -4884,9 +5445,10 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
-            id: weather_console_tcard_card_2_lcards_demo_shuttle
+            id: weather_console_tcard_card_3_lcards_demo_shuttle
             console: weather_console
             entity: device_tracker.lcards_demo_shuttle
             preset: outline
@@ -4957,7 +5519,7 @@ cards:
             position: bottom-right
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -5006,6 +5568,7 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_tcard_card_0_lcards_demo_away_team
@@ -5079,7 +5642,7 @@ cards:
         pointer: true
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -5129,6 +5692,7 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_tcard_card_1_lcards_demo_away_team
@@ -5190,7 +5754,7 @@ cards:
         entity: device_tracker.lcards_demo_away_team
         latlon:
           entity: device_tracker.lcards_demo_away_team
-        object: weather_console_streets
+        object: weather_console_area
         marker:
           shape: dot
           size: 13
@@ -5202,7 +5766,7 @@ cards:
         pointer: true
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -5215,6 +5779,7 @@ cards:
               default: true
             - key: view.level
               above: 1.5
+              below: 2.5
               default: false
         tap_action:
           action: set-state
@@ -5223,6 +5788,129 @@ cards:
             tracker.point: weather_console_tracker_0_lcards_demo_away_team
             alert.point: null
       - id: weather_console_tcard_2_lcards_demo_away_team
+        entity: device_tracker.lcards_demo_away_team
+        latlon:
+          entity: device_tracker.lcards_demo_away_team
+        object: weather_console_area
+        marker: none
+        overlap: true
+        color: theme:colors.ui.tertiary
+        visible:
+          when:
+            - key: tracker
+              state: lcards_demo_away_team
+              default: false
+            - key: trackers.on
+              state: true
+              default: true
+            - key: view.level
+              above: 1.5
+              below: 2.5
+              default: false
+        card:
+          show: always
+          position: top-right
+          offset:
+            - 64
+            - -40
+          width: 250
+          leader:
+            width: 3
+          outward: true
+          card:
+            type: custom:lcards-button
+            id: weather_console_tcard_card_2_lcards_demo_away_team
+            console: weather_console
+            entity: device_tracker.lcards_demo_away_team
+            preset: outline
+            min_height: 0
+            height: 114
+            text:
+              name:
+                show: false
+              label:
+                content: >-
+                  [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+                  TEAM'); ]]]
+                show: true
+                position: top-left
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              close:
+                content: ✕
+                show: true
+                position: top-right
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              value:
+                content: >-
+                  [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                  String(entity.state).toUpperCase(); ]]]
+                show: true
+                position: center-left
+                font_size: 40
+                color: var(--primary-text-color)
+                fit: true
+              more:
+                content: >-
+                  [[[ const home = hass && hass.states && hass.states['zone.home']; const a = entity && entity.attributes; if (!entity) return ''; const mins =
+                  Math.max(0, Math.round((Date.now() - new Date(entity.last_updated).getTime()) / 60000)); const age = mins < 60 ? mins + ' MIN AGO' : mins <
+                  2880 ? Math.round(mins / 60) + ' H AGO' : Math.round(mins / 1440) + ' D AGO'; if (!home || !a || typeof a.latitude !== 'number' || typeof
+                  a.longitude !== 'number') return age; const rad = Math.PI / 180, dLat = (a.latitude - home.attributes.latitude) * rad, dLon = (a.longitude -
+                  home.attributes.longitude) * rad; const x = Math.sin(dLat / 2) ** 2 + Math.cos(home.attributes.latitude * rad) * Math.cos(a.latitude * rad) *
+                  Math.sin(dLon / 2) ** 2; const km = 12742 * Math.asin(Math.sqrt(x)); return (km < 10 ? km.toFixed(1) : Math.round(km)) + ' KM FROM HOME · ' +
+                  age; ]]]
+                show: true
+                position: bottom-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
+            tap_action:
+              action: set-state
+              values:
+                tracker: null
+      - id: weather_console_tracker_3_lcards_demo_away_team
+        entity: device_tracker.lcards_demo_away_team
+        latlon:
+          entity: device_tracker.lcards_demo_away_team
+        object: weather_console_streets
+        marker:
+          shape: dot
+          size: 13
+        label: LCARDS DEMO AWAY TEAM
+        style: place
+        text:
+          label:
+            position: bottom-right
+        pointer: true
+        color:
+          default: theme:colors.ui.secondary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
+        selected:
+          when:
+            key: tracker
+            state: lcards_demo_away_team
+            default: false
+        visible:
+          when:
+            - key: trackers.on
+              state: true
+              default: true
+            - key: view.level
+              above: 2.5
+              default: false
+        tap_action:
+          action: set-state
+          values:
+            tracker: lcards_demo_away_team
+            tracker.point: weather_console_tracker_0_lcards_demo_away_team
+            alert.point: null
+      - id: weather_console_tcard_3_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
           entity: device_tracker.lcards_demo_away_team
@@ -5239,7 +5927,7 @@ cards:
               state: true
               default: true
             - key: view.level
-              above: 1.5
+              above: 2.5
               default: false
         card:
           show: always
@@ -5250,9 +5938,10 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
-            id: weather_console_tcard_card_2_lcards_demo_away_team
+            id: weather_console_tcard_card_3_lcards_demo_away_team
             console: weather_console
             entity: device_tracker.lcards_demo_away_team
             preset: outline
@@ -5323,7 +6012,7 @@ cards:
             position: bottom-right
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -5372,6 +6061,7 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_tcard_card_0_lcards_demo_runabout
@@ -5445,7 +6135,7 @@ cards:
         pointer: true
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -5495,6 +6185,7 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
             id: weather_console_tcard_card_1_lcards_demo_runabout
@@ -5556,7 +6247,7 @@ cards:
         entity: device_tracker.lcards_demo_runabout
         latlon:
           entity: device_tracker.lcards_demo_runabout
-        object: weather_console_streets
+        object: weather_console_area
         marker:
           shape: dot
           size: 13
@@ -5568,7 +6259,7 @@ cards:
         pointer: true
         color:
           default: theme:colors.ui.secondary
-          selected: theme:colors.ui.tertiary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
             key: tracker
@@ -5581,6 +6272,7 @@ cards:
               default: true
             - key: view.level
               above: 1.5
+              below: 2.5
               default: false
         tap_action:
           action: set-state
@@ -5589,6 +6281,129 @@ cards:
             tracker.point: weather_console_tracker_0_lcards_demo_runabout
             alert.point: null
       - id: weather_console_tcard_2_lcards_demo_runabout
+        entity: device_tracker.lcards_demo_runabout
+        latlon:
+          entity: device_tracker.lcards_demo_runabout
+        object: weather_console_area
+        marker: none
+        overlap: true
+        color: theme:colors.ui.tertiary
+        visible:
+          when:
+            - key: tracker
+              state: lcards_demo_runabout
+              default: false
+            - key: trackers.on
+              state: true
+              default: true
+            - key: view.level
+              above: 1.5
+              below: 2.5
+              default: false
+        card:
+          show: always
+          position: top-right
+          offset:
+            - 64
+            - -40
+          width: 250
+          leader:
+            width: 3
+          outward: true
+          card:
+            type: custom:lcards-button
+            id: weather_console_tcard_card_2_lcards_demo_runabout
+            console: weather_console
+            entity: device_tracker.lcards_demo_runabout
+            preset: outline
+            min_height: 0
+            height: 114
+            text:
+              name:
+                show: false
+              label:
+                content: >-
+                  [[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO RUNABOUT');
+                  ]]]
+                show: true
+                position: top-left
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              close:
+                content: ✕
+                show: true
+                position: top-right
+                font_size: 20
+                color: theme:colors.card.buttonOn
+              value:
+                content: >-
+                  [[[ if (!entity) return 'ENTITY NOT FOUND'; return entity.state === 'not_home' ? 'AWAY' : entity.state === 'home' ? 'HOME' :
+                  String(entity.state).toUpperCase(); ]]]
+                show: true
+                position: center-left
+                font_size: 40
+                color: var(--primary-text-color)
+                fit: true
+              more:
+                content: >-
+                  [[[ const home = hass && hass.states && hass.states['zone.home']; const a = entity && entity.attributes; if (!entity) return ''; const mins =
+                  Math.max(0, Math.round((Date.now() - new Date(entity.last_updated).getTime()) / 60000)); const age = mins < 60 ? mins + ' MIN AGO' : mins <
+                  2880 ? Math.round(mins / 60) + ' H AGO' : Math.round(mins / 1440) + ' D AGO'; if (!home || !a || typeof a.latitude !== 'number' || typeof
+                  a.longitude !== 'number') return age; const rad = Math.PI / 180, dLat = (a.latitude - home.attributes.latitude) * rad, dLon = (a.longitude -
+                  home.attributes.longitude) * rad; const x = Math.sin(dLat / 2) ** 2 + Math.cos(home.attributes.latitude * rad) * Math.cos(a.latitude * rad) *
+                  Math.sin(dLon / 2) ** 2; const km = 12742 * Math.asin(Math.sqrt(x)); return (km < 10 ? km.toFixed(1) : Math.round(km)) + ' KM FROM HOME · ' +
+                  age; ]]]
+                show: true
+                position: bottom-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: var(--primary-background-color)
+              border:
+                color: theme:colors.card.buttonOn
+            tap_action:
+              action: set-state
+              values:
+                tracker: null
+      - id: weather_console_tracker_3_lcards_demo_runabout
+        entity: device_tracker.lcards_demo_runabout
+        latlon:
+          entity: device_tracker.lcards_demo_runabout
+        object: weather_console_streets
+        marker:
+          shape: dot
+          size: 13
+        label: LCARDS DEMO RUNABOUT
+        style: place
+        text:
+          label:
+            position: bottom-right
+        pointer: true
+        color:
+          default: theme:colors.ui.secondary
+          selected: var(--lcars-orange, var(--lcards-orange-medium))
+        selected:
+          when:
+            key: tracker
+            state: lcards_demo_runabout
+            default: false
+        visible:
+          when:
+            - key: trackers.on
+              state: true
+              default: true
+            - key: view.level
+              above: 2.5
+              default: false
+        tap_action:
+          action: set-state
+          values:
+            tracker: lcards_demo_runabout
+            tracker.point: weather_console_tracker_0_lcards_demo_runabout
+            alert.point: null
+      - id: weather_console_tcard_3_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
           entity: device_tracker.lcards_demo_runabout
@@ -5605,7 +6420,7 @@ cards:
               state: true
               default: true
             - key: view.level
-              above: 1.5
+              above: 2.5
               default: false
         card:
           show: always
@@ -5616,9 +6431,10 @@ cards:
           width: 250
           leader:
             width: 3
+          outward: true
           card:
             type: custom:lcards-button
-            id: weather_console_tcard_card_2_lcards_demo_runabout
+            id: weather_console_tcard_card_3_lcards_demo_runabout
             console: weather_console
             entity: device_tracker.lcards_demo_runabout
             preset: outline
@@ -5679,6 +6495,120 @@ cards:
           point_key: place.point
           point: weather_console_place_toronto
         marker: none
+      - id: weather_console_ring_n
+        object: weather_console_ring_far
+        polar:
+          - 25.13
+          - 0
+        marker: none
+        label: 'N'
+        style: tiny
+        overlap: true
+        text:
+          label:
+            position: center
+            font_size: 16
+        color: var(--primary-text-color)
+        visible:
+          when:
+            key: view.level
+            above: 2.5
+            default: false
+      - id: weather_console_ring_e
+        object: weather_console_ring_far
+        polar:
+          - 25.13
+          - 90
+        marker: none
+        label: E
+        style: tiny
+        overlap: true
+        text:
+          label:
+            position: center
+            font_size: 16
+        color: var(--primary-text-color)
+        visible:
+          when:
+            key: view.level
+            above: 2.5
+            default: false
+      - id: weather_console_ring_s
+        object: weather_console_ring_far
+        polar:
+          - 25.13
+          - 180
+        marker: none
+        label: S
+        style: tiny
+        overlap: true
+        text:
+          label:
+            position: center
+            font_size: 16
+        color: var(--primary-text-color)
+        visible:
+          when:
+            key: view.level
+            above: 2.5
+            default: false
+      - id: weather_console_ring_w
+        object: weather_console_ring_far
+        polar:
+          - 25.13
+          - 270
+        marker: none
+        label: W
+        style: tiny
+        overlap: true
+        text:
+          label:
+            position: center
+            font_size: 16
+        color: var(--primary-text-color)
+        visible:
+          when:
+            key: view.level
+            above: 2.5
+            default: false
+      - id: weather_console_ring_near_km
+        object: weather_console_ring_near
+        polar:
+          - 7.5
+          - 45
+        marker: none
+        label: 1 KM
+        style: tiny
+        overlap: true
+        text:
+          label:
+            position: center
+            font_size: 16
+        color: var(--primary-text-color)
+        visible:
+          when:
+            key: view.level
+            above: 2.5
+            default: false
+      - id: weather_console_ring_far_km
+        object: weather_console_ring_far
+        polar:
+          - 22.5
+          - 45
+        marker: none
+        label: 3 KM
+        style: tiny
+        overlap: true
+        text:
+          label:
+            position: center
+            font_size: 16
+        color: var(--primary-text-color)
+        visible:
+          when:
+            key: view.level
+            above: 2.5
+            default: false
       - id: weather_console_zone_home
         entity: zone.home
         latlon:
@@ -5697,7 +6627,7 @@ cards:
         visible:
           when:
             key: view.level
-            above: 1.5
+            above: 2.5
             default: false
       - id: weather_console_focus_place
         latlon:
@@ -6311,6 +7241,299 @@ cards:
             state: true
             default: true
       - type: map
+        id: weather_console_area
+        at: weather_console_focus_alert
+        latlon:
+          point: weather_console_focus_alert
+        span: 150
+        size: 60
+        endless: true
+        detail: high
+        opacity:
+          map_range:
+            key: view.level
+            between:1.5:2.5: 1
+            input:
+              - 0
+              - 1
+            output:
+              - 0
+              - 0
+            default: 0
+        layers:
+          - id: air_temperature
+            layer: air_temperature
+            opacity:
+              map_range:
+                key: layer.air_temperature.opacity
+                default: 0.7
+            visible:
+              when:
+                key: layer.air_temperature.on
+                state: true
+                default: false
+          - id: sea_temperature
+            layer: sea_temperature
+            opacity:
+              map_range:
+                key: layer.sea_temperature.opacity
+                default: 0.8
+            visible:
+              when:
+                key: layer.sea_temperature.on
+                state: true
+                default: false
+          - id: true_colour
+            layer: true_colour
+            opacity:
+              map_range:
+                key: layer.true_colour.opacity
+                default: 1
+            visible:
+              when:
+                key: layer.true_colour.on
+                state: true
+                default: false
+          - id: pressure
+            layer: pressure
+            opacity:
+              map_range:
+                key: layer.pressure.opacity
+                default: 0.7
+            visible:
+              when:
+                key: layer.pressure.on
+                state: true
+                default: false
+          - id: wave_height
+            layer: wave_height
+            opacity:
+              map_range:
+                key: layer.wave_height.opacity
+                default: 0.8
+            visible:
+              when:
+                key: layer.wave_height.on
+                state: true
+                default: false
+          - id: precipitation
+            layer: precipitation
+            opacity:
+              map_range:
+                key: layer.precipitation.opacity
+                default: 1
+            visible:
+              when:
+                key: layer.precipitation.on
+                state: true
+                default: false
+          - id: radar_north_america
+            layer: radar_north_america
+            opacity:
+              map_range:
+                key: layer.radar_north_america.opacity
+                default: 0.9
+            visible:
+              when:
+                key: layer.radar_north_america.on
+                state: true
+                default: false
+          - id: wind
+            layer: wind
+            opacity:
+              map_range:
+                key: layer.wind.opacity
+                default: 0.9
+            visible:
+              when:
+                key: layer.wind.on
+                state: true
+                default: false
+          - id: air_quality
+            layer: air_quality
+            opacity:
+              map_range:
+                key: layer.air_quality.opacity
+                default: 0.8
+            visible:
+              when:
+                key: layer.air_quality.on
+                state: true
+                default: false
+          - id: radar_snow_north_america
+            layer: radar_snow_north_america
+            opacity:
+              map_range:
+                key: layer.radar_snow_north_america.opacity
+                default: 0.9
+            visible:
+              when:
+                key: layer.radar_snow_north_america.on
+                state: true
+                default: false
+          - id: lightning_canada
+            layer: lightning_canada
+            opacity:
+              map_range:
+                key: layer.lightning_canada.opacity
+                default: 0.9
+            visible:
+              when:
+                key: layer.lightning_canada.on
+                state: true
+                default: false
+          - id: cloud_forecast
+            layer: cloud_forecast
+            opacity:
+              map_range:
+                key: layer.cloud_forecast.opacity
+                default: 0.6
+            visible:
+              when:
+                key: layer.cloud_forecast.on
+                state: true
+                default: false
+          - id: precipitation_forecast
+            layer: precipitation_forecast
+            opacity:
+              map_range:
+                key: layer.precipitation_forecast.opacity
+                default: 0.7
+            visible:
+              when:
+                key: layer.precipitation_forecast.on
+                state: true
+                default: false
+          - id: fires
+            layer: fires
+            opacity:
+              map_range:
+                key: layer.fires.opacity
+                default: 1
+            visible:
+              when:
+                key: layer.fires.on
+                state: true
+                default: false
+          - id: sea_ice
+            layer: sea_ice
+            opacity:
+              map_range:
+                key: layer.sea_ice.opacity
+                default: 0.9
+            visible:
+              when:
+                key: layer.sea_ice.on
+                state: true
+                default: false
+          - id: snow
+            layer: snow
+            opacity:
+              map_range:
+                key: layer.snow.opacity
+                default: 0.9
+            visible:
+              when:
+                key: layer.snow.on
+                state: true
+                default: false
+          - id: water_vapour
+            layer: water_vapour
+            opacity:
+              map_range:
+                key: layer.water_vapour.opacity
+                default: 0.7
+            visible:
+              when:
+                key: layer.water_vapour.on
+                state: true
+                default: false
+          - id: smoke
+            layer: smoke
+            opacity:
+              map_range:
+                key: layer.smoke.opacity
+                default: 0.8
+            visible:
+              when:
+                key: layer.smoke.on
+                state: true
+                default: false
+          - id: dust
+            layer: dust
+            opacity:
+              map_range:
+                key: layer.dust.opacity
+                default: 0.8
+            visible:
+              when:
+                key: layer.dust.on
+                state: true
+                default: false
+          - id: clouds
+            layer: clouds
+            blend: screen
+            opacity:
+              map_range:
+                key: layer.clouds.opacity
+                default: 0.5
+            visible:
+              when:
+                key: layer.clouds.on
+                state: true
+                default: true
+      - type: areas
+        id: weather_console_alerts_area
+        object: weather_console_area
+        feed: alerts_canada
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            between:1.5:2.5: 1
+            input:
+              - 0
+              - 1
+            output:
+              - 0
+              - 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            key: alerts.on
+            state: true
+            default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: geo_locations
+        id: weather_console_lightning_area
+        object: weather_console_area
+        source:
+          - lcards_demo_lightning
+          - blitzortung
+        max: 1000
+        opacity:
+          map_range:
+            key: view.level
+            between:1.5:2.5: 1
+            input:
+              - 0
+              - 1
+            output:
+              - 0
+              - 0
+            default: 0
+        visible:
+          when:
+            key: lightning.on
+            state: true
+            default: true
+      - type: map
         id: weather_console_streets
         render: streets
         at: weather_console_focus_alert
@@ -6323,8 +7546,8 @@ cards:
           map_range:
             key: view.level
             input:
-              - 1
               - 2
+              - 3
             output:
               - 0
               - 1
@@ -6337,8 +7560,8 @@ cards:
           map_range:
             key: view.level
             input:
-              - 1
               - 2
+              - 3
             output:
               - 0
               - 1
@@ -6359,8 +7582,8 @@ cards:
           map_range:
             key: view.level
             input:
-              - 1
               - 2
+              - 3
             output:
               - 0
               - 1
@@ -6370,27 +7593,40 @@ cards:
             key: lightning.on
             state: true
             default: true
-      - type: grid
-        id: weather_console_rings
-        shape: disc
-        pattern: polar
+      - type: ring
+        id: weather_console_ring_near
         at: weather_console_street_selected
-        radius: 22.5
-        line_spacing: 7.5
-        spoke_count: 8
+        radius: 7.5
+        width: 1.5
         color: theme:colors.ui.secondary
-        ring_labels:
-          step: 90
-          style: tiny
         opacity:
           map_range:
             key: view.level
             input:
-              - 1
               - 2
+              - 3
             output:
               - 0
-              - 0.7
+              - 0.8
+            default: 0
+      - type: ring
+        id: weather_console_ring_far
+        at: weather_console_street_selected
+        radius: 22.5
+        width: 1.5
+        dash:
+          - 3
+          - 6
+        color: theme:colors.ui.secondary
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 2
+              - 3
+            output:
+              - 0
+              - 0.8
             default: 0
   - type: custom:lcards-layout-card
     id: weather_console_rail
@@ -6399,7 +7635,7 @@ cards:
     layout:
       grid-gap: 4px
       grid-template-columns: repeat(6, minmax(0, 1fr))
-      grid-template-rows: 48px 56px 56px 56px 44px 44px 6px 44px 44px 44px 40px minmax(0, 1fr) 29px
+      grid-template-rows: 48px 56px 56px 56px 44px 44px 6px 44px 44px 44px 44px 40px minmax(0, 1fr) 29px
       grid-template-areas: |-
         "cap_t cap_t cap_t cap_t cap_t cap_t"
         "c_layers c_layers d_layers d_layers d_layers d_layers"
@@ -6408,6 +7644,7 @@ cards:
         "events events events events events events"
         "trackers trackers trackers trackers trackers trackers"
         ". . . . . ."
+        "l_3 l_3 l_3 l_3 l_3 l_3"
         "l_2 l_2 l_2 l_2 l_2 l_2"
         "l_1 l_1 l_1 l_1 l_1 l_1"
         "l_0 l_0 l_0 l_0 l_0 l_0"
@@ -6854,7 +8091,7 @@ cards:
           key: view.level
           value: 1
       - type: custom:lcards-button
-        id: weather_console_level_local
+        id: weather_console_level_area
         console: weather_console
         preset: filled
         min_height: 0
@@ -6862,7 +8099,7 @@ cards:
           grid-area: l_2
         text:
           label:
-            content: LOCAL
+            content: AREA
             show: true
             position: bottom-right
             font_size: 20
@@ -6878,6 +8115,31 @@ cards:
           action: set-state
           key: view.level
           value: 2
+      - type: custom:lcards-button
+        id: weather_console_level_local
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: l_3
+        text:
+          label:
+            content: LOCAL
+            show: true
+            position: bottom-right
+            font_size: 20
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  '3': theme:colors.card.buttonOn
+                  key: view.level
+                  default: theme:colors.card.buttonOff
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 3
       - type: custom:lcards-button
         id: weather_console_zoom_in
         console: weather_console
@@ -6901,7 +8163,7 @@ cards:
           key: view.level
           step: 1
           min: 0
-          max: 2
+          max: 3
           default: 0
       - type: custom:lcards-button
         id: weather_console_zoom_out
@@ -6926,7 +8188,7 @@ cards:
           key: view.level
           step: -1
           min: 0
-          max: 2
+          max: 3
           default: 0
       - type: custom:lcards-button
         id: weather_console_rail_fill
@@ -10388,7 +11650,7 @@ cards:
                 state: true
                 default: true
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_precipitation:
           visible:
@@ -10400,7 +11662,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_radar_north_america:
           visible:
@@ -10412,7 +11674,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_air_temperature:
           visible:
@@ -10424,7 +11686,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_sea_temperature:
           visible:
@@ -10436,7 +11698,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_true_colour:
           visible:
@@ -10448,7 +11710,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_pressure:
           visible:
@@ -10460,7 +11722,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_wind:
           visible:
@@ -10472,7 +11734,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_air_quality:
           visible:
@@ -10484,7 +11746,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_radar_snow_north_america:
           visible:
@@ -10496,7 +11758,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_lightning_canada:
           visible:
@@ -10508,7 +11770,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_cloud_forecast:
           visible:
@@ -10520,7 +11782,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_precipitation_forecast:
           visible:
@@ -10532,7 +11794,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_wave_height:
           visible:
@@ -10544,7 +11806,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_fires:
           visible:
@@ -10556,7 +11818,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_sea_ice:
           visible:
@@ -10568,7 +11830,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_snow:
           visible:
@@ -10580,7 +11842,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_water_vapour:
           visible:
@@ -10592,7 +11854,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_smoke:
           visible:
@@ -10604,7 +11866,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
         n_dust:
           visible:
@@ -10616,7 +11878,7 @@ cards:
                 state: true
                 default: false
               - key: view.level
-                below: 1.5
+                below: 2.5
                 default: true
     cards:
       - type: custom:lcards-slider

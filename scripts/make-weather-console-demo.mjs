@@ -27,7 +27,7 @@ const raw = JSON.parse(readFileSync(new URL('../custom_components/lcards/weather
 const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([id, l]) => [id, { ...l, sources: l.sources ?? [l], source: (l.sources ?? [l])[0].source }])) };
 
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
-const { view, declaration } = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', longitude: -100, latitude: 40, arrangement: 'wide', alerts: 'alerts_canada', lightning: 'lcards_demo_lightning, blitzortung', trackers: 'device_tracker.lcards_demo_shuttle, device_tracker.lcards_demo_away_team, device_tracker.lcards_demo_runabout',
+const { view, declaration } = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', longitude: -100, latitude: 40, arrangement: 'wide', zoom: 'area', alerts: 'alerts_canada', lightning: 'lcards_demo_lightning, blitzortung', trackers: 'device_tracker.lcards_demo_shuttle, device_tracker.lcards_demo_away_team, device_tracker.lcards_demo_runabout',
     // (the local level: home's zone on the street map, and three of the test helpers as the house's own instruments)
     zones: 'zone.home', instruments: 'input_number.lcards_test_temperature, input_number.lcards_test_humidity, input_number.lcards_test_power', // (two places have a weather entity, so the readouts and the forecast chart with its cursor show; on an
     // instance without these entities they read as unavailable. Halifax has none: NO WEATHER ENTITY FOR THIS PLACE)

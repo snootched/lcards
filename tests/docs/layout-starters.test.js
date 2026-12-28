@@ -893,10 +893,17 @@ test('the local level: rings round the selected place, zones, events and the ale
     const local = { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } };
     // the selected place on the street map: a point that stands where the place the key names stands
     assert.deepEqual(globe.points.find((p) => p.id === 'wx_street_selected'), { id: 'wx_street_selected', object: 'wx_streets', latlon: { point_key: 'place.point', point: 'wx_place_home' }, marker: 'none' });
-    // rings round it, one a kilometre out to three, with the bearings at the rim (the street map is 8 km across 60 units)
-    const rings = globe.objects.find((o) => o.id === 'wx_rings');
-    assert.deepEqual([rings.type, rings.shape, rings.pattern, rings.at, rings.radius, rings.line_spacing, rings.ring_labels.step], ['grid', 'disc', 'polar', 'wx_street_selected', 22.5, 7.5, 90]);
-    assert.deepEqual(rings.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [0, 0.7], default: 0 } });
+    // rings round it (the street map is 8 km across 60 units): a solid one at a kilometre and a dashed one at three,
+    // each named on it, with the compass points just outside the outer one
+    const rings = globe.objects.filter((o) => o.type === 'ring');
+    assert.deepEqual(rings.map((o) => [o.id, o.at, o.radius, o.dash]), [['wx_ring_near', 'wx_street_selected', 7.5, undefined], ['wx_ring_far', 'wx_street_selected', 22.5, [3, 6]]]);
+    for (const o of rings) assert.deepEqual(o.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [0, 0.8], default: 0 } });
+    const words = globe.points.filter((p) => /^wx_ring_/.test(p.id));
+    assert.deepEqual(words.map((p) => [p.label, p.object, p.polar]), [
+        ['N', 'wx_ring_far', [25.13, 0]], ['E', 'wx_ring_far', [25.13, 90]], ['S', 'wx_ring_far', [25.13, 180]], ['W', 'wx_ring_far', [25.13, 270]],
+        ['1 KM', 'wx_ring_near', [7.5, 45]], ['3 KM', 'wx_ring_far', [22.5, 45]]
+    ]);
+    for (const p of words) assert.deepEqual([p.marker, p.visible], ['none', { when: { key: 'view.level', above: 1.5, default: false } }]);
     // the events' dots on the street map too, as many as the object takes; the globe's count them
     const dots = globe.objects.filter((o) => o.type === 'geo_locations');
     assert.deepEqual(dots.map((o) => [o.object, o.max, o.count_key]), [['wx_earth', 1000, 'events.count'], ['wx_region', 1000, undefined], ['wx_streets', 1000, undefined]]);
@@ -917,6 +924,50 @@ test('the local level: rings round the selected place, zones, events and the ale
     // without them, and without the local level, none of it
     const plain = build({ console_id: 'wx', places: PLACES, zoom: 'region', instruments: 'sensor.outside_temperature' });
     assert.equal(plain.view.cards.find((c) => c.id === 'wx_inst'), undefined);
-    assert.equal(flat(plain.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects.find((o) => o.id === 'wx_rings'), undefined);
+    assert.equal(flat(plain.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects.find((o) => o.type === 'ring'), undefined);
+    assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
+test('four levels: an area map of 150 km between the region and the streets, with its own reticles, cards, alerts, events and weather layers', () => {
+    const out = build({ console_id: 'wx', places: PLACES, zoom: 'area', alerts: 'alerts_canada', lightning: 'blitzortung', trackers: 'person.anna' });
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // the view follows the level through four views, and the maps pan under a drag
+    assert.deepEqual(globe.camera.view, { key: 'view.level', views: ['orbit', 'region', 'area', 'local'] });
+    assert.deepEqual(['region', 'area', 'local'].map((v) => globe.camera.views[v].drag), ['pan', 'pan', 'pan']);
+    // the maps: the region keeps its centre, the area and the streets stand where the camera looks
+    const maps = globe.objects.filter((o) => o.type === 'map');
+    assert.deepEqual(maps.map((o) => [o.id, o.span, o.render ?? 'lines', o.at]), [['wx_region', 1500, 'lines', undefined], ['wx_area', 150, 'lines', 'wx_focus_alert'], ['wx_streets', 8, 'streets', 'wx_focus_alert']]);
+    // each shows at its own level: the region at 1, the area at 2, the streets at 3
+    assert.deepEqual(maps.map((o) => o.opacity.map_range), [
+        { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 },
+        { key: 'view.level', 'between:1.5:2.5': 1, input: [0, 1], output: [0, 0], default: 0 },
+        { key: 'view.level', input: [2, 3], output: [0, 1], default: 0 }
+    ]);
+    // the area's map has the weather layers on the console's keys, as the regional map has
+    assert.deepEqual(maps[1].layers, maps[0].layers);
+    assert.equal(maps[2].layers, undefined);
+    // a place has a reticle on the globe, the region and the area, and a dot on the streets, each while its level shows
+    const home = globe.points.filter((p) => /^wx_(place|region|area|street)_home$/.test(p.id));
+    assert.deepEqual(home.map((p) => [p.object, p.marker.shape, p.visible.when]), [
+        ['wx_earth', 'corners', { key: 'view.level', below: 0.5, default: true }],
+        ['wx_region', 'corners', { key: 'view.level', above: 0.5, below: 1.5, default: false }],
+        ['wx_area', 'corners', { key: 'view.level', above: 1.5, below: 2.5, default: false }],
+        ['wx_streets', 'dot', { key: 'view.level', above: 2.5, default: false }]
+    ]);
+    // a hold goes one level closer, and back to the globe from the last
+    assert.deepEqual(home.map((p) => p.hold_action.value), [1, 2, 3, 0]);
+    // its card on each level's map; a tracker's dot on each too
+    assert.deepEqual(globe.points.filter((p) => /^wx_card_\d_home$/.test(p.id)).map((p) => p.object), ['wx_earth', 'wx_region', 'wx_area', 'wx_streets']);
+    assert.deepEqual(globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id)).map((p) => p.object), ['wx_earth', 'wx_region', 'wx_area', 'wx_streets']);
+    // the alert areas take a tap on the globe, the region and the area; on the streets they are a tint
+    assert.deepEqual(globe.objects.filter((o) => o.type === 'areas').map((o) => [o.object, o.select_key]), [['wx_earth', 'alert'], ['wx_region', 'alert'], ['wx_area', 'alert'], ['wx_streets', undefined]]);
+    assert.deepEqual(globe.objects.filter((o) => o.type === 'geo_locations').map((o) => o.object), ['wx_earth', 'wx_region', 'wx_area', 'wx_streets']);
+    // the rail: a block for each level, the nearest lowest; the steps stop at 3
+    assert.deepEqual(cards.filter((c) => /^wx_level_/.test(c.id ?? '')).map((c) => [c.text.label.content, c.tap_action.value]), [['ORBIT', 0], ['REGION', 1], ['AREA', 2], ['LOCAL', 3]]);
+    assert.equal(cards.find((c) => c.id === 'wx_zoom_in').tap_action.max, 3);
+    // what belongs to the street map waits for the last level: the rings, a layer's lane closes there
+    assert.deepEqual(globe.objects.find((o) => o.id === 'wx_ring_near').opacity, { map_range: { key: 'view.level', input: [2, 3], output: [0, 0.8], default: 0 } });
+    assert.deepEqual(cards.find((c) => c.id === 'wx_lanes').layout.areas.n_clouds.visible.when.at(-1), { key: 'view.level', below: 2.5, default: true });
     assert.deepEqual(issues({ views: [out.view] }), []);
 });
