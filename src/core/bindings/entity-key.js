@@ -1,6 +1,6 @@
 /**
  * A card's entity from a console key (`entity_key`): the key's value is the entity
- * id, and `entity` is what the card shows while the key has none. Pure: the card
+ * id, and `entity` is what the card shows while the key has no value. Pure: the card
  * base (LCARdSCard.setConfig) hands the card a config whose `entity` is already
  * the resolved id, so nothing that reads `config.entity` knows about the key.
  */
@@ -21,8 +21,9 @@ export function entityKeyOf(config) {
 }
 
 /**
- * The entity id a config resolves to: the key's value when it is an entity id,
- * else the config's own `entity`, else none.
+ * The entity id a config resolves to: the key's value when it is an entity id; the
+ * config's own `entity` while the key has no value; none when the key holds something
+ * that is not an entity id (the key says "nothing": a place with no weather entity).
  * @param {any} config
  * @param {(console: string, key: string) => unknown} read - the key's value now
  * @returns {string | undefined}
@@ -32,7 +33,10 @@ export function entityFromKey(config, read) {
     const follows = entityKeyOf(config);
     if (!follows) return own;
     const value = read(follows.console, follows.key);
-    return typeof value === 'string' && ENTITY_ID.test(value) ? value : own;
+    if (typeof value === 'string' && ENTITY_ID.test(value)) return value;
+    // no value at all: the card's own entity. A value that is not an entity id says there is none
+    // (a place with no weather entity), as a chart's keyed source reads it (chart-sources.js)
+    return value === undefined || value === null || value === '' ? own : undefined;
 }
 
 /**

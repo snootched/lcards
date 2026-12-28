@@ -311,7 +311,7 @@ cards:
 
 - `entity` stays as it is and is the card's entity while the key has no value. Leave it out for a card that shows nothing until something is chosen.
 - The key belongs to the card's `console`, so the card needs one.
-- A value that is not an entity id is ignored and the card stays on `entity`. An id that does not exist shows as unavailable, like a mistyped `entity`.
+- While the key has no value the card shows `entity`. A value that is not an entity id (the word `none`, say) means no entity: the card shows none, which is how a list of places can include one with nothing to show. An id that does not exist shows as unavailable, like a mistyped `entity`.
 - It works on the button, elbow, slider, select menu and keypad. A select menu or keypad needs an entity of the kind it takes.
 - In the card editor the field is under the entity: **Entity from a console key**.
 

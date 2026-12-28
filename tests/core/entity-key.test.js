@@ -25,10 +25,14 @@ test('the key\'s value is the entity; the card\'s own entity is the default', ()
     assert.equal(entityFromKey(config, reader({ 'bridge/place.weather': 'weather.cottage' })), 'weather.home');
 });
 
-test('a value that is not an entity id falls back to the card\'s entity', () => {
+test('no value is the card\'s own entity; a value that is not an entity id is no entity', () => {
     const config = { console: 'weather', entity_key: 'place.weather', entity: 'weather.home' };
-    for (const value of [5, true, '', 'cottage', 'Weather.Cottage', 'weather.cottage.extra', 'weather. cottage', null]) {
+    for (const value of ['', null, undefined]) {
         assert.equal(entityFromKey(config, reader({ 'weather/place.weather': value })), 'weather.home', String(value));
+    }
+    // the key says something that is no entity (a place with no weather: "none"): the card has none, not its own
+    for (const value of [5, true, 'none', 'cottage', 'Weather.Cottage', 'weather.cottage.extra', 'weather. cottage']) {
+        assert.equal(entityFromKey(config, reader({ 'weather/place.weather': value })), undefined, String(value));
     }
 });
 

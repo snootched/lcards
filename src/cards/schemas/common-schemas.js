@@ -1000,7 +1000,7 @@ export const paddingSchema = {
 export const entityKeySchema = {
     type: 'string',
     pattern: '^[a-z0-9_.-]{1,64}$',
-    description: 'A console key that holds the entity id this card shows and controls (the card needs console). Without a value that is an entity id, the card uses entity.',
+    description: 'A console key that holds the entity id this card shows and controls (the card needs console). While the key has no value the card uses entity; a value that is not an entity id means no entity.',
     examples: ['place.weather', 'room.light'],
     'x-ui-hints': {
         label: 'Entity from a console key',
