@@ -8,7 +8,7 @@
 
 import { textBasics, legendOption, legendRoom, tooltipBox, animationOption, palette, seriesColor } from '../style.js';
 import { tooltipHeader } from '../tooltip.js';
-import { buildTimelineSeries, defaultTimelineContext, formatRunDuration } from '../../chart-timeline.js';
+import { buildTimelineSeries, defaultTimelineContext, formatRunDuration, dayNameOf } from '../../chart-timeline.js';
 import { escapeHtml, createLabelFormatter, createTooltipTemplate } from '../../chart-format.js';
 import { tooltipTimeFormatter, useAmPm } from '../../chart-time-labels.js';
 import { ColorUtils } from '../../../core/themes/ColorUtils.js';
@@ -64,9 +64,9 @@ export function buildTimeline(ctx) {
   const text = textBasics(ctx);
   const anim = animationOption(ctx);
   // (a daily forecast's cells are calendar days: on a wall-clock axis the times are already Home Assistant's
-  // own, read as UTC, so a day starts at a whole UTC day there)
+  // own, read as UTC, so a day starts at a whole UTC day there, and is named by its UTC date)
   const timelineCtx = ctx.timeline ?? defaultTimelineContext();
-  const rows = buildTimelineSeries({ series, points, ctx: ctx.wallClock ? { ...timelineCtx, dayStart: (/** @type {number} */ t) => Math.floor(t / 86400000) * 86400000 } : timelineCtx });
+  const rows = buildTimelineSeries({ series, points, ctx: ctx.wallClock ? { ...timelineCtx, dayStart: (/** @type {number} */ t) => Math.floor(t / 86400000) * 86400000, dayName: timelineCtx.dayName ?? ((/** @type {number} */ t) => dayNameOf(t, true)) } : timelineCtx });
   // group_rows (default): sources with the same name share a row
   const rowNames = style.timeline?.group_rows === false
     ? rows.map((r) => r.name)

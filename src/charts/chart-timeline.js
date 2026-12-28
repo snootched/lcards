@@ -24,7 +24,18 @@ import { stateKeyFor } from '../utils/state-color-resolver.js';
  * @property {(state: string, stateObj?: import('../utils/ha-state-color.js').StateObj|null) => string} colorer - Home Assistant's timeline colours
  * @property {(value: string) => string} resolve - A configured colour made concrete (SVG fill)
  * @property {(stateObj: any, state: string) => string} formatState - State text for labels and the tooltip
+ * @property {(t: number) => string} [dayName] - A day in words (SUN 27), for a daily forecast's cells. Default: the weekday and the day of the month, as a timeline's ruler names its days
  */
+
+/** The weekdays as a daily forecast's cell names them (a timeline slider's ruler writes the same) */
+const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+/**
+ * A day in words: its weekday and the day of the month.
+ * @param {number} t - ms @param {boolean} [utc] - read the day in UTC: a chart that works in wall-clock time
+ *   (Home Assistant's time zone written as UTC) names its days so
+ * @returns {string}
+ */
+export const dayNameOf = (t, utc = false) => { const d = new Date(t); return utc ? `${DAY_NAMES[d.getUTCDay()]} ${d.getUTCDate()}` : `${DAY_NAMES[d.getDay()]} ${d.getDate()}`; };
 
 /**
  * A context for docs demos and tests: CSS variables from the document root,
@@ -102,7 +113,9 @@ export function buildTimelineSeries({ series, points, ctx }) {
         runs: list.map((p, i) => {
           const [high = '', low = '', condition = ''] = String(p.v ?? '').split(ENTRY_SEPARATOR);
           const sky = condition ? (ctx.formatState(stateObj, condition) || condition) : '';
-          const label = [high !== '' ? `${high}°` : '', low !== '' ? `${low}°` : '', sky].filter(Boolean).join(' ');
+          // (a day's cell says which day it is: the lane is read without a ruler beside it)
+          const day = daily ? (ctx.dayName ?? dayNameOf)(p.t) : '';
+          const label = [day, high !== '' ? `${high}°` : '', low !== '' ? `${low}°` : '', sky].filter(Boolean).join(' ');
           return { start: p.t, end: list[i + 1]?.t ?? p.t + period, color: timelineColor(s, condition, stateObj, ctx), state: condition, label };
         })
       };

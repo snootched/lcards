@@ -341,13 +341,22 @@ test('a weather forecast on a timeline: a bar for each entry, from its time to t
     // the window starts after the first day's stamp: that day's entry is kept, from the window's start
     const shown = windowPoints(days, points, { start: 13 * 3_600_000, end: 3 * DAY }, 13 * 3_600_000);
     assert.deepEqual(shown.map((p) => p.t), [13 * 3_600_000, DAY + NOON, 2 * DAY + NOON]);
-    const ctx = defaultTimelineContext({ readVar: () => '#444', stateObjFor: () => ({ entity_id: 'weather.home', state: 'snowy', attributes: {} }), formatState: (_s, state) => state.toUpperCase(), dayStart: (t) => Math.floor(t / DAY) * DAY });
+    const ctx = defaultTimelineContext({ readVar: () => '#444', stateObjFor: () => ({ entity_id: 'weather.home', state: 'snowy', attributes: {} }), formatState: (_s, state) => state.toUpperCase(), dayStart: (t) => Math.floor(t / DAY) * DAY, dayName: (t) => `DAY ${Math.floor(t / DAY) + 1}` });
     const [row] = buildTimelineSeries({ series: [{ ...days, color: '#123456' }], points: [shown], ctx });
     // each entry is its calendar day, midnight to midnight; two days of snow stay two cells (a state timeline would
     // join them); the last one lasts a day
     assert.deepEqual(row.runs.map((r) => [r.start, r.end, r.label, r.state]), [
-        [0, DAY, '3° -2° SNOWY', 'snowy'], [DAY, 2 * DAY, '1° -5° SNOWY', 'snowy'], [2 * DAY, 3 * DAY, '-2° -9° SUNNY', 'sunny']
+        [0, DAY, 'DAY 1 3° -2° SNOWY', 'snowy'], [DAY, 2 * DAY, 'DAY 2 1° -5° SNOWY', 'snowy'], [2 * DAY, 3 * DAY, 'DAY 3 -2° -9° SUNNY', 'sunny']
     ]);
+    // (named by its weekday and day of the month where nothing else is said)
+    const plain = defaultTimelineContext({ readVar: () => '#444', stateObjFor: () => null, dayStart: (t) => t });
+    const at = new Date(2026, 11, 27, 12).getTime();
+    assert.equal(buildTimelineSeries({ series: [days], points: [pts([at, forecastEntryText({ temperature: 3, templow: -2, condition: 'snowy' })])], ctx: plain })[0].runs[0].label, 'SUN 27 3° -2° snowy');
+    // a chart that works in wall-clock time (Home Assistant's zone written as UTC) reads the day in UTC: a day that
+    // starts at a whole UTC day there is named by that date, whatever the viewer's own zone
+    const { dayNameOf } = await import('../../src/charts/chart-timeline.js');
+    assert.equal(dayNameOf(Date.UTC(2026, 11, 27, 0, 0), true), 'SUN 27');
+    assert.equal(dayNameOf(Date.UTC(2026, 11, 28, 23, 59), true), 'MON 28');
     // an hourly forecast keeps its entries' own hours
     const [hours] = buildTimelineSeries({ series: [{ ...days, forecast: { type: 'hourly' } }], points: [pts([NOON, forecastEntryText({ temperature: 3, condition: 'snowy' })])], ctx });
     assert.deepEqual(hours.runs.map((r) => [r.start, r.end, r.label]), [[NOON, NOON + 3_600_000, '3° SNOWY']]);
