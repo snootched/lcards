@@ -19,6 +19,7 @@
  */
 import { Vector3 } from 'three';
 import { markerSvg } from './markers.js';
+import { prefersReducedMotion } from '../../utils/reduced-motion.js';
 import { viewDepth, depthNear } from './depth-occlusion.js';
 import { distanceAlpha, easeAlpha, HIDDEN_ALPHA } from './distance-fade.js';
 import { BUILTIN_LABEL_STYLES, LABEL_POSITIONS, fieldCss } from './label-text.js';
@@ -38,6 +39,7 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {string} color - CSS value
  * @property {string} selectedColor - CSS value, when the point is selected
  * @property {string} [background] - CSS value
+ * @property {string} [selectedBackground] - its background while the point is selected (a background map's `selected` key); left out: the same
  */
 
 /**
@@ -532,11 +534,17 @@ export function pickLabel(items, x, y, r = 18) {
   return best;
 }
 
+/** How long a tapped point's flash lasts, ms */
+const FLASH_MS = 400;
+
 const CSS = `
 .astro-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .astro-label { position: absolute; left: 0; top: 0; white-space: nowrap; display: grid;
   grid-template-columns: auto auto auto; grid-template-rows: auto auto auto; column-gap: var(--ha-space-1); row-gap: 1px;
   line-height: 1; will-change: transform; opacity: 0; transition: opacity var(--ha-animation-duration-fast, 150ms); }
+/* a tap was taken: the point's mark and its text flash once (not under reduced motion: flash()) */
+@keyframes astro-tapped { from { filter: brightness(2.6) drop-shadow(0 0 6px currentColor); } to { filter: brightness(1) drop-shadow(0 0 0 transparent); } }
+.astro-label.tapped > *, .astro-pointer.tapped > * { animation: astro-tapped ${FLASH_MS}ms ease-out; }
 .astro-label .cell { display: flex; flex-direction: column; justify-content: center; gap: 1px; }
 .astro-label .cell.c1 { align-items: flex-end; text-align: right; }
 .astro-label .cell.c2 { align-items: center; text-align: center; }
@@ -617,6 +625,8 @@ export class LabelLayer {
     this._hairKey = '';
     /** @type {string | null} the point last tapped as selected */
     this._tapped = null;
+    /** When each point last flashed for a tap (flash), ms @type {Map<string, number>} */
+    this._flashed = new Map();
     host.append(this.root);
     this.snap = snap;
     /** @type {LabelItem[]} */
@@ -696,6 +706,8 @@ export class LabelLayer {
     const el = document.createElement('div');
     el.className = 'astro-label';
     el.dataset.id = it.id;
+    // (a label built again within its tap's flash: it flashes too)
+    if (performance.now() - (this._flashed.get(it.id) ?? -Infinity) < FLASH_MS) el.classList.add('tapped');
     // the text stands off the marker, on a line from it (leadLine)
     if (Number(it.lead) > 0 && it.marker !== 'none') {
       el.classList.add('lead');
@@ -730,9 +742,10 @@ export class LabelLayer {
       span.dataset.field = f.name;
       span.style.cssText = f.css;
       span.textContent = f.text;
-      if (f.background) span.style.background = f.background;
+      const box = (it.selected && f.selectedBackground) || f.background || '';
+      if (box) span.style.background = box;
       cell(f.position).append(span);
-      fields.set(f.name, { el: span, text: f.text, color: '', background: f.background ?? '' });
+      fields.set(f.name, { el: span, text: f.text, color: '', background: box });
     }
     const ld = document.createElement('div');
     ld.className = 'astro-leader';
@@ -775,6 +788,9 @@ export class LabelLayer {
       if (!fe) continue;
       const c = sel ? f.selectedColor : f.color;
       if (c !== fe.color) { fe.el.style.color = c; fe.color = c; }
+      // (its box: the selected one's own colour, when its background names one)
+      const b = (sel && f.selectedBackground) || f.background || '';
+      if (b !== fe.background) { fe.el.style.background = b; fe.background = b; }
     }
   }
 
@@ -825,11 +841,8 @@ export class LabelLayer {
           fe.el.textContent = v.text;
           this._dirty.add(id);
         }
-        if (v.background !== undefined && v.background !== fe.background) {
-          f.background = v.background;
-          fe.background = v.background;
-          fe.el.style.background = v.background;
-        }
+        // (written by _applyColors below: a selected point's field has its selected background)
+        if (v.background !== undefined) f.background = v.background;
       }
       it.empty = !e.mk && it.fields.every((f) => !f.text);
     }
@@ -993,6 +1006,25 @@ export class LabelLayer {
    * (`picked`) is selected or not by that, whatever was tapped.
    * @param {string | null} id
    */
+  /**
+   * A tap on a point was taken: its mark and its text (and its pointer at the frame's edge) flash once.
+   * Nothing under reduced motion.
+   * @param {string} id
+   */
+  flash(id) {
+    if (prefersReducedMotion()) return;
+    // (kept for a moment: a tap that selects the point builds its label again, and the new one flashes too)
+    this._flashed.set(id, performance.now());
+    const e = this._els.get(id);
+    for (const el of [e?.el, /** @type {any} */ (e)?.pt?.el]) {
+      if (!el) continue;
+      el.classList.remove('tapped');
+      // (read a size so the class's removal is applied: a second tap starts the flash again)
+      void el.offsetWidth;
+      el.classList.add('tapped');
+    }
+  }
+
   select(id) {
     this._tapped = id;
     for (const it of this.items) {

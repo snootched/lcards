@@ -177,7 +177,9 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
       text: f.template && TemplateDetector.hasTemplates(f.content) ? '' : f.content,
       color: cssColor(plainColor(f.color), 'var(--lcards-moonlight)'),
       selectedColor: cssColor(selectedColor(f.color), 'var(--lcards-moonlight)'),
-      ...(f.background !== undefined ? { background: cssColor(plainColor(f.background), 'transparent') } : {})
+      ...(f.background !== undefined ? { background: cssColor(plainColor(f.background), 'transparent') } : {}),
+      // (a background map's `selected`: the box of a selected point's text, as its colour has one)
+      ...(f.background && typeof f.background === 'object' && typeof f.background.selected === 'string' ? { selectedBackground: cssColor(f.background.selected, 'transparent') } : {})
     })),
     fade: Array.isArray(def.fade) && def.fade.length === 2 ? [num(def.fade[0], 0), num(def.fade[1], 1)] : null,
     minDistance: num(def.min_distance, 0),

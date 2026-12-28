@@ -271,7 +271,7 @@ objects:
 | `text_transform` | string | - | `uppercase`, `lowercase`, `capitalize` |
 | `letter_spacing` | number / string | - | px (a number) or a CSS length |
 | `color` | colour / state map | by style | A colour, or a [state map](/core/colours) by the point's entity; a `selected` key colours it while the point is selected |
-| `background` | colour / state map | - | A box behind the text, as on the [bar-label buttons](/core/text-fields-style#text-background) |
+| `background` | colour / state map | - | A box behind the text, as on the [bar-label buttons](/core/text-fields-style#text-background). In a map, `selected` is the box while the point is selected (as `color` has one) |
 | `background_padding` | number | `8` | Space between the text and the sides of its box, px |
 | `background_radius` | number | `4` | Corner radius of the box, px |
 | `background_width` | number | - | A fixed box width, px |

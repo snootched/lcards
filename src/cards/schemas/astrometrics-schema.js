@@ -549,7 +549,7 @@ const labelFieldProperties = textFieldProperties({
         position: 'Where this field sits round the point: center (on it), center-right (right of the marker), top-left, bottom-center, ... (right, left, top, bottom are short for the middle ones). Fields with the same position stack. Default center-right with a marker, center without.',
         padding: 'Moves the field, px: a number for every side, or { top, right, bottom, left }.',
         color: 'Text colour: a colour or a state map by the point\'s entity (default, active, inactive, unavailable, a state name, above:N, ...). A selected key colours the field while the point is selected. CSS variables stay live, so alert modes recolour.',
-        background: 'A box behind the text (the LCARS bar-break label): a colour or a state map, as color.',
+        background: 'A box behind the text (the LCARS bar-break label): a colour or a state map, as color. In a map, selected is the box while the point is selected.',
         background_padding: 'Space between the text and the sides of its background box, px.',
         rotation: 'Turn the field, degrees.',
         font_size: 'Font size: px (a number) or a CSS size (14px, 1.2rem, var(--lcars-text-size)).'

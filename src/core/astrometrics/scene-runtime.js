@@ -2194,6 +2194,8 @@ export function createAstroScene(host, config, options = {}) {
       return;
     }
     blankTap = null;
+    // (the tap was taken: the point's mark and text flash once)
+    if (hit.kind === 'point') labels.flash(hit.id);
     // a second tap on the same point (a double-click): fly in close to what stands there
     // (not a point whose tap runs another action: that runs each time)
     const now = performance.now();
