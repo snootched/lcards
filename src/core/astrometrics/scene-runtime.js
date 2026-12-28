@@ -719,6 +719,7 @@ export function createAstroScene(host, config, options = {}) {
   function initialView() {
     const view = startView();
     viewNow = Object.keys(views).find((name) => views[name] === view) ?? null;
+    applyDragMode();
     // set in the start view's own frame, where its target is exact
     if (world && view) setFrame(refFrame(view.target), false);
     const b = world?.bounds;
@@ -1000,11 +1001,17 @@ export function createAstroScene(host, config, options = {}) {
   }
   rig.travelReach = nearestSolid;
 
+  /** What a one-finger drag does: the current view's own `drag`, else the camera's */
+  function applyDragMode() {
+    const own = viewNow ? views[viewNow]?.drag : undefined;
+    rig.dragMode = (own === 'pan' || own === 'orbit' ? own : cfg.camera?.drag) === 'pan' ? 'pan' : 'orbit';
+  }
+
   /** Camera options that need no new view: pan and drag modes, zoom, limits */
   function applyCameraOptions() {
     const cam = cfg.camera ?? {};
     rig.panMode = cam.pan === 'ground' ? 'ground' : 'screen';
-    rig.dragMode = cam.drag === 'pan' ? 'pan' : 'orbit';
+    applyDragMode();
     rig.zoomTo = cam.zoom_to === 'target' ? 'target' : 'cursor';
     rig.zoomStep = num(cam.zoom_step, 2) > 1 ? num(cam.zoom_step, 2) : 2;
     rig.wheelMode = cam.wheel === 'zoom' || cam.wheel === 'pan' ? cam.wheel : 'auto';
@@ -1698,8 +1705,14 @@ export function createAstroScene(host, config, options = {}) {
       occluders.push({ kind: 'depth', snapshot, id: '', bias: (host, dist, id) => sitting.get(id) ?? ((host !== null && biases.get(host)) || Math.min(near, dist * 0.01)) });
     }
     pointerDistances();
+    // (a pointer at the frame's edge stays clear of the cards that show: where they stood last frame)
+    const shown = cards.boxes();
+    labels.cardBoxes = shown;
     labels.update(camera, cssW, cssH, occluders, dt);
     cards.update((id) => labels.item(id), cssW, cssH);
+    // a card came, went or moved: the pointers are placed again
+    const now = cards.boxes();
+    if (now.length !== shown.length || now.some((b, i) => b.some((v, k) => v !== shown[i][k]))) requestFrame();
   }
 
   // Picking ----------------------------------------------------------------
@@ -2606,6 +2619,7 @@ export function createAstroScene(host, config, options = {}) {
       if (views[view]) {
         const v = views[view];
         viewNow = view;
+        applyDragMode();
         return fly(() => viewKeys(v), { ref: v.target }, { duration, ease: cfg.camera?.ease, projection: v.projection === 'orthographic' ? 'orthographic' : 'perspective', warp: opts.warp ?? warpFor(v) });
       }
       const p = world.places.get(view);
@@ -2980,11 +2994,13 @@ export function createAstroScene(host, config, options = {}) {
     refreshCentres,
     selectAreaAt,
     clearArea,
-    /** Boxes of the frame the pointers at its edge stay clear of ([x0, y0, x1, y1], CSS px from the scene's top left): the card's legend */
+    /** Boxes of the frame the pointers at its edge and the points' cards stay clear of ([x0, y0, x1, y1], CSS px from the scene's top left): the card's legend and its credits line */
     setKeepOut(boxes) {
       const next = (Array.isArray(boxes) ? boxes : []).filter((b) => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite));
       if (JSON.stringify(next) === JSON.stringify(labels.keepOut)) return;
       labels.keepOut = next;
+      // (a point's card stays clear of them too)
+      cards.keepOut = next;
       requestFrame();
     },
     /** A source tag for every map, feed and catalogue layer that shows: the map's credit, area feeds (once each, and never the ones a short list leaves out), then layers in object and list order */

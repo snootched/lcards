@@ -913,7 +913,8 @@ objects:
 | `card.offset` | `[x, y]` | `[0, 0]` | Moves the card from where `position` puts it, px |
 | `card.width` | number | `280` | Card width, px (at least `80`) |
 | `card.height` | number | the card's own | Card height, px (at least `40`); the card scrolls inside it |
-| `card.leader` | boolean | `false` | A thin line from the point to the card's nearest edge, in the point's colour |
+| `card.leader` | boolean / object | `false` | A thin line from the point to the card's nearest edge, in the point's colour |
+| `card.leader.width` | number | `1.5` | How thick that line is, px (0.5 to 8) |
 
 ### Opening cards from other cards
 

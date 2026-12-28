@@ -623,6 +623,8 @@ export class LabelLayer {
     this.items = [];
     /** Boxes of the frame a pointer stays clear of ([x0, y0, x1, y1], CSS px): the card says where its legend is @type {number[][]} */
     this.keepOut = [];
+    /** The boxes of the points' cards that show (the scene says each frame): a pointer stays clear of them too @type {number[][]} */
+    this.cardBoxes = [];
     /** @type {Map<string, LabelItem>} */
     this._byId = new Map();
     /** @type {Map<string, LabelEls>} */
@@ -893,7 +895,7 @@ export class LabelLayer {
   update(camera, width, height, occluders, dt = Infinity) {
     if (this._dirtyAll || this._dirty.size) this.measure();
     const measured = this.stats.measured;
-    this.stats = { ...layoutLabels(this.items, camera, width, height, occluders, dt, this.keepOut), measured };
+    this.stats = { ...layoutLabels(this.items, camera, width, height, occluders, dt, this.cardBoxes.length ? [...this.keepOut, ...this.cardBoxes] : this.keepOut), measured };
     for (const it of this.items) {
       const e = this._els.get(it.id);
       if (!e) continue;
@@ -957,7 +959,7 @@ export class LabelLayer {
       // (laid out with the size it had before: put where its real size belongs now, not a frame later.
       // A scene that stands still draws no later frame)
       if (it.pw > 0 && it.ph > 0 && it.edgeDir && (it.pw !== edge.w || it.ph !== edge.h)) {
-        const box = clearOf(pointerBox(it.edgeDir[0], it.edgeDir[1], it.pw, it.ph, width, height), this.keepOut, width, height);
+        const box = clearOf(pointerBox(it.edgeDir[0], it.edgeDir[1], it.pw, it.ph, width, height), this.cardBoxes.length ? [...this.keepOut, ...this.cardBoxes] : this.keepOut, width, height);
         Object.assign(edge, { x: box[0], y: box[1], w: it.pw, h: it.ph });
       }
     }

@@ -12,7 +12,7 @@ import { installJsdom } from '../helpers/jsdom-env.js';
 
 const env = installJsdom();
 after(() => env.restore());
-const { cameraPose, shortestYaw, clampKeys, parseLimits, viewToKeys, screenBasis, screenRay, rayPlane, CameraRig, DEFAULT_KEYS, TARGET_LIMIT_SCALE } = await import('../../src/core/astrometrics/camera-rig.js');
+const { cameraPose, shortestYaw, clampKeys, parseLimits, viewToKeys, screenBasis, screenRay, rayPlane, CameraRig, DEFAULT_KEYS, TARGET_LIMIT_SCALE, twoFingerGesture, angleDelta, TWIST_START, TILT_START, MAP_TILT_MIN } = await import('../../src/core/astrometrics/camera-rig.js');
 
 const close = (a, b, eps = 1e-6, msg = "") => assert.ok(Math.abs(a - b) < eps, `${msg} ${a} vs ${b}`);
 
@@ -317,4 +317,124 @@ test('travel: camera and target move together along the view, in camera distance
   rig.set({ tx: 0, ty: 0, tz: 0 });
   const far = rig.nudged({ travel: 5 });
   assert.ok(Math.hypot(far.tx, far.ty, far.tz) <= 10 + 1e-9);
+});
+
+// ── Two fingers on a map (camera.drag: pan) ──
+
+test('a turn is measured the short way round', () => {
+  assert.equal(angleDelta(10, 350), 20);
+  assert.equal(angleDelta(350, 10), -20);
+  assert.equal(angleDelta(-170, 170), 20);
+  assert.equal(angleDelta(30, 30), 0);
+});
+
+test('two fingers: up or down together, side by side, is a tilt; anything else is pan, pinch and twist', () => {
+  assert.equal(twoFingerGesture([20, 22], 2, 1, 0), 'tilt');
+  assert.equal(twoFingerGesture([-30, -26], -3, -2, 175), 'tilt', 'either way, either finger first');
+  // too early to say
+  assert.equal(twoFingerGesture([4, 5], 1, 0, 0), null);
+  assert.equal(twoFingerGesture([TILT_START, TILT_START], 0, 0, 0), null);
+  // the fingers part: a pinch
+  assert.equal(twoFingerGesture([-20, 20], 40, 0, 90), 'free');
+  assert.equal(twoFingerGesture([2, -2], TILT_START + 1, 0, 0), 'free');
+  // the line between them turns: a twist
+  assert.equal(twoFingerGesture([10, -10], 0, TWIST_START + 1, 20), 'free');
+  // one above the other moving together: a pan
+  assert.equal(twoFingerGesture([40, 40], 0, 0, 90), 'free');
+  // one finger still: a pan with a pinch
+  assert.equal(twoFingerGesture([0, 40], 6, 3, 0), 'free');
+  // together, but spreading as they go: a pinch
+  assert.equal(twoFingerGesture([30, 30], 20, 0, 0), 'free');
+});
+
+/** An element that takes the rig's listeners and hands events to them */
+function touchPad() {
+  /** @type {Record<string, Function>} */
+  const on = {};
+  const el = { clientWidth: 800, clientHeight: 600, addEventListener: (n, f) => { on[n] = f; }, removeEventListener() {}, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
+  const fire = (name, id, x, y) => on[name]({ pointerId: id, clientX: x, clientY: y, button: 0, shiftKey: false, preventDefault() {} });
+  return { el, fire };
+}
+
+/** A map view: looking down at the ground from the south, a drag pans */
+function mapRig(dragMode = 'pan') {
+  const rig = new CameraRig();
+  Object.assign(rig.keys, { tx: 0, ty: 0, tz: 0, yaw: 0, tilt: 60, distance: 50 });
+  rig.panMode = 'ground';
+  rig.dragMode = dragMode;
+  const pad = touchPad();
+  rig.attach(/** @type {any} */ (pad.el));
+  return { rig, ...pad };
+}
+
+test('a map (drag: pan): one finger pans and does not turn; the ground follows the finger', () => {
+  const { rig, fire } = mapRig();
+  fire('pointerdown', 1, 400, 300);
+  fire('pointermove', 1, 300, 300);
+  fire('pointermove', 1, 300, 360);
+  fire('pointerup', 1, 300, 360);
+  assert.equal(rig.keys.yaw, 0);
+  assert.equal(rig.keys.tilt, 60);
+  assert.ok(rig.keys.tx > 0, 'a drag to the left moves the view east');
+  assert.ok(rig.keys.tz < 0, 'a drag down brings what is north (-z) into view');
+  assert.equal(rig.keys.ty, 0, 'on the ground plane');
+});
+
+test('a map: a twist of two fingers turns the view the way the fingers turn, a pinch alone does not', () => {
+  const { rig, fire } = mapRig();
+  // two fingers side by side, 200 px apart, turning clockwise on the screen (y is down) about their middle
+  const at = (deg) => { const r = (deg * Math.PI) / 180; return [[400 - 100 * Math.cos(r), 300 - 100 * Math.sin(r)], [400 + 100 * Math.cos(r), 300 + 100 * Math.sin(r)]]; };
+  fire('pointerdown', 1, ...at(0)[0]);
+  fire('pointerdown', 2, ...at(0)[1]);
+  for (let d = 2; d <= 30; d += 2) { fire('pointermove', 1, ...at(d)[0]); fire('pointermove', 2, ...at(d)[1]); }
+  // the turn starts once it is told from a pinch, then follows the fingers: 30 degrees less the start
+  assert.ok(rig.keys.yaw > 30 - TWIST_START - 3 && rig.keys.yaw <= 30, `yaw ${rig.keys.yaw}`);
+  assert.equal(rig.keys.tilt, 60, 'a twist does not tilt');
+  fire('pointerup', 1, 0, 0); fire('pointerup', 2, 0, 0);
+  // the way round: seen from straight above, the ground under a finger stays under it when the view
+  // turns by as much as the fingers have (yaw up for a clockwise twist)
+  const top = new CameraRig();
+  Object.assign(top.keys, { tx: 0, ty: 0, tz: 0, yaw: 0, tilt: 90, distance: 50 });
+  top.panMode = 'ground';
+  const before = top.spotAt(...at(0)[0], 800, 600);
+  top.keys.yaw = 25;
+  const after = top.spotAt(...at(25)[0], 800, 600);
+  [0, 2].forEach((i) => close(after[i], before[i], 1e-3, 'the spot under the finger'));
+
+  // a straight pinch: closer, no turn
+  const b = mapRig();
+  b.fire('pointerdown', 1, 300, 300);
+  b.fire('pointerdown', 2, 500, 300);
+  for (let n = 1; n <= 10; n++) { b.fire('pointermove', 1, 300 - n * 10, 300); b.fire('pointermove', 2, 500 + n * 10, 300); }
+  assert.equal(b.rig.keys.yaw, 0);
+  assert.ok(b.rig.keys.distance < 50, 'fingers apart: closer');
+  assert.equal(b.rig.keys.tilt, 60);
+});
+
+test('a map: both fingers up or down together tilt the view, down to a floor over the ground; the view does not pan or zoom', () => {
+  const { rig, fire } = mapRig();
+  fire('pointerdown', 1, 300, 300);
+  fire('pointerdown', 2, 500, 300);
+  for (let n = 1; n <= 20; n++) { fire('pointermove', 1, 300, 300 - n * 5); fire('pointermove', 2, 500, 300 - n * 5); }
+  assert.ok(rig.keys.tilt < 60, `fingers up: lower over the ground (${rig.keys.tilt})`);
+  assert.equal(rig.keys.yaw, 0);
+  close(rig.keys.distance, 50, 0.5, 'no zoom');
+  // a long way up: it stops above the ground
+  for (let n = 21; n <= 300; n++) { fire('pointermove', 1, 300, 300 - n * 5); fire('pointermove', 2, 500, 300 - n * 5); }
+  assert.equal(rig.keys.tilt, MAP_TILT_MIN);
+});
+
+test('an orbit view (drag: orbit) is as it was: one finger turns, two fingers pan and pinch without a twist', () => {
+  const { rig, fire } = mapRig('orbit');
+  fire('pointerdown', 1, 400, 300);
+  fire('pointermove', 1, 300, 300);
+  fire('pointerup', 1, 300, 300);
+  assert.ok(rig.keys.yaw > 0, 'a drag turns');
+  assert.equal(rig.keys.tx, 0);
+  const yaw = rig.keys.yaw;
+  const at = (deg) => { const r = (deg * Math.PI) / 180; return [[400 - 100 * Math.cos(r), 300 - 100 * Math.sin(r)], [400 + 100 * Math.cos(r), 300 + 100 * Math.sin(r)]]; };
+  fire('pointerdown', 1, ...at(0)[0]);
+  fire('pointerdown', 2, ...at(0)[1]);
+  for (let d = 2; d <= 30; d += 2) { fire('pointermove', 1, ...at(d)[0]); fire('pointermove', 2, ...at(d)[1]); }
+  assert.equal(rig.keys.yaw, yaw, 'no twist outside a map');
 });

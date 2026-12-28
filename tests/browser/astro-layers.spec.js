@@ -133,6 +133,15 @@ test('more than eight layers: a second pass on the same body, none dropped', { t
     // the ninth is in the second pass's first slot
     expect(d.weights.slice(0, 9).every((w) => Math.abs(w - 0.2) < 1e-6)).toBe(true);
     expect(d.weights.slice(9).every((w) => w === 0)).toBe(true);
+    // both passes are drawn while each holds a layer; with the ninth layer hidden the second pass holds none
+    // and is not drawn (a body that is written many layers and shows a few is drawn once)
+    expect(d.drawn).toBe(2);
+    await page.evaluate((maps) => /** @type {any} */ (window).__reconfigure({
+        type: 'custom:lcards-astrometrics-card', id: 'astro_layers', height: 400,
+        camera: { view: 'near', views: { near: { target: [0, 0, 0], yaw: 0, tilt: 20, distance: 90 } } },
+        objects: [{ type: 'sphere', id: 'earth', radius: 20, line_width: 0, image: 'builtin:earth_blue_marble', layers: maps.map((m, i) => ({ id: `l${i}`, src: `builtin:${m}`, opacity: 0.2, ...(i === 8 ? { visible: false } : {}) })) }],
+    }), maps);
+    await expect.poll(async () => { const now = await layers(page); return now ? [now.passes, now.drawn, now.slots.length] : null; }, { timeout: 30_000 }).toEqual([2, 1, 8]);
     await expectNoErrors(page);
 });
 

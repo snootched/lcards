@@ -309,7 +309,8 @@ const viewSchema = {
             type: 'string', enum: ['perspective', 'orthographic'], default: 'perspective',
             description: 'perspective: far things look smaller. orthographic: no perspective (a flat map); distance then sets the zoom.'
         },
-        warp: { type: 'boolean', description: 'Stars and dust streak while the camera flies here (warp). Default camera.warp.' }
+        warp: { type: 'boolean', description: 'Stars and dust streak while the camera flies here (warp). Default camera.warp.' },
+        drag: { type: 'string', enum: ['orbit', 'pan'], description: 'What a one-finger or left-button drag does while this is the current view: orbit or pan, as camera.drag. For a card that flies between a globe (orbit) and a map (pan). Default camera.drag.' }
     }
 };
 
@@ -364,7 +365,7 @@ const cameraSchema = {
             type: 'string',
             enum: ['orbit', 'pan'],
             default: 'orbit',
-            description: 'What a one-finger or left-button drag does. orbit: turn round the target (shift or right button pans). pan: move the view (shift or right button orbits). A locked tilt always pans.'
+            description: 'What a one-finger or left-button drag does. orbit: turn round the target (shift or right button pans). pan: move the view (shift or right button orbits), and two fingers on a touch screen work as on a map: a pinch zooms, a twist turns the view, both fingers moved up or down together tilt it. A locked tilt always pans. A view can have its own (views.<name>.drag).'
         },
         pan: {
             type: 'string',
@@ -642,7 +643,13 @@ const pointCardSchema = {
         offset: tuple(2, 'Moves the card by [x, y] px from where position puts it.'),
         width: number('Card width, px.', { minimum: 80, default: 280 }),
         height: number('Card height, px: the card scrolls inside it. Default: the card\'s own height.', { minimum: 40 }),
-        leader: { type: 'boolean', default: false, description: 'true draws a thin line from the point to the card\'s nearest edge, in the point\'s colour, so it is clear which point a card belongs to.' },
+        leader: {
+            description: 'true draws a thin line from the point to the card\'s nearest edge, in the point\'s colour, so it is clear which point a card belongs to. { width } for a thicker or thinner line. Default false.',
+            anyOf: [
+                { type: 'boolean' },
+                { type: 'object', additionalProperties: false, properties: { width: { type: 'number', minimum: 0.5, maximum: 8, default: 1.5, description: 'How thick the line is, px (0.5 to 8). Default 1.5.' } } }
+            ]
+        },
         card: {
             type: 'object',
             required: ['type'],
@@ -1846,7 +1853,7 @@ const areasObject = {
             type: 'object',
             additionalProperties: false,
             anyOf: [{ required: ['point'] }, { required: ['point_key'] }],
-            description: 'With select_key: a place to report on. The areas in force that cover it are written to the console as <key>.place.count, <key>.place.title (the most severe one) and <key>.place.severity, so a card can say whether a place has an alert. The place is a point with a latlon of its own: { point } names it, { point_key } a console key that holds its id (the selected place).',
+            description: 'With select_key: a place to report on. The areas in force that cover it are written to the console as <key>.place.count, <key>.place.title (the most severe one), <key>.place.severity and <key>.place.until (when it ends, in words), so a card can say whether a place has an alert. The place is a point with a latlon of its own: { point } names it, { point_key } a console key that holds its id (the selected place).',
             properties: {
                 point: { type: 'string', pointWords: [], description: 'The id of the point. With point_key: the point used while the key has no value, or names a point that has no place.' },
                 point_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A console key whose value is the id of the point.' },

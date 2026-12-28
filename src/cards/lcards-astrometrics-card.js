@@ -1911,7 +1911,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 [`${key}.place.severity`]: here.count ? here.severity : null,
                 // (of the most severe area the feed has over the place, in force at the scene's time or not)
                 [`${key}.place.from_h`]: hoursFromNow(here.from),
-                [`${key}.place.until_h`]: hoursFromNow(here.until)
+                [`${key}.place.until_h`]: hoursFromNow(here.until),
+                // (and when it ends, in words: a band over the map says until when)
+                [`${key}.place.until`]: ends(here.until) || null
             } : {}),
             // (each named place: how many areas in force cover it, and the most severe one's severity)
             ...Object.fromEntries(Object.entries(report.places ?? {}).flatMap(([name, at]) => [
@@ -2767,8 +2769,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     }
 
     /**
-     * Where the legend stands, for the scene: a pointer at the frame's edge (a place outside the
-     * frame) stays clear of it. Read again when the legend's picture has loaded.
+     * Where the legend and the credits line stand, for the scene: a pointer at the frame's edge (a
+     * place outside the frame) and a point's card stay clear of them. Read again when the legend's
+     * picture has loaded.
      * @private
      */
     _tellKeepOut() {
@@ -2783,9 +2786,15 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             this._keepOutObserver.observe(host);
             this._keepOutSeen = host;
         }
-        if (!host || !legend) { scene.setKeepOut([]); return; }
-        const frame = host.getBoundingClientRect(), box = legend.getBoundingClientRect();
-        scene.setKeepOut(box.width > 0 && box.height > 0 ? [[box.left - frame.left, box.top - frame.top, box.right - frame.left, box.bottom - frame.top]] : []);
+        if (!host) { scene.setKeepOut([]); return; }
+        // the legend, and the credits line (the source tags): a pointer and a point's card stay clear of both
+        const frame = host.getBoundingClientRect();
+        const boxes = [];
+        for (const el of [legend, this.renderRoot?.querySelector('.astro-tags')]) {
+            const box = el?.getBoundingClientRect();
+            if (box && box.width > 0 && box.height > 0) boxes.push([box.left - frame.left, box.top - frame.top, box.right - frame.left, box.bottom - frame.top]);
+        }
+        scene.setKeepOut(boxes);
     }
 
     /** @protected */

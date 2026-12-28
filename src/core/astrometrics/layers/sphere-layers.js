@@ -602,6 +602,10 @@ export function sphereLayers(cfg, ctx, o) {
         u.uHeld.value[i] = s && isHeld(/** @type {any} */ (layers[s.layer])) ? 1 : 0;
       }
     });
+    // A pass past the first with no layer in it is not drawn: the layers that show fill the slots from
+    // the first one, so a body that is written twenty layers (a console that follows the catalogue)
+    // and shows one is drawn once, not three times
+    for (let p = 1; p < meshes.length; p++) meshes[p].visible = slots.slice(p * SLOTS, (p + 1) * SLOTS).some(Boolean);
   }
   update();
 
@@ -683,6 +687,8 @@ export function sphereLayers(cfg, ctx, o) {
     debug() {
       return {
         passes,
+        // (how many of them are drawn now: the first, and each further one that holds a layer)
+        drawn: meshes.filter((m) => m.visible).length,
         look: o.look ? { lighting: o.look.lighting, sun: [.../** @type {any} */ (mats[0]?.uniforms).uSun.value], shade: o.look.shade, night: !!o.look.night, rim: /** @type {any} */ (mats[0]?.uniforms).uRim.value[3] } : null,
         slots: slots.map((s) => ({ layer: /** @type {any} */ (layers[s.layer]).def.id, frame: s.frame, weight: s.weight, blend: s.blend })),
         weights: mats.flatMap((mat) => [.../** @type {any} */ (mat.uniforms).uWeights.value]),

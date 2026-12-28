@@ -325,6 +325,41 @@ export function viewToKeys(view, resolveTarget) {
   return out;
 }
 
+/** A twist of two fingers turns the view once it has passed this, degrees (a pinch is never quite straight) */
+export const TWIST_START = 8;
+/** Two fingers moved this far the same way (CSS px) before a tilt is told from a pinch */
+export const TILT_START = 14;
+/** How low a tilt gesture brings the camera over a ground plane (a map), degrees */
+export const MAP_TILT_MIN = 15;
+
+/** The turn from angle `from` to angle `to`, degrees, the short way round @param {number} to @param {number} from @returns {number} */
+export function angleDelta(to, from) {
+  let d = (to - from) % 360;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+/**
+ * What two fingers on a map are doing, once it can be told: `tilt` when both have moved up or
+ * down together, side by side, without spreading or turning; `free` (pan, pinch and twist at
+ * once) when they have spread, turned or moved any other way; null while it is too early to say.
+ * @param {number[]} dy - how far each finger has moved down, CSS px
+ * @param {number} spread - how much further apart they are, CSS px
+ * @param {number} turned - how far the line between them has turned, degrees
+ * @param {number} angle - the line between them now, degrees (0: side by side)
+ * @returns {'tilt' | 'free' | null}
+ */
+export function twoFingerGesture(dy, spread, turned, angle) {
+  const [a = 0, b = 0] = dy;
+  const far = Math.max(Math.abs(a), Math.abs(b));
+  const together = a * b > 0 && Math.min(Math.abs(a), Math.abs(b)) > TILT_START;
+  const beside = Math.abs(Math.sin(angle * DEG)) < 0.6;
+  if (together && beside && Math.abs(spread) < far * 0.5 && Math.abs(turned) < TWIST_START) return 'tilt';
+  if (Math.abs(spread) > TILT_START || Math.abs(turned) > TWIST_START || far > TILT_START * 2) return 'free';
+  return null;
+}
+
 export class CameraRig {
   /**
    * @param {Object} [opts]
@@ -706,6 +741,9 @@ export class CameraRig {
    * fixed tilt; `dragMode` pan swaps orbit and pan), wheel and pinch to zoom
    * (toward the pointer with `zoomTo` cursor), a touchpad's two-finger swipe
    * to pan (shift: orbit; see wheel-input.js and `wheelMode`).
+   * With `dragMode` pan two fingers work as on a touch-screen map: a pinch
+   * zooms, a twist turns the view, and both fingers moved up or down together
+   * tilt it (twoFingerGesture).
    * @param {HTMLElement} el
    * @param {{ onStart?: () => void, shouldStart?: (e: PointerEvent) => boolean, onPan?: () => void }} [hooks] -
    *   `shouldStart` false leaves that press alone (a point drag in the Studio); `onPan` runs when an input moves
@@ -723,9 +761,11 @@ export class CameraRig {
     const pts = new Map();
     let pinch0 = 0;
     let panMode = false;
+    /** Two fingers on a map (`dragMode` pan): what they have done since the second one came down */
+    let two = { kind: /** @type {'tilt' | 'free' | null} */ (null), angle: 0, turned: 0, turning: false, spread: 0, /** @type {Map<number, number>} */ dy: new Map() };
     const mid = () => {
       const [a, b] = [...pts.values()];
-      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) / DEG };
     };
     let last = { x: 0, y: 0 };
     /** @param {PointerEvent} e */
@@ -742,6 +782,7 @@ export class CameraRig {
         this._pinchDist = this.keys.distance;
         last = m;
         pinchPan = 0;
+        two = { kind: null, angle: m.a, turned: 0, turning: false, spread: m.d, dy: new Map() };
       }
     };
     /** @param {PointerEvent} e */
@@ -763,6 +804,26 @@ export class CameraRig {
         }
       } else if (pts.size === 2) {
         const m = mid();
+        // on a map: a twist turns the view, both fingers up or down together tilt it
+        if (this.dragMode === 'pan') {
+          two.dy.set(e.pointerId, (two.dy.get(e.pointerId) ?? 0) + dy);
+          const turn = angleDelta(m.a, two.angle);
+          two.angle = m.a;
+          two.turned += turn;
+          if (!two.kind) two.kind = twoFingerGesture([...two.dy.values()], m.d - two.spread, two.turned, m.a);
+          if (two.kind === 'tilt') {
+            // (half the move: this finger's share of the two; on the ground plane the camera stays above it)
+            this.keys.tilt += dy * 0.15;
+            if (this.panMode === 'ground') this.keys.tilt = Math.max(MAP_TILT_MIN, Math.min(90, this.keys.tilt));
+            last = m;
+            clampKeys(this.keys, this.limits);
+            this.onChange();
+            return;
+          }
+          // (the picture turns the way the fingers do, from where the twist was told from a pinch)
+          if (two.turning) this.keys.yaw += turn;
+          else if (Math.abs(two.turned) > TWIST_START) two.turning = true;
+        }
         const factor = (this._pinchDist * pinch0) / Math.max(1, m.d) / this.keys.distance;
         // zooming about a followed point: the fingers' small drift is not a pan
         pinchPan += Math.hypot(m.x - last.x, m.y - last.y);

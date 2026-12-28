@@ -87,6 +87,7 @@ objects:
 | `camera.views.<name>.fov` | number | `40` | Vertical field of view, degrees, perspective only. Held between `5` and `150` |
 | `camera.views.<name>.projection` | string | `perspective` | `perspective`: far things look smaller. `orthographic`: no perspective, a flat map |
 | `camera.views.<name>.warp` | boolean | `camera.warp` | Stars and dust streak while the camera flies here ([warp](./effects#warp-and-dust)) |
+| `camera.views.<name>.drag` | string | `camera.drag` | What a one-finger or left-button drag does while this is the current view: `orbit` or `pan`. For a card that flies between a globe and a map |
 
 ## Controls
 
@@ -106,6 +107,8 @@ objects:
 | Back to the start view | | | | `Home` |
 
 - `drag: pan` swaps orbit and pan for a one-finger or left-button drag. With `limits.tilt` locked to one value (`[90, 90]`), a drag always pans, as on a map.
+- With `drag: pan`, two fingers on a touch screen work as on a map: a pinch zooms, a twist turns the view, and both fingers moved up or down together tilt it. Over the ground (`pan: ground`) the tilt stops 15 degrees above it.
+- A view can have its own: `views.<name>.drag` applies while the camera is on that view, so a globe view can orbit and a map view pan on one card.
 - Pan moves along the screen by default, so a side view pans up and down and a top view pans across the map. `pan: ground` keeps the target at its height.
 - `controls: false` turns off dragging, zooming, double-tap and keys, and leaves the camera to fly-to actions, `auto_rotate` and the [on-card buttons](#camera-buttons).
 
@@ -146,7 +149,7 @@ objects:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `camera.controls` | boolean | `true` | Drag, zoom, double-tap and keys. `false`: the camera moves only by fly-to, `auto_rotate` and the buttons |
-| `camera.drag` | string | `orbit` | What a one-finger or left-button drag does: `orbit` (shift or the right button pans) or `pan` (shift or the right button orbits). A middle-button drag always pans |
+| `camera.drag` | string | `orbit` | What a one-finger or left-button drag does: `orbit` (shift or the right button pans) or `pan` (shift or the right button orbits; two fingers twist to turn and move together to tilt). A middle-button drag always pans |
 | `camera.pan` | string | `screen` | `screen`: pan along the screen. `ground`: across the ground plane, the target keeps its height |
 | `camera.wheel` | string | `auto` | `auto`: a mouse wheel zooms and a touchpad swipe pans. `zoom`: every wheel event zooms. `pan`: every wheel event pans |
 | `camera.zoom_to` | string | `cursor` | Where the wheel and pinch zoom toward: `cursor` (the spot under the pointer stays put) or `target` (straight in and out) |

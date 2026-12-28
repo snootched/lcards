@@ -12,7 +12,7 @@ import { installJsdom } from '../helpers/jsdom-env.js';
 
 const env = installJsdom();
 after(() => env.restore());
-const { pointCard, cardBox, leaderLine } = await import('../../src/core/astrometrics/card-layer.js');
+const { pointCard, cardBox, leaderLine, cardClearOf } = await import('../../src/core/astrometrics/card-layer.js');
 const { layoutLabels, labelItem } = await import('../../src/core/astrometrics/label-layer.js');
 const { makeLabelItem } = await import('../../src/core/astrometrics/scene-builder.js');
 
@@ -27,7 +27,7 @@ function camera() {
 
 test('pointCard: defaults, aliases, and no card without a card config with a type', () => {
   const pc = pointCard({ id: 'a', card: { card: { type: 'tile', entity: 'light.x' } } });
-  assert.deepEqual({ ...pc, card: undefined, key: undefined }, { id: 'a', show: 'tap', position: 'center-right', offset: [0, 0], width: 280, height: null, leader: false, card: undefined, key: undefined });
+  assert.deepEqual({ ...pc, card: undefined, key: undefined }, { id: 'a', show: 'tap', position: 'center-right', offset: [0, 0], width: 280, height: null, leader: false, leaderWidth: 1.5, card: undefined, key: undefined });
   assert.equal(pointCard({ id: 'a', card: { show: 'always', position: 'top', width: 10, card: { type: 'x' } } })?.position, 'top-center');
   assert.equal(pointCard({ id: 'a', card: { show: 'always', width: 10, card: { type: 'x' } } })?.width, 80);
   assert.equal(pointCard({ id: 'a', card: { position: 'nowhere', card: { type: 'x' } } })?.position, 'center-right');
@@ -35,6 +35,10 @@ test('pointCard: defaults, aliases, and no card without a card config with a typ
   assert.equal(pointCard({ id: 'a', card: { height: 150, leader: true, card: { type: 'x' } } })?.height, 150);
   assert.equal(pointCard({ id: 'a', card: { height: 10, card: { type: 'x' } } })?.height, 40);
   assert.equal(pointCard({ id: 'a', card: { leader: true, card: { type: 'x' } } })?.leader, true);
+  // a leader with a width of its own (held between 0.5 and 8)
+  assert.deepEqual([pointCard({ id: 'a', card: { leader: { width: 3 }, card: { type: 'x' } } })].map((c) => [c?.leader, c?.leaderWidth]), [[true, 3]]);
+  assert.equal(pointCard({ id: 'a', card: { leader: { width: 40 }, card: { type: 'x' } } })?.leaderWidth, 8);
+  assert.equal(pointCard({ id: 'a', card: { leader: {}, card: { type: 'x' } } })?.leaderWidth, 1.5);
   assert.equal(pointCard({ id: 'a' }), null);
   assert.equal(pointCard({ id: 'a', card: { show: 'tap' } }), null);
   assert.equal(pointCard({ id: 'a', card: { card: { entity: 'light.x' } } }), null);
@@ -95,4 +99,24 @@ test('leaderLine: from beside the point to the nearest point of the card (F2)', 
   // the point inside the box, or right at its edge: no line
   assert.equal(leaderLine(100, 100, 50, 50, 200, 200), null);
   assert.equal(leaderLine(100, 100, 106, 50, 100, 100), null);
+});
+
+test('cardClearOf: a card moves clear of a box it must not cover by the shortest way that stays in the scene', () => {
+  // a legend in the bottom right corner of an 800 by 600 scene, a card that reaches into it
+  const legend = [700, 480, 796, 596];
+  // up is shorter than left
+  assert.deepEqual(cardClearOf(560, 430, 200, 60, [legend], 800, 600), [560, 416]);
+  // deeper into it: left is shorter
+  assert.deepEqual(cardClearOf(560, 460, 200, 100, [legend], 800, 600), [496, 460]);
+  // a card beside it, mostly lower: left is shorter
+  assert.deepEqual(cardClearOf(680, 300, 110, 290, [legend], 800, 600), [586, 300]);
+  // no overlap: as it was
+  assert.deepEqual(cardClearOf(100, 100, 200, 100, [legend], 800, 600), [100, 100]);
+  // a credits line along the foot: up
+  assert.deepEqual(cardClearOf(300, 520, 200, 70, [[8, 560, 720, 590]], 800, 600), [300, 486]);
+  // nowhere to go (the card is as large as the scene): it stays
+  assert.deepEqual(cardClearOf(4, 4, 792, 592, [legend], 800, 600), [4, 4]);
+  // two boxes: clear of both
+  const [x, y] = cardClearOf(560, 500, 200, 90, [legend, [8, 560, 720, 590]], 800, 600);
+  assert.ok(y + 90 <= 480 - 4 || x + 200 <= 700 - 4, `${x},${y}`);
 });

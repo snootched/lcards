@@ -27,6 +27,10 @@ import { num } from './objects/common.js';
 /** Space (CSS px) a card keeps from the point and from the scene's edges */
 const GAP = 12;
 const EDGE = 4;
+/** A leader's width, CSS px: the default and how thin and thick it may be */
+const LEADER_WIDTH = 1.5;
+const LEADER_WIDTH_MIN = 0.5;
+const LEADER_WIDTH_MAX = 8;
 const DEFAULT_WIDTH = 280;
 
 /** The text system's position aliases, for `card.position` */
@@ -45,6 +49,7 @@ const ALIASES = /** @type {Record<string, string>} */ ({
  * @property {number} width
  * @property {number | null} height - px (the content scrolls), else the card's own
  * @property {boolean} leader - a line from the point to the card
+ * @property {number} leaderWidth - how thick that line is, CSS px
  * @property {Record<string, any>} card - the Lovelace card config
  * @property {string} key - what the element is built from (a change rebuilds it)
  */
@@ -65,7 +70,8 @@ export function pointCard(def) {
     offset: [num(off[0], 0), num(off[1], 0)],
     width: Math.max(80, num(c.width, DEFAULT_WIDTH)),
     height: c.height !== undefined && c.height !== null && num(c.height, 0) > 0 ? Math.max(40, num(c.height, 0)) : null,
-    leader: c.leader === true,
+    leader: c.leader === true || (!!c.leader && typeof c.leader === 'object'),
+    leaderWidth: c.leader && typeof c.leader === 'object' ? Math.max(LEADER_WIDTH_MIN, Math.min(LEADER_WIDTH_MAX, num(c.leader.width, LEADER_WIDTH))) : LEADER_WIDTH,
     card: c.card,
     key: JSON.stringify(c.card)
   };
@@ -94,6 +100,28 @@ export function cardBox(pc, sx, sy, w, h, width, height) {
   return [x, y];
 }
 
+/**
+ * A card's box moved clear of the boxes it must not cover (the card's legend, its credits line):
+ * the shortest move up, down, left or right that keeps it in the scene; where none fits it stays.
+ * Pure, for tests.
+ * @param {number} x - left @param {number} y - top
+ * @param {number} w @param {number} h
+ * @param {number[][]} keepOut - [x0, y0, x1, y1] boxes, CSS px
+ * @param {number} width - the scene @param {number} height
+ * @returns {[number, number]} left, top
+ */
+export function cardClearOf(x, y, w, h, keepOut, width, height) {
+  for (const r of keepOut) {
+    if (!(x < r[2] && x + w > r[0] && y < r[3] && y + h > r[1])) continue;
+    /** @type {[number, number][]} */
+    const ways = [[x, r[1] - EDGE - h], [x, r[3] + EDGE], [r[0] - EDGE - w, y], [r[2] + EDGE, y]];
+    const fits = ways.filter(([a, b]) => a >= EDGE && b >= EDGE && a + w <= width - EDGE && b + h <= height - EDGE);
+    const best = fits.sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0];
+    if (best) [x, y] = best;
+  }
+  return [x, y];
+}
+
 const CSS = `
 .astro-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .astro-pin { position: absolute; left: 0; top: 0; will-change: transform; opacity: 0; pointer-events: none;
@@ -102,7 +130,7 @@ const CSS = `
 .astro-pin > * { display: block; }
 .astro-pin.fixed { overflow-y: auto; overscroll-behavior: contain; }
 .astro-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.astro-leaders line { stroke-width: 1.5; transition: opacity var(--ha-animation-duration-fast, 150ms); }
+.astro-leaders line { transition: opacity var(--ha-animation-duration-fast, 150ms); }
 `;
 
 /** Space (CSS px) a leader keeps from its point's marker */
@@ -161,6 +189,8 @@ export class CardLayer {
     this.onResize = onResize ?? null;
     /** @type {Map<string, CardEls>} */
     this.cards = new Map();
+    /** Boxes of the scene a card stays clear of ([x0, y0, x1, y1], CSS px): the card's legend and credits line @type {number[][]} */
+    this.keepOut = [];
     /** @type {string | null} the tap card that is open */
     this.openId = null;
     this.hass = null;
@@ -225,6 +255,7 @@ export class CardLayer {
       c.line.remove();
       c.line = null;
     }
+    if (c.line) c.line.style.strokeWidth = String(c.pc.leaderWidth);
   }
 
   /** @param {PointCard} pc */
@@ -298,6 +329,13 @@ export class CardLayer {
     return e.composedPath().includes(this.root);
   }
 
+  /** The boxes of the cards that show now ([x0, y0, x1, y1], CSS px): a pointer at the frame's edge stays clear of them @returns {number[][]} */
+  boxes() {
+    const out = [];
+    for (const c of this.cards.values()) if (c.card && c.op > 0.05 && c.w && c.h) out.push([c.x, c.y, c.x + c.w, c.y + c.h]);
+    return out;
+  }
+
   /**
    * Place the cards for this frame from the laid-out labels.
    * @param {(id: string) => import('./label-layer.js').LabelItem | undefined} item - a point's laid-out label
@@ -321,7 +359,8 @@ export class CardLayer {
         if (c.line) c.line.style.opacity = '0';
         continue;
       }
-      const [rx, ry] = cardBox(c.pc, it.sx, it.sy, c.w, c.h, width, height);
+      const [bx, by] = cardBox(c.pc, it.sx, it.sy, c.w, c.h, width, height);
+      const [rx, ry] = this.keepOut.length ? cardClearOf(bx, by, c.w, c.h, this.keepOut, width, height) : [bx, by];
       const x = Math.round(rx);
       const y = Math.round(ry);
       if (x !== c.x || y !== c.y) { c.el.style.transform = `translate3d(${x}px, ${y}px, 0)`; c.x = x; c.y = y; }
