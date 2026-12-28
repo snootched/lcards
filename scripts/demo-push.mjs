@@ -28,7 +28,8 @@
  * long-lived token in $HA_TOKEN or .ha-token. Views use only lcards_test_*
  * helpers and the non-personal entities tests/docs/demo-dashboard.test.js allows.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { relative } from 'node:path';
 import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestPower, ensureDemoGeo, ensureDemoTrackers, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
@@ -83,6 +84,17 @@ await ensureTestPower(client);
 await ensureDemoGeo(client);
 // the device trackers of the weather console view (state-only too)
 await ensureDemoTrackers(client);
+// the consoles the views use (demo/consoles/*.yaml: a scope and every key with its default), declared
+// as the Layout Studio declares a starter's console when it is saved
+const consolesDir = fileURLToPath(new URL('../demo/consoles/', import.meta.url));
+for (const file of existsSync(consolesDir) ? readdirSync(consolesDir).filter(f => f.endsWith('.yaml')) : []) {
+    const d = /** @type {any} */ (yaml.load(readFileSync(`${consolesDir}${file}`, 'utf8')));
+    try {
+        await client.call({ type: 'lcards/console/declare', console: d.console, scope: d.scope, keys: d.keys });
+    } catch (e) {
+        console.error(`console ${d.console} not declared: ${/** @type {any} */ (e)?.message ?? e}`);
+    }
+}
 // the scripts and automations the views use (demo/package.yaml), created or replaced
 const extras = loadPackage();
 for (const [id, cfg] of Object.entries(extras.script)) await client.saveConfig('script', id, cfg);

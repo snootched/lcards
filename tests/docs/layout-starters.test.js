@@ -612,7 +612,22 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // both toggles start on, and are declared (what is tapped is not: it belongs to the display)
     assert.deepEqual(out.declaration.keys['alerts.on'], { type: 'boolean', default: true });
     assert.deepEqual(out.declaration.keys['lightning.on'], { type: 'boolean', default: true });
-    assert.ok(!Object.keys(out.declaration.keys).some((k) => k.startsWith('alert.')));
+    // (but the selected alert's point, which the camera goes to: declared and never saved, so a tap on a place can let go of it)
+    assert.deepEqual(Object.keys(out.declaration.keys).filter((k) => k.startsWith('alert.')), ['alert.point']);
+    assert.deepEqual(out.declaration.keys['alert.point'], { type: 'string', default: null, saved: false });
+    // the map goes to what was tapped last: a tap on a place (its reticle, its pointer, its tile) lets go of the alert's point
+    const letGo = { action: 'set-state', values: { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage', 'alert.point': null } };
+    assert.deepEqual(globe.points.find((p) => p.id === 'wx_region_the_cottage').tap_action, letGo);
+    assert.deepEqual(cards.find((c) => c.id === 'wx_strip_the_cottage').tap_action, letGo);
+    // every place is counted for: the areas over it, whichever place is selected
+    const counted = globe.objects.filter((o) => o.type === 'areas').map((o) => o.places);
+    assert.deepEqual(counted, [1, 2].map(() => Object.fromEntries(consolePlaces(PLACES).map((pl) => [pl.id, `wx_place_${pl.id}`]))));
+    // and its tile has a bar along its left edge in the most severe one's colour, in the tile's own cell (clear without an alert)
+    const tile = cards.find((c) => c.id === 'wx_strip_the_cottage'), bar = cards.find((c) => c.id === 'wx_strip_alert_the_cottage');
+    assert.deepEqual([bar.view_layout['grid-column'], bar.view_layout['grid-row']], [tile.view_layout['grid-column'], tile.view_layout['grid-row']]);
+    assert.deepEqual([bar.view_layout.margin, bar.view_layout['z-index']], ['0 calc(100% - 6px) 0 0', '1']);
+    assert.deepEqual(bar.style.card.color.background, { map_range: { key: 'alert.places.the_cottage.severity', 'above:1': 'theme:colors.status.error', 'between:0:1': 'theme:colors.status.warning', default: 'transparent' } });
+    assert.deepEqual(bar.tap_action, tile.tap_action);
     const column = cards.find((c) => c.id === 'wx_layers');
     // (the alert areas: a mark of the layers drawer, with how many are in force and the feed's short name)
     assert.deepEqual(column.cards.slice(-2).map((c) => [c.id, c.text.label.content, c.tap_action]), [
@@ -742,7 +757,10 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     // its card, on a point of its own, while it is the selected one: who, where, how far and how old; a tap puts it away
     const pinned = globe.points.find((p) => p.id === 'wx_tcard_1_anna');
     assert.deepEqual(pinned.visible.when[0], { key: 'tracker', state: 'anna', default: false });
-    assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', true, 'person.anna', { action: 'set-state', values: { tracker: null, 'tracker.point': null } }]);
+    // (the card goes and the map stays where it is: the tracker's point is kept until something else is tapped)
+    assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', true, 'person.anna', { action: 'set-state', values: { tracker: null } }]);
+    // a tap on a place puts the tracker's card away and lets go of its point: the map goes to the place
+    assert.deepEqual(globe.points.find((p) => p.id === 'wx_region_the_cottage').tap_action.values, { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage', tracker: null, 'tracker.point': null });
     // the camera goes to it: its point is named in a key of this display's own, and a point stands where it stands,
     // with the selected place's beside it for when no card is open
     assert.deepEqual(out.declaration.keys['tracker.point'], { type: 'string', default: null, saved: false });

@@ -37,6 +37,8 @@ const OFF = 'theme:colors.card.buttonOff';
 const DARK = 'theme:colors.card.topColor';
 /** What asks for attention: an alert in force */
 const ALERT = 'theme:colors.status.error';
+/** How wide the bar on a place's tile is while an alert is over the place, px */
+const ALERT_BAR = 6;
 /** A tile inside the content area (a reading, a place, a switch that is off): nearly the page's own background */
 const DEEP = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))';
 /** A selected tile inside the content area: a tint of the lit colour */
@@ -275,6 +277,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   // (what is tapped on an alert area, `alert.*`, is not declared: it belongs to the display it was tapped on;
   // so does `alert.index`, which BACK and NEXT step: the globe marks it this display's own before they can)
   if (extras.alerts) keys['alerts.on'] = { type: 'boolean', default: true };
+  // (the selected alert's point, which the camera goes to: a tap on a place or a tracker lets go of it; never saved)
+  if (extras.alerts) keys['alert.point'] = { type: 'string', default: null, saved: false };
   if (extras.lightning) keys['lightning.on'] = { type: 'boolean', default: true };
   // people and devices: a switch for their marks, and the one whose card is open (never saved)
   if (extras.trackers) {
@@ -595,10 +599,19 @@ export default {
     const onGlobe = levels ? { opacity: { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } } } : {};
     const onRegion = { opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } } };
     const hasRegion = !!levels && places.length > 0;
+    // The map goes to what was tapped last. The camera looks at the alert being read, else the tracker
+    // that was tapped, else the selected place (the focus chain below), so a tap on a place lets go of
+    // the other two, and a tap on a tracker lets go of the alert. Closing a tracker's card keeps its
+    // point: the map stays where it is.
+    const letGoOfAlert = feed ? { 'alert.point': null } : {};
+    const selectPlace = (/** @type {any} */ p) => ({ action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p), ...(trackers.length ? { tracker: null, 'tracker.point': null } : {}), ...letGoOfAlert } });
+    const selectTracker = (/** @type {any} */ t) => ({ action: 'set-state', values: { tracker: t.id, 'tracker.point': `${id}_tracker_0_${t.id}`, ...letGoOfAlert } });
     // Alert areas: the same feed on the globe and on the map, sharing one selection (a tap on either
     // writes `alert.*`, on this display only), shown while ALERTS is on
+    // (and count the alerts over each place, `alert.places.<place>.count` and `.severity`: the mark on a place's tile)
     const areasOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => ({
       type: 'areas', id: `${id}_alerts_${host}`, object: `${id}_${host}`, feed, select_key: 'alert', ...shows,
+      ...(wide && places.length ? { places: Object.fromEntries(places.map((p) => [p.id, pointOf(p)])) } : {}),
       visible: { when: { key: 'alerts.on', state: true, default: true } }
     });
     const dotsOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => ({
@@ -640,7 +653,7 @@ export default {
           selected: { when: { key: 'tracker', state: t.id, default: false } },
           visible: { when: [trackersShown, ...(levels ? [trackerLevels[level]] : [])] },
           // (and its point, which the camera goes to)
-          tap_action: { action: 'set-state', values: { tracker: t.id, 'tracker.point': `${id}_tracker_0_${t.id}` } }
+          tap_action: selectTracker(t)
         },
         {
           id: `${id}_tcard_${level}_${t.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
@@ -658,7 +671,8 @@ export default {
                 more: { content: FAR, show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
               },
               style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
-              tap_action: { action: 'set-state', values: { tracker: null, 'tracker.point': null } }
+              // (the card goes; the map stays where it is)
+              tap_action: { action: 'set-state', values: { tracker: null } }
             }
           }
         }
@@ -721,7 +735,7 @@ export default {
             // (default is also what a place gets while another one is selected)
             // (every other place is named: `default` alone would also be what the first place gets while another is selected)
             opacity: { map_range: { key: 'place', [p.id]: 1, ...Object.fromEntries(places.filter((o) => o !== p).map((o) => [o.id, 0.6])), default: p === first ? 1 : 0.6 } },
-            tap_action: { action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p) } }
+            tap_action: selectPlace(p)
           } : { selected: true };
           const colours = { color: { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' } };
           // corner brackets with the name up and to the right on a line
@@ -1037,19 +1051,20 @@ export default {
     // switches that show their value at the timeline's time, and a chart for each reading that is on, all
     // on the timeline's own hours: the cursor runs through the lanes and every chart.
     const picked = wide && anyWeather ? consoleReadings(params.readings) : [];
-    const selectPlace = (/** @type {any} */ p) => ({ action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p) } });
     const strip = {
       type: 'custom:lcards-layout-card', id: `${id}_strip`, console: id,
       // (more places than fit: the strip scrolls sideways)
       view_layout: { 'grid-area': 'strip', 'overflow-x': 'auto' },
       // (the places, then a gap and the people and devices)
       layout: { 'grid-gap': '4px', 'grid-template-columns': [...places.map(() => 'clamp(170px, 22%, 260px)'), ...(trackers.length ? ['8px', ...trackers.map(() => 'clamp(140px, 18%, 220px)')] : [])].join(' '), 'grid-template-rows': 'minmax(0, 1fr)' },
-      cards: [...places.map((p) => {
+      // (every card is placed by its column: a place's alert bar shares its tile's cell)
+      cards: [...places.flatMap((p, n) => {
         /** By the selected place: `lit` for this one, `rest` for the others (the first is the selected one on a fresh display) */
         const bySelected = (/** @type {string} */ lit, /** @type {string} */ rest) => ({ map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? lit : rest])), default: p === first ? lit : rest } });
-        return {
+        const cell = { 'grid-column': String(n + 1), 'grid-row': '1' };
+        return [{
           // an outlined tile on the page's background: lit, with a tint, while it is the selected place
-          type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'outline', min_height: 0,
+          type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'outline', min_height: 0, view_layout: cell,
           text: {
             // (the preset's own name field would write the weather entity's name)
             name: { show: false },
@@ -1064,21 +1079,30 @@ export default {
           },
           style: { card: { color: { background: bySelected(TINT, 'var(--primary-background-color)') } }, border: { color: bySelected(ON, OFF) } },
           ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
-        };
+        },
+        // a bar along the tile's left edge while an alert is in force over the place, in the colour of the
+        // most severe one (the tile's own cell, a few px of it; a tap on it is a tap on the tile)
+        ...(feed ? [{
+          type: 'custom:lcards-button', id: `${id}_strip_alert_${p.id}`, console: id, preset: 'filled', min_height: 0,
+          view_layout: { ...cell, margin: `0 calc(100% - ${ALERT_BAR}px) 0 0`, 'z-index': '1' },
+          text: { name: { show: false } },
+          style: { card: { color: { background: { map_range: { key: `alert.places.${p.id}.severity`, 'above:1': ALERT, 'between:0:1': 'theme:colors.status.warning', default: 'transparent' } } } }, border: { radius: 0 } },
+          ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
+        }] : [])];
       }),
-      // a divider, then a tile for each tracker: where it is; a tap opens its card on the map (and closes it again)
-      ...(trackers.length ? [{ type: 'custom:lcards-button', id: `${id}_strip_gap`, preset: 'filled', min_height: 0, style: { card: { color: { background: DARK } } } }] : []),
-      ...trackers.map((t) => {
+      // a divider, then a tile for each tracker: where it is; a tap opens its card on the map
+      ...(trackers.length ? [{ type: 'custom:lcards-button', id: `${id}_strip_gap`, preset: 'filled', min_height: 0, view_layout: { 'grid-column': String(places.length + 1), 'grid-row': '1' }, style: { card: { color: { background: DARK } } } }] : []),
+      ...trackers.map((t, n) => {
         const bySelected = (/** @type {string} */ lit, /** @type {string} */ rest) => ({ map_range: { key: 'tracker', [t.id]: lit, default: rest } });
         return {
-          type: 'custom:lcards-button', id: `${id}_strip_tracker_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0,
+          type: 'custom:lcards-button', id: `${id}_strip_tracker_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, view_layout: { 'grid-column': String(places.length + 2 + n), 'grid-row': '1' },
           text: {
             name: { show: false },
             label: { content: whoIs(t), show: true, position: 'top-left', font_size: T.control, color: bySelected(ON, LIGHT), fit: true },
             where: { content: WHERE, show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF }
           },
           style: { card: { color: { background: bySelected(TINT, 'var(--primary-background-color)') } }, border: { color: bySelected(ON, OFF) } },
-          tap_action: { action: 'set-state', values: { tracker: t.id, 'tracker.point': `${id}_tracker_0_${t.id}` } }
+          tap_action: selectTracker(t)
         };
       })]
     };

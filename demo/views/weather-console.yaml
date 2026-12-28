@@ -3112,6 +3112,9 @@ cards:
             place.weather: weather.toronto
             place.name: TORONTO
             place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3160,6 +3163,9 @@ cards:
             place.weather: weather.toronto
             place.name: TORONTO
             place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3202,6 +3208,9 @@ cards:
             place.weather: weather.toronto
             place.name: TORONTO
             place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3494,6 +3503,9 @@ cards:
             place.weather: weather.engineering_vancouver_forecast
             place.name: VANCOUVER
             place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3542,6 +3554,9 @@ cards:
             place.weather: weather.engineering_vancouver_forecast
             place.name: VANCOUVER
             place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3584,6 +3599,9 @@ cards:
             place.weather: weather.engineering_vancouver_forecast
             place.name: VANCOUVER
             place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3876,6 +3894,9 @@ cards:
             place.weather: none
             place.name: HALIFAX
             place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3924,6 +3945,9 @@ cards:
             place.weather: none
             place.name: HALIFAX
             place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -3966,6 +3990,9 @@ cards:
             place.weather: none
             place.name: HALIFAX
             place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
         hold_action:
           action: set-state
           key: view.level
@@ -4209,6 +4236,7 @@ cards:
           values:
             tracker: lcards_demo_shuttle
             tracker.point: weather_console_tracker_0_lcards_demo_shuttle
+            alert.point: null
       - id: weather_console_tcard_0_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -4294,7 +4322,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -4331,6 +4358,7 @@ cards:
           values:
             tracker: lcards_demo_shuttle
             tracker.point: weather_console_tracker_0_lcards_demo_shuttle
+            alert.point: null
       - id: weather_console_tcard_1_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -4416,7 +4444,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -4452,6 +4479,7 @@ cards:
           values:
             tracker: lcards_demo_shuttle
             tracker.point: weather_console_tracker_0_lcards_demo_shuttle
+            alert.point: null
       - id: weather_console_tcard_2_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -4536,7 +4564,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_0_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -4572,6 +4599,7 @@ cards:
           values:
             tracker: lcards_demo_away_team
             tracker.point: weather_console_tracker_0_lcards_demo_away_team
+            alert.point: null
       - id: weather_console_tcard_0_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -4657,7 +4685,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -4694,6 +4721,7 @@ cards:
           values:
             tracker: lcards_demo_away_team
             tracker.point: weather_console_tracker_0_lcards_demo_away_team
+            alert.point: null
       - id: weather_console_tcard_1_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -4779,7 +4807,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -4815,6 +4842,7 @@ cards:
           values:
             tracker: lcards_demo_away_team
             tracker.point: weather_console_tracker_0_lcards_demo_away_team
+            alert.point: null
       - id: weather_console_tcard_2_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -4899,7 +4927,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_0_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -4935,6 +4962,7 @@ cards:
           values:
             tracker: lcards_demo_runabout
             tracker.point: weather_console_tracker_0_lcards_demo_runabout
+            alert.point: null
       - id: weather_console_tcard_0_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -5020,7 +5048,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -5057,6 +5084,7 @@ cards:
           values:
             tracker: lcards_demo_runabout
             tracker.point: weather_console_tracker_0_lcards_demo_runabout
+            alert.point: null
       - id: weather_console_tcard_1_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -5142,7 +5170,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -5178,6 +5205,7 @@ cards:
           values:
             tracker: lcards_demo_runabout
             tracker.point: weather_console_tracker_0_lcards_demo_runabout
+            alert.point: null
       - id: weather_console_tcard_2_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -5262,7 +5290,6 @@ cards:
               action: set-state
               values:
                 tracker: null
-                tracker.point: null
       - id: weather_console_focus_place
         latlon:
           point_key: place.point
@@ -5547,6 +5574,10 @@ cards:
               - 1
               - 0
             default: 1
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
         visible:
           when:
             key: alerts.on
@@ -5833,6 +5864,10 @@ cards:
               - 0
             zero: 0
             default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
         visible:
           when:
             key: alerts.on
@@ -6381,6 +6416,9 @@ cards:
                   smooth: 0
             preset: outline
             min_height: 0
+            view_layout:
+              grid-column: '1'
+              grid-row: '1'
             text:
               name:
                 show: false
@@ -6435,6 +6473,43 @@ cards:
                 place.weather: weather.toronto
                 place.name: TORONTO
                 place.point: weather_console_place_toronto
+                tracker: null
+                tracker.point: null
+                alert.point: null
+          - type: custom:lcards-button
+            id: weather_console_strip_alert_toronto
+            console: weather_console
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-column: '1'
+              grid-row: '1'
+              margin: 0 calc(100% - 6px) 0 0
+              z-index: '1'
+            text:
+              name:
+                show: false
+            style:
+              card:
+                color:
+                  background:
+                    map_range:
+                      key: alert.places.toronto.severity
+                      above:1: theme:colors.status.error
+                      between:0:1: theme:colors.status.warning
+                      default: transparent
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                place: toronto
+                place.weather: weather.toronto
+                place.name: TORONTO
+                place.point: weather_console_place_toronto
+                tracker: null
+                tracker.point: null
+                alert.point: null
           - type: custom:lcards-button
             id: weather_console_strip_vancouver
             console: weather_console
@@ -6447,6 +6522,9 @@ cards:
                   smooth: 0
             preset: outline
             min_height: 0
+            view_layout:
+              grid-column: '2'
+              grid-row: '1'
             text:
               name:
                 show: false
@@ -6501,11 +6579,51 @@ cards:
                 place.weather: weather.engineering_vancouver_forecast
                 place.name: VANCOUVER
                 place.point: weather_console_place_vancouver
+                tracker: null
+                tracker.point: null
+                alert.point: null
+          - type: custom:lcards-button
+            id: weather_console_strip_alert_vancouver
+            console: weather_console
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-column: '2'
+              grid-row: '1'
+              margin: 0 calc(100% - 6px) 0 0
+              z-index: '1'
+            text:
+              name:
+                show: false
+            style:
+              card:
+                color:
+                  background:
+                    map_range:
+                      key: alert.places.vancouver.severity
+                      above:1: theme:colors.status.error
+                      between:0:1: theme:colors.status.warning
+                      default: transparent
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                place: vancouver
+                place.weather: weather.engineering_vancouver_forecast
+                place.name: VANCOUVER
+                place.point: weather_console_place_vancouver
+                tracker: null
+                tracker.point: null
+                alert.point: null
           - type: custom:lcards-button
             id: weather_console_strip_halifax
             console: weather_console
             preset: outline
             min_height: 0
+            view_layout:
+              grid-column: '3'
+              grid-row: '1'
             text:
               name:
                 show: false
@@ -6552,10 +6670,50 @@ cards:
                 place.weather: none
                 place.name: HALIFAX
                 place.point: weather_console_place_halifax
+                tracker: null
+                tracker.point: null
+                alert.point: null
+          - type: custom:lcards-button
+            id: weather_console_strip_alert_halifax
+            console: weather_console
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-column: '3'
+              grid-row: '1'
+              margin: 0 calc(100% - 6px) 0 0
+              z-index: '1'
+            text:
+              name:
+                show: false
+            style:
+              card:
+                color:
+                  background:
+                    map_range:
+                      key: alert.places.halifax.severity
+                      above:1: theme:colors.status.error
+                      between:0:1: theme:colors.status.warning
+                      default: transparent
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                place: halifax
+                place.weather: none
+                place.name: HALIFAX
+                place.point: weather_console_place_halifax
+                tracker: null
+                tracker.point: null
+                alert.point: null
           - type: custom:lcards-button
             id: weather_console_strip_gap
             preset: filled
             min_height: 0
+            view_layout:
+              grid-column: '4'
+              grid-row: '1'
             style:
               card:
                 color:
@@ -6566,6 +6724,9 @@ cards:
             entity: device_tracker.lcards_demo_shuttle
             preset: outline
             min_height: 0
+            view_layout:
+              grid-column: '5'
+              grid-row: '1'
             text:
               name:
                 show: false
@@ -6609,12 +6770,16 @@ cards:
               values:
                 tracker: lcards_demo_shuttle
                 tracker.point: weather_console_tracker_0_lcards_demo_shuttle
+                alert.point: null
           - type: custom:lcards-button
             id: weather_console_strip_tracker_lcards_demo_away_team
             console: weather_console
             entity: device_tracker.lcards_demo_away_team
             preset: outline
             min_height: 0
+            view_layout:
+              grid-column: '6'
+              grid-row: '1'
             text:
               name:
                 show: false
@@ -6658,12 +6823,16 @@ cards:
               values:
                 tracker: lcards_demo_away_team
                 tracker.point: weather_console_tracker_0_lcards_demo_away_team
+                alert.point: null
           - type: custom:lcards-button
             id: weather_console_strip_tracker_lcards_demo_runabout
             console: weather_console
             entity: device_tracker.lcards_demo_runabout
             preset: outline
             min_height: 0
+            view_layout:
+              grid-column: '7'
+              grid-row: '1'
             text:
               name:
                 show: false
@@ -6707,6 +6876,7 @@ cards:
               values:
                 tracker: lcards_demo_runabout
                 tracker.point: weather_console_tracker_0_lcards_demo_runabout
+                alert.point: null
       - type: custom:lcards-layout-card
         id: weather_console_readings
         console: weather_console
