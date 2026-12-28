@@ -103,14 +103,20 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     expect(globe.console).toBe(CONSOLE);
     expect(globe.camera.views.orbit.yaw).toBe(-79.4);
     expect(globe.camera.views.orbit.tilt).toBe(40);
-    expect([...globe.objects[0].layers.map((l) => l.layer)].sort()).toEqual([...enabled].sort());
+    // (the console follows Weather sources unless a list is chosen: the globe has every layer of the catalogue,
+    // and a layer's row shows while the layer is switched on there)
+    const every = Object.keys((await admin.call({ type: 'lcards/weather/catalogue' })).layers);
+    expect([...globe.objects[0].layers.map((l) => l.layer)].sort()).toEqual([...every].sort());
+    expect(enabled.every((id) => every.includes(id))).toBe(true);
     expect(cards.some((c) => c.preset === 'timeline' && c.control.key === 'time.offset_h')).toBe(true);
 
     // the console is declared with the integration: shared, every key with its default, the time offset unsaved
     await expect.poll(() => admin.call({ type: 'lcards/console/get', console: CONSOLE }).then((r) => r.scope, () => null), { timeout: 10_000 }).toBe('shared');
     const declared = await admin.call({ type: 'lcards/console/get', console: CONSOLE });
     expect(declared.declaration.keys['time.offset_h']).toMatchObject({ type: 'number', default: 0, saved: false });
-    expect(declared.declaration.keys.field).toBeTruthy();
+    // (a switch for every layer, fields too: there is no key for the one field any more)
+    expect(declared.declaration.keys.field).toBeUndefined();
+    expect(declared.declaration.keys['layer.clouds.on']).toMatchObject({ type: 'boolean', default: true });
     expect(errors).toEqual([]);
 });
 
@@ -239,21 +245,26 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     // this Home Assistant has the Map tiles integration, so the starter answers all three zoom levels:
     // each place has a reticle on the globe, on the regional map and on the street map
     // (corner brackets on the globe and the regional map, a dot on the street map)
-    expect(globe.points.map((p) => p.marker.shape)).toEqual(['corners', 'corners', 'dot', 'corners', 'corners', 'dot']);
-    const onGlobe = globe.points.filter((p) => String(p.object).endsWith('_earth'));
+    // (the other points have no mark of their own: a place's card, and the points the camera looks at)
+    const marks = globe.points.filter((p) => p.marker?.shape);
+    expect(marks.map((p) => p.marker.shape)).toEqual(['corners', 'corners', 'dot', 'corners', 'corners', 'dot']);
+    const onGlobe = marks.filter((p) => String(p.object).endsWith('_earth'));
     expect(onGlobe).toHaveLength(2);
     expect(onGlobe[0].latlon).toEqual({ entity: 'zone.home' });
     expect(onGlobe[1].latlon).toEqual([45.3, -79.9]);
     expect(onGlobe[1].label).toBe('COTTAGE');
-    expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id } });
+    // (a tap on a place lets go of the selected alert's point, so the map goes to the place: this Home Assistant has an area feed over home)
+    expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id, 'alert.point': null } });
     expect(onGlobe[0].tap_action.values.place).toBeTruthy();
-    // the maps: a regional one and a street one, centred on the selected place's point; the zone shows its radius on the street map
+    // the maps: a regional one round the first place (it keeps that centre: the camera flies across it to what is
+    // selected) and a street one; the zone shows its radius on the street map
     // (an installation with an alert feed or lightning entities answers those too: areas and dots stand between the maps)
     expect(globe.objects.filter((o) => o.type === 'sphere' || o.type === 'map').map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'streets']]);
-    expect(globe.objects.find((o) => o.type === 'map').latlon).toEqual({ point_key: 'place.point', point: onGlobe[0].id });
+    expect(globe.objects.find((o) => o.type === 'map').latlon).toEqual({ point: onGlobe[0].id });
     expect(globe.points.filter((p) => p.zone_radius).map((p) => p.latlon)).toEqual([{ entity: 'zone.home' }]);
     // the level: a block for each of the three named stops
-    expect(cards.filter((c) => /_level_(orbit|region|local)$/.test(c.id ?? '')).map((c) => [c.text.label.content, c.tap_action.value])).toEqual([['ORBIT', 0], ['REGION', 1], ['LOCAL', 2]]);
+    // (the highest on top in the rail: whatever their order, one for each level)
+    expect(cards.filter((c) => /_level_(orbit|region|local)$/.test(c.id ?? '')).map((c) => [c.text.label.content, c.tap_action.value]).sort((a, b) => a[1] - b[1])).toEqual([['ORBIT', 0], ['REGION', 1], ['LOCAL', 2]]);
     // the panel's title reads the selected place's name
     expect(JSON.stringify(cards)).toContain('{console:place.name}');
     expect(errors).toEqual([]);
@@ -307,7 +318,7 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
     const saved = await view();
     expect([saved.type, saved.title, saved.theme]).toEqual(['custom:lcards-layout-view', 'Starter', 'LCARS Zeldaar']);
     expect(saved.layout.height).toContain('100dvh');
-    expect(saved.layout['grid-template-areas']).toContain('layers globe rail');
+    expect(saved.layout['grid-template-areas']).toContain('rail layers globe');
     // the drawers: areas of the view on the console's keys, with the view's own console named
     expect(saved.console).toBe(CONSOLE);
     expect(saved.layout.areas.layers).toEqual({ visible: { when: { key: 'drawer.layers', state: true, default: false } } });
