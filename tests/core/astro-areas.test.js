@@ -133,6 +133,11 @@ test('a report: how many areas are in force, and the ones over a place, the most
     const known = [{ ...inForce[0], from: '2026-12-27T02:00:00Z', until: '2026-12-29T00:00:00Z' }, { ...inForce[1], from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z' }];
     assert.deepEqual(areasReport([], [43.7, -79.4], known).place, { count: 0, title: '', severity: 0, id: '', from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z' });
     assert.deepEqual(areasReport([], [49.3, -123.1], known).place, { count: 0, title: '', severity: 0, id: '', from: null, until: null });
+    // named places: how many areas in force cover each, and the most severe one's severity; a place that is not known has none
+    const each = areasReport(sorted, [43.7, -79.4], sorted, { toronto: [43.7, -79.4], halifax: [44.65, -63.57], vancouver: [49.3, -123.1], lost: null });
+    assert.deepEqual(each.places, { toronto: { count: 2, severity: 3 }, halifax: { count: 1, severity: 2 }, vancouver: { count: 0, severity: 0 }, lost: { count: 0, severity: 0 } });
+    assert.deepEqual(each.place, toronto.place, 'the watched place is reported as before');
+    assert.equal('places' in toronto, false, 'no places, no key');
     const many = Array.from({ length: 40 }, (_, n) => ({ id: `z${n}`, title: 't', severity: 1, shape: [square(0, 0, 1, 1)] }));
     assert.equal(areasReport(many, null).list.length, AREAS_LIST_MAX);
 });

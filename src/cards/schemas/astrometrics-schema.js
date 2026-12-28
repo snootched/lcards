@@ -1853,6 +1853,12 @@ const areasObject = {
                 console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With point_key: the console the key belongs to. Default: the card\'s own console.' }
             }
         }),
+        places: scoped({ key: 'select_key', set: true }, {
+            type: 'object',
+            propertyNames: { pattern: '^[a-z0-9_-]{1,32}$' },
+            additionalProperties: { type: 'string', minLength: 1, pointWords: [], description: 'The id of the point that stands at this place.' },
+            description: 'With select_key: places to count the areas for, each a name of your own with the id of a point that has a latlon of its own. For each, the console gets <key>.places.<name>.count (how many areas in force cover it) and <key>.places.<name>.severity (of the most severe one; no value when there is none), so a row of places can show which ones have an alert. The name is part of a console key: lower-case letters, digits, _ and -.'
+        }),
         fill: { type: 'number', minimum: 0, maximum: 1, default: 0.15, description: 'How strong the inside of an area is on a map, 0 to 1; 0 draws outlines only. Default 0.15. A sphere draws outlines only.' },
         label: { type: 'boolean', default: false, description: 'true names each area (WIND WARNING, SNOW SQUALL WATCH). Close areas under the same alert share one name; zoom in for one each. A different alert always has its own. To name fewer: labels.' },
         labels: scoped({ key: 'label', equals: true }, { type: 'integer', minimum: 0, maximum: 200, default: 200, description: 'With label: how many areas get a name, the most severe first. Default 200, which is every area on most days.' }),

@@ -261,5 +261,9 @@ test('an areas object reports to the console: how many are in force, and the one
     await expect.poll(() => value('alert.place.count'), { timeout: 10_000 }).toBe(0);
     expect(await value('alert.place.title')).toBeUndefined();
     expect(await value('alert.place.severity')).toBeUndefined();
+    // each named place has its own count and severity, whichever place is selected (Montreal is, with none)
+    expect([await value('alert.places.toronto.count'), await value('alert.places.toronto.severity')]).toEqual([1, 1]);
+    expect([await value('alert.places.thunder_bay.count'), await value('alert.places.thunder_bay.severity')]).toEqual([1, 2]);
+    expect([await value('alert.places.montreal.count'), await value('alert.places.montreal.severity')]).toEqual([0, undefined]);
     await expectNoErrors(page);
 });

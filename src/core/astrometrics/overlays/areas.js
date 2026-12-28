@@ -125,9 +125,17 @@ export function areasInOrder(inForce, place) {
  * @param {any[]} inForce - the areas in force now (chooseAreas)
  * @param {[number, number] | null} place - [lat, lon], or null when there is none (or it is not known)
  * @param {any[]} [known] - the areas of the feed that pass its kinds and severity, at any time (default: those in force)
- * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }}
+ * @param {Record<string, [number, number] | null> | null} [places] - named places (`places`), each [lat, lon] or null while it is not known: how many areas in force cover each, and the most severe one's severity
+ * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null, places?: Record<string, { count: number, severity: number }> }}
  */
-export function areasReport(inForce, place, known = inForce) {
+export function areasReport(inForce, place, known = inForce, places = null) {
+  if (places) {
+    const each = Object.fromEntries(Object.entries(places).map(([name, at]) => {
+      const over = at ? inForce.filter((a) => areaHolds(a, at[1], at[0])) : [];
+      return [name, { count: over.length, severity: over.reduce((most, a) => Math.max(most, Number(a.severity ?? 0)), 0) }];
+    }));
+    return { ...areasReport(inForce, place, known), places: each };
+  }
   const count = inForce.length;
   const over = place ? inForce.filter((a) => areaHolds(a, place[1], place[0])) : [];
   const held = new Set(over);
@@ -192,6 +200,14 @@ export function buildAreas(cfg, ctx) {
 
   /** What was last reported (areasReport), and where the watched place was then */
   let reported = '', placeWas = '';
+  /** The named places it counts for (`places`: a name to a point id), or null */
+  const placeNames = cfg.places && typeof cfg.places === 'object' && !Array.isArray(cfg.places) ? Object.entries(cfg.places).filter(([, point]) => typeof point === 'string' && point) : null;
+  /** Where the watched place and the named places are now: when one moves, the report is made again */
+  const placesNow = () => {
+    const at = cfg.place !== undefined ? ctx.latlonOf?.(cfg.place) ?? null : null;
+    const each = placeNames ? Object.fromEntries(placeNames.map(([name, point]) => { const ll = ctx.latlonOf?.({ point }) ?? null; return [name, Array.isArray(ll) ? ll : null]; })) : null;
+    return { at, each, key: JSON.stringify([at, each]) };
+  };
   /** The place it watches, [lat, lon]: its areas lead the list @type {[number, number] | null} */
   let placeAt = null;
   /** The feed as the service has it now @returns {any} */
@@ -210,10 +226,10 @@ export function buildAreas(cfg, ctx) {
     shown = h ? inForce : [];
     // beside the drawing: how many are in force, and which cover the place it watches (the card writes them to the console)
     if (typeof cfg.select_key === 'string') {
-      const at = cfg.place !== undefined ? ctx.latlonOf?.(cfg.place) ?? null : null;
-      placeWas = JSON.stringify(at);
+      const { at, each, key } = placesNow();
+      placeWas = key;
       placeAt = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
-      const report = areasReport(inForce, Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, chooseAreas(set.areas ?? [], { kinds, minSeverity, at: NaN }));
+      const report = areasReport(inForce, Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, chooseAreas(set.areas ?? [], { kinds, minSeverity, at: NaN }), /** @type {any} */ (each));
       const told = JSON.stringify(report);
       if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
     }
@@ -296,8 +312,8 @@ export function buildAreas(cfg, ctx) {
     const key = info ? `${info.centre}|${info.span}|${info.known}` : '';
     // an area comes into force or ends as the scene clock moves
     const date = ctx.date?.() ?? Date.now();
-    // (the place it watches moved: another one was selected)
-    if (cfg.place !== undefined && typeof cfg.select_key === 'string' && JSON.stringify(ctx.latlonOf?.(cfg.place) ?? null) !== placeWas) due = true;
+    // (the place it watches moved: another one was selected; or a named place did: a zone was moved)
+    if ((cfg.place !== undefined || placeNames) && typeof cfg.select_key === 'string' && placesNow().key !== placeWas) due = true;
     if (due || h !== placedOn || key !== placedKey || date < span[0] || date >= span[1]) { placedKey = key; fill(); }
     // the feed was received again, went out of date, or fails: the card reads the source tags again
     const set = feedNow(), at = feedState(set, service(), Date.now());

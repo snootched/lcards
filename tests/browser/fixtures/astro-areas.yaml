@@ -51,3 +51,8 @@ objects:
     place:
       point_key: place.point
       point: toronto
+    # and a count for each of these places, whichever is selected
+    places:
+      toronto: toronto
+      thunder_bay: thunder_bay
+      montreal: montreal

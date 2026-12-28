@@ -1863,7 +1863,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * first: `<key>.list.count` and for each row `<key>.list.<n>.title`, `.where` (its area and when it
      * ends), `.severity` and `.over` (it covers the place); row n is the area `<key>.index: n` selects.
      * On this page only, as a tapped area is.
-     * @param {{ config: any, count: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null } | null }} report
+     * Named places (`places`) each get `<key>.places.<name>.count` and `.severity`.
+     * @param {{ config: any, count: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null } | null, places?: Record<string, { count: number, severity: number }> }} report
      */
     _onAreasReport(report) {
         const consoleId = this._areaConsole(report.config);
@@ -1911,7 +1912,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 // (of the most severe area the feed has over the place, in force at the scene's time or not)
                 [`${key}.place.from_h`]: hoursFromNow(here.from),
                 [`${key}.place.until_h`]: hoursFromNow(here.until)
-            } : {})
+            } : {}),
+            // (each named place: how many areas in force cover it, and the most severe one's severity)
+            ...Object.fromEntries(Object.entries(report.places ?? {}).flatMap(([name, at]) => [
+                [`${key}.places.${name}.count`, at.count],
+                [`${key}.places.${name}.severity`, at.count ? at.severity : null]
+            ]))
         }, { local: true });
     }
 
