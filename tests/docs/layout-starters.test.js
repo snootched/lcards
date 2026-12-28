@@ -36,7 +36,7 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
         for (const p of s.params) assert.ok(['text', 'number', 'entity', 'entities', 'choices', 'layers', 'places', 'area_feed'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         // (questions in groups: every one is in a group the starter names, and one that hangs on another's answer names a real question)
         if (s.groups) for (const p of s.params) assert.ok(s.groups.some((g) => g.id === p.group), `${s.id}.${p.key}: in a group`);
-        for (const p of s.params) if (p.when) assert.ok(s.params.some((o) => o.key === p.when.key && (o.options ?? []).some((opt) => opt.value === p.when.equals)), `${s.id}.${p.key}: its condition names a question and one of its answers`);
+        for (const p of s.params) if (p.when) assert.ok(s.params.some((o) => o.key === p.when.key && (o.options ?? []).some((opt) => opt.value === (p.when.not ?? p.when.equals))), `${s.id}.${p.key}: its condition names a question and one of its answers`);
         for (const k of ['title', 'summary', 'description', 'icon']) assert.equal(typeof s[k], 'string', `${s.id}.${k}`);
         assert.ok(!/\u2014/.test(JSON.stringify(s)), 'no em dashes in what a user reads');
         assert.equal(typeof s.build, 'function');
@@ -250,7 +250,8 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
         ['wx_card_0_home', 'wx_earth', 'none', { entity: 'zone.home' }], ['wx_card_0_the_cottage', 'wx_earth', 'none', [45.3, -79.9]], ['wx_card_0_jay', 'wx_earth', 'none', carriers[2].latlon]
     ]);
     // (while it is the selected place, the place deck is closed and the rail's CARDS switch is on)
-    assert.deepEqual(carriers[0].visible, { when: [{ key: 'place', state: 'home', default: true }, { key: 'drawer.place', state: false, default: true }, { key: 'cards.on', state: true, default: true }] });
+    const MASTER = { key: 'marks.on', state: true, default: true };
+    assert.deepEqual(carriers[0].visible, { when: [{ key: 'place', state: 'home', default: true }, { key: 'drawer.place', state: false, default: true }, { key: 'cards.on', state: true, default: true }, { key: 'places.on', state: true, default: true }, MASTER] });
     assert.deepEqual(carriers[1].visible.when[0], { key: 'place', state: 'the_cottage', default: false });
     const pinned = carriers[0].card;
     assert.deepEqual([pinned.show, pinned.position, pinned.leader, pinned.width], ['always', 'bottom-right', { width: 5 }, 278]);
@@ -336,9 +337,10 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
         ['LOCAL', { action: 'set-state', key: 'view.level', value: 2 }, 'l_2']
     ]);
     assert.deepEqual(stops.map((c) => c.style.card.color.background.map_range), [
-        { key: 'view.level', zero: 'theme:colors.card.buttonOn', default: 'theme:colors.card.buttonOff' },
-        { key: 'view.level', 1: 'theme:colors.card.buttonOn', default: 'theme:colors.card.buttonOff' },
-        { key: 'view.level', 2: 'theme:colors.card.buttonOn', default: 'theme:colors.card.buttonOff' }
+        // (every level is named, its own lit: only a key with no value takes the default, the resting level's, the globe here)
+        { key: 'view.level', zero: 'theme:colors.card.buttonOn', non_zero: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOn' },
+        { key: 'view.level', 1: 'theme:colors.card.buttonOn', zero: 'theme:colors.card.buttonOff', non_zero: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' },
+        { key: 'view.level', 2: 'theme:colors.card.buttonOn', zero: 'theme:colors.card.buttonOff', non_zero: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' }
     ]);
     assert.equal(cards.find((c) => c.id === 'wx_zoom'), undefined, 'no slider for the level');
     assert.deepEqual([cards.find((c) => c.id === 'wx_zoom_in').tap_action, cards.find((c) => c.id === 'wx_zoom_out').tap_action], [
@@ -392,7 +394,7 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     // each place stands on the globe and on both maps, each while its own level shows; a tap also names the point.
     // On the globe and the regional map it is a named reticle; on the street map a position mark with no name
     // (the map names the town itself) and, for a zone, its radius
-    assert.deepEqual(reticles(globe).filter((p) => /_home$/.test(p.id)).map((p) => [p.id, p.object, p.marker, p.label, p.visible.when, p.zone_radius]), [
+    assert.deepEqual(reticles(globe).filter((p) => /_home$/.test(p.id)).map((p) => [p.id, p.object, p.marker, p.label, p.visible.when[0], p.zone_radius]), [
         ['wx_place_home', 'wx_earth', { shape: 'corners', size: 40 }, 'HOME', { key: 'view.level', below: 0.5, default: true }, undefined],
         ['wx_region_home', 'wx_region', { shape: 'corners', size: 40 }, 'HOME', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
         ['wx_street_home', 'wx_streets', { shape: 'dot', size: 13 }, undefined, { key: 'view.level', above: 1.5, default: false }, true]
@@ -684,7 +686,8 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // the street map, where it takes no tap
     const areas = globe.objects.filter((o) => o.type === 'areas');
     assert.deepEqual(areas.map((o) => [o.id, o.object, o.feed, o.select_key]), [['wx_alerts_earth', 'wx_earth', 'alerts_canada', 'alert'], ['wx_alerts_region', 'wx_region', 'alerts_canada', 'alert'], ['wx_alerts_streets', 'wx_streets', 'alerts_canada', undefined]]);
-    for (const o of areas) assert.deepEqual(o.visible, { when: { key: 'alerts.on', state: true, default: true } });
+    // (each shows while its own switch and the rail's master switch are on)
+    for (const o of areas) assert.deepEqual(o.visible, { when: [{ key: 'alerts.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }] });
     // the globe's areas also report on the selected place, and a band over the map says the most severe alert over
     // it, in its severity's colour, while there is one; a tap opens the alert drawer
     // (both watch the place: their lists start with the alerts over it, in one order)
@@ -705,7 +708,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(dots.map((o) => [o.id, o.object, o.source]), [['wx_lightning_earth', 'wx_earth', ['blitzortung', 'usgs_earthquakes_feed']], ['wx_lightning_region', 'wx_region', ['blitzortung', 'usgs_earthquakes_feed']], ['wx_lightning_streets', 'wx_streets', ['blitzortung', 'usgs_earthquakes_feed']]]);
     // (the globe's dots count the events, for the switch on the rail)
     assert.deepEqual(dots.map((o) => o.count_key), ['events.count', undefined, undefined]);
-    for (const o of dots) assert.deepEqual(o.visible, { when: { key: 'lightning.on', state: true, default: true } });
+    for (const o of dots) assert.deepEqual(o.visible, { when: [{ key: 'lightning.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }] });
     // each stands after what it is drawn on
     const order = globe.objects.map((o) => o.id);
     assert.ok(order.indexOf('wx_alerts_earth') > order.indexOf('wx_earth') && order.indexOf('wx_alerts_region') > order.indexOf('wx_region'));
@@ -780,11 +783,13 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     // a dot with its name on each level's map (not a place's brackets), while TRACKERS is on; a tap selects it
     const dots = globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id));
     assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 17 }, 'ANNA', { entity: 'person.anna' }, { action: 'set-state', values: { tracker: 'anna', 'tracker.point': 'wx_tracker_0_anna' } }]));
-    assert.deepEqual(dots[1].visible, { when: [{ key: 'trackers.on', state: true, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }] });
+    assert.deepEqual(dots[1].visible, { when: [{ key: 'trackers.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }] });
     assert.deepEqual(dots[1].selected, { when: { key: 'tracker', state: 'anna', default: false } });
     // its card, on a point of its own, while it is the selected one: who, where, how far and how old; a tap puts it away
     const pinned = globe.points.find((p) => p.id === 'wx_tcard_1_anna');
     assert.deepEqual(pinned.visible.when[0], { key: 'tracker', state: 'anna', default: false });
+    // (and while the trackers show and the rail's CARDS switch is on: a tracker's card goes with the places' cards)
+    assert.deepEqual(pinned.visible.when.slice(1, 4), [{ key: 'trackers.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }, { key: 'cards.on', state: true, default: true }]);
     // (the card goes and the camera lets go of the tracker: it looks at what is marked, the selected place)
     assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', { width: 5 }, 'person.anna', { action: 'set-state', values: { tracker: null, 'tracker.point': null } }]);
     // a tap on a place puts the tracker's card away and lets go of its point: the map goes to the place
@@ -907,14 +912,17 @@ test('the local level: rings round the selected place, zones, events and the ale
         ['N', 'wx_ring_far', [25.13, 0]], ['E', 'wx_ring_far', [25.13, 90]], ['S', 'wx_ring_far', [25.13, 180]], ['W', 'wx_ring_far', [25.13, 270]],
         ['1 KM', 'wx_ring_near', [7.5, 45]], ['3 KM', 'wx_ring_far', [22.5, 45]]
     ]);
-    for (const p of words) assert.deepEqual([p.marker, p.visible], ['none', { when: { key: 'view.level', above: 1.5, default: false } }]);
+    // (with the places' marks: the rings are part of what stands round the place)
+    const withPlaces = [{ key: 'places.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }];
+    for (const p of words) assert.deepEqual([p.marker, p.visible], ['none', { when: [{ key: 'view.level', above: 1.5, default: false }, ...withPlaces] }]);
+    for (const o of rings) assert.deepEqual(o.visible, { when: withPlaces });
     // the events' dots on the street map too, as many as the object takes; the globe's count them
     const dots = globe.objects.filter((o) => o.type === 'geo_locations');
     assert.deepEqual(dots.map((o) => [o.object, o.max, o.count_key]), [['wx_earth', 1000, 'events.count'], ['wx_region', 1000, undefined], ['wx_streets', 1000, undefined]]);
     assert.deepEqual(dots[2].opacity, local);
     // the other zone (home is a place already): a dot with its radius and its name, at the local level
     const zone = globe.points.find((p) => p.id === 'wx_zone_work');
-    assert.deepEqual([zone.entity, zone.latlon, zone.object, zone.zone_radius, zone.label, zone.visible], ['zone.work', { entity: 'zone.work' }, 'wx_streets', true, 'WORK', { when: { key: 'view.level', above: 1.5, default: false } }]);
+    assert.deepEqual([zone.entity, zone.latlon, zone.object, zone.zone_radius, zone.label, zone.visible], ['zone.work', { entity: 'zone.work' }, 'wx_streets', true, 'WORK', { when: [{ key: 'view.level', above: 1.5, default: false }, { key: 'places.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }] }]);
     assert.equal(globe.points.find((p) => p.id === 'wx_zone_home'), undefined);
     // your own instruments: a column between the layers drawer and the map, open at the local level while the first place is selected
     assert.match(out.view.layout['grid-template-areas'], /"rail layers band band alert"\n"rail layers inst globe alert"/);
@@ -953,12 +961,14 @@ test('four levels: an area map of 150 km between the region and the streets, wit
     assert.equal(maps[2].layers, undefined);
     // a place has a reticle on the globe, the region and the area, and a dot on the streets, each while its level shows
     const home = globe.points.filter((p) => /^wx_(place|region|area|street)_home$/.test(p.id));
-    assert.deepEqual(home.map((p) => [p.object, p.marker.shape, p.visible.when]), [
+    assert.deepEqual(home.map((p) => [p.object, p.marker.shape, p.visible.when[0]]), [
         ['wx_earth', 'corners', { key: 'view.level', below: 0.5, default: true }],
         ['wx_region', 'corners', { key: 'view.level', above: 0.5, below: 1.5, default: false }],
         ['wx_area', 'corners', { key: 'view.level', above: 1.5, below: 2.5, default: false }],
         ['wx_streets', 'dot', { key: 'view.level', above: 2.5, default: false }]
     ]);
+    // (and while the rail's PLACES switch and its master are on)
+    for (const p of home) assert.deepEqual(p.visible.when.slice(1), [{ key: 'places.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }]);
     // a hold goes one level closer, and back to the globe from the last
     assert.deepEqual(home.map((p) => p.hold_action.values['view.level']), [1, 2, 3, 0]);
     assert.deepEqual(home.map((p) => p.hold_action.values.place), ['home', 'home', 'home', 'home']);
@@ -989,8 +999,10 @@ test('the starter\'s own defaults: four levels, and at rest only the drawers ret
     // the rail's switches for what stands on the map: the alert areas, the events, the trackers and the places' cards
     const rail = out.view.cards.find((c) => c.id === 'wx_rail');
     assert.deepEqual(rail.cards.filter((c) => c.preset === 'toggle-tab').map((c) => [c.id, c.text.label.content, c.tap_action.key]), [
-        ['wx_areas', 'AREAS', 'alerts.on'], ['wx_events', 'EVENTS · {console:events.count}', 'lightning.on'], ['wx_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_cards', 'CARDS', 'cards.on']
+        ['wx_marks', 'ALL MARKS', 'marks.on'], ['wx_areas', 'AREAS', 'alerts.on'], ['wx_events', 'EVENTS · {console:events.count}', 'lightning.on'], ['wx_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_places', 'PLACES', 'places.on'], ['wx_cards', 'CARDS', 'cards.on']
     ]);
+    // (the master and the places' switch are keys of their own: off, the master hides every mark and leaves each switch as it was)
+    assert.deepEqual([out.declaration.keys['marks.on'], out.declaration.keys['places.on']], [{ type: 'boolean', default: true }, { type: 'boolean', default: true }]);
     assert.deepEqual(out.declaration.keys['cards.on'], { type: 'boolean', default: true });
     // a place's card shows while CARDS is on
     const card = cards.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.id === 'wx_card_0_home');
@@ -999,4 +1011,34 @@ test('the starter\'s own defaults: four levels, and at rest only the drawers ret
     // closing a tracker's card lets go of its point: the camera looks at what is marked
     assert.deepEqual(cards.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.id === 'wx_tcard_1_anna').card.card.tap_action, { action: 'set-state', values: { tracker: null, 'tracker.point': null } });
     assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
+test('the resting level and what returns when the console is left alone are asked', () => {
+    const globeOf = (out) => flat(out.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // as asked by default: the drawers close after five minutes, the timeline returns to now, a display opens on the globe
+    const plain = build({ console_id: 'wx', places: PLACES, zoom: 'area', alerts: 'alerts_canada', trackers: 'person.anna' });
+    assert.deepEqual([plain.view.reset_after, plain.view.reset_keys], [300, ['drawer.layers', 'drawer.place', 'drawer.alert']]);
+    assert.equal(flat(plain.view.cards).find((c) => c.id === 'wx_timeline').control.reset_after, 300);
+    assert.equal(plain.declaration.keys['view.level'].default, 0);
+    // nothing returns: no reset on the layout, none on the timeline
+    const never = build({ console_id: 'wx', places: PLACES, rest: 'none' });
+    assert.deepEqual([never.view.reset_after, never.view.reset_keys, never.card.reset_after], [undefined, undefined, undefined]);
+    assert.equal(flat(never.view.cards).find((c) => c.id === 'wx_timeline').control.reset_after, undefined);
+    // the map returns too, after ten minutes, to the local level: the level, the whole selection (never one key of it),
+    // no tracker and no alert
+    const home = build({ console_id: 'wx', places: PLACES, zoom: 'area', alerts: 'alerts_canada', trackers: 'person.anna', rest: 'view', rest_after: 10, rest_level: 'local' });
+    assert.equal(home.view.reset_after, 600);
+    assert.deepEqual(home.view.reset_keys, ['drawer.layers', 'drawer.place', 'drawer.alert', 'view.level', 'place', 'place.weather', 'place.name', 'place.point', 'tracker', 'tracker.point', 'alert.index']);
+    // the resting level is the level key's default everywhere: in the declaration (a display opens there), and in
+    // every setting that reads the key (what it shows while the key has no value)
+    assert.deepEqual(home.declaration.keys['view.level'], { type: 'number', default: 3, saved: false });
+    const g = globeOf(home);
+    const maps = g.objects.filter((o) => o.type === 'sphere' || o.type === 'map');
+    assert.deepEqual(maps.map((o) => [o.id, o.opacity.map_range.default]), [['wx_earth', 0], ['wx_region', 0], ['wx_area', 0], ['wx_streets', 1]]);
+    assert.deepEqual(g.points.filter((p) => /^wx_(place|region|area|street)_home$/.test(p.id)).map((p) => p.visible.when[0].default), [false, false, false, true]);
+    const blocks = flat(home.view.cards).filter((c) => /^wx_level_/.test(c.id ?? '')).map((c) => [c.text.label.content, c.style.card.color.background.map_range.default]);
+    assert.deepEqual(blocks, [['ORBIT', 'theme:colors.card.buttonOff'], ['REGION', 'theme:colors.card.buttonOff'], ['AREA', 'theme:colors.card.buttonOff'], ['LOCAL', 'theme:colors.card.buttonOn']]);
+    // a level the console does not have is the globe
+    assert.equal(build({ console_id: 'wx', places: PLACES, zoom: 'region', rest_level: 'local' }).declaration.keys['view.level'].default, 0);
+    assert.deepEqual(issues({ views: [home.view] }), []);
 });

@@ -153,6 +153,12 @@ keys:
   cards.on:
     type: boolean
     default: true
+  places.on:
+    type: boolean
+    default: true
+  marks.on:
+    type: boolean
+    default: true
   trackers.on:
     type: boolean
     default: true
