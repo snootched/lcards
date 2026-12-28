@@ -9584,6 +9584,8 @@ cards:
                   smooth: 0
             preset: text-only
             min_height: 0
+            tap_action:
+              action: none
             text:
               none:
                 content: NO WEATHER ENTITY FOR THIS PLACE

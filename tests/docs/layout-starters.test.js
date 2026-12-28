@@ -327,6 +327,8 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(status.text.none.show, { when: { key: 'place.weather', state: NO_WEATHER, default: false } });
     assert.match(status.text.forecast.content, /NO FORECAST FOR THIS TIME/);
     assert.deepEqual([status.entity_key, !!status.forecast], ['place.weather', true]);
+    // (only read: a tap does nothing)
+    assert.deepEqual(status.tap_action, { action: 'none' });
     // the title row says what the map shows: the place, the level and the time
     const showing = cards.find((c) => c.id === 'wx_showing');
     assert.equal(showing.text.place.content, '{console:place.name}');
@@ -453,6 +455,24 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     assert.equal(phone.view.cards.find((c) => c.id === 'wx_rail'), undefined);
 });
 
+test('no card with an entity is left to a button\'s default tap, which toggles: a weather entity cannot be switched', () => {
+    // (the line under the strip asked Home Assistant for weather.turn_off on every tap, hold and double tap, 2026-12-28)
+    const every = (cards) => (cards ?? []).flatMap((c) => [c, ...every(c.cards), ...every((c.points ?? []).map((p) => p.card).filter(Boolean))]);
+    const three = [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }, { latitude: 45.3, longitude: -79.9, name: 'The Cottage', weather: 'weather.cottage' }, { entity: 'person.jay', name: '', weather: '' }];
+    const consoles = {
+        wide: { places: three, trackers: 'person.jay, device_tracker.car', lightning: 'blitzortung', zoom: 'area' },
+        one: { places: three.slice(0, 1) },
+        narrow: { places: three, arrangement: 'narrow' }
+    };
+    for (const [name, typed] of Object.entries(consoles)) {
+        const cards = every(build(typed).view.cards);
+        const buttons = cards.filter((c) => /^custom:lcards-(button|elbow)$/.test(c.type) && (c.entity || c.entity_key));
+        assert.ok(buttons.length > 5, `${name}: the console has cards with an entity`);
+        assert.deepEqual(buttons.filter((c) => !c.tap_action).map((c) => c.id), [], `${name}: each has an action of its own`);
+        assert.deepEqual(buttons.filter((c) => c.tap_action.action === 'toggle').map((c) => c.id), [], `${name}: none toggles`);
+    }
+});
+
 test('one place: a reticle with nothing to choose; no place has weather: no readouts, no glance reading', () => {
     const one = build({ places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] });
     const point = flat(one.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points[0];
@@ -461,8 +481,8 @@ test('one place: a reticle with nothing to choose; no place has weather: no read
     // (the one place is the selected one)
     assert.equal(point.selected, true);
     assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'toggle-tab').length, 6);
-    // (one place: its tile in the strip has nothing to select)
-    assert.equal(flat(one.view.cards).find((c) => c.id === 'weather_strip_home').tap_action, undefined);
+    // (one place: its tile in the strip has nothing to select, and says so: with no action a button toggles its entity)
+    assert.deepEqual(flat(one.view.cards).find((c) => c.id === 'weather_strip_home').tap_action, { action: 'none' });
     const dry = build({ places: [{ latitude: 10, longitude: 20, name: 'Buoy' }] });
     assert.deepEqual(flat(dry.view.cards).filter((c) => c.entity_key).map((c) => c.id), ['weather_place_status']);
     assert.equal(flat(dry.view.cards).some((c) => c.type === 'custom:lcards-chart'), false);

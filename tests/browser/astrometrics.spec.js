@@ -1829,6 +1829,31 @@ test('bound colours apply from the first build, with no state change (the first 
     await expectNoErrors(page);
 });
 
+test('a point hidden by its condition stays hidden when its first value comes before the first build', async ({ page }) => {
+    // as above: the chunk arrives after the card's first patch, which holds the points' "hidden"
+    // (the weather console after a reconnect drew every level's plates at once, 2026-12-28)
+    await page.route(/\/chunks\/(?!lcards-main)[^/]+\.js$/, async (route) => {
+        await new Promise((r) => setTimeout(r, 700));
+        await route.continue();
+    });
+    await mountCase(page, 'astro-colours-first', { width: '800' });
+    await sceneReady(page);
+    const labels = () => page.evaluate(() => {
+        const s = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug();
+        return Object.fromEntries(s.labelItems.map((/** @type {any} */ l) => [l.id, l.visible]));
+    });
+    await expect.poll(async () => (await labels()).shown, { timeout: 5000 }).toBe(true);
+    // (a few frames on: a label fades, so "hidden" is read after it had the time to show)
+    await page.waitForTimeout(800);
+    expect(await labels()).toEqual({ shown: true, hidden: false, plain_hidden: false });
+    // a build for another reason keeps them
+    await page.evaluate(() => { const c = /** @type {any} */ (document.querySelector('#mount > *')); c._scene.setConfig(c._scene.debug().config); });
+    await sceneReady(page);
+    await page.waitForTimeout(800);
+    expect(await labels()).toEqual({ shown: true, hidden: false, plain_hidden: false });
+    await expectNoErrors(page);
+});
+
 test('colours in place: an alert mode crossfades the scene to its colours, nothing is built again', async ({ page }) => {
     await mountCase(page, 'astro-colours', { width: '800' });
     await sceneReady(page);

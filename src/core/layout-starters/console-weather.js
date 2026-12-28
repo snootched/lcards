@@ -1273,6 +1273,8 @@ export default {
     // what the readouts are (a forecast, or nothing: no weather entity, or no forecast for the timeline's time)
     const status = {
       type: 'custom:lcards-button', id: `${id}_place_status`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
+      // only read: with no action of its own a button toggles its entity (weather.turn_off, which no one has)
+      tap_action: { action: 'none' },
       text: {
         none: { content: 'NO WEATHER ENTITY FOR THIS PLACE', position: 'center-left', font_size: T.fine, show: { when: { key: 'place.weather', state: NO_WEATHER, default: !resting?.weather } } },
         // (the card's entity is the forecast while the timeline is away from now)
@@ -1342,7 +1344,9 @@ export default {
             })
           },
           style: { card: { color: { background: bySelected(TINT, 'var(--primary-background-color)') } }, border: { color: bySelected(ON, OFF) } },
-          ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
+          // (a lone place has nothing to choose; with no action of its own a button toggles its entity,
+          // and a weather entity cannot be switched: Home Assistant was asked for weather.turn_off)
+          tap_action: places.length > 1 ? selectPlace(p) : { action: 'none' }
         },
         // a bar along the tile's left edge while an alert is in force over the place, in the colour of the
         // most severe one (the tile's own cell, a few px of it; a tap on it is a tap on the tile)

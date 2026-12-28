@@ -1,9 +1,18 @@
 # Bound colours from the first frame, with no state change: the nebula makes the
 # first build wait for the effects chunk, and the card's first patch (the bound
 # values) arrived while the world was not built and was dropped (2026-11-08).
+# The same for a point shown while a condition holds: its "hidden" came with that
+# first patch, and a build afterwards showed the point (2026-12-28).
 type: custom:lcards-astrometrics-card
 height: 300
 camera: { views: { v: { target: [0, 0, 0], yaw: 20, tilt: 30, distance: 200 } } }
+points:
+  - { id: shown, xyz: [0, 0, 0], label: SHOWN }
+  - id: hidden
+    xyz: [30, 0, 0]
+    label: HIDDEN
+    visible: { when: { entity: input_boolean.lcards_test_nothing, state: "on", default: false } }
+  - { id: plain_hidden, xyz: [-30, 0, 0], label: PLAIN, visible: false }
 objects:
   - type: grid
     id: deck

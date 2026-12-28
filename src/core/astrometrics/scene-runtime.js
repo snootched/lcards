@@ -1326,6 +1326,10 @@ export function createAstroScene(host, config, options = {}) {
     objectPointIds.clear();
     world = buildScene(cfg, ctx, { cssColor });
     builds++;
+    // How much each point shows, from the config this build read: a patch that came while a chunk
+    // was still loading only wrote the config, so its hidden points would all show (2026-12-28)
+    pointAlpha.clear();
+    for (const p of Array.isArray(cfg.points) ? cfg.points : []) if (p && p.id !== undefined) setPointAlpha(String(p.id), p);
     // a followed point is read afresh in the new world (no jump from the old one)
     if (follow) follow.last = null;
     labels.snap = cfg.labels?.snap === true;
@@ -2261,6 +2265,16 @@ export function createAstroScene(host, config, options = {}) {
    * An object's visible toggles it; any other change rebuilds that object.
    * @param {{ points?: Record<string, any>, objects?: Record<string, any> }} patches
    */
+  /**
+   * How much a point shows (its `visible` and `opacity`), kept for the frames.
+   * @param {string} id @param {any} def
+   */
+  function setPointAlpha(id, def) {
+    const alpha = def.visible === false ? 0 : def.opacity !== undefined ? Math.min(1, Math.max(0, num(def.opacity, 1))) : 1;
+    if (alpha === 1) pointAlpha.delete(id);
+    else pointAlpha.set(id, alpha);
+  }
+
   function patch({ points = {}, objects = {} } = {}) {
     // Keep the config in step, so a rebuild (alert mode) keeps the rule effects. Before the
     // first build (waiting for the effects or model chunk) this is all there is to do: the
@@ -2295,9 +2309,7 @@ export function createAstroScene(host, config, options = {}) {
         else if (i >= 0) w.labels.splice(i, 1);
         else if (item) w.labels.push(item);
       }
-      const alpha = def.visible === false ? 0 : def.opacity !== undefined ? Math.min(1, Math.max(0, num(def.opacity, 1))) : 1;
-      if (alpha === 1) pointAlpha.delete(id);
-      else pointAlpha.set(id, alpha);
+      setPointAlpha(id, def);
     }
     if (Object.keys(points).length) syncCards();
     for (const [id, given] of Object.entries(objects)) {
