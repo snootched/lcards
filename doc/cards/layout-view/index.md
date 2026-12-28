@@ -500,6 +500,7 @@ cards:
 - In the Layout Studio the tab of a card has **Area shown** for the card's area (Always, While a condition holds, Never), and the Layout tab has **Console** with the console's id and **Reset after**.
 - The rows and columns glide to their new sizes. The cards in the area keep their size and are uncovered by the moving edge, so text and charts are not squeezed on the way.
 - `reset_after` on the layout returns the keys its areas follow to their defaults once the layout has not been touched for that many seconds: drawers opened by hand close again.
+- `reset_keys` names the keys that return, and no others, when the areas also follow keys that should stay as they were left: a selected place, a switch.
 - While you edit the layout every area is open.
 
 ```yaml live
@@ -568,6 +569,7 @@ cards:
 |-----|------|---------|-------------|
 | `console` | string | - | The console whose keys the layout's own settings read. The cards in the layout name their console themselves |
 | `reset_after` | number | - | Seconds without a touch on the layout before every key its areas follow returns to its default. Left out: they stay as they were left |
+| `reset_keys` | list | every key the areas follow | With `reset_after`: the keys of the layout's `console` that return to their defaults, and no others |
 | `layout.areas.<area>.visible` | boolean or `when` | `true` | `false` closes the area. `when` opens it while a console key or an entity meets every comparison given |
 | `layout.areas.<area>.visible.when.key` | string | - | The console key to compare; `true` and `false` read as `on` and `off` |
 | `layout.areas.<area>.visible.when.console` | string | the layout's `console` | The console the key belongs to |

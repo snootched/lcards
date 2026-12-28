@@ -219,4 +219,21 @@ for (const kind of ['view', 'card']) {
         await expect.poll(async () => (await measure(page)).drawn, { timeout: 5000 }).toBe('alert');
         expect(await page.evaluate(() => { const s = window.lcards.core.consoleStateService; return [s.get('drawers_test', 'drawer.layers'), s.get('drawers_test', 'drawer.alert'), s.get('drawers_test', 'view.level')]; })).toEqual([undefined, undefined, undefined]);
     });
+
+    test(`${kind}: reset_keys returns only the keys it lists, and leaves the other keys the areas follow as they were`, async ({ page }) => {
+        await mount(page, kind);
+        await page.evaluate(async () => {
+            const host = window.__host;
+            const config = JSON.parse(JSON.stringify(host._config));
+            host.setConfig({ ...config, reset_after: 1.2, reset_keys: ['drawer.layers'] });
+            await host.updateComplete;
+            await new Promise((r) => setTimeout(r, 300));
+        });
+        await write(page, { 'drawer.layers': true, 'drawer.alert': false, 'view.level': 1 });
+        await settle(page);
+        // left alone: the listed key is at its default again; the alert drawer's key and the level stay as written
+        await expect.poll(() => page.evaluate(() => window.lcards.core.consoleStateService.get('drawers_test', 'drawer.layers')), { timeout: 5000 }).not.toBe(true);
+        await page.waitForTimeout(600);
+        expect(await page.evaluate(() => { const s = window.lcards.core.consoleStateService; return [s.get('drawers_test', 'drawer.alert'), s.get('drawers_test', 'view.level')]; })).toEqual([false, 1]);
+    });
 }

@@ -13,7 +13,8 @@
  * area's cards keep their open size and are uncovered or covered by the moving edge
  * (areaWipe): text and charts in a drawer are not squeezed on the way.
  *
- * `reset_after` on the layout (seconds) returns every console key its areas follow to its
+ * `reset_after` on the layout (seconds) returns every console key its areas follow (or the keys
+ * `reset_keys` lists, and no others) to its
  * default once the layout has not been touched for that long: drawers opened by hand close
  * again, and a display on a wall goes back to its resting state.
  *
@@ -136,6 +137,8 @@ export class LayoutAreaVisible {
         this._tracks = null;
         /** @type {Map<HTMLElement, { styles: Record<string, string>, animation: Animation | null }>} cards held at their open size while a track moves */
         this._held = new Map();
+        /** `reset_keys`: the keys `reset_after` returns, of the layout's own console; null: every key the areas follow @type {{ console: string, keys: string[] } | null} */
+        this._resetKeys = null;
         /** `reset_after`: seconds without a touch before the keys return to their defaults (0: never) */
         this._resetAfter = 0;
         /** @type {any} */
@@ -185,13 +188,20 @@ export class LayoutAreaVisible {
     /**
      * `reset_after`: return the keys the areas follow to their defaults once the layout has not been
      * touched (a press, a key, the wheel) for that many seconds. Call with the layout's own element
-     * after `sync()`; 0 or no keys followed turns it off.
+     * after `sync()`; 0 or no keys followed turns it off. With `keys` (`reset_keys`) only those keys
+     * of the layout's own console return, whatever the areas follow: a console whose drawers close
+     * while its selected place and its switches stay as they were left.
      * @param {HTMLElement} host
      * @param {any} seconds
+     * @param {any} [keys] - `reset_keys`: a list of console keys; left out: every key the areas follow
+     * @param {string | null} [consoleId] - the layout's own console (for `keys`)
      */
-    setReset(host, seconds) {
+    setReset(host, seconds, keys, consoleId = null) {
         const n = Number(seconds);
-        const after = this._specs.some((s) => s.console && s.when) && Number.isFinite(n) && n > 0 ? n : 0;
+        const listed = Array.isArray(keys) ? keys.filter((k) => typeof k === 'string' && k) : null;
+        this._resetKeys = listed && typeof consoleId === 'string' && consoleId ? { console: consoleId, keys: listed } : null;
+        const any = this._resetKeys ? this._resetKeys.keys.length > 0 : this._specs.some((s) => s.console && s.when);
+        const after = any && Number.isFinite(n) && n > 0 ? n : 0;
         if (this._resetHost && (this._resetHost !== host || !after)) {
             for (const type of RESET_EVENTS) this._resetHost.removeEventListener(type, this._onTouch, true);
             this._resetHost = null;
@@ -213,6 +223,11 @@ export class LayoutAreaVisible {
         this._resetTimer = setTimeout(() => {
             this._resetTimer = null;
             const service = /** @type {any} */ (window).lcards?.core?.consoleStateService;
+            // (a list of keys: those and no others)
+            if (this._resetKeys) {
+                service?.set(this._resetKeys.console, Object.fromEntries(this._resetKeys.keys.map((k) => [k, null])));
+                return;
+            }
             /** @type {Map<string, Record<string, null>>} */
             const byConsole = new Map();
             for (const s of this._specs) {

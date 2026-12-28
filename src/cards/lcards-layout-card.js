@@ -124,7 +124,7 @@ export class LCARdSLayoutCard extends LitElement {
     _syncAreaVisible() {
         const live = this.isConnected && !this._inPicker && !this.preview && !this.editing;
         this._areaVisible.sync(this._config?.layout, this._config?.console, live);
-        this._areaVisible.setReset(this, live ? this._config?.reset_after : 0);
+        this._areaVisible.setReset(this, live ? this._config?.reset_after : 0, this._config?.reset_keys, this._config?.console);
     }
 
     /**
