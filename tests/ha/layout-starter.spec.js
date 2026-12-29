@@ -380,7 +380,7 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     expect(onGlobe[0].latlon).toEqual({ entity: 'zone.home' });
     expect(onGlobe[1].latlon).toEqual([45.3, -79.9]);
     // (a name on the map starts with its plate's bar)
-    expect(onGlobe[1].label).toBe('▎COTTAGE');
+    expect(onGlobe[1].label).toBe('COTTAGE');
     // (a tap on a place lets go of the selected alert's point, so the map goes to the place: this Home Assistant has an area feed over home)
     expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id, 'alert.point': null } });
     expect(onGlobe[0].tap_action.values.place).toBeTruthy();

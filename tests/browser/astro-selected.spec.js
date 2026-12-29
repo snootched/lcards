@@ -50,6 +50,9 @@ test('a point selected by a console key: its colour, a larger marker and hairlin
     await page.mouse.click(s.points.halifax.cx, s.points.halifax.cy);
     await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('sel', 'place'))).toBe('halifax');
     await expect.poll(async () => (await state(page)).points.halifax.sel, { timeout: 5000 }).toBe(true);
+    // (the label is built again for it: text from a template is still there)
+    const texts = () => page.evaluate(() => [.../** @type {any} */ (document.querySelector('#mount > *')).shadowRoot.querySelectorAll('.astro-label')].filter((l) => l.dataset.id === 'halifax').map((l) => l.textContent.trim()));
+    await expect.poll(texts, { timeout: 2000 }).toEqual(['HALIFAX']);
     s = await state(page);
     expect(s.points.toronto.sel).toBe(false);
     await expect.poll(async () => { const now = await state(page); return Math.abs(now.hairs.find((h) => h.axis === 'v').x - now.points.halifax.cx); }, { timeout: 5000 }).toBeLessThanOrEqual(1);

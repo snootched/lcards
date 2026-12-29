@@ -173,6 +173,7 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
       name: f.name,
       position: f.position,
       css: fieldCss(f),
+      ...(f.icon ? { icon: f.icon } : {}),
       // A template shows once the card has evaluated it (no raw {entity.state} flash)
       text: f.template && TemplateDetector.hasTemplates(f.content) ? '' : f.content,
       color: cssColor(plainColor(f.color), 'var(--lcards-moonlight)'),

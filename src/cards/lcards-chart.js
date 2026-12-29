@@ -39,14 +39,14 @@ import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
-import { chartTypeOf, chartVariantOf, splitAllowed, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS, CHART_TYPE_VARIANTS } from '../charts/chart-types.js';
+import { chartTypeOf, chartVariantOf, splitAllowed, splitCells, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS, CHART_TYPE_VARIANTS } from '../charts/chart-types.js';
 import { bundleUrl } from '../utils/bundle-url.js';
 import { resolveAssetFileUrl } from '../utils/asset-file-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, placeBands, nightBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, compareSources, sourceEntityKeys, sourceVisibleKeys, readsPlace } from '../charts/chart-sources.js';
-import { resolveWhen, resolveWhenAll } from '../core/bindings/dynamic-values.js';
+import { normalizeChartSources, normalizeStateBands, placeBands, nightBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, compareSources, sourceEntityKeys, sourceVisibleKeys, sourceColorKeys, followedColor, readsPlace } from '../charts/chart-sources.js';
+import { resolveWhen, resolveWhenAll, resolveMapRange } from '../core/bindings/dynamic-values.js';
 import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { settleAutoTypes } from '../charts/chart-auto-type.js';
 import { bearingDegrees } from '../core/places/bearing.js';
@@ -517,7 +517,7 @@ export class LCARdSChart extends LCARdSCard {
     if (this._places && (this.config?.sources ?? []).some(readsPlace)) offs.push(this._places.onChange(() => this._sourcesChanged()));
     if (!service || !this.isConnected || typeof consoleId !== 'string' || !consoleId) return;
     // (a series drawn while a key says so: the chart is drawn again with it, or without it)
-    const shown = sourceVisibleKeys(this.config);
+    const shown = [...new Set([...sourceVisibleKeys(this.config), ...sourceColorKeys(this.config)])];
     if (shown.length) this._sourceShownOff = service.subscribe(consoleId, shown, () => { this._writeShownCount(); if (this._chart && this._chartReady) this._draw({ replace: true }); });
     this._writeShownCount();
     // (a band of a place that a key names: its nights and its normals are worked out at the draw)
@@ -909,6 +909,10 @@ export class LCARdSChart extends LCARdSCard {
    * @protected
    */
   _onRulePatchesChanged() {
+    // (`split.start` that follows a key or an entity: the chart splits and joins with it)
+    const start = this.config?.split?.start === true, splits = start !== this._splitStart && start !== this._split;
+    this._splitStart = start;
+    if (splits) { this._split = start; this._morphNext = !!this._chartReady; }
     // The window moved (graph_span or span follows a span control): the series load again for
     // it, in the chart that is there (its points stay until the new ones arrive)
     this._fetcher?.setSpan(this._windowConfig());
@@ -920,11 +924,12 @@ export class LCARdSChart extends LCARdSCard {
     this._cursorDrawn = !!cursor;
     const builder = chartBuilder, chart = this._chart;
     if (only && builder && chart) {
-      const move = builder.cursorUpdate({ config: this.config, hass: this.hass, bearing: this._cursorBearing() });
+      const move = builder.cursorUpdate({ config: this.config, hass: this.hass, bearing: this._cursorBearing(), cells: (this._chartOptions?.series ?? []).filter((/** @type {any} */ s) => String(s.id).startsWith('lcards-cursor')).length });
       if (move) { try { chart.patch(move); this._cursorMoves++; } catch (error) { lcardsLog.debug('[LCARdSChart] cursor', error); } }
       return;
     }
-    this._draw({ replace: true });
+    // (merged, a split glides)
+    this._draw({ replace: !splits });
     // a rule can change the tracer's repeat
     if (this._chartReady) this._startTracerBeat();
   }
@@ -1080,7 +1085,16 @@ export class LCARdSChart extends LCARdSCard {
    * @returns {Array<Object>}
    */
   _displaySeries() {
-    return this._series.map(s => ({ ...s, ...this._seriesDisplay(s) }));
+    return this._series.map(s => ({ ...s, ...this._seriesDisplay(s), ...this._seriesColor(s) }));
+  }
+
+  /** A series colour that follows a key of the card's console, as it is now @param {any} series @returns {{ color?: any }} @private */
+  _seriesColor(series) {
+    const map = followedColor(series);
+    if (!map) return {};
+    const consoleId = map.console ?? this.config?.console;
+    const value = typeof consoleId === 'string' && consoleId ? window.lcards?.core?.consoleStateService?.get?.(consoleId, map.key) : undefined;
+    return { color: resolveMapRange(map, consoleEntity(value), { element: this }) ?? map.default };
   }
 
   /**
@@ -1227,7 +1241,7 @@ export class LCARdSChart extends LCARdSCard {
    * @returns {boolean}
    */
   canSplit() {
-    return splitAllowed(this.config, this._series?.length ?? 0);
+    return splitAllowed(this.config, new Set(splitCells(this._displaySeries())).size);
   }
 
   /**
@@ -1419,7 +1433,7 @@ export class LCARdSChart extends LCARdSCard {
     // conversion back when the user saves.
     super.setConfig(migrateChartStyle(config).config);
     // a new config opens as it says (split.start); the toggle isn't saved
-    this._split = this.config?.split?.start === true;
+    this._split = this._splitStart = this.config?.split?.start === true;
 
     if (this._firstUpdateDone && this.isConnected) {
       this._startLoading();

@@ -5626,7 +5626,7 @@ cards:
         count: 1000
     source_tags:
       mode: sources
-      font_size: 16
+      font_size: 14
       credits:
         font_size: 20
       state_key: layer
@@ -5649,11 +5649,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎TORONTO
+        label: TORONTO
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -5712,11 +5713,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎TORONTO
+        label: TORONTO
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -5776,11 +5778,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎TORONTO
+        label: TORONTO
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -6447,11 +6450,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎VANCOUVER
+        label: VANCOUVER
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -6510,11 +6514,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎VANCOUVER
+        label: VANCOUVER
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -6574,11 +6579,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎VANCOUVER
+        label: VANCOUVER
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -7245,11 +7251,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎HALIFAX
+        label: HALIFAX
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -7308,11 +7315,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎HALIFAX
+        label: HALIFAX
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -7372,11 +7380,12 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: ▎HALIFAX
+        label: HALIFAX
         style: place
         text:
           label:
             position: top-right
+            icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -7916,12 +7925,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8060,12 +8070,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8206,12 +8217,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8352,12 +8364,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8497,12 +8510,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8641,12 +8655,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8787,12 +8802,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8933,12 +8949,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -9078,12 +9095,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -9222,12 +9240,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -9368,12 +9387,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -9514,12 +9534,13 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
             position: bottom-right
+            icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
               selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -12038,7 +12059,10 @@ cards:
           label:
             content: '{console:layer.count}'
             show: true
-            position: center
+            x_percent: 50
+            y_percent: 54.4
+            anchor: middle
+            baseline: middle
             font_size: 32
             color:
               map_range:
@@ -12066,6 +12090,7 @@ cards:
         view_layout:
           grid-area: d_layers
         layout:
+          glide_changes: false
           grid-gap: 0px
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
           grid-template-rows: minmax(0, 1fr)
@@ -12151,7 +12176,10 @@ cards:
           label:
             content: '6'
             show: true
-            position: center
+            x_percent: 50
+            y_percent: 54.4
+            anchor: middle
+            baseline: middle
             font_size: 32
             color:
               map_range:
@@ -12179,6 +12207,7 @@ cards:
         view_layout:
           grid-area: d_marks
         layout:
+          glide_changes: false
           grid-gap: 0px
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
           grid-template-rows: minmax(0, 1fr)
@@ -12262,7 +12291,10 @@ cards:
           label:
             content: '3'
             show: true
-            position: center
+            x_percent: 50
+            y_percent: 54.4
+            anchor: middle
+            baseline: middle
             font_size: 32
             color: var(--primary-text-color)
         style:
@@ -12281,6 +12313,7 @@ cards:
         view_layout:
           grid-area: d_place
         layout:
+          glide_changes: false
           grid-gap: 0px
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
           grid-template-rows: minmax(0, 1fr)
@@ -12364,7 +12397,10 @@ cards:
           label:
             content: '{console:alert.count}'
             show: true
-            position: center
+            x_percent: 50
+            y_percent: 54.4
+            anchor: middle
+            baseline: middle
             font_size: 32
         style:
           card:
@@ -12384,6 +12420,7 @@ cards:
         view_layout:
           grid-area: d_alert
         layout:
+          glide_changes: false
           grid-gap: 0px
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
           grid-template-rows: minmax(0, 1fr)
@@ -12420,9 +12457,8 @@ cards:
                 color:
                   background:
                     map_range:
-                      key: drawer.alert
-                      active: theme:colors.card.buttonOn
-                      inactive: theme:colors.card.buttonOff
+                      key: alert.count
+                      non_zero: theme:colors.status.error
                       default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
@@ -12431,25 +12467,38 @@ cards:
           - type: custom:lcards-button
             id: weather_console_drawer_alert_close
             console: weather_console
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: s_open
             text:
+              name:
+                show: false
               label:
                 content: ALERTS
                 show: true
                 position: bottom-right
                 font_size: 20
+                color:
+                  map_range:
+                    key: alert.count
+                    non_zero: theme:colors.status.error
+                    default: var(--primary-background-color, black)
             style:
               card:
                 color:
                   background:
                     map_range:
-                      key: drawer.alert
-                      active: theme:colors.card.buttonOn
-                      inactive: theme:colors.card.buttonOff
-                      default: theme:colors.card.buttonOff
+                      key: alert.count
+                      non_zero: var(--primary-background-color, black)
+                      default: theme:colors.card.buttonOn
+              border:
+                color:
+                  map_range:
+                    key: alert.count
+                    non_zero: theme:colors.status.error
+                    default: theme:colors.card.buttonOn
+                radius: 0
             tap_action:
               action: set-state
               values:
@@ -12826,7 +12875,7 @@ cards:
     layout:
       grid-gap: 8px
       grid-template-columns: clamp(190px, 19%, 300px) minmax(0, 1fr)
-      grid-template-rows: 48px minmax(0, 1fr)
+      grid-template-rows: 54px minmax(0, 1fr)
       grid-template-areas: |-
         "strip strip"
         "readings charts"
@@ -13646,7 +13695,7 @@ cards:
               scroll: true
               grid-gap: 4px
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
-              grid-template-rows: 18px minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px)
+              grid-template-rows: 22px minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px)
               grid-template-areas: |-
                 "status status"
                 "r_temperature r_feels_like"
@@ -13730,7 +13779,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -13807,7 +13856,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -13883,7 +13932,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -13959,7 +14008,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14036,7 +14085,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14112,7 +14161,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14198,7 +14247,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14274,7 +14323,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14350,7 +14399,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14426,7 +14475,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14510,7 +14559,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14557,7 +14606,7 @@ cards:
               scroll: true
               grid-gap: 4px
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
-              grid-template-rows: 18px minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px)
+              grid-template-rows: 22px minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px) minmax(56px, 67px)
               grid-template-areas: |-
                 "status status"
                 "r_temperature r_feels_like"
@@ -14650,7 +14699,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14746,7 +14795,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14841,7 +14890,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -14936,7 +14985,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15032,7 +15081,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15127,7 +15176,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15232,7 +15281,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15327,7 +15376,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15422,7 +15471,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15517,7 +15566,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15620,7 +15669,7 @@ cards:
                     position: bottom-right
                     font_size: 24
                     padding:
-                      bottom: 5
+                      bottom: 7
                     fit:
                       max_lines: 1
                     color: var(--primary-text-color)
@@ -15916,187 +15965,25 @@ cards:
                 ". p_pressure"
                 ". p_uv"
               areas:
-                t_temperature:
+                p_uv:
                   visible:
                     when:
-                      - key: deck.split.temperature
-                        state: false
-                        default: true
-                      - key: deck.shown.temperature
-                        above: 1
+                      - key: deck.uv
+                        state: true
                         default: false
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                j_temperature:
-                  visible:
-                    when:
-                      - key: deck.split.temperature
-                        state: false
-                        default: true
-                      - key: deck.shown.temperature
+                      - key: deck.data.uv
                         above: 0
                         default: true
                       - key: place.weather
                         not_state: none
                         default: true
-                p_temperature:
+                p_pressure:
                   visible:
                     when:
-                      - key: deck.split.temperature
+                      - key: deck.pressure
                         state: true
                         default: false
-                      - key: deck.temperature
-                        state: true
-                        default: true
-                      - key: deck.data.temperature
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                p_feels_like:
-                  visible:
-                    when:
-                      - key: deck.split.temperature
-                        state: true
-                        default: false
-                      - key: deck.feels_like
-                        state: true
-                        default: false
-                      - key: deck.data.feels_like
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                p_dew_point:
-                  visible:
-                    when:
-                      - key: deck.split.temperature
-                        state: true
-                        default: false
-                      - key: deck.dew_point
-                        state: true
-                        default: false
-                      - key: deck.data.dew_point
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                p_precipitation_chance:
-                  visible:
-                    when:
-                      - key: deck.precipitation_chance
-                        state: true
-                        default: true
-                      - key: deck.data.precipitation_chance
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                p_precipitation:
-                  visible:
-                    when:
-                      - key: deck.precipitation
-                        state: true
-                        default: false
-                      - key: deck.data.precipitation
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                t_wind:
-                  visible:
-                    when:
-                      - key: deck.split.wind
-                        state: false
-                        default: true
-                      - key: deck.shown.wind
-                        above: 1
-                        default: false
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                j_wind:
-                  visible:
-                    when:
-                      - key: deck.split.wind
-                        state: false
-                        default: true
-                      - key: deck.shown.wind
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                p_wind:
-                  visible:
-                    when:
-                      - key: deck.split.wind
-                        state: true
-                        default: false
-                      - key: deck.wind
-                        state: true
-                        default: true
-                      - key: deck.data.wind
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                p_gusts:
-                  visible:
-                    when:
-                      - key: deck.split.wind
-                        state: true
-                        default: false
-                      - key: deck.gusts
-                        state: true
-                        default: false
-                      - key: deck.data.gusts
-                        above: 0
-                        default: true
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                t_humidity:
-                  visible:
-                    when:
-                      - key: deck.split.humidity
-                        state: false
-                        default: true
-                      - key: deck.shown.humidity
-                        above: 1
-                        default: false
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                j_humidity:
-                  visible:
-                    when:
-                      - key: deck.split.humidity
-                        state: false
-                        default: true
-                      - key: deck.shown.humidity
-                        above: 0
-                        default: false
-                      - key: place.weather
-                        not_state: none
-                        default: true
-                p_humidity:
-                  visible:
-                    when:
-                      - key: deck.split.humidity
-                        state: true
-                        default: false
-                      - key: deck.humidity
-                        state: true
-                        default: false
-                      - key: deck.data.humidity
+                      - key: deck.data.pressure
                         above: 0
                         default: true
                       - key: place.weather
@@ -16117,27 +16004,189 @@ cards:
                       - key: place.weather
                         not_state: none
                         default: true
-                p_pressure:
+                p_humidity:
                   visible:
                     when:
-                      - key: deck.pressure
+                      - key: deck.split.humidity
                         state: true
                         default: false
-                      - key: deck.data.pressure
+                      - key: deck.humidity
+                        state: true
+                        default: false
+                      - key: deck.data.humidity
                         above: 0
                         default: true
                       - key: place.weather
                         not_state: none
                         default: true
-                p_uv:
+                j_humidity:
                   visible:
                     when:
-                      - key: deck.uv
+                      - key: deck.split.humidity
+                        state: false
+                        default: true
+                      - key: deck.shown.humidity
+                        above: 0
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                t_humidity:
+                  visible:
+                    when:
+                      - key: deck.split.humidity
+                        state: false
+                        default: true
+                      - key: deck.shown.humidity
+                        above: 1
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_gusts:
+                  visible:
+                    when:
+                      - key: deck.split.wind
                         state: true
                         default: false
-                      - key: deck.data.uv
+                      - key: deck.gusts
+                        state: true
+                        default: false
+                      - key: deck.data.gusts
                         above: 0
                         default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_wind:
+                  visible:
+                    when:
+                      - key: deck.split.wind
+                        state: true
+                        default: false
+                      - key: deck.wind
+                        state: true
+                        default: true
+                      - key: deck.data.wind
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                j_wind:
+                  visible:
+                    when:
+                      - key: deck.split.wind
+                        state: false
+                        default: true
+                      - key: deck.shown.wind
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                t_wind:
+                  visible:
+                    when:
+                      - key: deck.split.wind
+                        state: false
+                        default: true
+                      - key: deck.shown.wind
+                        above: 1
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_precipitation:
+                  visible:
+                    when:
+                      - key: deck.precipitation
+                        state: true
+                        default: false
+                      - key: deck.data.precipitation
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_precipitation_chance:
+                  visible:
+                    when:
+                      - key: deck.precipitation_chance
+                        state: true
+                        default: true
+                      - key: deck.data.precipitation_chance
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_dew_point:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: true
+                        default: false
+                      - key: deck.dew_point
+                        state: true
+                        default: false
+                      - key: deck.data.dew_point
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_feels_like:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: true
+                        default: false
+                      - key: deck.feels_like
+                        state: true
+                        default: false
+                      - key: deck.data.feels_like
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_temperature:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: true
+                        default: false
+                      - key: deck.temperature
+                        state: true
+                        default: true
+                      - key: deck.data.temperature
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                j_temperature:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: false
+                        default: true
+                      - key: deck.shown.temperature
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                t_temperature:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: false
+                        default: true
+                      - key: deck.shown.temperature
+                        above: 1
+                        default: false
                       - key: place.weather
                         not_state: none
                         default: true
@@ -16224,7 +16273,11 @@ cards:
                         key: deck.feels_like
                         state: true
                         default: false
-                    color: var(--primary-text-color)
+                    color:
+                      map_range:
+                        key: deck.shown.temperature
+                        below:2: theme:colors.card.buttonOff
+                        default: var(--primary-text-color)
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: apparent_temperature
@@ -16236,7 +16289,11 @@ cards:
                         default: false
                     forecast:
                       type: hourly
-                    color: var(--primary-text-color)
+                    color:
+                      map_range:
+                        key: deck.shown.temperature
+                        below:2: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: dew_point
@@ -16260,7 +16317,11 @@ cards:
                     stroke_dash: 4
                     forecast:
                       type: hourly
-                    color: theme:colors.card.buttonOff
+                    color:
+                      map_range:
+                        key: deck.shown.temperature
+                        below:2: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
               - type: custom:lcards-button
                 id: weather_console_split_temperature
                 console: weather_console
@@ -16511,9 +16572,10 @@ cards:
                 id: weather_console_join_temperature_states
                 console: weather_console
                 view_layout:
-                  grid-area: b_temperature
                   margin: 2px 0
+                  grid-area: b_temperature
                 layout:
+                  glide_changes: false
                   grid-gap: 0px
                   grid-template-columns: minmax(0, 1fr)
                   grid-template-rows: minmax(0, 1fr)
@@ -16796,7 +16858,11 @@ cards:
                         key: deck.gusts
                         state: true
                         default: false
-                    color: var(--primary-text-color)
+                    color:
+                      map_range:
+                        key: deck.shown.wind
+                        below:2: theme:colors.card.buttonOff
+                        default: var(--primary-text-color)
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: wind_gust_speed
@@ -16808,7 +16874,11 @@ cards:
                         default: false
                     forecast:
                       type: hourly
-                    color: var(--primary-text-color)
+                    color:
+                      map_range:
+                        key: deck.shown.wind
+                        below:2: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
               - type: custom:lcards-button
                 id: weather_console_split_wind
                 console: weather_console
@@ -17010,9 +17080,10 @@ cards:
                 id: weather_console_join_wind_states
                 console: weather_console
                 view_layout:
-                  grid-area: b_wind
                   margin: 2px 0
+                  grid-area: b_wind
                 layout:
+                  glide_changes: false
                   grid-gap: 0px
                   grid-template-columns: minmax(0, 1fr)
                   grid-template-rows: minmax(0, 1fr)
@@ -17141,7 +17212,11 @@ cards:
                         key: deck.cloud
                         state: true
                         default: false
-                    color: var(--primary-text-color)
+                    color:
+                      map_range:
+                        key: deck.shown.humidity
+                        below:2: theme:colors.card.buttonOff
+                        default: var(--primary-text-color)
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: cloud_coverage
@@ -17153,7 +17228,11 @@ cards:
                         default: false
                     forecast:
                       type: hourly
-                    color: var(--primary-text-color)
+                    color:
+                      map_range:
+                        key: deck.shown.humidity
+                        below:2: theme:colors.card.buttonOn
+                        default: var(--primary-text-color)
               - type: custom:lcards-button
                 id: weather_console_split_humidity
                 console: weather_console
@@ -17331,9 +17410,10 @@ cards:
                 id: weather_console_join_humidity_states
                 console: weather_console
                 view_layout:
-                  grid-area: b_humidity
                   margin: 2px 0
+                  grid-area: b_humidity
                 layout:
+                  glide_changes: false
                   grid-gap: 0px
                   grid-template-columns: minmax(0, 1fr)
                   grid-template-rows: minmax(0, 1fr)
@@ -17741,7 +17821,7 @@ cards:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
           grid-template-rows: >-
-            28px 38px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 28px minmax(0,
+            28px 38px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 28px minmax(0,
             1fr)
           grid-template-areas: |-
             "head"

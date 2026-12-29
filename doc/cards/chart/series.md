@@ -416,7 +416,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `color` | colour | the next colour in `style.colors.series` | Series colour: any colour, `var(--lcars-...)` or `theme:` token |
+| `color` | colour | the next colour in `style.colors.series` | Series colour: any colour, `var(--lcars-...)` or `theme:` token. `{ map_range: { key: ... } }` takes the colour from a [console key](../../core/console-state): a colour for each value of the key, with `default` for the rest |
 | `curve` | string | `style.stroke.curve` | `smooth`, `straight`, `stepline` or `monotoneCubic` |
 | `stroke_width` | number | `style.stroke.width` | Line width, px (0 to 20) |
 | `stroke_dash` | number | `style.stroke.dash_array` | Dash length, px; `0` is a solid line (0 to 20) |

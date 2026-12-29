@@ -66,6 +66,8 @@ export function createMapTiles({ hass, fetch: fetchFn = (...args) => globalThis.
     let tokenAt = 0;
     /** @type {Promise<string | null> | null} */
     let asking = null;
+    /** Why the last tile asked for could not be had (what a map says under MAP NOT AVAILABLE), '' since one came */
+    let reason = '';
 
     /** Whether this Home Assistant has the map tiles integration @returns {boolean} */
     const available = () => {
@@ -110,9 +112,11 @@ export function createMapTiles({ hass, fetch: fetchFn = (...args) => globalThis.
     const request = async (path) => {
         for (const fresh of [false, true]) {
             const held = await accessToken(fresh);
-            if (!held) return null;
+            if (!held) { reason = 'Home Assistant gave no access to its map tiles'; return null; }
             const reply = await fetchFn(absolute(`${MAP_TILES_PATH}${path}`), { headers: { [TOKEN_HEADER]: held } });
-            if (reply.ok) return reply;
+            if (reply.ok) { reason = ''; return reply; }
+            // (Home Assistant answers for the map server behind it: 502 and its like are that server's)
+            reason = reply.status >= 502 && reply.status <= 504 ? `The map server does not answer (error ${reply.status})` : `Home Assistant's map tiles answer with error ${reply.status}`;
             if (reply.status !== 401 && reply.status !== 403) {
                 lcardsLog.debug(`[MapTiles] ${path}: ${reply.status}`);
                 return null;
@@ -124,6 +128,8 @@ export function createMapTiles({ hass, fetch: fetchFn = (...args) => globalThis.
     return {
         available,
         accessToken,
+        /** Why the last tile asked for could not be had, in words; '' when one came @returns {string} */
+        failure: () => (available() ? reason : 'Home Assistant has no Map tiles integration'),
         /**
          * One vector tile (Mapbox Vector Tile bytes, Shortbread layers), or null.
          * @param {{ z: number, x: number, y: number }} tile
@@ -139,6 +145,7 @@ export function createMapTiles({ hass, fetch: fetchFn = (...args) => globalThis.
                 if (bytes) store.put(key, bytes);
                 return bytes;
             }).catch((/** @type {any} */ err) => {
+                reason = 'No connection to Home Assistant';
                 lcardsLog.debug(`[MapTiles] vector tile ${key} failed`, err);
                 return null;
             });

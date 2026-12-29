@@ -147,6 +147,7 @@ const layoutSchema = {
         'grid-auto-columns':     trackString,
         'mediaquery':            { type: 'object', additionalProperties: true },
         entrance:                entranceSchema,
+        glide_changes: { type: 'boolean', default: true, description: 'An area that opens or closes (its visible) glides: its row or column grows or shrinks. false: it changes at once, for areas that swap two states of one thing.' },
         scroll: { type: 'boolean', default: false, description: 'Layout card only. true: cells that do not fit the card are reached by a swipe or the wheel inside it, and a mark at each edge says how many are past it (cells under 32 px, such as dividers and headings, are not counted); a tap on a mark moves the grid that way. A card with view_layout.scroll_into_view comes into view by itself. Give the grid cells a least size, such as minmax(72px, 1fr), or they shrink to fit. Off while editing.' },
         'areas': {
             type: 'object',

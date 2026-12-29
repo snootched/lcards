@@ -80,6 +80,14 @@ test('normalizePosition: the text system aliases', () => {
   assert.equal(normalizePosition('nowhere'), null);
 });
 
+test('icon: carried with the field, its box padding handed to the text beside it', () => {
+  const field = (extra) => resolveLabel({ id: 'x', label: 'X', text: { label: { icon: 'mdi:map-marker', ...extra } } }).fields[0];
+  assert.equal(field({}).icon, 'mdi:map-marker');
+  assert.equal(field({}).style.icon, undefined);
+  assert.match(fieldCss(field({ background: 'black', background_padding: 5 })), /--astro-box-padding:5px/);
+  assert.doesNotMatch(fieldCss(field({})), /--astro-box/);
+});
+
 test('fieldCss: font keys, spacing, padding as margin, background box only with a background', () => {
   const [f] = resolveLabel({ id: 'x', label: 'X', text: { label: { font_weight: 700, text_transform: 'uppercase', letter_spacing: '0.1em', padding: { left: 6 }, rotation: 15, background_padding: 4 } } }).fields;
   const css = fieldCss(f);

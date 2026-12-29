@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 
 globalThis.document ??= /** @type {any} */ ({ documentElement: {} });
 globalThis.getComputedStyle ??= /** @type {any} */ (() => ({ getPropertyValue: () => '' }));
-const { buildChartOptions } = await import('../../src/charts/chart-options-builder.js');
+const { buildChartOptions, cursorUpdate } = await import('../../src/charts/chart-options-builder.js');
 const { splitAllowed, splitColumns, niceRange } = await import('../../src/charts/echarts/split.js');
+const { splitCells } = await import('../../src/charts/chart-types.js');
 
 const H = 3_600_000;
 const names = ['Bridge', 'Engineering', 'Cargo', 'Sickbay'];
@@ -109,4 +110,23 @@ test('without split, or where it can\'t split, the chart is unchanged', () => {
     assert.ok(!Array.isArray(plain.grid));
     const one = build({}, { series: [series[0]], points: [points[0]], split: true });
     assert.ok(!Array.isArray(one.grid));
+});
+
+test('split by source: a record and its forecast share a small chart; in a sync_group the plots keep their edge, with the cursor and one range', () => {
+    const heading = { name: 'TEMPERATURE · 2 SOURCES', what: 'TEMPERATURE' };
+    const of = (/** @type {string} */ name, /** @type {any} */ more = {}) => ({ name, entity: 'weather.place_home', place: 'home', placeSource: name, attribute: 'temperature', heading, ...more });
+    const list = [of('A', { color: '#111111' }), of('B'), of('A', { forecast: {}, color: '#222222' }), of('B', { forecast: {} })];
+    assert.deepEqual(splitCells(list), [0, 1, 0, 1]);
+    // (two series of one name that are different things stay apart, as do series with no name)
+    assert.deepEqual(splitCells([{ name: 'X', entity: 'sensor.a' }, { name: 'X', entity: 'sensor.b' }, { entity: 'sensor.a' }, { entity: 'sensor.a' }]), [0, 1, 2, 3]);
+    const four = [points[0], points[1], points[2], points[3]];
+    const o = build({ split: { columns: 1 }, sync_group: 'g', cursor: { offset: 0 } }, { split: true, series: list, points: four, style: { yaxis: { labels: { show: false, width: 18 }, show_range: true }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'top', show_icon: false } } });
+    assert.equal(o.grid.length, 2);
+    assert.deepEqual(data(o).map((s) => s.xAxisIndex), [0, 1, 0, 1]);
+    assert.deepEqual(o.grid.map((g) => g.left), [26, 26]);
+    const titles = o.graphic.filter((g) => String(g.id).startsWith('lcards-split-title'));
+    assert.deepEqual(titles.map((t) => t.style.text), ['TEMPERATURE · A', 'TEMPERATURE · B']);
+    assert.deepEqual(o.series.filter((s) => String(s.id).startsWith('lcards-cursor')).map((s) => [s.id, s.xAxisIndex ?? 0]), [['lcards-cursor', 0], ['lcards-cursor-1', 1]]);
+    assert.ok(o.lcardsNotes.range && !o.lcardsNotes.noData);
+    assert.deepEqual(cursorUpdate({ config: { chart_type: 'line', cursor: { offset: 0 } }, hass: null, cells: 2 }).series.map((s) => s.id), ['lcards-cursor', 'lcards-cursor-1']);
 });

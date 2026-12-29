@@ -199,6 +199,7 @@ export class LCARdSLayoutCard extends LitElement {
             if (closed.has(area)) return [{ area, conditional: true, hidden: true, targetHeight: null }];
             return [{ area, conditional, hidden: conditional && !!this._cardElements?.[i]?.hidden, targetHeight: h && h !== 'auto' && h !== '100%' ? h : null }];
         });
+        cards.push(...this._areaVisible.bare(closed, cards.map((c) => c.area)));
         if (!cards.some((c) => c.conditional) && !this._areaVisible.active && !this._areaVisible.pending) return;
         const active = this._activeGrid();
         const { rows, columns } = resolveVisibilityTracks(active, cards, !!(this.preview || this.editing));

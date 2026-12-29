@@ -318,6 +318,7 @@ objects:
 | `background_radius` | number | `4` | Corner radius of the box, px |
 | `background_width` | number | - | A fixed box width, px |
 | `background_min_width` | number | - | A smallest box width, px |
+| `icon` | string | - | An icon in front of the text, such as `mdi:map-marker`, in the text's size and colour. With a `background` it stands in a cell of its own at the left of the box |
 | `padding` | number / object | - | Moves the field, px: a number, or `top`, `right`, `bottom` and `left` |
 | `rotation` | number | - | Turns the field, degrees |
 
@@ -654,7 +655,7 @@ objects:
 - The distance is over the ground from the middle of the view, in kilometres, on a map. `pointer: { distance: false }` leaves it out.
 - A point without a label names its pointer with `pointer.label`.
 - A point that is hidden (its `visible` is off) has no pointer.
-- `labels.pointer.shape: block` on the card draws every pointer as two blocks: the arrow in a dark cell of its own, the name and the distance on a block in the pointer's colour.
+- `labels.pointer.shape: block` on the card draws every pointer as two blocks: the arrow in a dark cell of its own at the left, the name and the distance on a block in the pointer's colour.
 
 ```yaml live
 # Drag the scene: a point that leaves the frame gets a pointer at the edge

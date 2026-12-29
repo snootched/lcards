@@ -32,6 +32,7 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
 /**
  * One text field of a label, as drawn.
  * @typedef {Object} LabelItemField
+ * @property {string} [icon] - an icon in a cell of its own before the text
  * @property {string} name
  * @property {string} position - one of LABEL_POSITIONS
  * @property {string} css - fixed inline style (fieldCss)
@@ -573,17 +574,29 @@ const CSS = `
 .astro-leader { position: absolute; left: 0; top: 0; height: 1px; transform-origin: 0 50%; background: currentColor;
   opacity: 0; transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
 .astro-label .f { display: inline-block; }
+/* a field with an icon: the icon in front of the text; with a box behind the text, in a cell of its own in the
+   text's colour at the box's left side (the icon area of a button), the icon in the box's colour */
+.astro-label .f.icon { display: inline-flex; align-items: center; gap: var(--ha-space-1); --mdc-icon-size: 1em; }
+.astro-label .f.icon .ic { display: flex; align-items: center; }
+/* (no icon in front of a text that is not there yet) */
+.astro-label .f.icon:has(> .tx:empty) { display: none; }
+.astro-label .f.icon.boxed { align-items: stretch; padding: 0 !important; gap: 0; }
+.astro-label .f.icon.boxed .ic { background: currentColor; padding: 0 0.2em; }
+.astro-label .f.icon.boxed .ic > ha-icon { color: var(--astro-box); }
+.astro-label .f.icon.boxed .tx { padding: 1px var(--astro-box-padding, 8px); }
 .astro-pointer { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: var(--ha-space-2); white-space: nowrap; line-height: 1;
   padding: var(--ha-space-1) var(--ha-space-2); border: var(--ha-border-width-sm) solid currentColor;
   background: var(--primary-background-color, black);
   opacity: 0; transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
-.astro-pointer .arrow { display: inline-block; font-size: 0.7em; }
+/* the arrow turns inside its cell: the cell itself stands still */
+.astro-pointer .arrow { display: flex; align-items: center; justify-content: center; }
+.astro-pointer .arrow > span { display: block; width: 0.75em; height: 0.75em; background: currentColor; clip-path: polygon(14% 4%, 100% 50%, 14% 96%); }
 .astro-pointer .away, .astro-pointer .more { opacity: 0.75; font-size: 0.8em; }
 .astro-pointer .away:empty, .astro-pointer .more:empty { display: none; }
-/* labels.pointer.shape: block. The references' paired blocks: the arrow in a dark cell of its own, the name and
+/* labels.pointer.shape: block. The references' paired blocks: the arrow in a dark cell of its own at the left, the name and
    the distance on a block in the pointer's colour, with the page's colour for its text */
 .astro-labels.pointer-block .astro-pointer { padding: 0; border: 0; gap: var(--ha-space-1); background: none; align-items: stretch; }
-.astro-labels.pointer-block .astro-pointer .arrow { display: flex; align-items: center; padding: 0 var(--ha-space-2); background: var(--lcars-card-top-color, var(--lcards-gray-dark)); font-size: 0.7em; }
+.astro-labels.pointer-block .astro-pointer .arrow { order: 0 !important; padding: 0 var(--ha-space-2); background: var(--lcars-card-top-color, var(--lcards-gray-dark)); }
 .astro-labels.pointer-block .astro-pointer .name, .astro-labels.pointer-block .astro-pointer .away, .astro-labels.pointer-block .astro-pointer .more {
   display: flex; align-items: center; background: currentColor !important; -webkit-text-fill-color: var(--primary-background-color, black);
   padding: var(--ha-space-1) var(--ha-space-2) !important; margin-left: calc(var(--ha-space-1) * -1); }
@@ -592,11 +605,24 @@ const CSS = `
 `;
 
 /**
+ * Write the box behind a field's text; its icon's cell takes the box's colour for the icon.
+ * @param {{ el: HTMLElement, background: string }} fe
+ * @param {string} box
+ */
+function writeBox(fe, box) {
+  fe.el.style.background = box;
+  fe.background = box;
+  if (!fe.el.classList.contains('icon')) return;
+  fe.el.classList.toggle('boxed', !!box);
+  if (box) fe.el.style.setProperty('--astro-box', box);
+}
+
+/**
  * @typedef {Object} LabelEls
  * @property {HTMLElement} el
  * @property {HTMLElement | null} mk
  * @property {HTMLElement} center - the centre cell
- * @property {Map<string, { el: HTMLElement, text: string, color: string, background: string }>} fields
+ * @property {Map<string, { el: HTMLElement, tx: HTMLElement, text: string, color: string, background: string }>} fields
  * @property {number} x
  * @property {number} y
  * @property {number} op
@@ -751,11 +777,24 @@ export class LabelLayer {
       span.className = 'f';
       span.dataset.field = f.name;
       span.style.cssText = f.css;
-      span.textContent = f.text;
+      // (what the text is written to: the field itself, or beside its icon a part of it)
+      let text = span;
+      if (f.icon) {
+        const ic = document.createElement('span'), icon = document.createElement('ha-icon');
+        ic.className = 'ic';
+        icon.setAttribute('icon', f.icon);
+        ic.append(icon);
+        text = document.createElement('span');
+        text.className = 'tx';
+        span.classList.add('icon');
+        span.append(ic, text);
+      }
+      text.textContent = f.text;
       const box = (it.selected && f.selectedBackground) || f.background || '';
-      if (box) span.style.background = box;
+      const fe = { el: span, tx: text, text: f.text, color: '', background: '' };
+      writeBox(fe, box);
       cell(f.position).append(span);
-      fields.set(f.name, { el: span, text: f.text, color: '', background: box });
+      fields.set(f.name, fe);
     }
     const ld = document.createElement('div');
     ld.className = 'astro-leader';
@@ -770,7 +809,7 @@ export class LabelLayer {
       box.dataset.pointer = it.id;
       const part = (/** @type {string} */ name) => { const s = document.createElement('span'); s.className = name; box.append(s); return s; };
       pt = { el: box, arrow: part('arrow'), name: part('name'), away: part('away'), more: part('more'), text: '', key: '' };
-      pt.arrow.textContent = '▶';
+      pt.arrow.append(document.createElement('span'));
       // (the name in the label's own type)
       const first = it.fields.find((f) => f.position !== 'center') ?? it.fields[0];
       if (first) pt.name.style.cssText = first.css;
@@ -800,7 +839,7 @@ export class LabelLayer {
       if (c !== fe.color) { fe.el.style.color = c; fe.color = c; }
       // (its box: the selected one's own colour, when its background names one)
       const b = (sel && f.selectedBackground) || f.background || '';
-      if (b !== fe.background) { fe.el.style.background = b; fe.background = b; }
+      if (b !== fe.background) writeBox(fe, b);
     }
   }
 
@@ -848,7 +887,7 @@ export class LabelLayer {
         if (v.text !== undefined && v.text !== fe.text) {
           f.text = v.text;
           fe.text = v.text;
-          fe.el.textContent = v.text;
+          fe.tx.textContent = v.text;
           this._dirty.add(id);
         }
         // (written by _applyColors below: a selected point's field has its selected background)
@@ -989,7 +1028,7 @@ export class LabelLayer {
     // (a pointer is a control: it is not dimmed with a point that is drawn fainter, an unselected place)
     const op = it.alphaScale > 0 ? Math.round(Math.min(1, it.alpha / it.alphaScale) * 100) / 100 : 0;
     const color = (it.selected ? it.selectedColor : it.color) ?? '';
-    // the arrow on the side the point lies: before the name toward the left, after it toward the right
+    // the arrow on the side the point lies: before the name toward the left, after it toward the right (a block's stays at the left)
     const right = Math.cos(edge.angle) >= 0;
     const key = `${edge.x.toFixed(1)} ${edge.y.toFixed(1)} ${edge.angle.toFixed(2)} ${op} ${color}`;
     if (key === pt.key) return;
@@ -997,7 +1036,7 @@ export class LabelLayer {
     pt.el.style.opacity = String(op);
     pt.el.style.color = color;
     pt.arrow.style.order = right ? '3' : '0';
-    pt.arrow.style.transform = `rotate(${edge.angle.toFixed(3)}rad)`;
+    /** @type {HTMLElement} */ (pt.arrow.firstElementChild).style.transform = `rotate(${edge.angle.toFixed(3)}rad)`;
     pt.key = key;
   }
 

@@ -99,9 +99,13 @@ test('a map shown before draws from the browser while its tiles cannot be had', 
     // a place that was never shown has nothing to draw, and says so
     await reconfigure(page, { latlon: [-30, 140] });
     await expect.poll(() => said(page), { timeout: 15_000 }).toEqual(['MAP NOT AVAILABLE']);
+    // (and why, under it)
+    expect((await why(page))[0]).toMatch(/\S.*(TRYING AGAIN|NEXT TRY)/);
     expect(asked).toBeGreaterThan(0);
 });
 
+/** What the map says of itself, and the reason under it */
+const why = (page) => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().labelItems.filter((l) => l.id.endsWith('.state')).map((l) => l.fields?.[1]?.text ?? ''));
 /** What the map says of itself */
 const said = (page) => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().labelItems.filter((l) => l.id.endsWith('.state')).map((l) => l.fields?.[0]?.text ?? ''));
 const fly = (page, keys) => page.evaluate((keys) => /** @type {any} */ (document.querySelector('#mount > *'))._scene.flyTo(keys, { duration: 0 }), keys);
@@ -338,6 +342,9 @@ test('labels.pointer.shape: block draws a pointer as an arrow cell beside a bloc
     expect(await mount.locator('.astro-labels.pointer-block').count()).toBe(1);
     expect(block.arrow).not.toBe(plate.arrow);
     expect(block.name).toBe(block.colour);
+    // the arrow's cell stands still at the left of the name; the arrow turns inside it
+    const cell = await pointer.evaluate((el) => { const arrow = /** @type {HTMLElement} */ (el.querySelector('.arrow')), a = arrow.getBoundingClientRect(), n = /** @type {Element} */ (el.querySelector('.name')).getBoundingClientRect(); return { left: a.right <= n.left, turned: arrow.style.transform, inner: /** @type {HTMLElement} */ (arrow.firstElementChild).style.transform }; });
+    expect(cell).toEqual({ left: true, turned: '', inner: expect.stringMatching(/^rotate\(/) });
     const card = await mount.boundingBox(), box = await pointer.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(card.x);
     expect(box.x + box.width).toBeLessThan(card.x + card.width);

@@ -50,6 +50,7 @@ import { buildSurface } from './echarts/families/surface.js';
 import { buildScatter3D } from './echarts/families/scatter3d.js';
 import { thresholdLines, bandAreas, valueBandAreas, marksSeries, textBasics } from './echarts/style.js';
 import { splitAllowed, applySplit } from './echarts/split.js';
+import { splitCells } from './chart-types.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 
 export { LATEST_VALUE_CHART_TYPES, TIME_AXIS_CHART_TYPES, SYNC_WINDOW_STEP_MS };
@@ -213,14 +214,16 @@ export function cursorSeries({ config, hass, color, text, now }) {
 
 /**
  * What to merge into a drawn chart to move its cursor: its line, or on a wind rose the mark at the rim.
- * @param {{ config: Record<string, any>, hass: any, now?: number, bearing?: number | null }} args - bearing: the
- *   wind's direction at the cursor's time
+ * @param {{ config: Record<string, any>, hass: any, now?: number, bearing?: number | null, cells?: number }} args - bearing: the
+ *   wind's direction at the cursor's time; cells: how many small charts it is split into (1: none)
  * @returns {Record<string, any> | null} null with no `cursor`
  */
-export function cursorUpdate({ config, hass, now, bearing }) {
+export function cursorUpdate({ config, hass, now, bearing, cells = 1 }) {
   if (config?.cursor && config.chart_type === 'polarBar') return config.chart_variant === 'wind_rose' ? { graphic: { elements: [windMarkAt(bearing)] } } : null;
   const time = cursorTime({ config, hass, now });
-  return time === null ? null : { series: [{ id: CURSOR_SERIES_ID, markLine: { data: [{ xAxis: time }] } }] };
+  const moved = { markLine: { data: [{ xAxis: time }] } };
+  // (a chart that split has the line in every small chart)
+  return time === null ? null : { series: [{ id: CURSOR_SERIES_ID, ...moved }, ...Array.from({ length: Math.max(0, cells - 1) }, (_, i) => ({ id: `${CURSOR_SERIES_ID}-${i + 1}`, ...moved }))] };
 }
 
 /**
@@ -400,10 +403,11 @@ export function buildChartOptions({
   if (cursor && X_AXIS_CHART_TYPES.has(chartType) && chartType !== 'bar' && (config.xaxis_type ?? 'datetime') !== 'category') option.series.push(cursor);
 
   // split and join: every series on a grid of its own, laid over each other or in cells
-  if (splitAllowed(config, series.length)) {
+  const cells = splitCells(series);
+  if (splitAllowed(config, new Set(cells).size)) {
     applySplit(option, {
       split: split ?? config.split?.start === true,
-      count: series.length,
+      cells,
       size,
       config,
       series,

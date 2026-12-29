@@ -721,6 +721,10 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                         .helper=${'Cells that do not fit are reached by a swipe, and a mark at each edge says how many are past it. Give the tracks a least size, such as minmax(72px, 1fr), or they shrink to fit. Off while the areas are edited.'}
                         .selector=${{ boolean: {} }}
                         @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setLayout('scroll', e.detail?.value === true ? true : undefined); }}></ha-selector>
+                    <ha-selector .hass=${this.hass} .label=${'Glide when an area opens or closes'} .value=${layout.glide_changes !== false} .required=${false} data-layout-field="glide_changes"
+                        .helper=${'Its row or column grows or shrinks. Off: it changes at once, for areas that swap two states of one thing.'}
+                        .selector=${{ boolean: {} }}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setLayout('glide_changes', e.detail?.value === false ? false : undefined); }}></ha-selector>
                 </lcards-form-section>
                 <lcards-form-section
                     header="Console"

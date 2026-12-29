@@ -131,6 +131,8 @@ export class LayoutAreaVisible {
         this._applied = null;
         /** every console read had its saved values when the grid was last given its areas */
         this._ready = false;
+        /** `layout.glide_changes`: an area that opens or closes glides (false: it changes at once) */
+        this._glides = true;
         /** @type {any} */
         this._timer = null;
         /** @type {{ rows: string[], columns: string[] } | null} the tracks the grid was last given */
@@ -153,6 +155,16 @@ export class LayoutAreaVisible {
         return this._specs.length > 0;
     }
 
+    /**
+     * The areas that open and close and hold no card, as cards for resolveVisibilityTracks: such an area
+     * closes its row or column too (a row that is only there for a card spanning into it to grow over).
+     * @param {Set<string>} closed @param {(string | null | undefined)[]} held - the areas the cards sit in
+     */
+    bare(closed, held) {
+        return [...new Set(this._specs.map((s) => s.area))].filter((area) => !held.includes(area))
+            .map((area) => ({ area, conditional: true, hidden: closed.has(area), targetHeight: null }));
+    }
+
     /** True while the grid still shows an area closed (the host applies once more after the areas stop following). */
     get pending() {
         return !!this._applied?.size;
@@ -166,6 +178,7 @@ export class LayoutAreaVisible {
      * @param {boolean} live
      */
     sync(layout, consoleId, live) {
+        this._glides = layout?.glide_changes !== false;
         const specs = live ? areaVisibleSpecs(layout, consoleId) : [];
         const signature = JSON.stringify(specs);
         if (signature === this._signature && (this._offs.length || !specs.some((s) => s.console))) return;
@@ -283,7 +296,7 @@ export class LayoutAreaVisible {
         const before = this._applied;
         const changed = !!before && (before.size !== closed.size || [...closed].some((a) => !before.has(a)));
         // entering or leaving edit mode (nothing followed) changes at once
-        const glide = changed && this._ready && ready && this._specs.length > 0 && !prefersReducedMotion();
+        const glide = changed && this._glides && this._ready && ready && this._specs.length > 0 && !prefersReducedMotion();
         this._applied = new Set(closed);
         this._ready = ready;
 

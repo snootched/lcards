@@ -77,6 +77,8 @@ split:
 - **Narrow cards** get fewer columns than `columns`: each small chart is at least 160 px wide.
 - **Hover and zoom** work across the small charts: the moment shows on every one, and a zoom applies to all of them.
 - **Thresholds and state bands** show in every small chart. Each small chart is titled with its series' name; the legend is hidden while split.
+- **A forecast and its record:** two sources with the same name that read the same reading of one entity or place, one of them with `forecast`, share a small chart. So do the lines of one weather source when a place's sources are [compared](./series#the-weather-at-a-place).
+- **Split by a console key:** `split: { start: { when: { key: my_key, state: true } } }` splits the chart while the key is on, wherever it was set.
 - **Reduced motion:** the chart switches at once, without the animation.
 - **A button that splits it:**
 
@@ -97,7 +99,7 @@ split:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `split` | object | - | Let the chart split; left out, it can't |
-| `split.start` | boolean | `false` | Open split |
+| `split.start` | boolean / `when` | `false` | Open split. `when` with a console key or an entity: split while the condition holds |
 | `split.chip` | boolean | `true` | Show the Split / Join chip on the chart (off: only actions split it) |
 | `split.columns` | number | `3` | Small charts across, at most (1 to 6); fewer on a narrow card |
 | `split.same_scale` | boolean | `true` | One y scale for every small chart; `false`: each fits its own values |

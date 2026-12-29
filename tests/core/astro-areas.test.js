@@ -116,11 +116,13 @@ test('a report: how many areas are in force, and the ones over a place, the most
     // no place: the most severe first (the order chooseAreas gives, turned round)
     const sorted = [inForce[0], inForce[2], inForce[1]];
     assert.deepEqual(areasReport(sorted, null), { count: 3, listed: 3, list: [row('b', 'snow squall warning', 3, false), row('c', 'wind warning', 2, false), row('a', 'frost advisory', 1, false)], place: null });
-    // Toronto: inside a and b; the warning leads, and the two over the place lead the list
+    // Toronto: inside a and b; the warning leads, then by severity (the maintainer, 2026-12-29: "by severity" had yellow over orange)
     const toronto = areasReport(sorted, [43.7, -79.4]);
     assert.deepEqual(toronto.place, { count: 2, title: 'snow squall warning', severity: 3, id: 'b', from: null, until: null, list: [{ title: 'snow squall warning', severity: 3, from: null, until: null }, { title: 'frost advisory', severity: 1, from: null, until: null }] });
-    assert.deepEqual(toronto.list.map((r) => [r.id, r.over]), [['b', true], ['a', true], ['c', false]]);
-    assert.deepEqual(areasInOrder(sorted, [43.7, -79.4]).map((a) => a.id), ['b', 'a', 'c']);
+    assert.deepEqual(toronto.list.map((r) => [r.id, r.over]), [['b', true], ['c', false], ['a', true]]);
+    assert.deepEqual(areasInOrder(sorted, [43.7, -79.4]).map((a) => a.id), ['b', 'c', 'a']);
+    // equally severe: the one over the place first
+    assert.deepEqual(areasInOrder([{ ...inForce[0], severity: 2 }, inForce[2]], [43.7, -79.4]).map((a) => a.id), ['a', 'c']);
     // Vancouver: none over it
     assert.deepEqual(areasReport(sorted, [49.3, -123.1]).place, { count: 0, title: '', severity: 0, id: '', from: null, until: null, list: [] });
     assert.deepEqual(areasReport([], [43.7, -79.4]), { count: 0, listed: 0, list: [], place: { count: 0, title: '', severity: 0, id: '', from: null, until: null, list: [] } });
@@ -140,6 +142,10 @@ test('a report: how many areas are in force, and the ones over a place, the most
     assert.equal('places' in toronto, false, 'no places, no key');
     const many = Array.from({ length: 40 }, (_, n) => ({ id: `z${n}`, title: 't', severity: 1, shape: [square(0, 0, 1, 1)] }));
     assert.equal(areasReport(many, null).list.length, AREAS_LIST_MAX);
+    // more than the list holds are more severe than the one over the place: it takes the last row, and nothing is lost
+    const lone = { id: 'mine', title: 'm', severity: 1, shape: [square(9, 9, 11, 11)] }, crowd = many.map((a) => ({ ...a, severity: 2 }));
+    const order = areasInOrder([lone, ...crowd], [10, 10]);
+    assert.deepEqual([order.length, new Set(order).size, order[AREAS_LIST_MAX - 1].id], [41, 41, 'mine']);
 });
 
 test('several feeds: one list, each area once, the most severe last; ids of two feeds never meet', () => {

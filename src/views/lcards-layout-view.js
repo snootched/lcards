@@ -1042,9 +1042,10 @@ export class LCARdSLayoutView extends LitElement {
         // a card in a closed area (layout.areas.<area>.visible) counts as one its Visibility conditions hide
         const closed = this._areaVisible.closed();
         const { rows, columns } = resolveVisibilityTracks(active,
-            (this._visibilityCards ?? []).map(({ area, cardEl, conditional, targetHeight }) => (closed.has(area)
+            [...(this._visibilityCards ?? []).map(({ area, cardEl, conditional, targetHeight }) => (closed.has(area)
                 ? { area, conditional: true, hidden: true, targetHeight: null }
                 : { area, conditional, hidden: conditional && !!cardEl.hidden, targetHeight })),
+            ...this._areaVisible.bare(closed, (this._visibilityCards ?? []).map(({ area }) => area))],
             this._editMode);
         this._areaVisible.apply(grid, (this._visibilityCards ?? []).map(({ area, cardEl }) => ({ el: cardEl, area })), closed, { rows, columns, areas: active.areas });
         grid.style.gridTemplateColumns = columns.join(' ');

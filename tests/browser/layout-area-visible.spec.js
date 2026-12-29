@@ -123,6 +123,19 @@ for (const kind of ['view', 'card']) {
         expect(opening.drawn).toBe(true);
     });
 
+    test(`${kind}: glide_changes: false changes an area at once`, async ({ page }) => {
+        await mount(page, kind);
+        await page.evaluate(() => { const host = window.__host, config = JSON.parse(JSON.stringify(host._config)); host.setConfig({ ...config, layout: { ...config.layout, glide_changes: false } }); });
+        await settle(page);
+        await write(page, { 'drawer.layers': true });
+        await page.waitForTimeout(60);
+        const now = await page.evaluate(() => {
+            const grid = window.__host.shadowRoot.querySelector('#grid-root');
+            return { moving: grid.hasAttribute('data-lcards-areas-moving'), first: parseFloat(getComputedStyle(grid).gridTemplateColumns) };
+        });
+        expect(now).toEqual({ moving: false, first: 240 });
+    });
+
     test(`${kind}: a drawer in any unit (clamp, %) opens with its cards held at their open size, not squeezed`, async ({ page }) => {
         await mount(page, kind, 'clamp(120px, 22%, 400px) minmax(0, 1fr) 30%');
         await write(page, { 'drawer.layers': true });

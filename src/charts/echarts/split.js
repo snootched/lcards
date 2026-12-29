@@ -112,10 +112,10 @@ function axisFor(axis, gridIndex) {
 /**
  * @typedef {Object} SplitArgs
  * @property {boolean} split - split now (else joined)
- * @property {number} count - data series (s0 .. s<count-1>)
+ * @property {number[]} cells - for each data series (s0, s1, ...) its small chart, from 0 (splitCells)
  * @property {[number, number]} size - the chart's size, px
  * @property {Record<string, any>} config - card config (split.columns, split.same_scale)
- * @property {Array<{name?: string}>} series - display series (names for the cell titles)
+ * @property {Array<{name?: string, heading?: { what?: string }}>} series - display series (names for the cell titles)
  * @property {string[]} colors - each data series' colour, by index
  * @property {{fontFamily: string, fontSize: number}} text
  */
@@ -126,7 +126,8 @@ function axisFor(axis, gridIndex) {
  * @param {SplitArgs} args
  * @returns {Record<string, any>}
  */
-export function applySplit(option, { split, count, size, config, series, colors, text }) {
+export function applySplit(option, { split, cells, size, config, series, colors, text }) {
+  const count = new Set(cells).size;
   const xTemplate = Array.isArray(option.xAxis) ? option.xAxis[0] : option.xAxis;
   const yTemplate = Array.isArray(option.yAxis) ? option.yAxis[0] : option.yAxis;
   const gridTemplate = Array.isArray(option.grid) ? option.grid[0] : option.grid;
@@ -149,9 +150,11 @@ export function applySplit(option, { split, count, size, config, series, colors,
   const cols = splitColumns(count, width, config.split?.columns);
   const rows = Math.ceil(count / cols);
   const titleHeight = text.fontSize + 6;
-  const xLabelHeight = text.fontSize + 10;
-  const plotLeft = 8 + Y_LABEL_WIDTH;
-  const plotRight = 12;
+  // (in a sync_group the plots keep the group's edges, so one time is above another, and labels that are off take no room)
+  const synced = gridTemplate.outerBoundsMode === 'none' && typeof gridTemplate.left === 'number';
+  const xLabelHeight = synced && xTemplate.axisLabel?.show === false ? 0 : text.fontSize + 10;
+  const plotLeft = synced ? gridTemplate.left : 8 + Y_LABEL_WIDTH;
+  const plotRight = synced && typeof gridTemplate.right === 'number' ? gridTemplate.right : 12;
   const cellWidth = Math.max(20, (width - plotLeft - plotRight - (cols - 1) * GAP) / cols);
   const cellHeight = Math.max(30, (height - 4 - 4 - xLabelHeight - (rows - 1) * GAP) / rows);
 
@@ -175,7 +178,7 @@ export function applySplit(option, { split, count, size, config, series, colors,
       x.axisLabel = { ...x.axisLabel, show: i + cols >= count && xTemplate.axisLabel?.show !== false };
       y.axisLabel = { ...y.axisLabel, show: col === 0 && yTemplate.axisLabel?.show !== false };
       x.splitNumber = 3;
-      Object.assign(y, yScale(sameScale ? shared : rangeOf(seriesValues(dataSeries[i])), true));
+      Object.assign(y, yScale(sameScale ? shared : rangeOf(dataSeries.filter((/** @type {any} */ s) => cells[dataIndex(s.id)] === i).flatMap(seriesValues)), true));
     } else {
       // every grid on the chart's one box: laid out as the first (same labels), drawn once
       grids.push({ ...clone(gridTemplate), width: null, height: null });
@@ -201,17 +204,20 @@ export function applySplit(option, { split, count, size, config, series, colors,
     }
     xAxes.push(x);
     yAxes.push(y);
-    // the cell's title (graphic text: the title component isn't loaded)
+    // the cell's title, named and coloured as the last of its series (graphic text: the title component isn't loaded)
+    const last = cells.lastIndexOf(i), named = series[last];
     titles.push({
       id: `lcards-split-title-${i}`,
       type: 'text',
       silent: true,
-      x: cellLeft + 2,
+      // (in a sync_group where the other charts' legends begin)
+      x: cellLeft + (synced ? 10 : 2),
       y: cellTop,
       invisible: !split,
       style: {
-        text: split ? (series[i]?.name ?? '') : '',
-        fill: colors[i],
+        // (a line that compares a place's sources says which reading it is, too)
+        text: split ? [named?.heading?.what, named?.name].filter(Boolean).join(' · ') : '',
+        fill: colors[last],
         font: `${text.fontSize}px ${text.fontFamily}`,
         textVerticalAlign: 'top'
       }
@@ -224,23 +230,24 @@ export function applySplit(option, { split, count, size, config, series, colors,
   option.graphic = [...(Array.isArray(option.graphic) ? option.graphic : option.graphic ? [option.graphic] : []), ...titles];
   // split, each cell is titled: no legend, and nothing written into one plot's corner
   if (split && option.legend) option.legend = { ...option.legend, show: false };
-  if (split) option.lcardsNotes = null;
+  // (but one scale for all of them is written once, over the first)
+  if (split) option.lcardsNotes = option.lcardsNotes?.range && sameScale ? { ...option.lcardsNotes, noData: undefined, above: true } : null;
 
   // each data series (and its live point) on its own grid; no stacks across grids
   const marks = [];
   for (const entry of option.series ?? []) {
-    const i = dataIndex(entry.id);
-    if (i >= 0 && i < count) {
+    const i = cells[dataIndex(entry.id)] ?? -1;
+    if (i >= 0) {
       entry.xAxisIndex = i;
       entry.yAxisIndex = i;
       delete entry.stack;
-    } else if (entry.id === 'lcards-marks' && split) {
+    } else if ((entry.id === 'lcards-marks' || entry.id === 'lcards-cursor') && split) {
       marks.push(entry);
     }
   }
-  // thresholds and state bands in every cell
+  // thresholds, state bands and the cursor in every cell
   for (const entry of marks) {
-    for (let i = 1; i < count; i++) option.series.push({ ...entry, id: `lcards-marks-${i}`, xAxisIndex: i, yAxisIndex: i });
+    for (let i = 1; i < count; i++) option.series.push({ ...entry, id: `${entry.id}-${i}`, xAxisIndex: i, yAxisIndex: i });
   }
 
   // one zoom for every cell; the hover time on every cell

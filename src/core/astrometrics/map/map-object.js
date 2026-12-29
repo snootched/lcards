@@ -238,6 +238,8 @@ export function buildMap(cfg, ctx) {
         f.tries++;
         f.at = Date.now() + retryDelay(f.tries);
         failed.set(key, f);
+        // (the line that says why, and when it is asked for again)
+        namesDue = true;
     };
     /** @type {Map<string, any>} the tiles the view wants, by the same key */
     let want = new Map();
@@ -312,11 +314,32 @@ export function buildMap(cfg, ctx) {
     /**
      * What the map says of itself where it has nothing to draw: a line a little above the middle of the view.
      * @param {string} word
+     * @param {Record<string, any>} [text] - its fields' look, and a line under it
      */
-    const stateLine = (word) => [{
-        id: `${cfg.id ?? 'map'}.state`, object: cfg.id, xyz: [seen?.x ?? 0, 0, seen ? seen.z - seen.w * 0.12 : 0], label: word, style: 'minor',
-        color: COLORS.names, marker: 'none', priority: 90, overlap: true, tap_action: { action: 'none' }
+    const stateLine = (word, text = {}) => [{
+        id: `${cfg.id ?? 'map'}.state`, object: cfg.id, xyz: [seen?.x ?? 0, 0, seen ? seen.z - seen.w * 0.12 : 0], label: word, style: 'major',
+        color: COLORS.names, marker: 'none', priority: 90, overlap: true, tap_action: { action: 'none' }, text
     }];
+
+    /**
+     * MAP NOT AVAILABLE, in the card's own error look (large, the theme's orange, on a plate), with the
+     * reason under it and when the map is asked for again.
+     * @param {string} why
+     * @param {number} [at] - the next try, ms (Infinity: none is due)
+     */
+    const notAvailable = (why, at = Infinity) => {
+        const wait = at - Date.now();
+        // (a try that is minutes away has its time; a near one needs no clock)
+        const again = !Number.isFinite(at) ? '' : wait < 60_000 ? 'TRYING AGAIN' : `NEXT TRY ${new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        const reason = [why.toUpperCase(), again].filter(Boolean).join(' · ');
+        const plate = { background: 'var(--primary-background-color, black)', background_radius: 0 };
+        return stateLine('MAP NOT AVAILABLE', {
+            label: { ...plate, font_size: 28, background_padding: 14, color: 'var(--lcars-orange, var(--lcards-orange-medium))' },
+            ...(reason ? { reason: { ...plate, content: reason, template: false, position: 'center', font_size: 15, background_padding: 14, color: 'var(--lcards-moonlight)' } } : {})
+        });
+    };
+    /** When the first of the failed tiles in view is asked for again, ms */
+    const nextTry = () => { let at = Infinity; for (const [key, f] of failed) if (want.has(key)) at = Math.min(at, f.at); return at; };
 
     /** Whether nothing of the map can be drawn where the view is: none of its tiles could be had, and none on show reaches into it */
     const nothingHere = () => {
@@ -330,11 +353,13 @@ export function buildMap(cfg, ctx) {
 
     /** The place names in view, as points of this object: the card's label layer draws and spaces them */
     const namePoints = () => {
-        if (!streets && nothingHere()) return stateLine('MAP NOT AVAILABLE');
+        if (!streets && nothingHere()) return notAvailable(adapter?.failure?.() ?? '', nextTry());
         if (streets) {
             const id = String(cfg.id ?? 'map');
-            const word = { loading: 'LOADING STREET MAP', busy: 'STREET MAP IN USE ON ANOTHER CARD', failed: 'MAP NOT AVAILABLE', lost: 'MAP NOT AVAILABLE' }[streetWas];
+            const word = { loading: 'LOADING STREET MAP', busy: 'STREET MAP IN USE ON ANOTHER CARD' }[streetWas];
             if (word) return stateLine(word);
+            if (streetWas === 'lost') return notAvailable('The browser took back its graphics memory');
+            if (streetWas === 'failed') return notAvailable(streetWhy || adapter?.failure?.() || '', streetRetryAt);
             if (parts.names.show === false || !street || !streetChunk || !streetWant) return [];
             // The names of places are the card's own labels: level and readable however the map is
             // turned (street names are in the map's picture and turn with their streets)
@@ -471,6 +496,8 @@ export function buildMap(cfg, ctx) {
     let streetAsked = false, streetBusy = false, streetWas = '';
     /** A street map that did not start is started again: how often it failed, and when */
     let streetTries = 0, streetRetryAt = 0;
+    /** Why it did not start, in words ('': its tiles could not be had, and the tiles say why) */
+    let streetWhy = '';
     /** @type {{ x0: number, z0: number, side: number } | null} the square of the plane the canvas shows once it has drawn */
     let square = null;
     /** @type {{ lon: number, lat: number, zoom: number } | null} */ let streetWant = null;
@@ -559,6 +586,7 @@ export function buildMap(cfg, ctx) {
             }
             streetBusy = false;
             streetTries = 0;
+            streetWhy = '';
             streetTexture = new CanvasTexture(street.canvas);
             streetTexture.colorSpace = SRGBColorSpace;
             streetTexture.generateMipmaps = false;
@@ -567,6 +595,8 @@ export function buildMap(cfg, ctx) {
         } catch (/** @type {any} */ err) {
             lcardsLog.warn(`[Astrometrics] map: the street map did not start: ${err?.message ?? err}`);
             streetWas = 'failed'; namesDue = true;
+            // (without the integration the tiles have the words for it)
+            streetWhy = adapter?.available?.() ? 'The street map did not start' : '';
             streetTries++;
             streetRetryAt = Date.now() + retryDelay(streetTries);
             ctx.requestFrame();
@@ -642,7 +672,7 @@ export function buildMap(cfg, ctx) {
             if (!street && !((ctx.objectAlpha?.(String(cfg.id ?? '')) ?? 1) > 0)) return;
             // one that did not start is tried again, later each time
             if (!street && streetWas === 'failed' && Date.now() >= streetRetryAt) { streetAsked = false; startStreet(); }
-            else if (street && streetWas === 'failed' && Date.now() >= streetRetryAt) { streetRetryAt = Date.now() + retryDelay(++streetTries); street.retry(); }
+            else if (street && streetWas === 'failed' && Date.now() >= streetRetryAt) { streetRetryAt = Date.now() + retryDelay(++streetTries); namesDue = true; street.retry(); }
             // an alert mode or a theme: the same map in the new colours (looked at about once a second)
             if (street && streetChunk && ++styleChecked % 60 === 0) { const now = streetStyleNow(); street.setStyle(now.style(), now.key); }
         }

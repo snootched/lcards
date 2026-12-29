@@ -130,8 +130,10 @@ export function compareSources(config, compares, sourcesOf) {
       const what = String(name ?? one.attribute ?? 'temperature');
       // (written as the source's own name is: a console writes its names in capitals)
       const say = (/** @type {string} */ text) => (name && what === what.toUpperCase() ? text.toUpperCase() : text);
-      const heading = { name: say(`${what} · ${each.length} ${each.length === 1 ? 'source' : 'sources'}`), color };
-      return each.map((source, n) => ({ ...rest, name: say(source.name), placeSource: source.id, colorIndex: n, heading }));
+      const heading = { name: say(`${what} · ${each.length} ${each.length === 1 ? 'source' : 'sources'}`), what: say(what), color };
+      // (one source alone has nothing to be told apart from: it keeps the source's own colour)
+      const alone = each.length === 1 && color !== undefined ? { color } : {};
+      return each.map((source, n) => ({ ...rest, ...alone, name: say(source.name), placeSource: source.id, colorIndex: n, heading }));
     })
   };
 }
@@ -152,6 +154,15 @@ export function sourceVisibleKeys(config) {
   const sources = Array.isArray(config?.sources) ? config.sources : [];
   const conditions = sources.flatMap((s) => { const when = s?.visible && typeof s.visible === 'object' ? s.visible.when : null; return Array.isArray(when) ? when : when ? [when] : []; });
   return [...new Set(conditions.map((w) => w?.key).filter((k) => typeof k === 'string' && k))];
+}
+
+/** A series colour that follows a key of the card's console (`color: { map_range: { key } }`): its map_range @param {any} s @returns {any} */
+export const followedColor = (s) => (typeof s?.color?.map_range?.key === 'string' && s.color.map_range.key ? s.color.map_range : null);
+
+/** The console keys the sources' colours follow @param {any} config @returns {string[]} */
+export function sourceColorKeys(config) {
+  const sources = Array.isArray(config?.sources) ? config.sources : [];
+  return [...new Set(sources.flatMap((s) => (followedColor(s) ? [followedColor(s).key] : [])))];
 }
 
 /**

@@ -13,7 +13,7 @@
  * @see doc/cards/chart/index.md (user docs), doc/architecture/charts.md
  */
 
-import { withDynamicValues, followsText, whenSettingSchema, whenFormSchema } from './dynamic-values-schema.js';
+import { withDynamicValues, followsText, whenSettingSchema, whenFormSchema, mapRangeValueSchema } from './dynamic-values-schema.js';
 
 /** Whether a series is drawn: a switch on a console key takes one line out of a chart of several and puts it back */
 const sourceVisibleSchema = {
@@ -107,7 +107,10 @@ export function getChartSchema(options = {}) {
         },
         stroke_width: { type: 'number', minimum: 0, maximum: 20, description: 'Line width for this series' },
         stroke_dash: { type: 'number', minimum: 0, maximum: 20, description: 'Dash length for this series (0 = solid)' },
-        color: { ...stateColorSchema, description: 'Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest' },
+        color: {
+            oneOf: [stateColorSchema.oneOf[0], { ...stateColorSchema.oneOf[1], properties: { ...stateColorSchema.oneOf[1].properties, map_range: mapRangeValueSchema } }],
+            description: 'Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest. { map_range: { key } } follows a console key.'
+        },
         opacity: { type: 'number', minimum: 0, maximum: 1, description: 'Fill opacity for area and bar series; how see-through the 3D charts are' },
         yaxis_id: { type: 'string', description: 'Id of the yaxis[] entry this series uses' },
         stack: { type: 'string', description: 'Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up' },
@@ -680,7 +683,7 @@ export function getChartSchema(options = {}) {
                     start: {
                         type: 'boolean',
                         default: false,
-                        description: 'Open split (a small chart per series). Default: joined',
+                        description: 'Open split (a small chart per series). Or { when: { ... } } on a console key or an entity: the chart is split while the condition holds. Default: joined',
                         'x-ui-hints': { label: 'Open split', selector: { boolean: {} } }
                     },
                     chip: {

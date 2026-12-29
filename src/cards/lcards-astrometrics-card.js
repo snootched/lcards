@@ -604,9 +604,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 .astro-tags[data-pos='center'] { translate: -50% -50%; }
                 .astro-tags span[data-state='loading'], .astro-tags span[data-state='nodata'], .astro-tags span[data-state='noservice'], .astro-tags span[data-state='off'] { opacity: 0.7; }
                 .astro-tags span[data-stale], .astro-tags span[data-state='failing'] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
-                .astro-tags .sources { display: block; }
+                /* one quiet line over the map: readable, and no more than that (the panel behind it is at full strength) */
+                .astro-tags .sources { display: block; opacity: 0.65; }
+                button.astro-tags:hover .sources, button.astro-tags:focus-visible .sources { opacity: 1; }
                 .astro-tags .more { width: 1.1em; height: 1.1em; margin-inline-start: 0.4em; vertical-align: -0.2em; filter: drop-shadow(0 0 2px var(--primary-background-color, black)); }
-                .astro-tags .more[data-trouble] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                /* something is up with a layer: the "i" stands on its head, an exclamation mark, in the line's own colour */
+                .astro-tags .more[data-trouble] { transform: rotate(180deg); }
                 /* The field legend: the active field layer's colour scale and unit */
                 .astro-legend {
                     position: absolute;
@@ -1368,6 +1371,31 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         }
         this._settingDirty.clear();
         this._scene.patch(send);
+        this._relabelPoints(send.points, true);
+    }
+
+    /**
+     * Points the scene was just given again have a new label, without the texts and colours the
+     * card resolves (templates, state colours): work those out again.
+     * @private
+     * @param {Record<string, any>} points - the points given, by id
+     * @param {boolean} [keep] - what the label said stands until the new values are in (a followed
+     *   setting, as `selected`, changes no text; a rule may)
+     */
+    _relabelPoints(points, keep = false) {
+        const ids = new Set(Object.keys(points));
+        if (!ids.size || !this._runtime) return;
+        const fresh = this._runtime.labelSources(Object.values(points), this.config?.labels);
+        this._labelSources = [...this._labelSources.filter((src) => !ids.has(src.id)), ...fresh];
+        /** @type {Record<string, import('../core/astrometrics/scene-runtime.js').AstroLabelValues>} */
+        const kept = {};
+        for (const id of ids) {
+            const values = this._labelValues.get(id);
+            if (keep && values) kept[id] = values;
+            else this._labelValues.delete(id);
+        }
+        if (Object.keys(kept).length) this._scene?.setLabelValues(kept);
+        this._refreshLabels({ all: true, ids });
     }
 
     /**
@@ -1771,14 +1799,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             else send.objects[id] = (patched.objects ?? []).find((/** @type {any} */ o) => String(o?.id) === id);
         }
         this._scene.patch(send);
-        // Labels the card resolves (templates, state colours) for the patched points
-        const ids = new Set(Object.keys(send.points));
-        if (ids.size && this._runtime) {
-            const fresh = this._runtime.labelSources(Object.values(send.points), this.config?.labels);
-            this._labelSources = [...this._labelSources.filter((src) => !ids.has(src.id)), ...fresh];
-            for (const id of ids) this._labelValues.delete(id);
-            this._refreshLabels({ all: true, ids });
-        }
+        this._relabelPoints(send.points);
         lcardsLog.debug(`[LCARdSAstrometricsCard] Rule patches on ${changed.join(', ')}`);
     }
 

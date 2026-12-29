@@ -35,7 +35,10 @@ points:
   - id: halifax
     xyz: [15, 0, 6]
     marker: corners
-    label: HALIFAX
+    text:
+      label:
+        # (text the card works out: it stays when the point is selected)
+        content: "[[[ return 'HALI' + 'FAX'; ]]]"
     color:
       default: var(--lcards-gray-medium)
       selected: var(--lcards-orange)

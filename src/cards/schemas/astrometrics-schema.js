@@ -556,6 +556,14 @@ const labelFieldProperties = textFieldProperties({
     }
 });
 
+labelFieldProperties.icon = {
+    type: 'string',
+    pattern: '^[a-z0-9_-]+:[a-z0-9_-]+$',
+    description: 'An icon in front of the text, such as mdi:map-marker, in the text\'s size and colour. With a background it stands in a cell of its own at the left of the box, in the text\'s colour.',
+    examples: ['mdi:map-marker', 'mdi:crosshairs-gps'],
+    'x-ui-hints': { label: 'Icon', selector: { icon: {} } }
+};
+
 /**
  * The keys a label style takes (labels.default, labels.styles): how labels
  * look, not what they say (no content, show, template or display_format).

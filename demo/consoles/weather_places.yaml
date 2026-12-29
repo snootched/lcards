@@ -374,6 +374,45 @@ keys:
     type: boolean
     default: false
     saved: false
+  deck.split.sources.temperature:
+    type: boolean
+    default: false
+  deck.split.sources.feels_like:
+    type: boolean
+    default: false
+  deck.split.sources.dew_point:
+    type: boolean
+    default: false
+  deck.split.sources.precipitation_chance:
+    type: boolean
+    default: false
+  deck.split.sources.precipitation:
+    type: boolean
+    default: false
+  deck.split.sources.wind:
+    type: boolean
+    default: false
+  deck.split.sources.gusts:
+    type: boolean
+    default: false
+  deck.split.sources.humidity:
+    type: boolean
+    default: false
+  deck.split.sources.cloud:
+    type: boolean
+    default: false
+  deck.split.sources.pressure:
+    type: boolean
+    default: false
+  deck.split.sources.visibility:
+    type: boolean
+    default: false
+  deck.split.sources.rain_rate:
+    type: boolean
+    default: false
+  deck.split.sources.snow_rate:
+    type: boolean
+    default: false
   deck.split.temperature:
     type: boolean
     default: false

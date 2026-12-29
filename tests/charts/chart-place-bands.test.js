@@ -109,6 +109,10 @@ test('compare: a line for each source of the place, recorded and ahead in one co
     // off, or nothing to compare: the one line; a name not in capitals leaves the sources' names as they are
     assert.deepEqual(compareSources(config, () => false, () => two).sources.map((s) => s.name), ['TEMPERATURE', 'TEMPERATURE', undefined]);
     assert.equal(compareSources(config, () => true, () => []).sources.length, 3);
+    // one source alone keeps the source's own colour; several are told apart by the chart's colours
+    const coloured = { sources: [{ place: 'home', color: 'red', compare: true }] };
+    assert.deepEqual(compareSources(coloured, () => true, () => two.slice(0, 1)).sources.map((s) => s.color), ['red']);
+    assert.deepEqual(compareSources(coloured, () => true, () => two).sources.map((s) => s.color), [undefined, undefined]);
     assert.equal(compareSources({ sources: [{ place: 'home', compare: true }] }, () => true, () => two).sources[0].heading.name, 'temperature · 2 sources');
     assert.deepEqual(sourceEntityKeys({ sources: [{ place: 'home', compare: { when: { key: 'deck.compare', state: true } } }] }), ['deck.compare']);
     const o = build(out.slice(0, 4), [at(1, 2), at(2, 3), at(3, 4), at(4, 5)], { style: { legend: { show: true, show_icon: false }, colors: { series: ['#ff0000', '#00ff00'] } } });

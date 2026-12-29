@@ -102,27 +102,26 @@ test('another card steps through the areas: <select_key>.index selects by place 
     const write = (index) => page.evaluate((n) => /** @type {any} */ (window).lcards.core.consoleStateService.set('areas_test', { 'alert.index': n }), index);
     // the index is this display's own from the start, so a button's first step is not saved
     await expect.poll(async () => (await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'))).local, { timeout: 10_000 }).toContain('alert.index');
-    // 1: the first of the list, which starts with the areas over the place the object watches (Toronto),
-    // then the most severe; its details are written as a tap's are, and the area is marked
+    // 1: the most severe; its details are written as a tap's are, and the area is marked
     await write(1);
-    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
-    expect(await value('alert.title')).toBe('snow squall warning');
-    expect(await value('alert.severity')).toBe(1);
-    expect(await value('alert.text')).toBeTruthy();
-    expect((await info(page, 'alerts')).selected).toBe('tor.SSV');
-    // (the selected area's middle is a point of the card, and the key names it)
-    expect(await value('alert.point')).toBe('alerts.selected');
-    // the next ones: the most severe of the rest, then a different area again
-    await write(2);
     await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('ont.WDW');
     expect(await value('alert.title')).toBe('wind warning');
     expect(await value('alert.severity')).toBe(2);
+    expect(await value('alert.text')).toBeTruthy();
+    expect((await info(page, 'alerts')).selected).toBe('ont.WDW');
+    // (the selected area's middle is a point of the card, and the key names it)
+    expect(await value('alert.point')).toBe('alerts.selected');
+    // the next ones: of equally severe areas the one over the place the object watches (Toronto), then the other
+    await write(2);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
+    expect(await value('alert.title')).toBe('snow squall warning');
+    expect(await value('alert.severity')).toBe(1);
     await write(3);
     await expect.poll(() => value('alert.id'), { timeout: 10_000 }).not.toBe('ont.WDW');
     expect(await value('alert.id')).not.toBe('tor.SSV');
     // past the end: round to the first, and the key says where it settled
     await write(4);
-    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('ont.WDW');
     expect(await value('alert.index')).toBe(1);
     // back from the first (0): the last
     await write(0);
@@ -133,7 +132,7 @@ test('another card steps through the areas: <select_key>.index selects by place 
     const box = await name.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
-    expect(await value('alert.index')).toBe(1);
+    expect(await value('alert.index')).toBe(2);
     // nothing of it waits to be saved
     expect((await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'))).pending).toEqual({});
     await expectNoErrors(page);
@@ -375,8 +374,8 @@ test('two feeds with one select_key are one list: one count, one selection, a co
     });
     await expect.poll(() => value('alert.count'), { timeout: 10_000 }).toBe(4);
     expect([await value('alert.feeds.alerts_canada.count'), await value('alert.feeds.user_mine.count'), await value('alert.feeds.user_mine.enabled')]).toEqual([3, 1, true]);
-    // the most severe over the place leads, whichever feed it is of; then the rest over the place, then the others
-    expect([await value('alert.list.1.title'), await value('alert.list.2.title'), await value('alert.list.3.title')]).toEqual(['tornado', 'snow squall warning', 'wind warning']);
+    // the most severe first, whichever feed it is of, over the place or not
+    expect([await value('alert.list.1.title'), await value('alert.list.2.title'), await value('alert.list.3.title')]).toEqual(['tornado', 'wind warning', 'snow squall warning']);
     expect([await value('alert.place.count'), await value('alert.place.title')]).toEqual([2, 'tornado']);
     // every alert over the place with its hours, the one still to come too
     expect([await value('alert.place.list.1.title'), await value('alert.place.list.2.title'), await value('alert.place.list.3.title')]).toEqual(['tornado', 'flood', 'snow squall warning']);
@@ -396,9 +395,9 @@ test('two feeds with one select_key are one list: one count, one selection, a co
     expect(await value('alert.point')).toBe('mine.selected');
     await expect.poll(async () => [(await info(page, 'mine')).selected, (await info(page, 'canada')).selected]).toEqual(['tor.SSV', null]);
     await step(2);
-    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('snow squall warning');
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('wind warning');
     expect(await value('alert.point')).toBe('canada.selected');
-    await expect.poll(async () => [(await info(page, 'mine')).selected, (await info(page, 'canada')).selected]).toEqual([null, 'tor.SSV']);
+    await expect.poll(async () => [(await info(page, 'mine')).selected, (await info(page, 'canada')).selected]).toEqual([null, 'ont.WDW']);
     // a tap takes the most severe under it, a second one the next, across the feeds
     await step(null);
     const name = await page.locator('#mount > *').getByText('TORNADO', { exact: true }).boundingBox();
@@ -410,6 +409,6 @@ test('two feeds with one select_key are one list: one count, one selection, a co
     await page.waitForTimeout(500);
     await page.mouse.click(at.x, at.y);
     await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('snow squall warning');
-    expect(await value('alert.index')).toBe(2);
+    expect(await value('alert.index')).toBe(3);
     await expectNoErrors(page);
 });

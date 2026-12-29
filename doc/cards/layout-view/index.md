@@ -498,7 +498,8 @@ cards:
 - The value is `true`, `false` or `when`, the form every on/off setting takes: `when` with a `key` reads the layout's `console`, with an `entity` it reads that entity.
 - A row or column closes under the same rule as for [hidden cards](#collapsing-rows-and-columns): it closes when every card that sits in it alone is hidden, so a drawer is an area one column wide or one row high.
 - In the Layout Studio the tab of a card has **Area shown** for the card's area (Always, While a condition holds, Never), and the Layout tab has **Console** with the console's id and **Reset after**.
-- The rows and columns glide to their new sizes. The cards in the area keep their size and are uncovered by the moving edge, so text and charts are not squeezed on the way.
+- The rows and columns glide to their new sizes. The cards in the area keep their size and are uncovered by the moving edge, so text and charts are not squeezed on the way. `glide_changes: false` on the layout changes them at once, for areas that swap two states of one thing: a lit button and a dark one.
+- An area with `visible` and no card of its own opens and closes its row or column too, so it can hold a gap that comes and goes.
 - `reset_after` on the layout returns the keys its areas follow to their defaults once the layout has not been touched for that many seconds: drawers opened by hand close again.
 - `reset_keys` names the keys that return, and no others, when the areas also follow keys that should stay as they were left: a selected place, a switch.
 - While you edit the layout every area is open.
@@ -568,6 +569,7 @@ cards:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `console` | string | - | The console whose keys the layout's own settings read. The cards in the layout name their console themselves |
+| `glide_changes` | boolean | `true` | Rows and columns glide when an area opens or closes. `false`: they change at once |
 | `reset_after` | number | - | Seconds without a touch on the layout before every key its areas follow returns to its default. Left out: they stay as they were left |
 | `reset_keys` | list | every key the areas follow | With `reset_after`: the keys of the layout's `console` that return to their defaults, and no others |
 | `layout.areas.<area>.visible` | boolean or `when` | `true` | `false` closes the area. `when` opens it while a console key or an entity meets every comparison given |

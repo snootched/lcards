@@ -130,8 +130,9 @@ export function mergeAreas(lists) {
 
 /**
  * The areas in force in the order a list shows them and a step (`<select_key>.index`) goes through
- * them: those over the place first, then the rest, each group the most severe first. Without a
- * place: the most severe first.
+ * them: the most severe first, and among equally severe ones those over the place first. A list
+ * shows AREAS_LIST_MAX rows: an area over the place that would fall beyond them takes one of the
+ * last (what it moves down is at least as severe, so the order stays by severity).
  * @param {any[]} inForce - the areas in force now (chooseAreas: the least severe first)
  * @param {[number, number] | null} place - [lat, lon], or null
  * @param {string} [order] - `feed`: grouped by feed (areasByFeed); else by severity
@@ -141,9 +142,18 @@ export function areasInOrder(inForce, place, order) {
   if (order === 'feed') return areasByFeed(areasInOrder(inForce, place));
   const all = [...inForce].reverse();
   if (!place) return all;
-  const over = all.filter((a) => areaHolds(a, place[1], place[0]));
-  const held = new Set(over);
-  return [...over, ...all.filter((a) => !held.has(a))];
+  const held = new Set(all.filter((a) => areaHolds(a, place[1], place[0])));
+  if (!held.size) return all;
+  const rank = (/** @type {any} */ a) => Number(a.severity ?? 0);
+  // (a stable sort: equal ones keep the order they had)
+  const sorted = all.sort((a, b) => rank(b) - rank(a) || Number(held.has(b)) - Number(held.has(a)));
+  const beyond = sorted.slice(AREAS_LIST_MAX).filter((a) => held.has(a));
+  if (!beyond.length) return sorted;
+  const rows = sorted.slice(0, AREAS_LIST_MAX);
+  // (the rows that make room: the last ones that are not over the place)
+  const spare = rows.filter((a) => !held.has(a)).slice(-beyond.length);
+  const shown = beyond.slice(0, spare.length), moved = new Set([...spare, ...shown]);
+  return [...rows.filter((a) => !moved.has(a)), ...shown, ...sorted.filter((a, i) => spare.includes(a) || (i >= AREAS_LIST_MAX && !moved.has(a)))];
 }
 
 /**

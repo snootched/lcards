@@ -53,6 +53,23 @@ export const CARTESIAN_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', '
 export const SPLIT_CHART_TYPES = new Set(['line', 'area', 'column', 'scatter']);
 
 /**
+ * The small chart each series goes to when a chart splits: one each, but what was recorded and what
+ * is forecast of one thing (the same name, entity or place, and reading) stay together.
+ * @param {any[]} series
+ * @returns {number[]} for each series the number of its small chart, from 0
+ */
+export function splitCells(series) {
+  /** @type {Map<string, number>} */
+  const cells = new Map();
+  return (series ?? []).map((s, i) => {
+    const source = s?.entity ?? s?.place;
+    const key = source && s.name ? JSON.stringify([s.name, source, s.placeSource, s.attribute]) : `series ${i}`;
+    if (!cells.has(key)) cells.set(key, cells.size);
+    return /** @type {number} */ (cells.get(key));
+  });
+}
+
+/**
  * Whether a chart can split: it has `split`, is a line, area, column or scatter
  * chart with two series or more, and one y axis.
  * @param {Record<string, any>} config

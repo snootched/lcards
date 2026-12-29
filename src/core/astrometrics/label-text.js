@@ -57,7 +57,7 @@ export const LABEL_POSITION_NAMES = [...Object.keys(LABEL_POSITIONS), ...Object.
 export const LABEL_FIELD_KEYS = /** @type {const} */ ([
   'content', 'show', 'template', 'display_format', 'position', 'padding', 'rotation',
   'font_size', 'font_weight', 'font_family', 'text_transform', 'letter_spacing', 'color',
-  'background', 'background_padding', 'background_radius', 'background_width', 'background_min_width'
+  'background', 'background_padding', 'background_radius', 'background_width', 'background_min_width', 'icon'
 ]);
 
 /** Text-system keys left out of point labels (the schema omits them) */
@@ -74,6 +74,7 @@ export const LABEL_OMITTED_KEYS = /** @type {const} */ ([
  * @property {string} position - one of LABEL_POSITIONS
  * @property {any} color - plain colour or state map
  * @property {any} [background] - plain colour or state map
+ * @property {string} [icon] - an icon in front of the text (`mdi:map-marker`)
  * @property {Record<string, any>} style - the remaining keys (font_size, padding, ...)
  */
 
@@ -162,7 +163,7 @@ export function resolveLabel(point, labelsCfg) {
     if (merged.show === false) continue;
     const content = merged.content === undefined || merged.content === null ? '' : String(merged.content);
     if (!content) continue;
-    const { content: _c, show: _s, template, display_format, position, color, background, priority: _p, overlap: _o, ...style } = merged;
+    const { content: _c, show: _s, template, display_format, position, color, background, icon, priority: _p, overlap: _o, ...style } = merged;
     for (const k of LABEL_OMITTED_KEYS) delete style[k];
     fields.push({
       name,
@@ -172,6 +173,7 @@ export function resolveLabel(point, labelsCfg) {
       position: normalizePosition(position) ?? (hasMarker ? 'center-right' : 'center'),
       color,
       ...(background !== undefined ? { background } : {}),
+      ...(typeof icon === 'string' && icon ? { icon } : {}),
       style
     });
   }
@@ -230,6 +232,7 @@ export function fieldCss(f) {
   else if (isObj(pad)) out.push(`margin:${px(pad.top ?? 0) || 0} ${px(pad.right ?? 0) || 0} ${px(pad.bottom ?? 0) || 0} ${px(pad.left ?? 0) || 0}`);
   if (f.background !== undefined) {
     out.push(`padding:1px ${px(s.background_padding ?? 8)}`);
+    if (f.icon) out.push(`--astro-box-padding:${px(s.background_padding ?? 8)}`);
     out.push(`border-radius:${px(s.background_radius ?? 4)}`);
     if (s.background_width) out.push(`width:${px(s.background_width)};box-sizing:border-box`);
     else if (s.background_min_width) out.push(`min-width:${px(s.background_min_width)};box-sizing:border-box`);
