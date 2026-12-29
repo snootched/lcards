@@ -695,6 +695,10 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                         <ha-input .value=${layout.margin ?? ''} placeholder="none"
                             @change=${(e) => setLayout('margin', e.target.value || undefined)}></ha-input>
                     </div>
+                    <ha-selector .hass=${this.hass} .label=${'Scroll inside the card'} .value=${layout.scroll === true} .required=${false} data-layout-field="scroll"
+                        .helper=${'Cells that do not fit are reached by a swipe, and a mark at each edge says how many are past it. Give the tracks a least size, such as minmax(72px, 1fr), or they shrink to fit. Off while the areas are edited.'}
+                        .selector=${{ boolean: {} }}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setLayout('scroll', e.detail?.value === true ? true : undefined); }}></ha-selector>
                 </lcards-form-section>
                 <lcards-form-section
                     header="Console"
@@ -785,6 +789,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                     </div>
                 </lcards-form-section>
 
+                ${this.config?.layout?.scroll === true ? this._renderIntoViewSection(i, vl) : nothing}
                 ${areaName ? this._renderAreaShownSection(areaName) : nothing}
                 ${areaName ? this._renderAreaStyleSection(areaName) : nothing}
 
@@ -837,6 +842,41 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                     ] } }}
                     @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); pick(e.detail?.value); }}></ha-selector>
                 ${follows ? renderWhenPanel(this, path, value, 'Shown') : nothing}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * In a layout that scrolls: when the grid moves to this card by itself
+     * (`view_layout.scroll_into_view`): never, or when a console key or an entity meets a condition.
+     * @param {number} i
+     * @param {any} vl - the card's view_layout
+     */
+    _renderIntoViewSection(i, vl) {
+        const path = `cards.${i}.view_layout.scroll_into_view`;
+        const value = vl.scroll_into_view;
+        const follows = !!value && typeof value === 'object' && !!value.when;
+        return html`
+            <lcards-form-section
+                header="Scroll into view"
+                description="When the grid scrolls to this card by itself, as to the tile of the selected item"
+                icon="mdi:arrow-expand-horizontal"
+                ?expanded=${follows}
+                ?outlined=${true}
+                headerLevel="4"
+                data-into-view=${i}>
+                <ha-selector .hass=${this.hass} .label=${'Comes into view'} .value=${follows ? 'when' : 'never'} .required=${false} data-into-view-mode=${i}
+                    .selector=${{ select: { mode: 'dropdown', options: [
+                        { value: 'never', label: 'Only when scrolled to' },
+                        { value: 'when', label: 'When a condition starts to hold' }
+                    ] } }}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => {
+                        e.stopPropagation();
+                        const to = e.detail?.value;
+                        if (to === 'never' && follows) this._setPlacement(i, 'scroll_into_view', undefined);
+                        else if (to === 'when' && !follows) { rememberPlain(this, path); this._setPlacement(i, 'scroll_into_view', { when: { key: 'selected', state: `item_${i + 1}` } }); }
+                    }}></ha-selector>
+                ${follows ? renderWhenPanel(this, path, value, 'Comes into view') : nothing}
             </lcards-form-section>
         `;
     }

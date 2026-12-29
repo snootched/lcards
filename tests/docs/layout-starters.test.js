@@ -244,11 +244,13 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.match(readouts[0].style.card.color.background, /^color-mix\(in srgb, var\(--lcars-card-top-color, /);
     assert.deepEqual([out.declaration.keys['deck.wind'], out.declaration.keys['deck.cloud']], [{ type: 'boolean', default: true }, { type: 'boolean', default: false }]);
     // (their block scrolls when they do not fit; the starter's `readings` picks them and their order)
-    assert.equal(deck.cards.find((c) => c.id === 'wx_readings').view_layout['overflow-y'], 'auto');
+    assert.equal(deck.cards.find((c) => c.id === 'wx_readings').layout.scroll, true);
     assert.deepEqual(flat(build({ console_id: 'wx', places: PLACES, readings: 'Wind, dew-point, nonsense, wind' }).view.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab').map((c) => c.id), ['wx_wind', 'wx_dew_point']);
     // the strip of places over them: a tile each, lit while it is the selected place, a tap selects it as its reticle does
     const strip = deck.cards.find((c) => c.id === 'wx_strip');
-    assert.equal(strip.view_layout['overflow-x'], 'auto');
+    // (more than fit: it scrolls, with a mark at each edge, and moves to the tile of the selected place)
+    assert.equal(strip.layout.scroll, true);
+    assert.deepEqual(strip.cards.map((c) => c.view_layout.scroll_into_view.when), ['home', 'the_cottage', 'jay'].map((state, n) => ({ key: 'place', state, default: n === 0 })));
     assert.deepEqual(strip.cards.map((c) => [c.id, c.text.label.content, c.entity, c.tap_action]), reticles(globe).map((p, n) => [`wx_strip_${['home', 'the_cottage', 'jay'][n]}`, p.label.replace('▎', ''), [`weather.home`, 'weather.cottage', undefined][n], p.tap_action]));
     // (outlined tiles on the page's background: the selected one's outline and name lit, with a tint)
     assert.deepEqual(strip.cards.map((c) => c.preset), ['outline', 'outline', 'outline']);
@@ -334,7 +336,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.equal(cards.find((c) => c.id === 'wx_join_humidity_states').view_layout['grid-area'], 'b_humidity');
     assert.equal(paneBlock.layout.areas.b_humidity, undefined);
     // (the panes: none lower than 72 px, and the block scrolls under the days' lane; a tab's width at each pane's left)
-    assert.deepEqual([paneBlock.view_layout['overflow-y'], paneBlock.layout['grid-template-columns']], ['auto', '22px minmax(0, 1fr)']);
+    assert.deepEqual([paneBlock.layout.scroll, paneBlock.layout['grid-template-columns']], [true, '22px minmax(0, 1fr)']);
     assert.match(paneBlock.layout['grid-template-rows'], /^minmax\(72px, 1fr\)( minmax\(72px, 1fr\))+$/);
     // A pane is clean: its name over the plot in its line's colour with no mark beside it, the scale's range
     // at the other end (in the plot both lay on the lines, 2026-12-28), no axis numbers (the room they had less the tab, so every plot keeps the timeline's edge)
@@ -961,7 +963,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.equal(drawer.view_layout['grid-area'], 'alert');
     assert.deepEqual(drawer.layout.areas, { list: { visible: { when: { key: 'alert.id', state: '', default: true } } }, detail: { visible: { when: { key: 'alert.id', not_state: '', default: false } } } });
     const [list, detail] = drawer.cards;
-    assert.equal(list.view_layout['overflow-y'], 'auto');
+    assert.equal(list.layout.scroll, true);
     const rows = list.cards.filter((c) => /^wx_alert_row_\d+$/.test(c.id));
     assert.equal(rows.length, 24);
     assert.deepEqual([rows[2].text.label.content, rows[2].text.where.content, rows[2].tap_action], ['{console:alert.list.3.title}', '{console:alert.list.3.where}', { action: 'set-state', key: 'alert.index', value: 3 }]);
@@ -1055,6 +1057,7 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     // the strip: the places, a gap, then a tile for each tracker
     const strip = cards.find((c) => c.id === 'wx_strip');
     assert.deepEqual(strip.cards.slice(-3).map((c) => c.id), ['wx_strip_gap', 'wx_strip_tracker_states_anna', 'wx_strip_tracker_states_car']);
+    assert.deepEqual(strip.cards.at(-1).view_layout.scroll_into_view, { when: { key: 'tracker', state: 'car', default: false } });
     // a tracker's tile is two, of which the selection shows one: a tap opens its card, a tap on the selected one's closes it
     const car = strip.cards.at(-1);
     assert.deepEqual(car.layout.areas, { t_rest: { visible: { when: { key: 'tracker', not_state: 'car', default: true } } }, t_open: { visible: { when: { key: 'tracker', state: 'car', default: false } } } });

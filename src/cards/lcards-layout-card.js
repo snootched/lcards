@@ -50,6 +50,7 @@ import { layoutCardSchema } from './schemas/layout-card-schema.js';
 import { LayoutEntrance } from '../views/layout-entrance.js';
 import { LayoutAreaTargets } from '../views/layout-area-targets.js';
 import { LayoutAreaVisible, areaVisibleStyles } from '../views/layout-area-visible.js';
+import { LayoutScroll, layoutScrollStyles } from '../views/layout-scroll.js';
 
 export class LCARdSLayoutCard extends LitElement {
 
@@ -90,6 +91,8 @@ export class LCARdSLayoutCard extends LitElement {
         this._areaTargets = new LayoutAreaTargets();
         // Areas that open and close by a console key or an entity (layout.areas.<area>.visible)
         this._areaVisible = new LayoutAreaVisible(() => this._onCardVisibilityChanged());
+        // The grid scrolls inside the card, with marks at its edges (layout.scroll)
+        this._scroll = new LayoutScroll();
     }
 
     connectedCallback() {
@@ -108,6 +111,7 @@ export class LCARdSLayoutCard extends LitElement {
         }
         if (this.hasUpdated) this._syncAreaTargets();
         if (this.hasUpdated) this._syncAreaVisible();
+        if (this.hasUpdated) this._syncScroll();
     }
 
     disconnectedCallback() {
@@ -118,6 +122,14 @@ export class LCARdSLayoutCard extends LitElement {
         this._entrance.cancel();
         this._areaTargets.clear();
         this._areaVisible.clear();
+        this._scroll.clear();
+    }
+
+    /** `layout.scroll`: the marks at the edges and the cards that come into view; not in the picker or the Layout Studio's grid editor. */
+    _syncScroll() {
+        const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
+        this._scroll.sync(grid, this._cardElements ?? [], this._config?.cards ?? [], this._config?.console,
+            this._config?.layout?.scroll === true && this.isConnected && !this._inPicker && !this.editing);
     }
 
     /** Follow what the areas' `visible` reads; every area is open in the picker, a preview and the Layout Studio. */
@@ -290,6 +302,7 @@ export class LCARdSLayoutCard extends LitElement {
     set hass(hass) {
         this._hass = hass;
         this._areaVisible.setHass(hass);
+        this._scroll.setHass(hass);
         this._propagateHass();
     }
     get hass() { return this._hass; }
@@ -468,9 +481,10 @@ export class LCARdSLayoutCard extends LitElement {
         if (this.preview || this.editing) this._entrance.cancel();
         else this._runEntrance();
         this._syncAreaTargets();
+        this._syncScroll();
     }
 
-    static styles = [uixThemeOptOut, areaVisibleStyles, css`
+    static styles = [uixThemeOptOut, areaVisibleStyles, layoutScrollStyles, css`
         :host {
             display: block;
             position: relative;

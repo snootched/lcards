@@ -125,6 +125,127 @@ The layout card takes the same options as the Layout View:
 | `layout.height` | `100%` | Fills the area it's placed in. Set a fixed height (e.g. `320px`, `40vh`) when it stands alone, e.g. in a masonry view. |
 | `cards` | - | The child cards. Each places itself with `view_layout`. |
 
+## Scrolling inside the card
+
+**`layout.scroll: true` lets a layout card hold more cells than fit: it scrolls inside its own space, with a mark at each edge that says how many are past it.** Use it for a strip of places, a column of charts or a drawer of switches.
+
+- It scrolls whichever way the cells run out: a row of tiles sideways, a column of panes up and down. A swipe or the wheel moves it, and so does a tap on a mark.
+- The marks lie over the edges and are there only while something is past that edge, so the cells keep their full width. There is no scroll bar.
+- A card with `view_layout.scroll_into_view` comes into view by itself when its condition starts to hold: the strip moves to the tile of the selected item, wherever it was selected. The condition is `when`, on a [console key](../../core/console-state) or an entity, as for [areas that open and close](../layout-view/#areas-that-open-and-close).
+- Give the tracks a least size, such as `170px` or `minmax(72px, 1fr)`. With `minmax(0, 1fr)` alone the cells shrink until they all fit.
+- In the Layout Studio the **Layout** tab has **Scroll inside the card**, and then each card's tab has **Scroll into view**.
+
+```yaml live
+# Six tiles in a row; EARTH and BAJOR select one, and the strip moves to it
+type: custom:lcards-layout-card
+layout:
+  height: 120px
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+  grid-template-rows: 48px 56px
+  grid-template-areas: |
+    "earth bajor"
+    "strip strip"
+  grid-gap: 8px
+cards:
+  - type: custom:lcards-button
+    preset: lozenge
+    console: docs_strip
+    text:
+      name:
+        content: EARTH
+        show: true
+    tap_action:
+      action: set-state
+      key: place
+      value: earth
+    view_layout:
+      grid-area: earth
+  - type: custom:lcards-button
+    preset: lozenge
+    console: docs_strip
+    text:
+      name:
+        content: BAJOR
+        show: true
+    tap_action:
+      action: set-state
+      key: place
+      value: bajor
+    view_layout:
+      grid-area: bajor
+  - type: custom:lcards-layout-card
+    console: docs_strip
+    view_layout:
+      grid-area: strip
+      overflow: hidden
+    layout:
+      scroll: true
+      grid-template-columns: 170px 170px 170px 170px 170px 170px
+      grid-template-rows: minmax(0, 1fr)
+      grid-gap: 4px
+    cards:
+      - type: custom:lcards-button
+        preset: outline
+        text:
+          name:
+            content: EARTH
+            show: true
+        view_layout:
+          scroll_into_view:
+            when:
+              key: place
+              state: earth
+      - type: custom:lcards-button
+        preset: outline
+        text:
+          name:
+            content: VULCAN
+            show: true
+      - type: custom:lcards-button
+        preset: outline
+        text:
+          name:
+            content: ANDORIA
+            show: true
+      - type: custom:lcards-button
+        preset: outline
+        text:
+          name:
+            content: TRILL
+            show: true
+      - type: custom:lcards-button
+        preset: outline
+        text:
+          name:
+            content: BAJOR
+            show: true
+        view_layout:
+          scroll_into_view:
+            when:
+              key: place
+              state: bajor
+      - type: custom:lcards-button
+        preset: outline
+        text:
+          name:
+            content: RISA
+            show: true
+```
+
+::: details More about scrolling
+- **What is counted:** cells of at least 32 px along the way it scrolls. A divider, a heading or a slider's row is not; when nothing else is past the edge the mark has no number. Cards that start together count as one cell.
+- **A cell cut by the edge** counts as past it.
+- **When a selected card moves the grid:** when its condition starts to hold, when the page opens, and when the card is shown again (in a drawer that opens). Scrolling by hand after that is left alone.
+- **Reduced motion:** the grid moves at once.
+- **While you edit the areas** in the Layout Studio nothing scrolls and there are no marks.
+- **The layout view** does not take `scroll`: a view already scrolls. Put a layout card in one of its areas.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `layout.scroll` | boolean | `false` | Scroll inside the card, with marks at the edges |
+| `view_layout.scroll_into_view.when` | `when` | - | On a card in the grid: the grid scrolls until the card is in view when the condition starts to hold. It takes the same keys as an area's `visible.when` (`key`, `console`, `entity`, `state` and the rest) |
+
 ## Editing
 
 The layout card is edited in its card editor. **Open Layout Studio** launches a full-screen workspace:

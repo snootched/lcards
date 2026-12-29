@@ -648,7 +648,13 @@ export function consoleKeyIssues(node) {
   if (!node || typeof node !== 'object' || (typeof node.console === 'string' && node.console)) return out;
   const names = (/** @type {any} */ v) => typeof v?.console === 'string' && v.console !== '';
   const hasKey = (/** @type {any} */ v) => v && typeof v === 'object' && !Array.isArray(v) && typeof v.key === 'string' && v.key !== '';
+  // a card's view_layout is read by the layout it sits in, with that layout's console
+  (Array.isArray(node.cards) ? node.cards : []).forEach((/** @type {any} */ card, /** @type {number} */ i) => {
+    const when = card?.view_layout?.scroll_into_view?.when;
+    if ((Array.isArray(when) ? when : [when]).some((w) => hasKey(w) && !names(w))) out.push({ path: `cards[${i}].view_layout.scroll_into_view.when`, message: 'this follows a console key, but the layout names no console: add console: <name> to the layout card (or console inside when)' });
+  });
   walk(node, '', (value, path) => {
+    if (/(^|\.)view_layout(\.|$)/.test(path)) return;
     for (const key of consoleTokenKeys(value)) out.push({ path, message: `{console:${key}} reads a console key, but the card names no console: add console: <name> to the card (the text stays empty without it)` });
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     for (const form of ['map_range', 'when']) {

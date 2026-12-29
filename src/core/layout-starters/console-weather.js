@@ -792,8 +792,9 @@ export default {
     /** A row's height by what stands in it: a button a finger high, a slider half of that, a status line its text */
     const rowHeight = (/** @type {string} */ a) => (a.startsWith('o_') ? Math.round(T.row * 0.55) : a.startsWith('s_') ? T.fine + 6 : T.row);
     const layerColumn = {
-      type: 'custom:lcards-layout-card', id: `${id}_layers`, console: id, view_layout: { 'grid-area': 'layers', 'overflow-y': 'auto' },
+      type: 'custom:lcards-layout-card', id: `${id}_layers`, console: id, view_layout: { 'grid-area': 'layers', overflow: 'hidden' },
       layout: {
+        scroll: true,
         'grid-gap': '4px',
         'grid-template-columns': 'minmax(0, 1fr)',
         // (the status and slider rows close while their layer is off)
@@ -883,8 +884,9 @@ export default {
       ['. . .', 'minmax(0, 1fr)']
     ];
     const wideLayerColumn = {
-      type: 'custom:lcards-layout-card', id: `${id}_layers`, console: id, view_layout: { 'grid-area': 'layers', 'overflow-y': 'auto' },
+      type: 'custom:lcards-layout-card', id: `${id}_layers`, console: id, view_layout: { 'grid-area': 'layers', overflow: 'hidden' },
       layout: {
+        scroll: true,
         'grid-gap': '3px',
         'grid-template-columns': 'minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr)',
         'grid-template-rows': drawerRows.map(([, size]) => size).join(' '),
@@ -1465,8 +1467,9 @@ export default {
     // events by their source (each with the colour of its dots and how many there are), then the trackers,
     // the places and the places' cards ──
     const marksColumn = hasMarks ? {
-      type: 'custom:lcards-layout-card', id: `${id}_marks`, console: id, view_layout: { 'grid-area': 'marks', 'overflow-y': 'auto' },
+      type: 'custom:lcards-layout-card', id: `${id}_marks`, console: id, view_layout: { 'grid-area': 'marks', overflow: 'hidden' },
       layout: {
+        scroll: true,
         'grid-gap': '3px',
         'grid-template-columns': `${Math.round(T.row * 0.62)}px minmax(0, 5fr) minmax(0, 3fr)`,
         'grid-template-rows': [...markTracks.map(([, size]) => size), 'minmax(0, 1fr)'].join(' '),
@@ -1680,10 +1683,10 @@ export default {
     const picked = wide && anyWeather ? consoleReadings(params.readings) : [];
     const strip = {
       type: 'custom:lcards-layout-card', id: `${id}_strip`, console: id,
-      // (more places than fit: the strip scrolls sideways)
-      view_layout: { 'grid-area': 'strip', 'overflow-x': 'auto' },
+      // (more places than fit: the strip scrolls sideways, with a block at each edge that says how many are off it)
+      view_layout: { 'grid-area': 'strip', overflow: 'hidden' },
       // (the places, then a gap and the people and devices)
-      layout: { 'grid-gap': '4px', 'grid-template-columns': [...places.map(() => 'clamp(170px, 22%, 260px)'), ...(trackers.length ? ['8px', ...trackers.map(() => 'clamp(140px, 18%, 220px)')] : [])].join(' '), 'grid-template-rows': 'minmax(0, 1fr)' },
+      layout: { scroll: true, 'grid-gap': '4px', 'grid-template-columns': [...places.map(() => 'clamp(170px, 22%, 260px)'), ...(trackers.length ? ['8px', ...trackers.map(() => 'clamp(140px, 18%, 220px)')] : [])].join(' '), 'grid-template-rows': 'minmax(0, 1fr)' },
       // (every card is placed by its column: a place's alert bar shares its tile's cell)
       cards: [...places.flatMap((p, n) => {
         /** By the selected place: `lit` for this one, `rest` for the others (the resting place is the selected one on a fresh display) */
@@ -1691,7 +1694,9 @@ export default {
         const cell = { 'grid-column': String(n + 1), 'grid-row': '1' };
         return [{
           // an outlined tile on the page's background: lit, with a tint, while it is the selected place
-          type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'outline', min_height: 0, view_layout: cell,
+          type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'outline', min_height: 0,
+          // (selected on the map: the strip moves to its tile)
+          view_layout: { ...cell, scroll_into_view: { when: { key: 'place', state: p.id, default: p === resting } } },
           text: {
             // (the preset's own name field would write the weather entity's name)
             name: { show: false },
@@ -1740,7 +1745,7 @@ export default {
         // opens its card on the map, a tap on the selected one's closes it again
         const shown = (/** @type {boolean} */ isSelected) => ({ visible: { when: { key: 'tracker', [isSelected ? 'state' : 'not_state']: t.id, default: !isSelected } } });
         return {
-          type: 'custom:lcards-layout-card', id: `${id}_strip_tracker_states_${t.id}`, console: id, view_layout: { 'grid-column': String(places.length + 2 + n), 'grid-row': '1' },
+          type: 'custom:lcards-layout-card', id: `${id}_strip_tracker_states_${t.id}`, console: id, view_layout: { 'grid-column': String(places.length + 2 + n), 'grid-row': '1', scroll_into_view: { when: { key: 'tracker', state: t.id, default: false } } },
           layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"t_rest t_open"', areas: { t_rest: shown(false), t_open: shown(true) } },
           cards: [
             tile('', 't_rest', selectTracker(t)),
@@ -1774,8 +1779,9 @@ export default {
     const readingBlock = {
       type: 'custom:lcards-layout-card', id: `${id}_readings`, console: id,
       // (the tiles share the room there is; more than fit at TILE_MIN: the block scrolls)
-      view_layout: { 'grid-area': 'readings', 'overflow-y': 'auto' },
+      view_layout: { 'grid-area': 'readings', overflow: 'hidden' },
       layout: {
+        scroll: true,
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)',
         'grid-template-rows': `${T.fine + 2}px${pairs.map(() => ` minmax(${T.row + 2}px, ${Math.round(T.row * 1.4)}px)`).join('')}${pairs.length ? '' : ' minmax(0, 1fr)'}`,
         'grid-template-areas': ['"status status"', ...pairs.map((row) => `"${row[0]} ${row[1] ?? row[0]}"`), ...(pairs.length ? [] : ['". ."'])].join('\n')
@@ -1865,8 +1871,9 @@ export default {
     }
     const panes = {
       // (more panes than fit: none is lower than PANE_MIN, and the block scrolls under the days' lane)
-      type: 'custom:lcards-layout-card', id: `${id}_panes`, console: id, view_layout: { 'grid-area': 'panes', 'overflow-y': 'auto' },
+      type: 'custom:lcards-layout-card', id: `${id}_panes`, console: id, view_layout: { 'grid-area': 'panes', overflow: 'hidden' },
       layout: {
+        scroll: true,
         // (no gap between the rows: each closed one would leave its gap behind. A chart has its own edges, the tabs a margin)
         'grid-gap': '0px 4px', 'grid-template-columns': `${PANE_TAB}px minmax(0, 1fr)`,
         'grid-template-rows': paneRows.map(() => `minmax(${PANE_MIN}px, 1fr)`).join(' '),
@@ -2008,8 +2015,9 @@ export default {
     });
     const rowNumbers = Array.from({ length: ROWS }, (_, n) => n + 1);
     const alertList = {
-      type: 'custom:lcards-layout-card', id: `${id}_alert_list`, console: id, view_layout: { 'grid-area': 'list', 'overflow-y': 'auto' },
+      type: 'custom:lcards-layout-card', id: `${id}_alert_list`, console: id, view_layout: { 'grid-area': 'list', overflow: 'hidden' },
       layout: {
+        scroll: true,
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
         // (a row holds its title and two lines of where and until when: a long area's second line stood on the title)
         'grid-template-rows': `${T.fine + 12}px ${rowNumbers.map(() => `${Math.round(T.row * 1.4)}px`).join(' ')} ${T.fine + 12}px minmax(0, 1fr)`,
@@ -2272,8 +2280,9 @@ export default {
       type: 'custom:lcards-layout-card', id: `${id}_inst`, console: id, view_layout: { 'grid-area': 'inst' },
       layout: oneOf('place', withInstruments.map((p) => [p.id, {}]), resting?.id ?? ''),
       cards: withInstruments.map((p) => ({
-        type: 'custom:lcards-layout-card', id: `${id}_inst_${p.id}`, view_layout: { 'grid-area': `s_${p.id}`, 'overflow-y': 'auto' },
+        type: 'custom:lcards-layout-card', id: `${id}_inst_${p.id}`, view_layout: { 'grid-area': `s_${p.id}`, overflow: 'hidden' },
         layout: {
+          scroll: true,
           'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
           'grid-template-rows': `${T.fine + 12}px ${p.instruments.map(() => `${Math.round(T.row * 1.3)}px`).join(' ')} minmax(0, 1fr)`
         },

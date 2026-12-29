@@ -913,6 +913,11 @@ test('a list of conditions: each one that reads a console key needs a console', 
     const card = { type: 'custom:lcards-button', show_icon: { when: [{ key: 'place', state: 'toronto' }, { key: 'night', console: 'house' }, { entity: 'light.a', state: 'on' }] } };
     assert.deepEqual(consoleKeyIssues(card).map((i) => i.path), ['show_icon.when[0].key']);
     assert.deepEqual(consoleKeyIssues({ ...card, console: 'wx' }), []);
+    // (a tile's scroll_into_view is read by the layout it sits in, with the layout's console)
+    const tile = { type: 'custom:lcards-button', view_layout: { scroll_into_view: { when: { key: 'place', state: 'a' } } } };
+    assert.deepEqual(consoleKeyIssues(tile), []);
+    assert.deepEqual(consoleKeyIssues({ type: 'custom:lcards-layout-card', cards: [tile] }).map((i) => i.path), ['cards[0].view_layout.scroll_into_view.when']);
+    assert.deepEqual(consoleKeyIssues({ type: 'custom:lcards-layout-card', console: 'wx', cards: [tile] }), []);
     // one condition, as before
     assert.deepEqual(consoleKeyIssues({ type: 'custom:lcards-button', show_icon: { when: { key: 'place', state: 'a' } } }).map((i) => i.path), ['show_icon.when.key']);
 });

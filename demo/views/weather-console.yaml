@@ -470,8 +470,9 @@ cards:
     console: weather_console
     view_layout:
       grid-area: layers
-      overflow-y: auto
+      overflow: hidden
     layout:
+      scroll: true
       grid-gap: 3px
       grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr)
       grid-template-rows: >-
@@ -4599,14 +4600,18 @@ cards:
     console: weather_console
     view_layout:
       grid-area: marks
-      overflow-y: auto
+      overflow: hidden
     layout:
+      scroll: true
       grid-gap: 3px
       grid-template-columns: 30px minmax(0, 5fr) minmax(0, 3fr)
-      grid-template-rows: 26px 42px 26px 42px 42px 26px 42px 42px 42px minmax(0, 1fr)
+      grid-template-rows: 26px 42px 42px 42px 42px 26px 42px 42px 26px 42px 42px 42px minmax(0, 1fr)
       grid-template-areas: |-
         "mh_areas mh_areas mh_areas"
         "m_areas_alerts_canada m_areas_alerts_canada m_areas_alerts_canada_c"
+        "m_areas_alerts_germany m_areas_alerts_germany m_areas_alerts_germany_c"
+        "m_areas_alerts_norway m_areas_alerts_norway m_areas_alerts_norway_c"
+        "m_areas_alerts_united_states m_areas_alerts_united_states m_areas_alerts_united_states_c"
         "mh_events mh_events mh_events"
         "m_events_lcards_demo_lightning_g m_events_lcards_demo_lightning m_events_lcards_demo_lightning_c"
         "m_events_blitzortung_g m_events_blitzortung m_events_blitzortung_c"
@@ -4628,6 +4633,42 @@ cards:
               key: alert.feeds.alerts_canada.enabled
               state: true
               default: true
+        m_areas_alerts_germany:
+          visible:
+            when:
+              key: alert.feeds.alerts_germany.enabled
+              state: true
+              default: false
+        m_areas_alerts_germany_c:
+          visible:
+            when:
+              key: alert.feeds.alerts_germany.enabled
+              state: true
+              default: false
+        m_areas_alerts_norway:
+          visible:
+            when:
+              key: alert.feeds.alerts_norway.enabled
+              state: true
+              default: false
+        m_areas_alerts_norway_c:
+          visible:
+            when:
+              key: alert.feeds.alerts_norway.enabled
+              state: true
+              default: false
+        m_areas_alerts_united_states:
+          visible:
+            when:
+              key: alert.feeds.alerts_united_states.enabled
+              state: true
+              default: false
+        m_areas_alerts_united_states_c:
+          visible:
+            when:
+              key: alert.feeds.alerts_united_states.enabled
+              state: true
+              default: false
     cards:
       - type: custom:lcards-button
         id: weather_console_marks_areas
@@ -4733,6 +4774,189 @@ cards:
         tap_action:
           action: set-state
           key: alerts.alerts_canada.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_alerts_germany
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_alerts_germany
+        text:
+          name:
+            show: false
+          label:
+            content: GERMANY · {console:alert.feeds.alerts_germany.count}
+            show: true
+            position: center-left
+            font_size: 20
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.alerts_germany.on
+                  active: theme:colors.card.buttonOn
+                  inactive: theme:colors.card.buttonOff
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: alerts.alerts_germany.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_alerts_germany_c
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_alerts_germany_c
+        text:
+          name:
+            show: false
+          label:
+            content: DWD
+            show: true
+            position: center
+            font_size: 14
+            color: var(--primary-text-color)
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.alerts_germany.on
+                  active: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  inactive: theme:colors.card.topColor
+                  default: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+        tap_action:
+          action: set-state
+          key: alerts.alerts_germany.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_alerts_norway
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_alerts_norway
+        text:
+          name:
+            show: false
+          label:
+            content: NORWAY · {console:alert.feeds.alerts_norway.count}
+            show: true
+            position: center-left
+            font_size: 20
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.alerts_norway.on
+                  active: theme:colors.card.buttonOn
+                  inactive: theme:colors.card.buttonOff
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: alerts.alerts_norway.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_alerts_norway_c
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_alerts_norway_c
+        text:
+          name:
+            show: false
+          label:
+            content: MET
+            show: true
+            position: center
+            font_size: 14
+            color: var(--primary-text-color)
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.alerts_norway.on
+                  active: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  inactive: theme:colors.card.topColor
+                  default: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+        tap_action:
+          action: set-state
+          key: alerts.alerts_norway.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_alerts_united_states
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_alerts_united_states
+        text:
+          name:
+            show: false
+          label:
+            content: UNITED STATES · {console:alert.feeds.alerts_united_states.count}
+            show: true
+            position: center-left
+            font_size: 20
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.alerts_united_states.on
+                  active: theme:colors.card.buttonOn
+                  inactive: theme:colors.card.buttonOff
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: alerts.alerts_united_states.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_alerts_united_states_c
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_alerts_united_states_c
+        text:
+          name:
+            show: false
+          label:
+            content: NWS
+            show: true
+            position: center
+            font_size: 14
+            color: var(--primary-text-color)
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.alerts_united_states.on
+                  active: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  inactive: theme:colors.card.topColor
+                  default: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+        tap_action:
+          action: set-state
+          key: alerts.alerts_united_states.on
           toggle: true
           default: true
       - type: custom:lcards-button
@@ -5027,8 +5251,9 @@ cards:
         id: weather_console_inst_toronto
         view_layout:
           grid-area: s_toronto
-          overflow-y: auto
+          overflow: hidden
         layout:
+          scroll: true
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
           grid-template-rows: 28px 62px 62px 62px minmax(0, 1fr)
@@ -5141,8 +5366,9 @@ cards:
         id: weather_console_inst_vancouver
         view_layout:
           grid-area: s_vancouver
-          overflow-y: auto
+          overflow: hidden
         layout:
+          scroll: true
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
           grid-template-rows: 28px 62px 62px minmax(0, 1fr)
@@ -9898,6 +10124,96 @@ cards:
         place:
           point_key: place.point
           point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_earth_alerts_germany
+        object: weather_console_earth
+        feed: alerts_germany
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 0
+              - 1
+            output:
+              - 1
+              - 0
+            default: 1
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_germany.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_earth_alerts_norway
+        object: weather_console_earth
+        feed: alerts_norway
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 0
+              - 1
+            output:
+              - 1
+              - 0
+            default: 1
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_norway.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_earth_alerts_united_states
+        object: weather_console_earth
+        feed: alerts_united_states
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 0
+              - 1
+            output:
+              - 1
+              - 0
+            default: 1
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_united_states.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
       - type: geo_locations
         id: weather_console_events_lcards_demo_lightning_earth
         object: weather_console_earth
@@ -10274,6 +10590,99 @@ cards:
         visible:
           when:
             - key: alerts.alerts_canada.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_region_alerts_germany
+        object: weather_console_region
+        feed: alerts_germany
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 1
+              - 2
+            output:
+              - 1
+              - 0
+            zero: 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_germany.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_region_alerts_norway
+        object: weather_console_region
+        feed: alerts_norway
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 1
+              - 2
+            output:
+              - 1
+              - 0
+            zero: 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_norway.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_region_alerts_united_states
+        object: weather_console_region
+        feed: alerts_united_states
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 1
+              - 2
+            output:
+              - 1
+              - 0
+            zero: 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_united_states.on
               state: true
               default: true
             - key: marks.on
@@ -10667,6 +11076,99 @@ cards:
         place:
           point_key: place.point
           point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_area_alerts_germany
+        object: weather_console_area
+        feed: alerts_germany
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            between:1.5:2.5: 1
+            input:
+              - 0
+              - 1
+            output:
+              - 0
+              - 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_germany.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_area_alerts_norway
+        object: weather_console_area
+        feed: alerts_norway
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            between:1.5:2.5: 1
+            input:
+              - 0
+              - 1
+            output:
+              - 0
+              - 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_norway.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_area_alerts_united_states
+        object: weather_console_area
+        feed: alerts_united_states
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            between:1.5:2.5: 1
+            input:
+              - 0
+              - 1
+            output:
+              - 0
+              - 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.alerts_united_states.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
       - type: geo_locations
         id: weather_console_events_lcards_demo_lightning_area
         object: weather_console_area
@@ -10755,6 +11257,72 @@ cards:
         visible:
           when:
             - key: alerts.alerts_canada.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+      - type: areas
+        id: weather_console_alerts_streets_alerts_germany
+        object: weather_console_streets
+        feed: alerts_germany
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 2
+              - 3
+            output:
+              - 0
+              - 1
+            default: 0
+        visible:
+          when:
+            - key: alerts.alerts_germany.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+      - type: areas
+        id: weather_console_alerts_streets_alerts_norway
+        object: weather_console_streets
+        feed: alerts_norway
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 2
+              - 3
+            output:
+              - 0
+              - 1
+            default: 0
+        visible:
+          when:
+            - key: alerts.alerts_norway.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+      - type: areas
+        id: weather_console_alerts_streets_alerts_united_states
+        object: weather_console_streets
+        feed: alerts_united_states
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 2
+              - 3
+            output:
+              - 0
+              - 1
+            default: 0
+        visible:
+          when:
+            - key: alerts.alerts_united_states.on
               state: true
               default: true
             - key: marks.on
@@ -12040,8 +12608,9 @@ cards:
         console: weather_console
         view_layout:
           grid-area: strip
-          overflow-x: auto
+          overflow: hidden
         layout:
+          scroll: true
           grid-gap: 4px
           grid-template-columns: >-
             clamp(170px, 22%, 260px) clamp(170px, 22%, 260px) clamp(170px, 22%, 260px) 8px clamp(140px, 18%, 220px) clamp(140px, 18%, 220px) clamp(140px, 18%,
@@ -12063,6 +12632,11 @@ cards:
             view_layout:
               grid-column: '1'
               grid-row: '1'
+              scroll_into_view:
+                when:
+                  key: place
+                  state: toronto
+                  default: true
             text:
               name:
                 show: false
@@ -12178,6 +12752,11 @@ cards:
             view_layout:
               grid-column: '2'
               grid-row: '1'
+              scroll_into_view:
+                when:
+                  key: place
+                  state: vancouver
+                  default: false
             text:
               name:
                 show: false
@@ -12286,6 +12865,11 @@ cards:
             view_layout:
               grid-column: '3'
               grid-row: '1'
+              scroll_into_view:
+                when:
+                  key: place
+                  state: halifax
+                  default: false
             text:
               name:
                 show: false
@@ -12388,6 +12972,11 @@ cards:
             view_layout:
               grid-column: '5'
               grid-row: '1'
+              scroll_into_view:
+                when:
+                  key: tracker
+                  state: lcards_demo_shuttle
+                  default: false
             layout:
               grid-gap: 0px
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
@@ -12520,6 +13109,11 @@ cards:
             view_layout:
               grid-column: '6'
               grid-row: '1'
+              scroll_into_view:
+                when:
+                  key: tracker
+                  state: lcards_demo_away_team
+                  default: false
             layout:
               grid-gap: 0px
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
@@ -12652,6 +13246,11 @@ cards:
             view_layout:
               grid-column: '7'
               grid-row: '1'
+              scroll_into_view:
+                when:
+                  key: tracker
+                  state: lcards_demo_runabout
+                  default: false
             layout:
               grid-gap: 0px
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
@@ -12783,8 +13382,9 @@ cards:
         console: weather_console
         view_layout:
           grid-area: readings
-          overflow-y: auto
+          overflow: hidden
         layout:
+          scroll: true
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
           grid-template-rows: 18px minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px)
@@ -13525,8 +14125,9 @@ cards:
             console: weather_console
             view_layout:
               grid-area: panes
-              overflow-y: auto
+              overflow: hidden
             layout:
+              scroll: true
               grid-gap: 0px 4px
               grid-template-columns: 22px minmax(0, 1fr)
               grid-template-rows: >-
@@ -14917,8 +15518,9 @@ cards:
         console: weather_console
         view_layout:
           grid-area: list
-          overflow-y: auto
+          overflow: hidden
         layout:
+          scroll: true
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
           grid-template-rows: 28px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 28px minmax(0, 1fr)
@@ -15148,6 +15750,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.1.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15200,6 +15808,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.2.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15252,6 +15866,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.3.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15304,6 +15924,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.4.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15356,6 +15982,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.5.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15408,6 +16040,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.6.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15460,6 +16098,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.7.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15512,6 +16156,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.8.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15564,6 +16214,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.9.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15616,6 +16272,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.10.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15668,6 +16330,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.11.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15720,6 +16388,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.12.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15772,6 +16446,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.13.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15824,6 +16504,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.14.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15876,6 +16562,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.15.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15928,6 +16620,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.16.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -15980,6 +16678,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.17.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -16032,6 +16736,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.18.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -16084,6 +16794,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.19.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -16136,6 +16852,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.20.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -16188,6 +16910,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.21.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -16240,6 +16968,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.22.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -16292,6 +17026,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.23.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:
@@ -16344,6 +17084,12 @@ cards:
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
+              source:
+                content: '{console:alert.list.24.source}'
+                show: true
+                position: top-right
+                font_size: 12
+                color: theme:colors.card.buttonOff
             style:
               card:
                 color:

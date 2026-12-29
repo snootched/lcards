@@ -194,6 +194,50 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     expect(errors).toEqual([]);
 });
 
+test('the Studio sets a layout that scrolls and when a card comes into view; the dialog saves them', async () => {
+    const before = {
+        type: 'custom:lcards-layout-card', console: 'scroll_test',
+        layout: { 'grid-template-columns': '200px 200px', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"one two"' },
+        cards: [
+            { type: 'custom:lcards-button', preset: 'lozenge', view_layout: { 'grid-area': 'one' } },
+            { type: 'custom:lcards-button', preset: 'lozenge', view_layout: { 'grid-area': 'two' } },
+        ],
+    };
+    await openDialog(page, before, 'lcards-layout-card-editor');
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    const studio = page.locator(STUDIO);
+    await expect(studio.locator('ha-tab-group-tab[value="layout"]')).toHaveAttribute('active', '');
+    // the card's tab offers it only in a layout that scrolls
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="card-1"]`);
+    await expect(studio.locator('lcards-form-section[data-area-shown="two"]')).toBeVisible();
+    await expect(studio.locator('lcards-form-section[data-into-view]')).toHaveCount(0);
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="layout"]`);
+    await clickOn(page, `${STUDIO} ha-selector[data-layout-field="scroll"] ha-switch`);
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="card-1"]`);
+    const section = studio.locator('lcards-form-section[data-into-view="1"]');
+    await section.getByText('Scroll into view', { exact: true }).first().click();
+    await choose(page, `${STUDIO} ha-selector[data-into-view-mode="1"]`, 'When a condition starts to hold');
+    await expect(section.locator('[data-follow="cards.1.view_layout.scroll_into_view"]')).toBeVisible();
+    await typeInto(page, `${STUDIO} [data-follow-key="cards.1.view_layout.scroll_into_view~key"]`, 'place');
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
+    await page.waitForTimeout(600);
+    const saved = (await held(page)).held;
+    expect(saved.layout.scroll).toBe(true);
+    expect(saved.cards[1].view_layout).toEqual({ 'grid-area': 'two', scroll_into_view: { when: { key: 'place', state: 'item_2' } } });
+    expect(saved.cards[0]).toEqual(before.cards[0]);
+    // and back: only when scrolled to, then no scroll at all: the config is as it was
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="card-1"]`);
+    await choose(page, `${STUDIO} ha-selector[data-into-view-mode="1"]`, 'Only when scrolled to');
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="layout"]`);
+    await clickOn(page, `${STUDIO} ha-selector[data-layout-field="scroll"] ha-switch`);
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
+    await page.waitForTimeout(600);
+    expect((await held(page)).held).toEqual(before);
+});
+
 test('the Studio edits when an area shows, and the layout\'s console and reset time; the dialog saves them', async () => {
     const before = {
         type: 'custom:lcards-layout-card',

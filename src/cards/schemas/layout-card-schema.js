@@ -122,6 +122,7 @@ const viewLayoutSchema = {
         'overflow':     { type: 'string' },
         'z-index':      { type: ['string', 'number'] },
         entrance:       cellEntranceSchema,
+        scroll_into_view: { ...whenSettingSchema, description: 'In a layout card with layout.scroll: { when: { ... } } on a console key (key, with the layout\'s console) or an entity. When the condition starts to hold the grid scrolls until this card is in view: the tile of the selected item, wherever it was selected.' },
     },
 };
 
@@ -146,6 +147,7 @@ const layoutSchema = {
         'grid-auto-columns':     trackString,
         'mediaquery':            { type: 'object', additionalProperties: true },
         entrance:                entranceSchema,
+        scroll: { type: 'boolean', default: false, description: 'Layout card only. true: cells that do not fit the card are reached by a swipe or the wheel inside it, and a mark at each edge says how many are past it (cells under 32 px, such as dividers and headings, are not counted); a tap on a mark moves the grid that way. A card with view_layout.scroll_into_view comes into view by itself. Give the grid cells a least size, such as minmax(72px, 1fr), or they shrink to fit. Off while editing.' },
         'areas': {
             type: 'object',
             additionalProperties: areaSettingsSchema,

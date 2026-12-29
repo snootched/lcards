@@ -143,6 +143,15 @@ keys:
   alerts.alerts_canada.on:
     type: boolean
     default: true
+  alerts.alerts_germany.on:
+    type: boolean
+    default: true
+  alerts.alerts_norway.on:
+    type: boolean
+    default: true
+  alerts.alerts_united_states.on:
+    type: boolean
+    default: true
   alert.point:
     type: string
     default: null
