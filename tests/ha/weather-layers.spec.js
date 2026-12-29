@@ -500,7 +500,9 @@ test('Usage: totals, a tile per provider and per layer, the picked tile\'s chart
     // nothing picked: all layers stacked, and the cache against its size
     await expect(use.locator('[data-use-detail="all"]')).toBeVisible({ timeout: 40_000 });
     await expect.poll(() => drawn('layers'), { timeout: 40_000 }).not.toBeNull();
-    expect((await drawn('layers')).series.some((s) => s.name === 'Test clouds')).toBe(true);
+    // (the chart names the 8 busiest layers: on an instance with many of its own in use, the suite's small one is in "Other")
+    const names = (await drawn('layers')).series.map((s) => s.name);
+    if (!names.includes('Test clouds')) { expect(names).toHaveLength(9); expect(names[8]).toMatch(/^Other \(\d+\)$/); }
     const cache = await drawn('cache');
     expect(cache.series.map((s) => s.name)).toEqual(['Now', 'When full']);
     expect(cache.series[1].label).toMatch(/^Cache size: [\d,]+ MB$/);
