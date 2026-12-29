@@ -616,23 +616,37 @@ test('the questions in sections: the places open first, and every section says i
     for (const g of starter.groups) assert.ok(!/\u2014/.test(String(g.summary(values, { catalogue }))));
 });
 
-test('the transport: NOW over the span, PLAY over what it does while playing', () => {
-    // (the three spans and the rate were four equal blocks in a row, and the rate read as a fourth span, 2026-12-28)
-    const cards = flat(build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view.cards);
+test('the transport: three rows of the rail\'s blocks: PLAY and NOW, the span, LOOP and the rate', () => {
+    // (sheet 18, T1: two ovals over small blocks looked odd, and a span was 31 px wide, 2026-12-28)
+    const view = build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view;
+    const cards = flat(view.cards);
     const transport = cards.find((c) => c.id === 'wx_transport');
     const rows = transport.layout['grid-template-areas'].split('\n').map((r) => r.replace(/"/g, '').split(' '));
-    const spans = [...new Set(rows[2].slice(0, 6))];
-    assert.deepEqual(rows.slice(0, 2).map((r) => [...new Set(r)]), [['now', 'play'], ['rule_span', '.']]);
-    // under NOW the spans, each as wide as the others; under PLAY the loop and the rate
-    assert.ok(spans.length >= 2 && spans.every((n) => /^span_/.test(n) && rows[2].filter((x) => x === n).length === 6 / spans.length));
-    assert.deepEqual([...new Set(rows[2].slice(6))], ['loop', 'rate']);
-    // (no captions over the groups: the maintainer, 2026-12-28)
-    assert.ok(!cards.some((c) => /^wx_cap_/.test(c.id ?? '')));
-    // the rate is a tab with a lit line, as LOOP: a tap steps it (1, 4, 12 hours a second and round again)
-    const rates = cards.filter((c) => /^wx_rate_\d+$/.test(c.id));
-    assert.deepEqual(rates.map((c) => [c.preset, c.text.label.content, c.tap_action.value]), [['toggle-tab', '1 H/S', 4], ['toggle-tab', '4 H/S', 12], ['toggle-tab', '12 H/S', 1]]);
-    assert.equal(cards.find((c) => c.id === 'wx_loop').preset, 'toggle-tab');
-    assert.deepEqual(issues({ views: [build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view] }), []);
+    const spans = [...new Set(rows[1])];
+    assert.deepEqual([[...new Set(rows[0])], [...new Set(rows[2])]], [['play', 'now'], ['loop', 'rate']]);
+    assert.ok(spans.length >= 2 && spans.every((n) => /^span_/.test(n) && rows[1].filter((x) => x === n).length === 12 / spans.length));
+    // PLAY: a mark in a cell of its own (a stop while it plays) and its name, one tap; a pair for each span, to the end of which it runs
+    for (const n of spans.map((x) => x.replace('span_', ''))) {
+        const mark = cards.find((c) => c.id === `wx_play_mark_${n}`), name = cards.find((c) => c.id === `wx_play_${n}`);
+        assert.deepEqual(mark.tap_action, name.tap_action);
+        assert.deepEqual([mark.text.go.content, mark.text.go.show.when.state, mark.text.stop.content, mark.text.stop.show.when.state], ['▶', false, '■', true]);
+        // the span: the chosen one outlined, as the level on the rail
+        const span = cards.find((c) => c.id === `wx_span_${n}`);
+        assert.deepEqual([span.preset, span.tap_action, span.style.border.color.map_range[n]], ['outline', { action: 'set-state', key: 'time.span', value: n }, 'theme:colors.card.buttonOn']);
+    }
+    // the rate: a tap steps it (1, 4, 12 hours a second and round again)
+    assert.deepEqual(cards.filter((c) => /^wx_rate_\d+$/.test(c.id)).map((c) => [c.text.label.content, c.tap_action.value]), [['1 H/S', 4], ['4 H/S', 12], ['12 H/S', 1]]);
+    assert.deepEqual(cards.find((c) => c.id === 'wx_loop').tap_action, { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false });
+    // the rail's long block: code blocks that only fill (sheet 18, D1), with no tap
+    const codes = cards.filter((c) => /^wx_rail_code_\d$/.test(c.id));
+    assert.deepEqual([codes.length, codes.some((c) => c.tap_action || c.entity)], [4, false]);
+    assert.deepEqual(issues({ views: [view] }), []);
+});
+
+test('the console id: the one the installation says is free, or the layout\'s own', () => {
+    assert.equal(layoutStarterParams(starter, {}, { consoleId: 'weather_2' }).console_id, 'weather_2');
+    assert.equal(layoutStarterParams(starter, {}, { consoleId: '' }).console_id, 'weather');
+    assert.equal(layoutStarterParams(starter, { console_id: 'mine' }, { consoleId: 'weather_2' }).console_id, 'mine');
 });
 
 test('one place: a reticle with nothing to choose; no place has weather: no readouts, no glance reading', () => {
@@ -726,7 +740,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(timeline.drag_badge, { enabled: true, always: true, position: 'above', font_size: 16 });
     // PLAY runs to the end of the span in use: a button for each span, in a track that is open while its span is chosen
     const plays = cards.filter((c) => c.tap_action?.play === 'toggle');
-    assert.deepEqual(plays.map((c) => [c.id, c.tap_action.min, c.tap_action.max, c.view_layout['grid-area']]), [['wx_play_24h', -6, 18, 's_24h'], ['wx_play_3d', -24, 48, 's_3d'], ['wx_play_10d', -48, 192, 's_10d']]);
+    assert.deepEqual(plays.map((c) => [c.id, c.tap_action.min, c.tap_action.max, c.view_layout['grid-area']]), [['24h', -6, 18], ['3d', -24, 48], ['10d', -48, 192]].flatMap(([span, min, max]) => [[`wx_play_mark_${span}`, min, max, 'mark'], [`wx_play_${span}`, min, max, 'name']]));
     assert.deepEqual(cards.find((c) => c.id === 'wx_play_spans').layout.areas, {
         s_24h: { visible: { when: { key: 'time.span', state: '24h', default: false } } },
         s_3d: { visible: { when: { key: 'time.span', state: '3d', default: true } } },
@@ -734,7 +748,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     });
     // how PLAY runs, beside it: LOOP is a switch on the key the player reads, and the rate steps on a tap (1, 4, 12 hours a second)
     assert.deepEqual(cards.find((c) => c.id === 'wx_loop').tap_action, { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false });
-    assert.equal(cards.find((c) => c.id === 'wx_loop').preset, 'toggle-tab');
+    assert.equal(cards.find((c) => c.id === 'wx_loop').preset, 'filled');
     assert.deepEqual([1, 4, 12].map((r) => cards.find((c) => c.id === `wx_rate_${r}`)).map((c) => [c.text.label.content, c.tap_action.value]), [['1 H/S', 4], ['4 H/S', 12], ['12 H/S', 1]]);
     assert.equal(cards.find((c) => c.id === 'wx_rates').layout.areas.s_4.visible.when.default, true);
     // its lanes, thin and named: what was recorded and the forecast, each as far as the layers reach (a band stops at the track's ends)
@@ -1278,7 +1292,7 @@ test('the starter\'s own defaults: four levels, and at rest only the drawers ret
     const railAreas = rail.layout['grid-template-areas'].split('\n').map((r) => [...new Set(r.replace(/"/g, '').split(' '))].join(' '));
     assert.deepEqual(railAreas.slice(-4), ['fill', '.', 'c_alert d_alert', 'cap_b']);
     // (no small squares in the blocks' corners: the maintainer, 2026-12-28)
-    assert.ok(!JSON.stringify(out.view).includes('■'));
+    assert.ok(flat(out.view.cards).every((c) => !Object.values(c.text ?? {}).some((f) => /^■$/.test(f?.content ?? '') && f.position !== 'center')));
     assert.deepEqual(flat(out.view.cards).filter((c) => /^wx_mark_[a-z]+$/.test(c.id)).map((c) => [c.id, c.text.label.content, c.tap_action.key]), [
         ['wx_mark_areas', 'AREAS · {console:alert.count}', 'alerts.on'], ['wx_mark_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
     ]);

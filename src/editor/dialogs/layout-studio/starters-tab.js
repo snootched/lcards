@@ -36,6 +36,9 @@ const enabledLayers = (catalogue) => (catalogue?.layers
     ? Object.entries(catalogue.layers).filter(([, l]) => /** @type {any} */ (l).enabled).map(([id]) => id)
     : null);
 
+/** What a starter reads of the installation for its answers @param {any} studio */
+const starterContext = (studio) => ({ hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds, consoleId: studio._ownConsole || studio._freeConsole });
+
 /**
  * A starter built with the answers so far, as the config of what the Studio edits.
  * @param {any} studio
@@ -43,7 +46,7 @@ const enabledLayers = (catalogue) => (catalogue?.layers
  * @returns {{ config: Record<string, any>, built: any }}
  */
 export function buildStarter(studio, starter) {
-    const context = { hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds };
+    const context = starterContext(studio);
     const built = starter.build(layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, context), context);
     return { built, config: applyLayoutStarter(studio.config, built, studio.target) };
 }
@@ -294,9 +297,11 @@ function groupSummary(g, values, context) {
 }
 
 function renderDetail(studio, starter) {
-    const context = { hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds };
+    const context = starterContext(studio);
     const values = layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, context);
     const trying = studio._trying?.id === starter.id;
+    // (a typed console id that another console has; the layout's own is no clash)
+    const clash = studio._consoleClash?.(values.console_id) ?? '';
     const enabled = enabledLayers(studio._catalogue);
     const asksLayers = starter.params.some((/** @type {any} */ p) => p.type === 'layers');
     const what = studio.target === 'view' ? 'view' : 'card';
@@ -340,9 +345,16 @@ function renderDetail(studio, starter) {
             <lcards-form-section header="YAML" icon="mdi:code-braces" description=${`What it puts into the ${what}`} outlined>
                 <pre class="starter-yaml">${starterYaml(studio, starter)}</pre>
             </lcards-form-section>
+            <div class="starter-bar">
             ${studio._starterMessage?.starter === starter.id
                 ? html`<lcards-message type=${studio._starterMessage.type} .message=${studio._starterMessage.text}></lcards-message>` : nothing}
+            ${clash ? html`
+                <lcards-message type="warning" data-console-clash message=${`The console id "${clash}" is in use. Two consoles with one id share their values, and saving replaces the settings of the other one.`}></lcards-message>` : nothing}
             <div class="starter-actions">
+                ${clash && studio._freeConsole ? html`
+                    <ha-button appearance="plain" data-action="free-console" @click=${() => setAnswer(studio, starter, 'console_id', studio._freeConsole)}>
+                        Use ${studio._freeConsole}
+                    </ha-button>` : nothing}
                 ${trying ? html`
                     <ha-button appearance="plain" data-action="discard" @click=${() => studio._discardTry()}>Discard</ha-button>
                     <ha-button variant="brand" data-action="keep" @click=${() => studio._keepTry()}>
@@ -357,6 +369,7 @@ function renderDetail(studio, starter) {
                         <ha-icon icon="mdi:swap-horizontal" slot="start"></ha-icon>
                         Use this starter
                     </ha-button>`}
+            </div>
             </div>
         </div>
     `;

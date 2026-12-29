@@ -601,12 +601,14 @@ export default {
   ],
   /**
    * Answers the installation gives: the home's longitude, home with the first weather entity as the one place, the enabled layers.
-   * @param {{ hass?: any, catalogue?: any, areas?: Record<string, any> | null }} context - `areas`: the area feeds the integration lists
+   * @param {{ hass?: any, catalogue?: any, areas?: Record<string, any> | null, consoleId?: string }} context - `areas`: the area feeds the integration lists; `consoleId`: a console id no other view uses
    * @returns {Record<string, any>}
    */
-  defaults({ hass, catalogue, areas } = {}) {
+  defaults({ hass, catalogue, areas, consoleId } = {}) {
     /** @type {Record<string, any>} */
     const out = {};
+    // (the layout's own console, or the next id no console has yet: two consoles of one id share their values)
+    if (consoleId) out.console_id = consoleId;
     const lon = Number(hass?.config?.longitude);
     if (Number.isFinite(lon) && lon !== 0) out.longitude = Math.round(lon * 10) / 10;
     // (the HA-LCARS font scale helper, when it is set: the console's text and rows are built at that scale)
@@ -1402,7 +1404,19 @@ export default {
       ...(drawers.includes('alert') ? [gap, pairRow('alert')] : []),
       [twelve('cap_b'), `${Math.round(T.row * 0.7)}px`]
     ];
-    const railFills = [fill('cap_t', OFF, { top_left: Math.round(T.row * 0.6) }), fill('fill', DARK), fill('cap_b', DARK, { bottom_left: Math.round(T.row * 0.6) })];
+    // What is left of the rail between the groups: blocks of uneven height with a code number each and a gap among
+    // them, as the references' (L026). They only fill, and shrink away on a low screen
+    const code = (/** @type {number} */ n, /** @type {string} */ number, /** @type {string} */ background, /** @type {string} */ color) => ({
+      type: 'custom:lcards-button', id: `${id}_rail_code_${n}`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `code_${n}`, overflow: 'hidden' },
+      text: { name: { show: false }, label: { content: number, show: true, position: 'bottom-right', font_size: T.fine, color } },
+      style: { card: { color: { background } } }
+    });
+    const railBlocks = {
+      type: 'custom:lcards-layout-card', id: `${id}_rail_fill`, view_layout: { 'grid-area': 'fill', overflow: 'hidden' },
+      layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `minmax(0, 11fr) ${T.fine + 10}px minmax(0, 1fr) ${T.fine + 10}px minmax(0, 10fr)`, 'grid-template-areas': '"code_1"\n"code_2"\n"."\n"code_3"\n"code_4"' },
+      cards: [code(1, '43-700', DARK, LIGHT), code(2, '79-400', OFF, PAGE), code(3, '28-034', DEEP, OFF), code(4, '48-584', DARK, LIGHT)]
+    };
+    const railFills = [fill('cap_t', OFF, { top_left: Math.round(T.row * 0.6) }), railBlocks, fill('cap_b', DARK, { bottom_left: Math.round(T.row * 0.6) })];
     const rail = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_rail`, ...(levels ? { console: id } : {}), ...place('rail'),
       layout: {
@@ -1490,10 +1504,10 @@ export default {
     // the time returns to now. A square cap ends it.
     const chip = (/** @type {string} */ name, /** @type {string} */ content, /** @type {boolean} */ outlined = false) => ({
       type: 'custom:lcards-button', id: `${id}_chip_${name}`, preset: outlined ? 'outline' : 'filled', min_height: 0, view_layout: { 'grid-area': `k_${name}` },
-      text: { name: { show: false }, label: { content, show: true, position: 'center', font_size: T.fine - 2, color: outlined ? ON : OFF } },
+      text: { name: { show: false }, label: { content, show: true, position: 'center', font_size: T.fine - 2, fit: ONE_LINE, color: outlined ? ON : OFF } },
       style: { card: { color: { background: outlined ? 'var(--primary-background-color)' : DEEP } }, border: { radius: 0, ...(outlined ? { color: ON } : {}) } }
     });
-    /** A chip is as wide as its words need (the header is one row of fixed parts and one bar that takes the rest) */
+    /** A chip is as wide as its words need, and narrower with smaller words where the header has no room for that */
     const chipWidth = (/** @type {number} */ letters) => Math.round(letters * (T.fine - 2) * 0.5 + 18);
     const sideDrawersShut = Object.fromEntries(SIDE_DRAWERS.filter((d) => d !== 'place' && drawers.includes(d)).map((d) => [`drawer.${d}`, false]));
     const hasList = wide && places.length > 1;
@@ -1522,8 +1536,8 @@ export default {
         { type: 'custom:lcards-button', id: `${id}_bar_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
         { type: 'custom:lcards-button', id: `${id}_bar_end`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'end' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
         {
-          type: 'custom:lcards-layout-card', id: `${id}_chips`, view_layout: { 'grid-area': 'chips' },
-          layout: { 'grid-gap': '5px', 'grid-template-columns': `5px ${chipWidth(title.length + 3)}px ${chipWidth(10)}px ${chipWidth(5)}px minmax(0, 1fr)`, 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"k_tick k_name k_date k_clock ."' },
+          type: 'custom:lcards-layout-card', id: `${id}_chips`, view_layout: { 'grid-area': 'chips', overflow: 'hidden' },
+          layout: { 'grid-gap': '5px', 'grid-template-columns': ['5px', ...[title.length + 3, 10, 5].map((n) => `minmax(0, ${chipWidth(n)}px)`)].join(' '), 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"k_tick k_name k_date k_clock"' },
           cards: [
             { type: 'custom:lcards-button', id: `${id}_chip_tick`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'k_tick' }, style: { card: { color: { background: ON } }, border: { radius: 0 } } },
             chip('name', `:: ${title}`, true),
@@ -2050,57 +2064,72 @@ export default {
     const play = (/** @type {number} */ low, /** @type {number} */ high) => ({ key: 'time.offset_h', play: 'toggle', step: 1, interval: PLAY_INTERVAL, min: low, max: ahead ? high : 0, default: 0 });
     const playLit = { key: 'time.offset_h.playing', active: ON, inactive: OFF, default: OFF };
     const nowButton = button('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 });
-    // PLAY runs to the end of the span that is chosen: a button for each span, of which the one in use shows
-    const playButton = spans.length ? {
-      type: 'custom:lcards-layout-card', id: `${id}_play_spans`, console: id,
-      layout: oneOf('time.span', spans.map((n) => [n, {}]), SPAN),
-      cards: spans.map((n) => ({ ...button(`play_${n}`, '▶ Play', playLit, play(SPANS[n].from, SPANS[n].to)), view_layout: { 'grid-area': `s_${n}` } }))
-    } : button('play', '▶ Play', playLit, play(from, to));
-    /** A small block of the transport: its text centred, in the fine size */
-    const small = (/** @type {Record<string, any>} */ card, /** @type {Record<string, any>} */ colour = {}) => ({ ...card, text: { label: { ...card.text.label, position: 'center', font_size: T.fine, ...colour } } });
-    // the rate steps on a tap: 1, 4 and 12 hours a second, a tab for each of which the one in use shows.
-    // A tab with a lit line, as LOOP beside it: the two say what PLAY does, and neither reads as a span
+    const playButton = button('play', '▶ Play', playLit, play(from, to));
+    // the rate steps on a tap: 1, 4 and 12 hours a second, a block for each of which the one in use shows
     const RATES = [1, 4, 12];
     const rateButton = {
       type: 'custom:lcards-layout-card', id: `${id}_rates`, console: id,
       layout: oneOf('time.offset_h.rate', RATES.map((r) => [r, {}]), PLAY_RATE),
       cards: RATES.map((r, n) => ({
-        type: 'custom:lcards-button', id: `${id}_rate_${r}`, console: id, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': `s_${r}` },
-        text: { label: { content: `${r} H/S`, show: true, position: 'bottom-right', font_size: T.fine, color: ON } },
-        style: { card: { color: { background: DEEP } }, border: { color: ON } },
-        tap_action: { action: 'set-state', key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }
+        ...block(`rate_${r}`, `${r} H/S`, null, { key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }, `s_${r}`)
       }))
     };
+    /** By a switch: `lit` while it is on */
+    const bySwitch = (/** @type {string} */ key, /** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key, active: lit, inactive: quiet, default: quiet } });
+    const PLAYING = 'time.offset_h.playing', LOOPS = 'time.offset_h.loop';
     const loopSwitch = {
-      type: 'custom:lcards-button', id: `${id}_loop`, console: id, preset: 'toggle-tab', min_height: 0,
-      text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.fine, color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: OFF, default: OFF } } } },
-      style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: DARK, default: OFF } } } },
-      tap_action: { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false }
+      ...block('loop', 'Loop', null, { key: LOOPS, toggle: true, default: false }, 'loop'),
+      text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.control, color: bySwitch(LOOPS, PAGE, OFF) } },
+      style: { card: { color: { background: bySwitch(LOOPS, ON, DEEP) } } }
     };
-    const spanButtons = spans.map((n) => small(block(`span_${n}`, SPANS[n].label, { key: 'time.span', [n]: ON, default: n === SPAN ? ON : DARK, ...Object.fromEntries(spans.filter((o) => o !== n).map((o) => [o, DARK])) }, { key: 'time.span', value: n }, `span_${n}`),
-      // (dark text on the lit one, light on the others)
-      { color: { map_range: { key: 'time.span', ...Object.fromEntries(spans.map((o) => [o, o === n ? 'var(--primary-background-color)' : LIGHT])), default: n === SPAN ? 'var(--primary-background-color)' : LIGHT } } }));
+    // PLAY is a pair, as the rail's: its mark in a cell of its own and its name. It runs to the end of the span that
+    // is chosen, so there is a pair for each span, of which the one in use shows
+    const playPair = {
+      type: 'custom:lcards-layout-card', id: `${id}_play_spans`, console: id, view_layout: { 'grid-area': 'play' },
+      layout: oneOf('time.span', spans.map((n) => [n, {}]), SPAN),
+      cards: spans.map((n) => {
+        const run = play(SPANS[n].from, SPANS[n].to);
+        const mark = (/** @type {string} */ sign, /** @type {boolean} */ playing) => ({ content: sign, position: 'center', font_size: T.control, color: playing ? PAGE : LIGHT, show: { when: { key: PLAYING, state: playing, default: !playing } } });
+        return {
+          type: 'custom:lcards-layout-card', id: `${id}_play_pair_${n}`, view_layout: { 'grid-area': `s_${n}` },
+          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 3fr) minmax(0, 5fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"mark name"' },
+          cards: [
+            { ...block(`play_mark_${n}`, '', null, run, 'mark'), text: { name: { show: false }, go: mark('▶', false), stop: mark('■', true) }, style: { card: { color: { background: bySwitch(PLAYING, ON, DARK) } } } },
+            block(`play_${n}`, 'Play', playLit, run, 'name')
+          ]
+        };
+      })
+    };
+    // (the span as the level on the rail: dark blocks, the chosen one outlined)
+    const spanButtons = spans.map((n) => {
+      const chosen = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key: 'time.span', ...Object.fromEntries(spans.map((o) => [o, o === n ? lit : quiet])), default: n === SPAN ? lit : quiet } });
+      return {
+        type: 'custom:lcards-button', id: `${id}_span_${n}`, console: id, preset: 'outline', min_height: 0, view_layout: { 'grid-area': `span_${n}` },
+        text: { name: { show: false }, label: { content: SPANS[n].label.toUpperCase(), show: true, position: 'center', font_size: T.control, color: chosen(ON, OFF) } },
+        style: { card: { color: { background: chosen(PAGE, DEEP) } }, border: { color: chosen(ON, DEEP) } },
+        tap_action: { action: 'set-state', key: 'time.span', value: n }
+      };
+    });
     const transport = spans.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_transport`,
-      // Two groups, each under the button it belongs to: NOW over the SPAN (both say where the timeline is),
-      // PLAY over what it does (LOOP and the rate). Twelve columns, six a group
+      // Three rows of the rail's blocks: PLAY and NOW, the span, and what PLAY does (LOOP and the rate).
+      // Twelve columns: PLAY has eight, a span four (with three of them), LOOP and the rate six each
       layout: {
-        'grid-gap': '3px',
+        'grid-gap': '4px',
         'grid-template-columns': 'repeat(12, minmax(0, 1fr))',
-        'grid-template-rows': `minmax(0, 3fr) 3px minmax(0, 2fr)`,
+        'grid-template-rows': 'repeat(3, minmax(0, 1fr))',
         'grid-template-areas': [
-          `"${[...Array(6).fill('now'), ...Array(6).fill('play')].join(' ')}"`,
-          // (the tabs under PLAY carry their own line: the rule is the spans')
-          `"${[...Array(6).fill('rule_span'), ...Array(6).fill('.')].join(' ')}"`,
-          `"${[...spans.flatMap((n) => Array(6 / spans.length).fill(`span_${n}`)), ...Array(3).fill('loop'), ...Array(3).fill('rate')].join(' ')}"`
-        ].join('\n')
+          [...Array(8).fill('play'), ...Array(4).fill('now')],
+          spans.flatMap((n) => Array(12 / spans.length).fill(`span_${n}`)),
+          [...Array(6).fill('loop'), ...Array(6).fill('rate')]
+        ].map((row) => `"${row.join(' ')}"`).join('\n')
       },
       cards: [
-        { ...nowButton, view_layout: { 'grid-area': 'now' } },
-        { ...playButton, view_layout: { 'grid-area': 'play' } },
-        { type: 'custom:lcards-button', id: `${id}_rule_span`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule_span' }, text: { name: { show: false } }, style: { card: { color: { background: DARK } }, border: { radius: 0 } } },
+        playPair,
+        // (lit while the timeline is away from now)
+        block('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 }, 'now'),
         ...spanButtons,
-        { ...loopSwitch, view_layout: { 'grid-area': 'loop' } },
+        loopSwitch,
         { ...rateButton, view_layout: { 'grid-area': 'rate' } }
       ]
     } : {

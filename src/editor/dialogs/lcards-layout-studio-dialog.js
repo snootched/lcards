@@ -110,6 +110,9 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             _workingConfig: { state: true },
             _activeTab:     { state: true },   // 'starters' | 'layout' | 'card-<index>' | 'yaml'
             _openStarter:   { state: true },
+            _editAreas:     { state: true },
+            _freeConsole:   { state: true },
+            _consoleTaken:  { state: true },
             _starterAnswers: { state: true },
             _starterMessage: { state: true },
             _trying:        { state: true },
@@ -139,6 +142,12 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this.target = 'card';
         /** @type {string | null} the open starter in the Starters tab */
         this._openStarter = null;
+        /** The preview shows the grid tools over open areas; off, the layout as it will look. null: not chosen (a console opens as it will look) @type {boolean | null} */
+        this._editAreas = null;
+        /** The next console id nobody has declared ('' until the integration said) */
+        this._freeConsole = '';
+        /** Console ids asked for: whether one is declared @type {Record<string, boolean>} */
+        this._consoleTaken = {};
         /** @type {Record<string, Record<string, any>>} what was answered for each starter */
         this._starterAnswers = {};
         /** @type {{ starter: string, type: 'error' | 'success', text: string } | null} */
@@ -153,6 +162,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._declarations = new Map();
         /** @type {any} */
         this._tryTimer = undefined;
+        /** @type {any} */
+        this._clashTimer = undefined;
         this._previewEl = null;
         this._overlayEl = null;
         this._pickerDialog = null;
@@ -164,15 +175,70 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         Promise.resolve(window.lcards?.core?.weatherLayerService?.catalogue?.(true)).then((catalogue) => {
             if (catalogue?.layers) this._catalogue = catalogue;
         }, () => { /* no integration: the starter takes the ids as written */ });
+        this._findFreeConsole();
         // the area feeds (weather alert areas): what a console starter's alert question offers
         Promise.resolve(this.hass?.connection?.sendMessagePromise?.({ type: 'lcards/weather/areas' })).then((/** @type {any} */ reply) => {
             if (reply?.feeds) this._areaFeeds = reply.feeds;
         }, () => { /* no integration, or one from before area feeds: the feed's id is typed */ });
     }
 
+    /** The console the edited layout already is ('' for none): a starter keeps its id */
+    get _ownConsole() {
+        return typeof this.config?.console === 'string' ? this.config.console : '';
+    }
+
+    /** Whether the preview is in its editing state: the grid tools, every area open */
+    get _editing() {
+        return !this._trying && (this._editAreas ?? !this._ownConsole);
+    }
+
+    /**
+     * Whether a console of this id is declared with the integration. Asked once for each id.
+     * @param {string} id
+     * @returns {Promise<boolean>}
+     */
+    async _isConsoleTaken(id) {
+        if (this._consoleTaken[id] !== undefined) return this._consoleTaken[id];
+        let taken = false;
+        try {
+            // (a console nobody declared is per device, so the question needs one)
+            const reply = await this.hass?.connection?.sendMessagePromise?.({ type: 'lcards/console/get', console: id, device_id: window.lcards?.core?.deviceIdentityManager?.getDeviceId?.() ?? 'layout-studio' });
+            taken = !!reply?.declaration;
+        } catch (error) {
+            lcardsLog.debug('[LayoutStudio] console id not checked', error);
+        }
+        this._consoleTaken = { ...this._consoleTaken, [id]: taken };
+        return taken;
+    }
+
+    /** Find the first id of `weather`, `weather_2`, ... that no console has */
+    async _findFreeConsole(base = 'weather') {
+        for (let n = 1; n <= 20; n++) {
+            const id = n === 1 ? base : `${base}_${n}`;
+            if (!await this._isConsoleTaken(id)) { this._freeConsole = id; return; }
+        }
+    }
+
+    /**
+     * A console id that another console has, or '' (asks about an id it has not seen; the answer renders again).
+     * @param {unknown} typed
+     * @returns {string}
+     */
+    _consoleClash(typed) {
+        const id = String(typed ?? '').trim();
+        if (!/^[a-z0-9_-]{1,64}$/.test(id) || id === this._ownConsole) return '';
+        if (this._consoleTaken[id] === undefined) {
+            clearTimeout(this._clashTimer);
+            this._clashTimer = setTimeout(() => this._isConsoleTaken(id), 400);
+            return '';
+        }
+        return this._consoleTaken[id] ? id : '';
+    }
+
     disconnectedCallback() {
         super.disconnectedCallback();
         clearTimeout(this._tryTimer);
+        clearTimeout(this._clashTimer);
         this._dockWidthUnsub?.();
         this._dockWidthUnsub = this._dockWidthCanvas = null;
         this._realGridObserver?.disconnect();
@@ -201,7 +267,9 @@ export class LCARdSLayoutStudioDialog extends LitElement {
      */
     get _shown() {
         const config = this._trying?.config ?? this.config ?? {};
-        return this.target === 'view' ? { ...config, layout: { ...(config.layout ?? {}), height: '100%' } } : config;
+        // (a console card higher than the canvas would lose its foot, the timeline: it fits in)
+        const height = this.target === 'view' ? '100%' : config.console && config.layout?.height ? `min(${config.layout.height}, 100%)` : null;
+        return height ? { ...config, layout: { ...(config.layout ?? {}), height } } : config;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -262,6 +330,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         }
         if (out.built.declaration && out.built.console) this._declarations.set(out.built.console, out.built.declaration);
         this._trying = null;
+        // (a console is shown as it will look: with every drawer open for editing its map has no room. The switch over the preview opens the grid tools)
+        this._editAreas = null;
         this._starterMessage = { starter: starter.id, type: 'success', text: `${starter.title} is in the layout. Its cards have their own tabs now; nothing is saved until you save.` };
         lcardsLog.debug('[LayoutStudio] Used layout starter', starter.id);
         this._commit(out.config);
@@ -313,7 +383,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         }
         // (a starter being tried is shown as it will be used: its areas follow their keys, so a console's
         // drawers are closed and open on a tap. Editing the grid, every area is open)
-        this._previewEl.editing = !this._trying;
+        this._previewEl.editing = this._editing;
         this._previewEl.hass = this.hass;
         this._previewEl.setConfig?.(JSON.parse(JSON.stringify(this._shown)));
 
@@ -364,7 +434,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         o.getCardElements = () => /** @type {any} */ (this._previewEl)?._cardElements ?? [];
         o.layout      = shown.layout ?? {};
         // a starter being tried is looked at, not edited: the grid tools wait for Keep or Discard
-        o.style.display = this._trying ? 'none' : '';
+        // (nor is a console, until its areas are edited)
+        o.style.display = this._editing ? '' : 'none';
     }
 
     /** Feed the overlay the real grid's resolved px track sizes so its ghost grid
@@ -558,6 +629,11 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                              area via the overlay's area tools, so there's no global
                              "add card" here. -->
                         <div class="preview-panel">
+                            ${this._ownConsole && !this._trying ? html`
+                                <div class="preview-bar">
+                                    <ha-switch data-action="edit-areas" .checked=${this._editing}
+                                        @change=${(/** @type {Event} */ e) => { this._editAreas = /** @type {any} */ (e.target).checked === true; }}>Edit areas</ha-switch>
+                                </div>` : nothing}
                             <div class="preview-container">
                                 <div id="canvas" class="canvas"></div>
                             </div>
@@ -1059,6 +1135,19 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 .canvas.dock-open { padding-right: var(--lcards-edit-dock-width, ${EDIT_DOCK_WIDTH}px); }
                 @media (max-width: ${DOCK_SHEET_BREAKPOINT}px) {
                     .canvas.dock-open { padding-right: 0; }
+                }
+
+                .preview-bar { display: flex; justify-content: flex-end; padding: var(--ha-space-3) var(--ha-space-4) 0; background: var(--primary-background-color); }
+
+                /* What a starter is applied with stays in sight under its questions (over the tab's own 16 px padding) */
+                .starter-bar {
+                    position: sticky;
+                    bottom: calc(-1 * var(--ha-space-4));
+                    z-index: 2;
+                    margin: 0 calc(-1 * var(--ha-space-4)) calc(-1 * var(--ha-space-4));
+                    padding: var(--ha-space-3) var(--ha-space-4);
+                    background: var(--primary-background-color);
+                    border-top: var(--ha-border-width-sm) solid var(--divider-color);
                 }
 
                 .tab-header { display: flex; margin-bottom: var(--ha-space-2); }

@@ -16,6 +16,7 @@ import { startDialog, openDialog, closeDialog, held, typeInto, clickOn, choose }
 const TOKEN = readToken();
 const DEVICE = '1c4d5e57-0000-4000-8000-0000000c57a7';
 const CONSOLE = 'lcards_test_starter';
+const TAKEN = 'lcards_test_taken';
 const STUDIO = 'lcards-layout-studio-dialog';
 
 /**
@@ -56,7 +57,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
     if (page) await closeDialog(page).catch(() => {});
     if (admin) {
-        await admin.call({ type: 'lcards/console/declare', console: CONSOLE, scope: null }).catch(() => {});
+        for (const id of [CONSOLE, TAKEN]) await admin.call({ type: 'lcards/console/declare', console: id, scope: null }).catch(() => {});
         // (the view test saved a console into the test dashboard)
         await ensureDashboard(admin).catch(() => {});
         admin.close();
@@ -84,7 +85,7 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await expect(studio.locator('[data-place]')).toHaveCount(1);
     // the questions are in sections that say their answers; the places are open, the rest are closed
     await expect(studio.locator('[data-starter-detail="weather_console"] [data-question-group="places"]')).toHaveAttribute('expanded', '');
-    expect(await studio.locator('[data-question-group="advanced"]').evaluate((el) => /** @type {any} */ (el).secondary)).toMatch(/^id weather · per device · wide · standard text$/);
+    expect(await studio.locator('[data-question-group="advanced"]').evaluate((el) => /** @type {any} */ (el).secondary)).toMatch(/^id weather(_\d+)? · per device · wide · standard text$/);
     await openSection(page, 'advanced');
     // (one at a time: the places closed, and say how many there are)
     expect(await studio.locator('[data-question-group="places"]').evaluate((el) => [/** @type {any} */ (el).expanded === true, /** @type {any} */ (el).secondary])).toEqual([false, '1 place']);
@@ -92,6 +93,14 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
 
     // the questions, answered with the keyboard and the mouse; the layer question offers the enabled layers
     const enabled = Object.entries((await admin.call({ type: 'lcards/weather/catalogue' })).layers).filter(([, l]) => l.enabled).map(([id]) => id);
+    // an id another console has: the Studio says so and offers one nobody has
+    await admin.call({ type: 'lcards/console/declare', console: TAKEN, scope: 'device', keys: {} });
+    await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, TAKEN);
+    await expect(studio.locator('[data-console-clash]')).toBeInViewport();
+    await clickOn(page, `${STUDIO} ha-button[data-action="free-console"]`);
+    await expect(studio.locator('[data-console-clash]')).toHaveCount(0);
+    // (what the starter is applied with is in sight wherever the questions are scrolled to)
+    await expect(studio.locator('ha-button[data-action="use"]')).toBeInViewport();
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared');
     // (the field is at the top of its host: under it stands a helper of three lines, where a click in the host's middle would land)
@@ -112,6 +121,13 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await clickOn(page, `${STUDIO} ha-button[data-action="keep"]`);
     // (the phone arrangement: six cards, and an alert drawer where a feed covers this home)
     await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(6);
+    // (it is shown as it will look; the switch over it opens the grid tools, and closes them)
+    const tools = studio.locator('lcards-grid-edit-overlay');
+    await expect(tools).toBeHidden();
+    await clickOn(page, `${STUDIO} ha-switch[data-action="edit-areas"]`);
+    await expect(tools).toBeVisible();
+    await clickOn(page, `${STUDIO} ha-switch[data-action="edit-areas"]`);
+    await expect(tools).toBeHidden();
     // kept in the Studio only: Home Assistant still holds the blank card, and nothing is declared
     expect((await held(page)).held).toEqual(blank);
     // (an undeclared console is per device, so asking for it without a device is refused)

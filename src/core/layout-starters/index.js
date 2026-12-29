@@ -12,8 +12,8 @@
  * - `params`: the questions, each `{ key, label, type, default, helper?, options?, domain? }`.
  *   `type` is `text`, `number`, `entity` (with `domain`) or `layers` (weather
  *   catalogue layer ids: a list, or a comma list as text); `options` makes a dropdown.
- * - `defaults({ hass, catalogue })`: answers read from the installation (the
- *   home's longitude, the enabled layers), over each param's `default`.
+ * - `defaults({ hass, catalogue, areas, consoleId })`: answers read from the installation (the
+ *   home's longitude, the enabled layers, a console id nobody uses), over each param's `default`.
  * - `build` returns `{ view, card, console?, declaration? }`: a complete
  *   `custom:lcards-layout-view` entry, the same composition as one
  *   `custom:lcards-layout-card`, and for a console its id and the declaration
@@ -34,8 +34,8 @@ export const layoutStarterById = (id) => LAYOUT_STARTERS.find((s) => s.id === id
 
 /** The gallery's groups, in order */
 export const LAYOUT_STARTER_KINDS = /** @type {const} */ ([
-  { kind: 'view', header: 'Frames', icon: 'mdi:view-dashboard-outline', hint: 'An empty LCARS frame: bars and elbows placed, content areas named and ready for your cards.' },
-  { kind: 'console', header: 'Consoles', icon: 'mdi:monitor-dashboard', hint: 'A whole working screen: its cards, and the wiring between them.' }
+  { kind: 'console', header: 'Consoles', icon: 'mdi:monitor-dashboard', hint: 'A whole working screen: its cards, and the wiring between them.' },
+  { kind: 'view', header: 'Frames', icon: 'mdi:view-dashboard-outline', hint: 'An empty LCARS frame: bars and elbows placed, content areas named and ready for your cards.' }
 ]);
 
 /**
