@@ -117,14 +117,16 @@ export class ChartSeriesFetcher {
    * @param {() => any} options.getHass - Current hass object
    * @param {() => any} [options.getDataSourceManager]
    * @param {() => any} [options.getForecastService] - default: the core's
+   * @param {() => any} [options.getPlaces] - the places service, when a series plots a place
    * @param {(index: number, points: Array<{t: number, v: any}>) => void} options.onUpdate
    * @param {string} [options.logId] - Card id for logs
    * @param {number} [options.throttleMs=1000]
    */
-  constructor({ getHass, getDataSourceManager, getForecastService, onUpdate, logId = 'chart', throttleMs = 1000 }) {
+  constructor({ getHass, getDataSourceManager, getForecastService, getPlaces, onUpdate, logId = 'chart', throttleMs = 1000 }) {
     this._getHass = getHass;
     this._getDataSourceManager = getDataSourceManager ?? (() => null);
     this._getForecastService = getForecastService ?? (() => /** @type {any} */ (globalThis).window?.lcards?.core?.forecastService ?? null);
+    this._getPlaces = getPlaces ?? (() => null);
     this._onUpdate = onUpdate;
     this._logId = logId;
     this._throttleMs = throttleMs;
@@ -233,7 +235,9 @@ export class ChartSeriesFetcher {
   _startSeries(state, index) {
     const { series } = state;
     try {
-      if (series.kind === 'datasource') {
+      if (series.place) {
+        state.stop = this._startPlace(state, index);
+      } else if (series.kind === 'datasource') {
         state.stop = this._startDataSource(state, index);
       } else if (series.kind === 'statistics') {
         state.stop = this._startStatistics(state, index);
@@ -391,6 +395,36 @@ export class ChartSeriesFetcher {
     const off = service.subscribe(series.entity, series.forecast.type, read);
     // a forecast another card already holds is there at once
     if (service.isLoaded(series.entity, series.forecast.type)) read();
+    return off;
+  }
+
+  /**
+   * A place's reading (PlacesService): what was recorded over the window, or its forecast,
+   * each from every source the place links.
+   */
+  _startPlace(state, index) {
+    const { series } = state;
+    const places = this._getPlaces(), span = this._span;
+    if (!places || !span) return null;
+    const ahead = series.kind === 'forecast';
+    const read = () => {
+      if (ahead) {
+        // (a timeline's entry is its figures and its sky: the source is the one that forecasts the temperature)
+        const reading = series.entries ? 'temperature' : series.attribute;
+        state.raw = places.forecast(series.place, reading, series.forecast.type)
+          .map((/** @type {any} */ entry) => ({ t: Date.parse(entry.datetime), v: series.entries ? forecastEntryText(entry) : toNumericValue(entry[reading]) }))
+          .filter((/** @type {any} */ p) => Number.isFinite(p.t) && p.v !== null);
+      } else {
+        state.raw = places.recorded(series.place, series.attribute)
+          .map((/** @type {any} */ p) => ({ t: p.t, v: series.keepState ? String(p.v) : toNumericValue(p.v) }))
+          .filter((/** @type {any} */ p) => p.v !== null);
+      }
+      this._markDirty(index);
+    };
+    const from = series.latestOnly ? Date.now() - LATEST_LOOKBACK_MS : span.start;
+    const off = places.follow(series.place, read, { back: ahead ? 0 : Math.max(0, (Date.now() - from) / 3_600_000) });
+    // (what another card already loaded is there at once)
+    read();
     return off;
   }
 

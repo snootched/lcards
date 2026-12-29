@@ -17,6 +17,9 @@ import { readingOf, readingRank } from './readings.js';
 /** The storage key of the list: `{ version, places }` */
 export const PLACES_KEY = 'places';
 export const PLACES_VERSION = 1;
+/** How far a place that moves looks for another place's weather, km, until the user says */
+export const NEAREST_KM = 50;
+export const KM_PER_MILE = 1.609344;
 
 /**
  * @typedef {Object} Place
@@ -29,6 +32,7 @@ export const PLACES_VERSION = 1;
  * @property {string[]} order - source ids, the first asked first; a source not named follows
  * @property {Record<string, string>} readings - a reading's own first source, now and in the record: reading → source id
  * @property {Record<string, string>} forecasts - the same for its forecast
+ * @property {number} nearest_km - a place that moves and has no weather of its own shows the nearest other place's, up to this far; 0: never
  *
  * @typedef {Object} Source
  * @property {string} id - the device's id, or the entity's
@@ -88,6 +92,7 @@ export function readPlaces(stored) {
             areas: strings(row.areas), labels: strings(row.labels), devices: strings(row.devices), entities: ids(row.entities),
             exclude: ids(row.exclude), order: strings(row.order),
             readings: choices(row.readings), forecasts: choices(row.forecasts),
+            nearest_km: typeof row.nearest_km === 'number' && row.nearest_km >= 0 ? row.nearest_km : NEAREST_KM,
         });
     }
     return out;
@@ -163,6 +168,39 @@ export function resolvePlace(place, hass) {
     return { place, position: placePosition(place, zones, hass), zones, sources: ordered, entities, missing };
 }
 
+/** Whether a place goes where a person or a tracker goes @param {Place} place @returns {boolean} */
+export const placeMoves = (place) => !!place.position && 'entity' in place.position && !place.position.entity.startsWith('zone.');
+
+/** Whether what a place links gives any weather @param {ResolvedPlace} resolved @returns {boolean} */
+export const hasWeather = (resolved) => resolved.sources.some((s) => s.weather || Object.keys(s.readings).length > 0);
+
+/** The way between two points over the ground, km @param {{ latitude: number, longitude: number }} a @param {{ latitude: number, longitude: number }} b @returns {number} */
+export function distanceKm(a, b) {
+    const rad = Math.PI / 180, half = (/** @type {number} */ d) => Math.sin((d * rad) / 2) ** 2;
+    const h = half(b.latitude - a.latitude) + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * half(b.longitude - a.longitude);
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * The place whose weather a moving place shows: the nearest one that stays where it is and
+ * has weather, within the moving place's `nearest_km`. None for a place that stays, or that
+ * links weather of its own.
+ * @param {ResolvedPlace} resolved @param {ResolvedPlace[]} others
+ * @returns {{ resolved: ResolvedPlace, distance: number } | null} distance in km
+ */
+export function nearestPlace(resolved, others) {
+    const { place, position } = resolved;
+    if (!position || !placeMoves(place) || !place.nearest_km || hasWeather(resolved)) return null;
+    /** @type {{ resolved: ResolvedPlace, distance: number } | null} */
+    let best = null;
+    for (const other of others) {
+        if (other.place.id === place.id || !other.position || placeMoves(other.place) || !hasWeather(other)) continue;
+        const distance = distanceKm(position, other.position);
+        if (distance <= place.nearest_km && (!best || distance < best.distance)) best = { resolved: other, distance };
+    }
+    return best;
+}
+
 /**
  * The sources to ask for a reading, in order: the reading's own first source, then the place's.
  * @param {ResolvedPlace} resolved @param {string} reading
@@ -196,6 +234,6 @@ export function placesFromZones(hass, zoneIds, weatherIds, existing = []) {
         const name = nameOf(zone), id = placeId(name, used);
         used.add(id);
         const entities = bare(name) ? weatherIds.filter((w) => bare(nameOf(w)) === bare(name)) : [];
-        return { id, name, position: { entity: zone }, zones: [zone], areas: [], labels: [], devices: [], entities, exclude: [], order: [], readings: {}, forecasts: {} };
+        return { id, name, position: { entity: zone }, zones: [zone], areas: [], labels: [], devices: [], entities, exclude: [], order: [], readings: {}, forecasts: {}, nearest_km: NEAREST_KM };
     });
 }

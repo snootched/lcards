@@ -14,8 +14,8 @@
 import { BaseService } from '../BaseService.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { registryKey, sameRegistries } from '../../utils/ha-targets.js';
-import { PLACES_KEY, PLACES_VERSION, readPlaces, resolvePlace, placePosition } from './place-record.js';
-import { NOW_MARGIN, weatherNow, weatherAhead, weatherRecorded, forecastSources } from './place-weather.js';
+import { PLACES_KEY, PLACES_VERSION, readPlaces, resolvePlace, placePosition, placeMoves, nearestPlace, KM_PER_MILE } from './place-record.js';
+import { NOW_MARGIN, weatherNow, weatherAhead, weatherRecorded, forecastSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
 
 /** @typedef {import('./place-record.js').Place} Place */
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
@@ -24,6 +24,8 @@ import { NOW_MARGIN, weatherNow, weatherAhead, weatherRecorded, forecastSources 
 const HOUR = 3_600_000;
 /** How long the record of an entity nobody follows is kept, ms */
 export const RECORD_KEEP = 60_000;
+/** How many answers are remembered, the oldest let go first */
+const ANSWERS_KEPT = 100;
 
 export class PlacesService extends BaseService {
     /** @param {{ integration?: () => any, forecasts?: () => any }} [deps] - for tests; by default the core's services */
@@ -45,13 +47,13 @@ export class PlacesService extends BaseService {
         this._listListeners = new Set();
         /** @type {Map<string, { resolved: ResolvedPlace, registries: any }>} */
         this._resolved = new Map();
-        /** @type {Set<{ id: string, callback: () => void, back: number, offs: (() => void)[], entities: string[], weather: string }>} */
+        /** @type {Set<{ id: string, callback: () => void, back: number, offs: (() => void)[], entities: string[], weather: string, near: string | null }>} */
         this._followers = new Set();
         /** @type {Map<string, { rows: any[] | null, from: number, loading: boolean, stale: boolean, timer: any }>} */
         this._records = new Map();
         /** @type {any} the connection whose reconnects are heard */
         this._listening = null;
-        /** @type {Map<string, { text: string, weather: PlaceWeather }>} the last answer per place and kind, so an equal one is the same object */
+        /** @type {Map<string, PlaceWeather>} the latest answers by what they say, so an equal one is the same object */
         this._last = new Map();
     }
 
@@ -148,6 +150,39 @@ export class PlacesService extends BaseService {
         return resolved;
     }
 
+    /**
+     * The other place whose weather a place that moves shows, with the way to it in whole km;
+     * null when it has weather of its own, stays where it is, or none is near enough.
+     * @param {string} id @returns {{ id: string, name: string, distance: number } | null}
+     */
+    near(id) {
+        const near = this._near(id);
+        return near ? { id: near.resolved.place.id, name: near.resolved.place.name, distance: Math.round(near.distance) } : null;
+    }
+
+    /** @param {string} id @private */
+    _near(id) {
+        const place = this.get(id);
+        if (!place || !placeMoves(place)) return null;
+        const resolved = this.resolve(id);
+        return resolved ? nearestPlace(resolved, this._places.flatMap((p) => this.resolve(p.id) ?? [])) : null;
+    }
+
+    /**
+     * The place whose sources answer for a place: itself, or the nearest one under its name.
+     * @param {string} id @returns {ResolvedPlace | null} @private
+     */
+    _answering(id) {
+        const near = this._near(id);
+        return near ? { ...near.resolved, place: { ...near.resolved.place, id, name: this.get(id)?.name ?? id } } : this.resolve(id);
+    }
+
+    /** The entities a place's weather and position are read from @param {string} id @returns {string[]} */
+    entitiesOf(id) {
+        const at = this.resolve(id)?.position?.entity;
+        return [...(this._answering(id)?.entities ?? []), ...(at ? [at] : [])];
+    }
+
     // ── The weather at a time ───────────────────────────────────────────────
 
     /**
@@ -156,21 +191,55 @@ export class PlacesService extends BaseService {
      * @returns {PlaceWeather | null} null for a place that is not there
      */
     weatherAt(id, time = Date.now(), now = Date.now()) {
-        const resolved = this.resolve(id);
+        const resolved = this._answering(id);
         if (!resolved) return null;
         const weather = Math.abs(time - now) <= NOW_MARGIN ? weatherNow(resolved, this._hass)
             : time > now ? weatherAhead(resolved, this._hass, time, (entity, type) => this._forecasts()?.get(entity, type) ?? null)
                 : weatherRecorded(resolved, this._hass, time, (entity) => this._records.get(entity)?.rows ?? null);
-        const text = JSON.stringify(weather), key = `${id}|${weather.kind}`, last = this._last.get(key);
-        if (last?.text === text) return last.weather;
-        this._last.set(key, { text, weather });
-        return weather;
+        const near = this.near(id);
+        if (near) {
+            const unit = this._hass?.config?.unit_system?.length === 'mi' ? 'mi' : 'km';
+            weather.near = near;
+            Object.assign(weather.state.attributes, { nearest_place: near.name, nearest_distance: Math.round(unit === 'mi' ? near.distance / KM_PER_MILE : near.distance), distance_unit: unit });
+        }
+        // (several displays can ask for several times: each keeps getting its own object)
+        const key = JSON.stringify(weather), kept = this._last.get(key) ?? weather;
+        this._last.delete(key);
+        this._last.set(key, kept);
+        if (this._last.size > ANSWERS_KEPT) this._last.delete(/** @type {string} */ (this._last.keys().next().value));
+        return kept;
     }
 
     /** The sources whose forecasts have a reading, by reading @param {string} id @returns {Record<string, string[]>} */
     forecastSources(id) {
-        const resolved = this.resolve(id);
+        const resolved = this._answering(id);
         return resolved ? forecastSources(resolved, (entity, type) => this._forecasts()?.get(entity, type) ?? null) : {};
+    }
+
+    /**
+     * A reading over the time that is recorded (as far as a follower's `back` loaded it).
+     * @param {string} id @param {string} reading - `condition` for the sky
+     * @returns {{ t: number, v: number | string }[]}
+     */
+    recorded(id, reading) {
+        const resolved = this._answering(id);
+        return resolved ? recordedSeries(resolved, this._hass, reading, (entity) => this._records.get(entity)?.rows ?? null) : [];
+    }
+
+    /**
+     * One kind of a place's forecast, as a weather entity's list, for a reading.
+     * @param {string} id @param {string} reading @param {string} type - hourly, twice_daily or daily
+     * @returns {any[]}
+     */
+    forecast(id, reading, type) {
+        const resolved = this._answering(id);
+        return resolved ? forecastEntries(resolved, this._hass, reading, type, (entity, kind) => this._forecasts()?.get(entity, kind) ?? null) : [];
+    }
+
+    /** The unit a place's reading is in @param {string} id @param {string} reading @returns {string | null} */
+    unitOf(id, reading) {
+        const resolved = this._answering(id);
+        return resolved ? readingUnit(resolved, this._hass, reading) : null;
     }
 
     /**
@@ -181,7 +250,7 @@ export class PlacesService extends BaseService {
      * @returns {() => void}
      */
     follow(id, callback, { back = 0 } = {}) {
-        const follower = { id, callback, back, offs: /** @type {(() => void)[]} */ ([]), entities: /** @type {string[]} */ ([]), weather: '' };
+        const follower = { id, callback, back, offs: /** @type {(() => void)[]} */ ([]), entities: /** @type {string[]} */ ([]), weather: '', near: null };
         this._followers.add(follower);
         this.load().catch((err) => lcardsLog.warn('[PlacesService] the places could not be read', err));
         this._attach(follower);
@@ -195,8 +264,11 @@ export class PlacesService extends BaseService {
 
     /** What a follower listens to, from what its place holds now @param {any} follower @private */
     _attach(follower) {
-        const resolved = this.resolve(follower.id);
-        follower.entities = resolved ? [...resolved.entities, ...(resolved.position?.entity ? [resolved.position.entity] : [])] : [];
+        const resolved = this._answering(follower.id), own = this.get(follower.id)?.position;
+        // (its position is followed before the tracker has one)
+        const at = this.resolve(follower.id)?.position?.entity ?? (own && 'entity' in own ? own.entity : null);
+        follower.near = this.near(follower.id)?.id ?? null;
+        follower.entities = resolved ? [...resolved.entities, ...(at ? [at] : [])] : [];
         const weather = (resolved?.sources ?? []).flatMap((s) => (s.weather && this._hass?.states?.[s.weather] ? [s.weather] : []));
         if (weather.join() !== follower.weather) {
             follower.weather = weather.join();
@@ -233,8 +305,22 @@ export class PlacesService extends BaseService {
         }
         if (late) { this._refollow(); return; }
         for (const follower of this._followers) {
-            if (follower.entities.some((e) => hass.states[e] !== old.states[e])) this._tell([follower.callback]);
+            if (!follower.entities.some((e) => hass.states[e] !== old.states[e])) continue;
+            // (whoever it follows came nearer to another place)
+            if ((this.near(follower.id)?.id ?? null) !== follower.near) { this._attach(follower); this._releaseRecords(); }
+            this._tell([follower.callback]);
         }
+    }
+
+    /**
+     * Take a display's hass when it knows more of a place than this service does: the core hands
+     * on only what a card on the page follows, so before the first one the states here can be old.
+     * @param {string} id @param {any} hass
+     */
+    offer(id, hass) {
+        if (!hass || hass === this._hass) return;
+        const at = (/** @type {any} */ state) => Date.parse(state?.last_updated) || 0;
+        if (!this._hass || this.entitiesOf(id).some((e) => at(hass.states[e]) > at(this._hass.states[e]))) this.updateHass(hass);
     }
 
     /** @param {Iterable<() => void>} listeners @private */
@@ -258,7 +344,7 @@ export class PlacesService extends BaseService {
         this._listening = connection;
         connection.addEventListener('ready', () => {
             for (const record of this._records.values()) record.stale = true;
-            for (const f of this._followers) { const resolved = f.back > 0 ? this.resolve(f.id) : null; if (resolved) this._loadRecords(resolved, f.back); }
+            for (const f of this._followers) { const resolved = f.back > 0 ? this._answering(f.id) : null; if (resolved) this._loadRecords(resolved, f.back); }
         });
     }
 

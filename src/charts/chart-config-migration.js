@@ -76,6 +76,8 @@ function isCanonicalItem(item) {
   if ('key' in item || 'id' in item || 'yaxis' in item) return false;
   // an entity, or a console key that holds one (entity_key, with or without an entity of its own)
   if (typeof item.entity === 'string' || (typeof item.entity_key === 'string' && item.entity_key)) return cleanAttribute(item.attribute) === item.attribute;
+  // a place of LCARdS Config, or a console key that names one
+  if ((typeof item.place === 'string' && item.place) || (typeof item.place_key === 'string' && item.place_key)) return true;
   // a Home Assistant target: one series per entity (resolved by the card)
   if (isTargetSource(item)) return cleanAttribute(item.attribute) === item.attribute;
   if (typeof item.datasource === 'string') {

@@ -1,0 +1,127 @@
+/**
+ * `place` and `place_key` on a card (LCARdSCard._placeShown, PlacesService): the card's
+ * entity is the weather at a place of LCARdS Config, now, recorded and forecast; a chart
+ * source plots it. The harness has no integration, so the list is put into the service here.
+ */
+import { test, expect } from '@playwright/test';
+import { mountCase, expectNoErrors } from './support.js';
+
+const units = { temperature_unit: '°C', wind_speed_unit: 'km/h', supported_features: 3 };
+const card = (page, read) => page.evaluate(async (fn) => {
+    const c = /** @type {any} */ (window).__card;
+    await c.updateComplete;
+    return new Function('c', `return (${fn})(c)`)(c);
+}, read.toString());
+const text = (page) => card(page, (c) => [...c.shadowRoot.querySelectorAll('text')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('|'));
+const reconfigure = (page, config) => page.evaluate((c) => window.__reconfigure(c), config);
+const setKey = (page, values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('bridge', v), values);
+const setPlaces = (page, places) => page.evaluate(async (list) => {
+    const service = await /** @type {any} */ (window).lcards.core.placesService.load();
+    await service.load();
+    service.replace(list);
+}, places);
+const BUTTON = (extra = {}) => ({
+    type: 'custom:lcards-button', preset: 'lozenge', console: 'bridge',
+    text: { name: { content: '[[[ return entity ? entity.state + " " + (entity.attributes.temperature ?? "-") + " " + (entity.attributes.wind_speed ?? "-") : "NONE" ]]]', show: true } },
+    ...extra,
+});
+const PLACES = [
+    { id: 'home', name: 'Home', entities: ['weather.home'] },
+    // a sky and a wind from one service, the temperature of the first from a sensor of its own
+    { id: 'coast', name: 'Coast', entities: ['weather.coast', 'sensor.demo_temperature'] },
+];
+
+test.beforeEach(async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate((u) => {
+        window.__setState('weather.home', { state: 'windy', attributes: { ...u, friendly_name: 'Home', temperature: 20, wind_speed: 30 } });
+        window.__setState('weather.coast', { state: 'fog', attributes: { ...u, friendly_name: 'Coast', temperature: 9, wind_speed: 5 } });
+        window.__setState('sensor.demo_temperature', { state: '11', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } });
+    }, units);
+    await setPlaces(page, PLACES);
+});
+
+test('the card shows the place\'s weather, merged; its sources\' changes arrive; Home Assistant writes the sky', async ({ page }) => {
+    await reconfigure(page, BUTTON({ place: 'coast' }));
+    await expect.poll(() => text(page)).toBe('FOG 11 5');
+    await page.evaluate(() => window.__setState('sensor.demo_temperature', '12'));
+    await expect.poll(() => text(page)).toBe('FOG 12 5');
+    await page.evaluate(() => window.__setState('weather.coast', { state: 'rainy', attributes: { wind_speed: 44 } }));
+    await expect.poll(() => text(page)).toMatch(/^RAINY 12 44$/);
+    // colours and settings that follow the card's entity follow the place
+    await reconfigure(page, BUTTON({ place: 'home', style: { border: { width: { map_range: { attribute: 'wind_speed', input: [0, 60], output: [0, 20], smooth: 0 } } } } }));
+    await expect.poll(() => card(page, (c) => c.config.style?.border?.width)).toBe(10);
+    await expectNoErrors(page);
+});
+
+test('the key names the place; with no value the card\'s own place, and off the list its entity', async ({ page }) => {
+    await reconfigure(page, BUTTON({ place_key: 'place', place: 'home', entity: 'light.demo' }));
+    await expect.poll(() => text(page)).toBe('WINDY 20 30');
+    await setKey(page, { place: 'coast' });
+    await expect.poll(() => text(page)).toBe('FOG 11 5');
+    await setKey(page, { place: 'nowhere' });
+    await page.evaluate(() => window.__setState('light.demo', 'on'));
+    await expect.poll(() => text(page)).toBe('ON - -');
+    // a place made later is shown at once
+    await setPlaces(page, [...PLACES, { id: 'nowhere', name: 'Nowhere', entities: ['weather.home'] }]);
+    await expect.poll(() => text(page)).toBe('WINDY 20 30');
+    // a tap is still the entity's
+    await reconfigure(page, BUTTON({ place: 'home', entity: 'light.demo', tap_action: { action: 'toggle' } }));
+    await expect.poll(() => text(page)).toBe('WINDY 20 30');
+    await page.locator('lcards-button').first().click();
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__hass.serviceCalls.at(-1)?.data?.entity_id)).toBe('light.demo');
+    await expectNoErrors(page);
+});
+
+test('forecast.offset moves it in time: ahead from the forecasts, back from the record; two times at once settle', async ({ page }) => {
+    await reconfigure(page, BUTTON({ place: 'home', forecast: { offset: { map_range: { key: 't', default: 0, smooth: 0 } } } }));
+    await expect.poll(() => text(page)).toBe('WINDY 20 30');
+    await setKey(page, { t: 5 });
+    await expect.poll(() => text(page)).toBe('SUNNY 25 10');
+    await reconfigure(page, BUTTON({ place: 'coast', forecast: { offset: -6 } }));
+    // (the sample record of the sensor: a number that was not typed here)
+    await expect.poll(() => card(page, (c) => typeof c._entity?.attributes.temperature)).toBe('number');
+    expect(await page.evaluate(() => /** @type {any} */ (window).lcards.core.placesService.service.weatherAt('coast', Date.now() - 6 * 3_600_000).kind)).toBe('record');
+    // another card at another time does not make this one draw again and again
+    await page.evaluate(async (c) => {
+        const other = /** @type {any} */ (document.createElement('lcards-button'));
+        other.setConfig(c);
+        other.hass = /** @type {any} */ (window).__card.hass;
+        document.body.append(other);
+        await new Promise((r) => setTimeout(r, 500));
+        const mine = /** @type {any} */ (window).__card, up = mine.updated.bind(mine);
+        /** @type {any} */ (window).__n = 0;
+        mine.updated = (p) => { /** @type {any} */ (window).__n++; return up(p); };
+    }, BUTTON({ place: 'coast', forecast: { offset: 9 } }));
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__n)).toBe(0);
+    await expectNoErrors(page);
+});
+
+test('a slider on a place is a gauge that nothing drags', async ({ page }) => {
+    const read = await page.evaluate(async (config) => {
+        const s = /** @type {any} */ (document.createElement('lcards-slider'));
+        s.setConfig(config);
+        s.hass = /** @type {any} */ (window).__card.hass;
+        document.body.append(s);
+        await new Promise((r) => setTimeout(r, 600));
+        return [s._sliderValue, s._controlConfig.locked, s._domain];
+    }, { type: 'custom:lcards-slider', preset: 'gauge-basic', place: 'home', control: { attribute: 'wind_speed', min: 0, max: 100, locked: false } });
+    expect(read).toEqual([30, true, 'weather']);
+});
+
+test('a chart source plots the place: its record, its forecast, its unit; the key moves it', async ({ page }) => {
+    await mountCase(page, 'chart-source-key');
+    await page.evaluate((u) => {
+        window.__setState('weather.home', { state: 'windy', attributes: { ...u, friendly_name: 'Home', temperature: 20, wind_speed: 30 } });
+        window.__setState('sensor.demo_temperature', { state: '11', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } });
+    }, units);
+    await setPlaces(page, [{ id: 'home', name: 'Home', entities: ['weather.home'] }, { id: 'coast', name: 'Coast', entities: ['weather.home', 'sensor.demo_temperature'] }]);
+    await reconfigure(page, { type: 'custom:lcards-chart', console: 'bridge', graph_span: '48h', span: { offset: '+24h' }, sources: [{ place_key: 'place', place: 'coast' }, { place_key: 'place', place: 'coast', forecast: { type: 'hourly' } }] });
+    const points = () => card(page, (c) => c._seriesPoints.map((p) => p?.length ?? 0));
+    await expect.poll(async () => (await points()).map((n) => n > 5)).toEqual([true, true]);
+    expect(await card(page, (c) => c._displaySeries().map((s) => [s.name, s.unit]))).toEqual([['Coast', '°C'], ['Coast', '°C']]);
+    await setKey(page, { place: 'home' });
+    await expect.poll(() => card(page, (c) => c._displaySeries().map((s) => s.name))).toEqual(['Home', 'Home']);
+    await expectNoErrors(page);
+});

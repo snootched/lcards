@@ -43,6 +43,41 @@ test('a source\'s entity from a console key: the key\'s entity, else its own, el
     assert.deepEqual(sourceEntityKeys(plain), []);
 });
 
+test('a source that plots a place: from the list or the key, else its own entity; what it plots without an attribute', () => {
+    const sources = [{ place_key: 'place', place: 'home', name: 'A' }, { place: 'gone', entity: 'weather.home' }, { place: 'gone' }, { place: 'home', entity: 'weather.home', forecast: { type: 'daily' }, statistics: { type: 'mean' } }];
+    const config = { console: 'wx', sources }, has = (id) => ['home', 'toronto'].includes(id);
+    assert.deepEqual(sourceEntityKeys(config), ['place']);
+    const of = (value, extra = {}) => normalizeChartSources(resolveSourceKeys({ ...config, ...extra }, () => value, has)).map((s) => [s.kind, s.place ?? null, s.entity, s.attribute]);
+    assert.deepEqual(of('toronto'), [['history', 'toronto', 'weather.place_toronto', 'temperature'], ['history', null, 'weather.home', undefined], ['forecast', 'home', 'weather.place_home', 'temperature']]);
+    assert.deepEqual(of(undefined)[0], ['history', 'home', 'weather.place_home', 'temperature']);
+    assert.equal(of('toronto', { chart_type: 'rangeBar' })[0][3], 'condition');
+    // a place that is not in the list is no place
+    assert.deepEqual(of('elsewhere').map((s) => s[2]), ['weather.home', 'weather.place_home']);
+});
+
+test('the fetcher: a place\'s record and forecast come from the places service', async () => {
+    const now = Date.now(), asked = [], got = new Map();
+    let changed = () => {}, left = 0;
+    const places = {
+        follow: (id, cb, { back }) => { asked.push([id, Math.round(back)]); changed = cb; return () => { left++; }; },
+        recorded: (id, reading) => (reading === 'condition' ? [{ t: now - 3 * H, v: 'sunny' }] : [{ t: now - 30 * H, v: 1 }, { t: now - 2 * H, v: 4 }, { t: now - H, v: 'odd' }]),
+        forecast: (id, reading, type) => [{ datetime: new Date(now + H).toISOString(), [reading]: 7, condition: type }],
+    };
+    const fetcher = new ChartSeriesFetcher({ getHass: () => ({}), getPlaces: () => places, onUpdate: (i, points) => got.set(i, points), throttleMs: 0 });
+    fetcher.start([
+        { kind: 'history', place: 'home', attribute: 'temperature' }, { kind: 'forecast', place: 'home', attribute: 'humidity', forecast: { type: 'hourly' } },
+        { kind: 'history', place: 'home', attribute: 'condition', keepState: true }, { kind: 'forecast', place: 'home', forecast: { type: 'daily' }, entries: true },
+    ], { graph_span: '48h', span: { offset: '24h' } });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.deepEqual(asked, [['home', 24], ['home', 0], ['home', 24], ['home', 0]]);
+    // the value the window begins with, the changes, and the last one carried to now
+    assert.deepEqual(got.get(0).map((p) => p.v), [1, 4, 4]);
+    assert.deepEqual([got.get(1).map((p) => p.v), got.get(2)[0].v, got.get(3)[0].v.startsWith('7')], [[7], 'sunny', true]);
+    changed();
+    fetcher.stop();
+    assert.equal(left, 4);
+});
+
 test('forecast points are not carried: each entry is a value at its own time', () => {
     const now = Date.parse('2026-12-25T22:30:00Z');
     const span = { start: now - 0.5 * H, end: now + 47.5 * H };

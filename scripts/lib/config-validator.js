@@ -632,13 +632,13 @@ export function legacyActionIssues(node) {
  */
 export function forecastIssues(node) {
   if (!node || typeof node !== 'object' || !node.forecast || typeof node.entity !== 'string' || !node.entity.includes('.')) return [];
-  if (node.entity.startsWith('weather.') || node.entity_key) return [];
+  if (node.entity.startsWith('weather.') || node.entity_key || node.place || node.place_key) return [];
   return [{ path: 'forecast', message: `forecast reads a weather entity's forecast, but this card's entity is ${node.entity}: it does nothing here` }];
 }
 
 /**
  * Console keys that belong to no console: a `key` in `map_range` or `when`, a `set-state`
- * action, a slider's `control.key`, a card's `entity_key`, or a `{console:key}` token in a text, on a card that names no `console` and where the
+ * action, a slider's `control.key`, a card's `entity_key` or `place_key`, or a `{console:key}` token in a text, on a card that names no `console` and where the
  * value names none either. Such a setting follows nothing and such an action does nothing.
  * @param {any} node - one card's config
  * @returns {Array<{ path: string, message: string }>}
@@ -669,7 +669,9 @@ export function consoleKeyIssues(node) {
   if (hasKey(node.control)) out.push({ path: 'control.key', message: 'control.key needs console: <name> on the card (the card will not load without it)' });
   (Array.isArray(node.sources) ? node.sources : []).forEach((/** @type {any} */ source, /** @type {number} */ i) => {
     if (typeof source?.entity_key === 'string' && source.entity_key !== '') out.push({ path: `sources[${i}].entity_key`, message: `entity_key reads the console key "${source.entity_key}", but the card names no console: add console: <name> to the card` });
+    if (typeof source?.place_key === 'string' && source.place_key !== '') out.push({ path: `sources[${i}].place_key`, message: `place_key reads the console key "${source.place_key}", but the card names no console: add console: <name> to the card` });
   });
+  if (typeof node.place_key === 'string' && node.place_key !== '') out.push({ path: 'place_key', message: `place_key reads the console key "${node.place_key}", but the card names no console: add console: <name> to the card (the card shows its own place or entity without it)` });
   if (typeof node.entity_key === 'string' && node.entity_key !== '') out.push({ path: 'entity_key', message: `entity_key reads the console key "${node.entity_key}", but the card names no console: add console: <name> to the card (the card stays on its own entity without it)` });
   return out;
 }

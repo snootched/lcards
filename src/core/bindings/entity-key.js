@@ -21,6 +21,19 @@ export function entityKeyOf(config) {
 }
 
 /**
+ * The place a card shows the weather of (`place`, `place_key`): the id the key holds, else
+ * the config's own `place`.
+ * @param {any} config
+ * @param {(console: string, key: string) => unknown} read - a console key's value now
+ * @returns {string | null}
+ */
+export function placeOf(config, read) {
+    const text = (/** @type {any} */ v) => (typeof v === 'string' && v ? v : null);
+    const key = text(config?.place_key), consoleId = text(config?.console);
+    return (key && consoleId && text(read(consoleId, key))) || text(config?.place);
+}
+
+/**
  * The entity id a config resolves to: the key's value when it is an entity id; the
  * config's own `entity` while the key has no value; none when the key holds something
  * that is not an entity id (the key says "nothing": a place with no weather entity).

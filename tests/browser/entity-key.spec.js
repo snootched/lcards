@@ -57,12 +57,12 @@ test('the card shows its own entity until the key names one, then follows that e
     await expectNoErrors(page);
 });
 
-test('the key cleared, or holding something that is not an entity id, returns the card to its own entity', async ({ page }) => {
+test('the key cleared returns the card to its own entity; a value that is not an entity id means none', async ({ page }) => {
     await page.evaluate((c) => window.__reconfigure(c), BUTTON());
     await write(page, { 'room.light': 'light.kitchen_ceiling' });
     await expect.poll(() => entity(page)).toBe('light.kitchen_ceiling');
     await write(page, { 'room.light': 'the kitchen' });
-    await expect.poll(() => entity(page)).toBe('light.demo');
+    await expect.poll(() => entity(page)).toBe(null);
     await write(page, { 'room.light': 'light.kitchen_ceiling' });
     await expect.poll(() => entity(page)).toBe('light.kitchen_ceiling');
     await write(page, { 'room.light': null });

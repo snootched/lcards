@@ -15,10 +15,10 @@ import { LitElement, html, css, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
 import { fetchLabelRegistry } from '../../utils/ha-targets.js';
-import { placeId, placesFromZones, sensorsFor } from '../../core/places/place-record.js';
+import { placeId, placesFromZones, sensorsFor, placeMoves, hasWeather, NEAREST_KM, KM_PER_MILE } from '../../core/places/place-record.js';
 import { showConfirmDeleteDialog, showPromptDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-message.js';
-import { READING_NAMES, FIRST_READINGS, readingLabel, placeLine, sourceLine, integrationWords, readingRows, sourceOrigin, withLink, withoutLink, withoutSource, withOrder, withReading } from './places-view-model.js';
+import { READING_NAMES, FIRST_READINGS, readingLabel, placeLine, distanceLabel, sourceLine, integrationWords, readingRows, sourceOrigin, withLink, withoutLink, withoutSource, withOrder, withReading } from './places-view-model.js';
 
 /** @typedef {import('../../core/places/place-record.js').Place} Place */
 /** @typedef {import('../../core/places/place-record.js').ResolvedPlace} ResolvedPlace */
@@ -177,7 +177,7 @@ export class LCARdSPlacesView extends LitElement {
         const name = await showPromptDialog({ title: 'New place', message: 'What is it called? The name shows on your consoles.', label: 'Name', confirmText: 'Create' });
         if (!name?.trim()) return;
         const id = placeId(name.trim(), new Set(this._service.places.map((/** @type {Place} */ p) => p.id)));
-        const place = { id, name: name.trim(), position: null, zones: [], areas: [], labels: [], devices: [], entities: [], exclude: [], order: [], readings: {}, forecasts: {} };
+        const place = { id, name: name.trim(), position: null, zones: [], areas: [], labels: [], devices: [], entities: [], exclude: [], order: [], readings: {}, forecasts: {}, nearest_km: NEAREST_KM };
         this._edit([...this._service.places, place]);
         this._pick(id);
         this._moving = true;
@@ -270,11 +270,11 @@ export class LCARdSPlacesView extends LitElement {
 
     /** @param {Place} place @param {boolean} picked */
     _renderPlace(place, picked) {
-        const resolved = this._service.resolve(place.id), now = this._service.weatherAt(place.id);
+        const resolved = this._service.resolve(place.id), now = this._service.weatherAt(place.id), near = this._service.near(place.id);
         const has = now?.state.attributes.temperature !== undefined;
         return html`<button class="place" role="listitem" data-place=${place.id} ?data-picked=${picked} aria-pressed=${picked ? 'true' : 'false'} @click=${() => this._pick(place.id)}>
-            <span class="grow"><span class="name">${place.name}</span><span class="hint">${placeLine(resolved)}</span></span>
-            ${has ? html`<span class="value">${readingLabel('temperature', now.state.attributes, this.hass.locale?.language)}</span>` : resolved?.sources.length ? html`<span class="value">-</span>` : html`<span class="ask">Add a source</span>`}
+            <span class="grow"><span class="name">${place.name}</span><span class="hint">${placeLine(resolved, near, this._miles)}</span></span>
+            ${has ? html`<span class="value">${readingLabel('temperature', now.state.attributes, this.hass.locale?.language)}</span>` : near || resolved?.sources.length ? html`<span class="value">-</span>` : html`<span class="ask">Add a source</span>`}
         </button>`;
     }
 
@@ -284,7 +284,7 @@ export class LCARdSPlacesView extends LitElement {
         if (!resolved) return nothing;
         const admin = this._admin;
         const follows = [...place.areas.map((id) => ({ kind: /** @type {const} */ ('area'), id, icon: 'mdi:texture-box', name: this.hass.areas?.[id]?.name ?? id })), ...place.labels.map((id) => ({ kind: /** @type {const} */ ('label'), id, icon: 'mdi:label-outline', name: this._labels.get(id)?.name ?? id }))];
-        const at = resolved.position?.entity ?? null;
+        const at = resolved.position?.entity ?? null, near = this._service.near(place.id);
         return html`<div class="detail" data-detail=${place.id}>
             <div class="head">
                 <span class="title">${place.name}</span>
@@ -294,7 +294,7 @@ export class LCARdSPlacesView extends LitElement {
                 <span class="where">${this._where(place, resolved)}${admin ? html` · <button class="link" data-action="move" aria-expanded=${this._moving ? 'true' : 'false'} @click=${() => { this._moving = !this._moving; }}>${this._moving ? 'done' : resolved.position ? 'change' : 'set'}</button>` : nothing}</span>
             </div>
             ${this._moving && admin ? this._renderPosition(place) : nothing}
-            ${at && !at.startsWith('zone.') ? html`<p class="hint" data-moves>This place moves with ${this._name(at)}: the map, its layers and the alerts follow. The weather linked below stays that of its own location.</p>` : nothing}
+            ${placeMoves(place) ? this._renderMoves(place, resolved) : nothing}
 
             ${resolved.zones.length ? html`<h3>Zones on its map</h3>
                 ${resolved.zones.map((id) => html`<div class="row" data-zone=${id}>
@@ -316,10 +316,33 @@ export class LCARdSPlacesView extends LitElement {
                 })}` : nothing}
 
             <h3>Weather, in this order</h3>
-            ${resolved.sources.length ? this._renderSources(resolved) : html`<p class="hint">Nothing yet. Link a weather entity: the sensors of its service come along.</p>`}
+            ${resolved.sources.length ? this._renderSources(resolved) : html`<p class="hint">${placeMoves(place) ? 'Nothing of its own.' : 'Nothing yet.'} Link a weather entity: the sensors of its service come along.</p>`}
             ${admin ? this._renderAdd(place) : nothing}
             ${this._renderLeftOut(place)}
-            ${resolved.sources.length ? this._renderReadings(resolved) : nothing}
+            ${near || resolved.sources.length ? this._renderReadings(resolved, near) : nothing}
+        </div>`;
+    }
+
+    get _miles() { return this.hass?.config?.unit_system?.length === 'mi'; }
+
+    /** What a place that follows a person or a tracker shows, and how far it looks @param {Place} place @param {ResolvedPlace} resolved */
+    _renderMoves(place, resolved) {
+        const who = place.position && 'entity' in place.position ? this._name(place.position.entity) : '';
+        const moves = `This place moves with ${who}: the map, its layers and the alerts follow.`;
+        if (hasWeather(resolved)) return html`<p class="hint" data-moves>${moves} The weather linked below stays that of its own location. Remove it to show the nearest place's weather.</p>`;
+        const near = this._service.near(place.id), miles = this._miles, unit = miles ? 'mi' : 'km';
+        const shows = near ? html`Its weather is that of <b>${near.name}</b>, ${distanceLabel(near.distance, miles)} away.`
+            : !resolved.position ? `Its weather is that of the nearest place, once ${who} has a position.`
+                : place.nearest_km ? 'No other place with weather is near enough now.' : 'It shows no weather.';
+        return html`<div class="box form" data-moves>
+            <p class="hint">${moves} ${shows}</p>
+            ${this._admin ? html`<ha-selector data-field="nearest" .hass=${this.hass} .label=${'Show the nearest place\'s weather, up to this far away'} .helper=${'0 shows none.'} .required=${false}
+                .selector=${{ number: { min: 0, max: 20000, step: 1, mode: 'box', unit_of_measurement: unit } }} .value=${Math.round(miles ? place.nearest_km / KM_PER_MILE : place.nearest_km)}
+                @value-changed=${(/** @type {any} */ e) => {
+                    e.stopPropagation();
+                    const value = Number(e.detail.value ?? NaN);
+                    if (Number.isFinite(value) && value >= 0) this._store({ ...place, nearest_km: miles ? value * KM_PER_MILE : value });
+                }}></ha-selector>` : nothing}
         </div>`;
     }
 
@@ -423,9 +446,13 @@ export class LCARdSPlacesView extends LitElement {
         return html`<div class="hint left-out">Left out: ${place.exclude.map((id, i) => html`${i ? ', ' : ''}${this._name(id)}${this._admin ? html` <button class="link" data-back=${id} @click=${() => this._store({ ...place, exclude: place.exclude.filter((e) => e !== id) })}>take back</button>` : nothing}`)}</div>`;
     }
 
-    /** What consoles show: every reading now and ahead, with its source @param {ResolvedPlace} resolved */
-    _renderReadings(resolved) {
-        const id = resolved.place.id, language = this.hass.locale?.language;
+    /**
+     * What consoles show: every reading now and ahead, with its source
+     * @param {ResolvedPlace} own @param {{ id: string } | null} near - the other place whose weather it is: its sources are chosen there
+     */
+    _renderReadings(own, near) {
+        const id = own.place.id, resolved = /** @type {ResolvedPlace} */ (near ? this._service.resolve(near.id) : own), admin = this._admin && !near;
+        const language = this.hass.locale?.language;
         const now = this._service.weatherAt(id), ahead = this._service.weatherAt(id, Date.now() + AHEAD * HOUR);
         const rows = readingRows(resolved, now, ahead, this.hass.states, this._service.forecastSources(id)), shown = this._all ? rows : rows.slice(0, FIRST_READINGS);
         const nameOf = (/** @type {string | null} */ s) => { const source = resolved.sources.find((x) => x.id === s); return source ? this._integration(source.integration) || source.name : ''; };
@@ -435,7 +462,7 @@ export class LCARdSPlacesView extends LitElement {
         const cell = (/** @type {ReturnType<typeof readingRows>[number]} */ r, /** @type {'readings' | 'forecasts'} */ which) => {
             const ahead = which === 'forecasts', choices = ahead ? r.choicesAhead : r.choices, from = ahead ? r.fromAhead : r.from;
             const own = choices.find((s) => s.id === resolved.place[which][r.reading])?.id ?? null;
-            if (choices.length < 2 || !this._admin) return from ? label(from) : html`<span class="hint">${choices.length ? (ahead ? 'not for this hour' : 'not reported now') : ahead ? 'no forecast' : '-'}</span>`;
+            if (choices.length < 2 || !admin) return from ? label(from) : html`<span class="hint">${choices.length ? (ahead ? 'not for this hour' : 'not reported now') : ahead ? 'no forecast' : '-'}</span>`;
             const picked = own ?? from ?? choices[0].id;
             return html`<span class="choice"><select aria-label=${`${ahead ? 'Forecast source' : 'Source'} of ${r.name}`} .value=${live(picked)} @change=${(/** @type {any} */ e) => this._store(withReading(resolved, r.reading, e.target.value, choices, which))}>
                     ${choices.map((s) => html`<option value=${s.id} ?selected=${s.id === picked}>${label(s.id)}</option>`)}

@@ -17,7 +17,9 @@ import { sourcesFor, sensorsFor } from './place-record.js';
 /**
  * @typedef {Object} PlaceWeather
  * @property {'now' | 'record' | 'forecast' | 'none'} kind
- * @property {any} state - `{ entity_id, state, attributes }` as a weather entity's
+ * @property {any} state - `{ entity_id, state, attributes }` as a weather entity's. Its id, `weather.place_<id>`, is
+ *   in no hass.states: Home Assistant's formatters write the sky and the units by the domain in it
+ * @property {{ id: string, name: string, distance: number }} [near] - the other place whose weather this is (a place that moves), and how far it is, in whole km
  * @property {Record<string, string>} from - reading → the id of the source that gave it (`condition` too)
  */
 
@@ -84,7 +86,7 @@ function merge(resolved, units, kind, read, condition, readings = Object.keys(PL
     const any = sky !== null || Object.keys(attributes).length > 0;
     return {
         kind: any ? kind : 'none', from,
-        state: { entity_id: `place.${resolved.place.id}`, state: sky ?? (any ? 'unknown' : 'unavailable'), attributes: { friendly_name: resolved.place.name, ...units, ...attributes } },
+        state: { entity_id: `weather.place_${resolved.place.id}`, state: sky ?? (any ? 'unknown' : 'unavailable'), attributes: { friendly_name: resolved.place.name, ...units, ...attributes } },
     };
 }
 
@@ -190,4 +192,82 @@ export function weatherRecorded(resolved, hass, time, rows) {
         const weather = at(source.weather);
         return real(weather?.s) ? readingValue(weather.a?.[reading], reading, unitOf(reading, weather.a), unitOf(reading, units)) : null;
     }, (source) => real(at(source.weather)?.s));
+}
+
+/** Compass points in degrees, for a chart: some integrations give the wind's bearing as one */
+const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+
+/** The unit a place shows a reading in @param {ResolvedPlace} resolved @param {any} hass @param {string} reading @returns {string | null} */
+export function readingUnit(resolved, hass, reading) {
+    if (PLACE_READINGS[reading] === 'percent') return '%';
+    if (reading === 'wind_bearing') return '°';
+    return unitOf(reading === 'templow' ? 'temperature' : reading, placeUnits(resolved, hass));
+}
+
+/** A reading's value as a chart draws it: a number, or for the sky and words the text @param {number | string | null} value @param {string} reading */
+const plotted = (value, reading) => {
+    if (typeof value !== 'string' || reading !== 'wind_bearing') return value;
+    const i = POINTS.indexOf(value.toUpperCase());
+    return i >= 0 ? i * 22.5 : null;
+};
+
+/**
+ * One reading of a place over the time that is recorded: a point wherever what gives it changed.
+ * The same answers as weatherRecorded(), for a whole window at once.
+ * @param {ResolvedPlace} resolved @param {any} hass
+ * @param {string} reading - a reading, or `condition` for the sky
+ * @param {(entityId: string) => { t: number, s: any, a?: any }[] | null} rows
+ * @returns {{ t: number, v: number | string }[]}
+ */
+export function recordedSeries(resolved, hass, reading, rows) {
+    const unit = unitOf(reading, placeUnits(resolved, hass)), states = hass?.states ?? {};
+    // in the order they are asked: a source's sensors, then its weather entity
+    const lanes = sourcesFor(resolved, reading).flatMap((source) => [
+        ...sensorsFor(source, reading).map((id) => ({ rows: rows(id), value: (/** @type {any} */ row) => readingValue(row.s, reading, states[id]?.attributes?.unit_of_measurement, unit) })),
+        ...(source.weather ? [{
+            rows: rows(source.weather),
+            value: (/** @type {any} */ row) => (!real(row.s) ? null : reading === 'condition' ? String(row.s) : readingValue(row.a?.[reading], reading, unitOf(reading, row.a), unit)),
+        }] : []),
+    ]).flatMap((lane) => (lane.rows?.length ? [{ rows: lane.rows, value: lane.value, next: 0, now: /** @type {number | string | null} */ (null) }] : []));
+    /** @type {{ t: number, v: number | string }[]} */
+    const out = [];
+    for (;;) {
+        // the next change of any of them; each keeps its value until its own next one
+        let t = Infinity;
+        for (const lane of lanes) if (lane.next < lane.rows.length) t = Math.min(t, lane.rows[lane.next].t);
+        if (t === Infinity) return out;
+        for (const lane of lanes) while (lane.next < lane.rows.length && lane.rows[lane.next].t <= t) lane.now = plotted(lane.value(lane.rows[lane.next++]), reading);
+        const v = lanes.find((lane) => lane.now !== null)?.now ?? null;
+        if (v !== null && out[out.length - 1]?.v !== v) out.push({ t, v });
+    }
+}
+
+/**
+ * One kind of a place's forecast as a list of entries, in the place's units: the first source
+ * that forecasts the reading, carried on by the next one where it ends.
+ * @param {ResolvedPlace} resolved @param {any} hass
+ * @param {string} reading @param {string} type
+ * @param {(entityId: string, type: string) => any[] | null} lists
+ * @returns {any[]} entries as a weather entity's, oldest first
+ */
+export function forecastEntries(resolved, hass, reading, type, lists) {
+    const units = placeUnits(resolved, hass);
+    /** @type {any[]} */
+    const out = [];
+    let end = -Infinity;
+    for (const source of sourcesFor(resolved, reading, 'forecasts')) {
+        if (!source.weather) continue;
+        const own = hass?.states?.[source.weather]?.attributes;
+        const entries = (lists(source.weather, type) ?? []).filter((e) => e?.[reading] != null && Date.parse(e.datetime) > end).sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
+        for (const entry of entries) {
+            const converted = { ...entry };
+            for (const key of Object.keys(entry)) {
+                const as = key === 'templow' ? 'temperature' : key;
+                if (as in PLACE_READINGS) converted[key] = plotted(readingValue(entry[key], as, unitOf(as, own), unitOf(as, units)), key);
+            }
+            out.push(converted);
+        }
+        if (out.length) end = Date.parse(out[out.length - 1].datetime);
+    }
+    return out;
 }

@@ -29,6 +29,7 @@ One global storage key, `places`: `{ version: 1, places: [...] }`. Administrator
 | `order` | Source ids, the first asked first |
 | `readings` | A reading's own first source, now and in the record: `{ wind_speed: '<source id>' }` |
 | `forecasts` | The same for its forecast |
+| `nearest_km` | For a place that moves: how far the nearest place's weather may come from, km. 50 when not set, 0 for none |
 
 ---
 
@@ -52,8 +53,10 @@ The rules are pure, in `readings.js` and `place-record.js`.
 | Ahead | The forecasts. The finest kind of entry any source has for that time answers for the whole of it: an hour of the second source before the first source's whole day |
 | Back | Home Assistant's record: a source's sensor, then its weather entity's attribute, as recorded at or before that time |
 
+- The state object's id is `weather.place_<id>`. It is in no `hass.states`: Home Assistant's formatters write the sky and the units by the domain in it.
 - Units are the first weather entity's, else Home Assistant's; every value is converted to them.
 - The wind's direction comes from the source that gave its speed.
+- A place that follows a person or a tracker and links no weather answers with the nearest place that stays where it is and has some, within `nearest_km` (`nearestPlace()`), under its own name: the answer has `near: { id, name, distance }` (km), and the state's attributes `nearest_place`, `nearest_distance` and `distance_unit`. The time does not change which place: its record and forecast are asked too.
 - A reading of now is never shown as a forecast. With nothing at that time the kind is `none` and the state `unavailable`.
 
 ---
@@ -70,11 +73,23 @@ The rules are pure, in `readings.js` and `place-record.js`.
 | `onChange(callback)` | The list, or what links hold, changed. Returns the unsubscribe function |
 | `draft()`, `replace(places)` | A copy with a list of its own that nothing stores, for an editor. Hand it each new `hass` |
 | `forecastSources(id)` | The sources whose forecasts have a reading, by reading |
+| `near(id)` | The other place whose weather it shows: `{ id, name, distance }`, or `null` |
 | `resolve(id)` | `{ position, zones, sources, entities, missing }`, kept until the registries change |
-| `weatherAt(id, time)` | `{ kind, state, from }`. The same object while nothing changed |
+| `weatherAt(id, time)` | `{ kind, state, from, near }`. The same object while nothing changed |
+| `recorded(id, reading)` | A reading over the time followers loaded, as points `{ t, v }` for a chart: a point wherever what gives it changed |
+| `forecast(id, reading, type)` | One kind of forecast as a weather entity's list: the first source that forecasts the reading, carried on by the next where it ends |
+| `unitOf(id, reading)`, `entitiesOf(id)` | The unit a reading is in; the entities a place is read from |
 | `follow(id, callback, { back })` | Follows the place's states and forecasts, and loads `back` hours of record. Returns the unsubscribe function |
 
 The record of an entity is read once, grows with each new state, is read again after a lost connection, and is dropped a minute after its last follower left.
+
+---
+
+## Who Reads It
+
+- **Cards** (button, elbow, slider): `place` and `place_key`, in `LCARdSCard`. `_placeShown()` is the place's id while it is in the list; `_entityStateNow()` then answers with `weatherAt()`, at the time `forecast.offset` names, and `_followPlace()` follows it with as many hours of record as a negative offset needs. The first render waits for the list (at most 250 ms).
+- **Charts**: a source's `place` and `place_key` (`resolveSourceKeys()` in `src/charts/chart-sources.js`), loaded by `ChartSeriesFetcher._startPlace()`.
+- Both hand a change of the place's entities on to the core (`_placesRead()`), since the core takes a new `hass` only from a card that something changed for.
 
 ---
 
@@ -83,4 +98,5 @@ The record of an entity is read once, grows with each new state, is read again a
 | Test | Covers |
 |---|---|
 | `tests/editor/places-view-model.test.js`, `tests/ha/places.spec.js` | The Places sub-tab (`src/panels/components/lcards-places-view.js`): its rows and edits, and the page used with real clicks in Home Assistant |
+| `tests/browser/place.spec.js`, `tests/charts/chart-forecast.test.js` | Cards and chart sources that show a place |
 | `tests/core/places.test.js` | Which sensor is which reading, units, the stored list, links, now, ahead and back, places from zones, the service and its stand-in |

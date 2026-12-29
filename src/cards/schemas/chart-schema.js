@@ -271,6 +271,25 @@ export function getChartSchema(options = {}) {
         /** @type {any[]} */ (seriesSchema.anyOf).splice(1, 0, { ...entityBranch, title: 'Entity from a console key', required: ['entity_key'] });
     }
 
+    // A place of LCARdS Config: its weather, recorded or forecast, from every source it links
+    {
+        const { entity, statistics: _statistics, attribute, forecast, ...rest } = /** @type {Record<string, any>} */ (seriesSchema.anyOf[0].properties);
+        const placeBranch = {
+            type: 'object',
+            title: 'Weather at a place',
+            properties: {
+                place: { type: 'string', pattern: '^[a-z0-9_]{1,64}$', description: 'The id of a place set up in LCARdS Config > Weather > Places: the source plots its weather, put together from every source the place links. Without forecast it plots what was recorded.', examples: ['toronto'] },
+                place_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that holds the place\'s id (the card needs console). While the key has no value the source plots place.', examples: ['place'] },
+                attribute: { ...attribute, description: 'The reading to plot, named as a weather entity names it (temperature, wind_speed, pressure ...), or condition for the sky. Default: temperature; on a rangeBar timeline the sky.' },
+                forecast: { ...forecast, description: 'Plot the place\'s forecast in place of what was recorded: one value per forecast entry, ahead of now.' },
+                entity: { ...entity, description: 'What the source plots while the place is not in the list of LCARdS Config' },
+                ...rest
+            },
+            additionalProperties: false
+        };
+        /** @type {any[]} */ (seriesSchema.anyOf).splice(2, 0, { ...placeBranch, required: ['place'] }, { ...placeBranch, title: 'Weather at a place from a console key', required: ['place_key'] });
+    }
+
     // A source that picks its entities in Home Assistant (a label, area, device, floor):
     // one series per entity, each named by it and coloured from the palette, so no name or color
     {

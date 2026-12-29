@@ -649,7 +649,9 @@ export class LCARdSSlider extends LCARdSButton {
         let valueChanged = false;
 
         // Update entity value (only when a primary entity is configured)
-        if (this.config.entity && this._entity) {
+        if ((this.config.entity || this._placeShown()) && this._entity) {
+            // (the place's weather can arrive after the config, or give way to the entity)
+            if (this.config.place || this.config.place_key) this._readDomain();
             // Skip syncing the visual value while the user is actively dragging.
             // HASS can push a new state for the entity mid-drag (polling
             // integrations, unrelated attribute churn, echoed context) before our
@@ -1079,17 +1081,17 @@ export class LCARdSSlider extends LCARdSButton {
         this._invalidateMemoization();
     }
 
+    /** The domain of what the slider shows: its entity's, `weather` for a place (nothing sets it), or none @private */
+    _readDomain() {
+        this._domain = this._placeShown() ? 'weather' : this.config.entity ? this.config.entity.split('.')[0] : null;
+    }
+
     /**
      * Update entity context and determine track visual style
      * @private
      */
     _updateEntityContext() {
-        // Extract domain from entity ID (if entity is defined)
-        if (this.config.entity) {
-            this._domain = this.config.entity.split('.')[0];
-        } else {
-            this._domain = null;
-        }
+        this._readDomain();
 
         // Determine track visual style (pills / gauge / shaped)
         // ✅ ONLY use track.type (never config.mode)
@@ -6713,6 +6715,7 @@ export class LCARdSSlider extends LCARdSButton {
         if (config?.control?.key !== undefined && config?.control?.key !== null) {
             if (config.entity) throw new Error('control.key and entity cannot be used together: the slider reads and writes one of them');
             if (config.entity_key) throw new Error('control.key and entity_key cannot be used together: the slider reads and writes one of them');
+            if (config.place || config.place_key) throw new Error('control.key and a place cannot be used together: the slider reads one of them');
             if (!config.console) throw new Error('control.key needs console on the card: the console the key belongs to');
         }
         super.setConfig(config);

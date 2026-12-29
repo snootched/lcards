@@ -9,11 +9,12 @@ description: A card on a weather entity can show the forecast for a time in plac
 
 - A weather entity's state and attributes are the weather now. Its forecast is separate: hourly for about two days and daily for about a week with most integrations.
 - A forecast has the readings its integration gives, under the names the entity uses: `temperature`, `humidity`, `wind_speed` and so on. It can lack a reading the entity has now (pressure is a common one).
-- Nothing gives the past: a forecast starts at the hour that is running.
+- A forecast starts at the hour that is running. The past comes from Home Assistant's record, on a card or chart that shows [a place](#the-weather-at-a-place).
 
 | Page section | What it covers |
 |--------------|----------------|
 | [A Card at a Time](#a-card-at-a-time) | `forecast` on a button, elbow or slider |
+| [The Weather at a Place](#the-weather-at-a-place) | `place` and `place_key`: one answer from several weather services, now, recorded and forecast |
 | [Following a Timeline](#following-a-timeline) | The offset from a console key |
 | [A Forecast on a Chart](#a-forecast-on-a-chart) | A chart source that plots a forecast |
 
@@ -47,6 +48,41 @@ text:
 |-----|------|---------|-------------|
 | `forecast.offset` | number | `0` | Hours from now to show the forecast for. `0` shows the weather now |
 | `forecast.type` | string | `auto` | `auto` (hourly where it reaches, then daily), `hourly`, `twice_daily` or `daily` |
+
+## The Weather at a Place
+
+**With `place`, a card's entity is the weather at a [place of LCARdS Config](../configuration/weather-sources#places), put together from every source the place links.** The condition is the state and the readings are the attributes, named as on a weather entity, so a text such as `{entity.attributes.temperature}` works on both.
+
+- `place` is the place's id, which comes from its name when it is made: Toronto is `toronto`, Toronto Islands is `toronto_islands`. The card editor offers a list to pick from.
+- `place_key` is a [console key](console-state) that holds the id, so a card can follow the place that is selected. `place` is shown while the key has no value.
+- `forecast.offset` moves the card in time, in both directions: a positive number shows the forecast, a negative one what Home Assistant recorded that long ago. `forecast.type` is not read: a place always answers with the finest forecast it has.
+- Actions still use `entity`. It is also what the card shows while the place is not in the list.
+- A place that follows a person or a tracker and links no weather shows the nearest place's. The card's entity then has the attributes `nearest_place`, `nearest_distance` and `distance_unit`.
+- A slider with a place is a gauge: `control.attribute` names the reading, and it cannot be dragged. It takes a place or `control.key`, not both.
+
+```yaml
+# The wind at Toronto six hours ago.
+type: custom:lcards-button
+place: toronto
+preset: lozenge
+forecast:
+  offset: -6
+text:
+  name:
+    content: "{entity.attributes.wind_speed} {entity.attributes.wind_speed_unit}"
+    show: true
+```
+
+::: details The readings a place has beyond a weather entity's
+A place reads these from the sensors its services bring, where they have them: `rain_rate`, `snow_rate`, `air_quality`, `normal_high`, `normal_low`, `pressure_tendency` and `summary` (the forecast in words). The Places page lists what each of your places has.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `place` | string | - | The id of a place set up in **LCARdS Config > Weather > Places** |
+| `place_key` | string | - | A key of the card's `console` that holds the place's id |
+
+A chart plots a place too: see [Series](../cards/chart/series#the-weather-at-a-place).
 
 ## Following a Timeline
 

@@ -26,6 +26,7 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
  * @typedef {Object} ChartSeries
  * @property {'history'|'statistics'|'datasource'|'forecast'} kind
  * @property {string} [entity]
+ * @property {string} [place] - a place of LCARdS Config whose reading (`attribute`) is plotted, from every source it links
  * @property {string} [attribute]
  * @property {{type: string, period: string}} [statistics]
  * @property {string} [datasource]
@@ -55,16 +56,34 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
  * the console key holds, else the source's own `entity`. A key that holds something
  * that is not an entity id (a place with no weather entity) leaves the source out,
  * as does a key with no value on a source with no entity of its own: no series.
+ *
+ * A source with `place` (or `place_key`) plots that place's weather when the place is in the
+ * list of LCARdS Config; its `entity` is then the place's weather as one entity. A place that
+ * is not in the list leaves the source to its own `entity` or `entity_key`.
  * @param {any} config - the card config
  * @param {(key: string) => unknown} read - a key's value in the card's console
+ * @param {(id: string) => boolean} [hasPlace]
  * @returns {any} the config, or a copy with the sources resolved
  */
-export function resolveSourceKeys(config, read) {
+export function resolveSourceKeys(config, read, hasPlace = () => false) {
   const sources = Array.isArray(config?.sources) ? config.sources : [];
-  if (!sources.some((s) => s && typeof s === 'object' && typeof s.entity_key === 'string' && s.entity_key)) return config;
+  const text = (/** @type {any} */ v) => typeof v === 'string' && v !== '';
+  if (!sources.some((s) => s && typeof s === 'object' && (text(s.entity_key) || readsPlace(s)))) return config;
   return {
     ...config,
-    sources: sources.map((s) => {
+    sources: sources.map((written) => {
+      let s = written;
+      if (readsPlace(s)) {
+        const { place: own, place_key: key, statistics: _statistics, ...rest } = s;
+        const held = text(key) ? read(key) : null;
+        const id = typeof held === 'string' && held ? held : own;
+        if (text(id) && hasPlace(id)) {
+          const { entity: _entity, entity_key: _entityKey, ...display } = rest;
+          return { ...display, entity: placeEntity(id), place: id };
+        }
+        s = { ...rest, ...(_statistics && { statistics: _statistics }) };
+        if (!text(s.entity) && !text(s.entity_key)) return null;
+      }
       if (!s || typeof s !== 'object' || typeof s.entity_key !== 'string' || !s.entity_key) return s;
       const { entity_key: _key, entity: own, ...rest } = s;
       const value = read(s.entity_key);
@@ -77,10 +96,16 @@ export function resolveSourceKeys(config, read) {
   };
 }
 
-/** The console keys a chart's sources take their entity from @param {any} config @returns {string[]} */
+/** Whether a source plots a place @param {any} s @returns {boolean} */
+export const readsPlace = (s) => !!s && typeof s === 'object' && ((typeof s.place === 'string' && s.place !== '') || (typeof s.place_key === 'string' && s.place_key !== ''));
+
+/** The id a place's weather has as one entity (place-weather.js) @param {string} id @returns {string} */
+export const placeEntity = (id) => `weather.place_${id}`;
+
+/** The console keys a chart's sources take their entity or their place from @param {any} config @returns {string[]} */
 export function sourceEntityKeys(config) {
   const sources = Array.isArray(config?.sources) ? config.sources : [];
-  return [...new Set(sources.map((s) => s?.entity_key).filter((k) => typeof k === 'string' && k))];
+  return [...new Set(sources.flatMap((s) => [s?.entity_key, s?.place_key]).filter((k) => typeof k === 'string' && k))];
 }
 
 /**
@@ -142,6 +167,8 @@ export function normalizeChartSources(config, expand = undefined) {
       // of latest values draws only the newest number: no history over the window
       return {
         ...item,
+        // (a place has no state of its own to plot: its temperature, or on a timeline its sky)
+        ...(item.place && { attribute: item.attribute ?? (canonical.chart_type === 'rangeBar' ? 'condition' : 'temperature') }),
         kind: 'history',
         ...(canonical.chart_type === 'rangeBar' && { keepState: true }),
         ...(LATEST_VALUE_TYPES.has(canonical.chart_type) && { latestOnly: true })

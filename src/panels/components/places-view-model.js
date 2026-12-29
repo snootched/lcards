@@ -4,7 +4,7 @@
  * (tests/editor/places-view-model.test.js); lcards-places-view.js draws it.
  */
 import { PLACE_READINGS, UNIT_ATTRIBUTES } from '../../core/places/readings.js';
-import { sourcesFor, sensorsFor } from '../../core/places/place-record.js';
+import { sourcesFor, sensorsFor, KM_PER_MILE } from '../../core/places/place-record.js';
 
 /** @typedef {import('../../core/places/place-record.js').Place} Place */
 /** @typedef {import('../../core/places/place-record.js').ResolvedPlace} ResolvedPlace */
@@ -40,8 +40,20 @@ export function readingLabel(reading, attributes, language = undefined) {
     return `${new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value)}${unit === '%' || !unit ? unit : ` ${unit}`}`;
 }
 
-/** What a place's row in the list says under its name @param {ResolvedPlace | null} resolved @returns {string} */
-export function placeLine(resolved) {
+/** A distance in the user's unit @param {number} km @param {boolean} miles @returns {string} */
+export function distanceLabel(km, miles) {
+    const value = Math.round(miles ? km / KM_PER_MILE : km), unit = miles ? 'mi' : 'km';
+    return value < 1 ? `less than 1 ${unit}` : `${value} ${unit}`;
+}
+
+/**
+ * What a place's row in the list says under its name
+ * @param {ResolvedPlace | null} resolved
+ * @param {{ name: string, distance: number } | null} [near] - the other place whose weather it shows @param {boolean} [miles]
+ * @returns {string}
+ */
+export function placeLine(resolved, near = null, miles = false) {
+    if (near) return `Weather of ${near.name}, ${distanceLabel(near.distance, miles)} away`;
     if (!resolved?.sources.length) return 'Nothing linked yet';
     const services = resolved.sources.filter((s) => s.weather).length, own = resolved.sources.length - services;
     return [services ? plural(services, 'weather service') : '', own ? `${own} of your own` : ''].filter(Boolean).join(' · ');

@@ -1010,17 +1010,45 @@ export const entityKeySchema = {
 };
 
 /**
+ * `place`, `place_key`: the card's entity is the weather at a place of LCARdS Config, merged
+ * from every source the place links (button, elbow, slider). LCARdSCard._placeShown(), PlacesService.
+ */
+export const placeSchema = {
+    type: 'string',
+    pattern: '^[a-z0-9_]{1,64}$',
+    description: 'The id of a place set up in LCARdS Config > Weather > Places: the card shows the weather there as its entity (the condition as the state, the readings as the attributes), put together from every source the place links. Actions still use entity, and entity is shown while the place is not in the list.',
+    examples: ['toronto', 'home'],
+    'x-ui-hints': {
+        label: 'Place',
+        helper: 'Show the weather at a place of LCARdS Config in place of the entity. Actions still use the entity.',
+        selector: { text: {} }
+    }
+};
+export const placeKeySchema = {
+    type: 'string',
+    pattern: '^[a-z0-9_.-]{1,64}$',
+    description: 'A console key that holds the id of the place whose weather this card shows (the card needs console). While the key has no value the card shows place, else its entity.',
+    examples: ['place'],
+    'x-ui-hints': {
+        label: 'Place from a console key',
+        helper: 'A key of the card\'s console that holds a place\'s id, like place. Place above is used while it is empty.',
+        selector: { text: {} }
+    }
+};
+
+/**
  * `forecast`: a card on a weather entity shows the forecast for a time in place of
  * the weather now (button, elbow, slider). LCARdSCard._entityStateNow(), ForecastService.
+ * With a place, a negative offset shows what was recorded.
  */
 export const forecastSchema = {
     type: 'object',
-    description: 'On a weather entity: show the forecast for a time in place of the weather now. While offset is not 0 the card reads that hour\'s forecast as its entity (the condition as the state, the readings as the attributes). Actions still use the entity.',
+    description: 'On a weather entity or a place: show the weather at another time in place of the weather now. While offset is not 0 the card reads that hour\'s forecast as its entity (the condition as the state, the readings as the attributes). Actions still use the entity.',
     properties: {
         offset: {
             type: 'number',
             default: 0,
-            description: 'Hours from now to show the forecast for; 0 shows the weather now. With no forecast for that time the entity reads as unavailable. Can follow a console key.',
+            description: 'Hours from now to show the forecast for; 0 shows the weather now. On a card with a place a negative number shows what Home Assistant recorded that long ago; on an entity the past has no forecast. With nothing for that time the entity reads as unavailable. Can follow a console key.',
             'x-ui-hints': {
                 label: 'Forecast: hours from now',
                 helper: '0 shows the weather now. Link it to a console key to follow a timeline.',
@@ -1031,7 +1059,7 @@ export const forecastSchema = {
             type: 'string',
             enum: ['auto', 'hourly', 'twice_daily', 'daily'],
             default: 'auto',
-            description: 'Which forecast: auto (hourly where it reaches, then the day\'s), hourly, twice_daily or daily.',
+            description: 'Which forecast: auto (hourly where it reaches, then the day\'s), hourly, twice_daily or daily. Not read on a card with a place, which always takes the finest forecast there is.',
             'x-ui-hints': {
                 label: 'Forecast kind',
                 helper: 'Auto: hourly where it reaches, then daily.',

@@ -45,7 +45,7 @@ import { resolveAssetFileUrl } from '../utils/asset-file-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys, sourceVisibleKeys } from '../charts/chart-sources.js';
+import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys, sourceVisibleKeys, readsPlace } from '../charts/chart-sources.js';
 import { resolveWhen, resolveWhenAll } from '../core/bindings/dynamic-values.js';
 import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
@@ -298,6 +298,8 @@ export class LCARdSChart extends LCARdSCard {
     this._noData = false;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
     this._emptyTimer = undefined;
+    /** the list of places is on its way: a source that plots one has no series yet */
+    this._placesPending = false;
     /** @type {ChartSeriesFetcher|null} */
     this._fetcher = null;
     this._firstUpdateDone = false;
@@ -397,7 +399,7 @@ export class LCARdSChart extends LCARdSCard {
    * @private
    */
   _showPlaceholder() {
-    return this._series.length === 0 || this._checkForAncestor(['hui-card-picker']);
+    return (this._series.length === 0 && !this._placesPending) || this._checkForAncestor(['hui-card-picker']);
   }
 
   /**
@@ -410,6 +412,13 @@ export class LCARdSChart extends LCARdSCard {
     // config) both waited below and each made one, the first never stopped,
     // so every series was subscribed twice and every update drawn twice.
     const run = (this._loadRun = (this._loadRun ?? 0) + 1);
+    // a source that plots a place: the list first (without it the source would plot its entity)
+    if (!this._places && (this.config?.sources ?? []).some?.(readsPlace)) {
+      this._placesPending = true;
+      await this._loadPlaces().catch((err) => lcardsLog.warn('[LCARdSChart] the places could not be read', err));
+      this._placesPending = false;
+      if (!this.isConnected || run !== this._loadRun) return;
+    }
     this._series = this._normalizedSeries();
     this._followSourceKeys();
     this._targetKey = this._chartTargetKey();
@@ -436,9 +445,11 @@ export class LCARdSChart extends LCARdSCard {
     }
     if (!this.isConnected || run !== this._loadRun) return;
 
+    this._placesRead().forEach((id) => this._places.offer(id, this.hass));
     this._fetcher = new ChartSeriesFetcher({
       getHass: () => this.hass,
       getDataSourceManager: () => this._singletons?.dataSourceManager,
+      getPlaces: () => this._places,
       onUpdate: (index, points) => this._onSeriesUpdate(index, points),
       logId: this.config?.id || this._cardGuid
     });
@@ -476,7 +487,7 @@ export class LCARdSChart extends LCARdSCard {
   _normalizedSeries() {
     const consoleId = this.config?.console;
     const service = window.lcards?.core?.consoleStateService;
-    const config = resolveSourceKeys(this.config, (key) => (typeof consoleId === 'string' && consoleId ? service?.get?.(consoleId, key) : undefined));
+    const config = resolveSourceKeys(this.config, (key) => (typeof consoleId === 'string' && consoleId ? service?.get?.(consoleId, key) : undefined), (id) => !!this._places?.get(id));
     return normalizeChartSources(config, (item) => this._targetEntities(item));
   }
 
@@ -494,33 +505,59 @@ export class LCARdSChart extends LCARdSCard {
     const keys = sourceEntityKeys(this.config);
     const consoleId = this.config?.console;
     const service = window.lcards?.core?.consoleStateService;
+    /** @type {(() => void)[]} */
+    const offs = [];
+    this._sourceKeysOff = () => offs.forEach((off) => off());
+    // (a place added to the list, or taken out of it: the source plots it, or its own entity)
+    if (this._places && (this.config?.sources ?? []).some(readsPlace)) offs.push(this._places.onChange(() => this._sourcesChanged()));
     if (!service || !this.isConnected || typeof consoleId !== 'string' || !consoleId) return;
     // (a series drawn while a key says so: the chart is drawn again with it, or without it)
     const shown = sourceVisibleKeys(this.config);
     if (shown.length) this._sourceShownOff = service.subscribe(consoleId, shown, () => { this._writeShownCount(); if (this._chart && this._chartReady) this._draw({ replace: true }); });
     this._writeShownCount();
     if (!keys.length) return;
-    this._sourceKeysOff = service.subscribe(consoleId, keys, () => {
-      const next = this._normalizedSeries();
-      const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.datasource === b?.datasource;
-      if (next.length === this._series.length && next.every((s, i) => same(s, this._series[i]))) return;
-      if (!this._fetcher || next.length !== this._series.length) {
-        this._destroyChart();
-        this.requestUpdate();
-        this._startLoading();
-        return;
-      }
-      next.forEach((series, i) => {
-        if (same(series, this._series[i])) return;
-        this._series[i] = series;
-        this._seriesPoints[i] = [];
-        this._fetcher?.replaceSeries(i, series);
-      });
-      // (a problem named for the series before, a timeline of a source with no entity, is judged again;
-      // and a series that brings nothing for its new entity leaves the chart saying so)
-      this._noteEmpty();
+    offs.push(service.subscribe(consoleId, keys, () => this._sourcesChanged()));
+  }
+
+  /** What a source plots may be another entity or place now: that series loads again @private */
+  _sourcesChanged() {
+    const next = this._normalizedSeries();
+    // (a place's id is in its entity's)
+    const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.place === b?.place && a?.datasource === b?.datasource;
+    if (next.length === this._series.length && next.every((s, i) => same(s, this._series[i]))) return;
+    if (!this._fetcher || next.length !== this._series.length) {
+      this._destroyChart();
       this.requestUpdate();
+      this._startLoading();
+      return;
+    }
+    next.forEach((series, i) => {
+      if (same(series, this._series[i])) return;
+      this._series[i] = series;
+      if (series.place) this._places.offer(series.place, this.hass);
+      this._seriesPoints[i] = [];
+      this._fetcher?.replaceSeries(i, series);
     });
+    // (a problem named for the series before, a timeline of a source with no entity, is judged again;
+    // and a series that brings nothing for its new entity leaves the chart saying so)
+    this._noteEmpty();
+    this.requestUpdate();
+  }
+
+  /** @returns {string[]} the places the sources plot @protected @override */
+  _placesRead() {
+    return this._places ? [...new Set(this._series.flatMap((s) => (s.place ? [s.place] : [])))] : [];
+  }
+
+  /**
+   * An entity's state, or the weather now of a place a source plots.
+   * @param {string|null} [entityId]
+   * @returns {any}
+   * @override
+   */
+  getEntityState(entityId = null) {
+    const place = entityId ? this._series.find((s) => s.place && s.entity === entityId)?.place : null;
+    return place ? this._places?.weatherAt(place)?.state ?? null : super.getEntityState(entityId);
   }
 
   /**
@@ -989,7 +1026,7 @@ export class LCARdSChart extends LCARdSCard {
       ?? entity?.attributes?.friendly_name
       ?? series.entity
       ?? (series.buffer ? `${series.datasource} (${series.buffer})` : series.datasource);
-    const unit = series.unit ?? (series.attribute ? undefined : entity?.attributes?.unit_of_measurement);
+    const unit = series.unit ?? (series.place ? this._places?.unitOf(series.place, series.attribute ?? 'temperature') ?? undefined : series.attribute ? undefined : entity?.attributes?.unit_of_measurement);
     return { name, unit };
   }
 

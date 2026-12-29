@@ -625,6 +625,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     helper: 'Entity to control/display (light, cover, fan, sensor, etc.)'
                 })}
                 ${this._renderEntityKeyField()}
+                ${this._renderPlaceFields()}
                 ${this._renderForecastFields()}
 
                 ${this._renderAttributeSelector()}

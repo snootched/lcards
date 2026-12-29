@@ -172,7 +172,8 @@ hold_action:
 | `type` | string | required | `custom:lcards-button` |
 | `entity` | string | - | The entity the button shows and acts on |
 | `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
-| `forecast` | object | - | On a weather entity: show the forecast for a time in place of the weather now (`offset` in hours, `type`): see [Weather Forecasts](../../core/weather-forecasts#a-card-at-a-time) |
+| `place`, `place_key` | string | - | Show the weather at a place of LCARdS Config in place of `entity`; `place_key` is a console key that holds the place's id: see [The Weather at a Place](../../core/weather-forecasts#the-weather-at-a-place) |
+| `forecast` | object | - | On a weather entity or a place: show the weather at another time in place of the weather now (`offset` in hours, `type`): see [Weather Forecasts](../../core/weather-forecasts#a-card-at-a-time) |
 | `preset` | string | - | The shape: see [Presets](#presets). With `component`, the component's preset |
 | `component` | string | - | `dpad`, `dpad_voyager`, `alert`, `brackets` or `warp_core`: see [Components](./components) |
 | `svg` | object | - | Your own SVG: see [Custom SVG](./custom-svg) |

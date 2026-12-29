@@ -18,7 +18,7 @@ import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
 import { renderTargetFilter } from './shared/target-filter.js';
 import { editorStyles } from '../base/editor-styles.js';
-import { arrayChartProblem, longHistoryHint, normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
+import { arrayChartProblem, longHistoryHint, normalizeChartSources, readsPlace, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
 import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import { chartVariantOf } from '../../charts/chart-types.js';
@@ -115,7 +115,7 @@ export function seriesPreset(chartType) {
 }
 
 /** Fields that belong to one source kind; dropped when switching kinds. */
-const KIND_FIELDS = ['entity', 'entity_key', 'attribute', 'statistics', 'datasource', 'buffer'];
+const KIND_FIELDS = ['entity', 'entity_key', 'place', 'place_key', 'forecast', 'attribute', 'statistics', 'datasource', 'buffer'];
 
 /** Keys of a source that picks its entities with a Home Assistant target. */
 const TARGET_FIELDS = ['target', 'filter', 'sort', 'max_items'];
@@ -253,6 +253,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this.hass = null;
     /** @type {any} */
     this.config = {};
+    /** @type {any} the places service, undefined until asked for */
+    this._placesService = undefined;
     /** @type {string} */
     this.chartIcon = '';
     this.short = 0;
@@ -294,7 +296,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       const next = prune({ ...s, ...patch });
       // an entity series keeps its (empty) entity until one is picked: without it the
       // series reads as the old format and its name turns into a data source
-      if (next.datasource === undefined && !next.target && next.entity === undefined && !next.entity_key) next.entity = '';
+      if (next.datasource === undefined && !next.target && next.entity === undefined && !next.entity_key && !readsPlace(next)) next.entity = '';
       // (a source that takes its entity from a console key needs none of its own)
       if (next.entity === '' && next.entity_key) delete next.entity;
       return next;
@@ -476,13 +478,17 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       `;
     }
 
+    if (kind === 'history' && readsPlace(series)) return this._renderPlaceSource(series, index);
     const fromTarget = !!series.target;
     return html`
       <div class="full">
         ${this._select('Entities', fromTarget ? 'target' : 'one', [
           { value: 'one', label: 'One entity' },
-          { value: 'target', label: 'Every entity of a label, area or device' }
-        ], (v) => this._patch(index, v === 'target'
+          { value: 'target', label: 'Every entity of a label, area or device' },
+          ...(kind === 'history' && this._places().length ? [{ value: 'place', label: 'The weather at a place' }] : [])
+        ], (v) => this._patch(index, v === 'place'
+          ? { place: this._places()[0].id, entity: undefined, entity_key: undefined, target: undefined, filter: undefined, sort: undefined, max_items: undefined, attribute: undefined }
+          : v === 'target'
           ? { target: series.target ?? { label_id: [] }, entity: undefined, entity_key: undefined, attribute: undefined, name: undefined, color: typeof series.color === 'object' ? series.color : undefined }
           : { target: undefined, filter: undefined, sort: undefined, max_items: undefined, entity: '' }))}
       </div>
@@ -536,6 +542,55 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           @value-changed=${(e) => this._patch(index, { attribute: e.detail.value || undefined })}>
         </ha-selector>
       `}
+    `;
+  }
+
+  /** The places of LCARdS Config, read the first time a source is shown @returns {any[]} */
+  _places() {
+    if (this._placesService === undefined) {
+      this._placesService = null;
+      window.lcards?.core?.placesService?.load().then(async (/** @type {any} */ service) => { await service?.load(); this._placesService = service ?? null; this.requestUpdate(); });
+    }
+    return this._placesService?.places ?? [];
+  }
+
+  /**
+   * A source that plots the weather at a place of LCARdS Config.
+   * @param {Record<string, any>} series
+   * @param {number} index
+   */
+  _renderPlaceSource(series, index) {
+    const places = this._places(), known = !series.place || places.some((p) => p.id === series.place);
+    return html`
+      <div class="full">
+        ${this._select('Entities', 'place', [
+          { value: 'one', label: 'One entity' },
+          { value: 'target', label: 'Every entity of a label, area or device' },
+          { value: 'place', label: 'The weather at a place' }
+        ], (v) => v !== 'place' && this._patch(index, { place: undefined, place_key: undefined, forecast: undefined, attribute: undefined, ...(v === 'target' ? { target: { label_id: [] }, entity: undefined, entity_key: undefined } : { entity: series.entity ?? '' }) }))}
+      </div>
+      <div data-field="place">
+        ${this._select(series.place_key ? 'Place (while the key has no value)' : 'Place', series.place, [...places.map((p) => ({ value: p.id, label: p.name })), ...(known ? [] : [{ value: series.place, label: `${series.place} (not in LCARdS Config)` }])],
+          (v) => this._patch(index, { place: v || undefined }))}
+      </div>
+      <div data-field="place-shows">
+        ${this._select('Shows', series.forecast ? series.forecast.type ?? 'hourly' : 'recorded', [
+          { value: 'recorded', label: 'What was recorded' },
+          { value: 'hourly', label: 'The hourly forecast' },
+          { value: 'twice_daily', label: 'The twice-daily forecast' },
+          { value: 'daily', label: 'The daily forecast' }
+        ], (v) => this._patch(index, { forecast: !v || v === 'recorded' ? undefined : { type: v } }))}
+      </div>
+      <div class="full" data-field="place_key">
+        ${this._textHelp('Place from a console key (optional)', series.place_key, (v) => this._patch(index, { place_key: v }), 'place',
+          'A key of the card\'s console that holds the place\'s id, so the chart follows a selected place. The card needs a console.')}
+      </div>
+      ${series.place_key && !this.config?.console ? html`<lcards-message class="full" type="warning" data-place-key-note="console"
+        message="This source follows a console key, but the card names no console. Set Console on the card."></lcards-message>` : nothing}
+      <div class="full">
+        ${this._textHelp('Reading (optional)', series.attribute, (v) => this._patch(index, { attribute: v }), 'temperature',
+          'What to plot, as a weather entity names it: temperature, wind_speed, pressure, humidity and so on.')}
+      </div>
     `;
   }
 
@@ -775,6 +830,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    */
   _displayName(series) {
     if (series.name) return String(series.name).trim();
+    if (readsPlace(series)) return this._places().find((p) => p.id === series.place)?.name ?? series.place ?? 'The selected place';
     const state = series.entity ? this.hass?.states?.[series.entity] : undefined;
     return String(state?.attributes?.friendly_name ?? series.entity ?? series.datasource ?? '').trim();
   }

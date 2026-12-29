@@ -773,6 +773,19 @@ test('forecast: clean on a weather entity and with an entity from a key; a warni
     assert.deepEqual(check({ ...bare, sources: [{ entity_key: 'place.weather', forecast: {} }] }).filter(i => i.code === 'console-key').map(i => i.path), ['sources[0].entity_key']);
 });
 
+test('a place: the button, elbow and slider show one, a chart source plots one; its key needs a console', () => {
+    for (const type of ['button', 'elbow', 'slider']) {
+        const card = { type: `custom:lcards-${type}`, place: 'toronto', forecast: { offset: -6 } };
+        assert.deepEqual(check(card).filter(i => i.severity === 'error' || i.code === 'forecast-entity'), [], type);
+        assert.deepEqual(check({ ...card, place_key: 'place' }).filter(i => i.code === 'console-key').map(i => i.path), ['place_key'], type);
+        assert.ok(check({ ...card, place: 'Toronto Islands' }).some(i => i.severity === 'error' && i.path === 'place'), type);
+    }
+    const chart = { type: 'custom:lcards-chart', console: 'weather', sources: [{ place_key: 'place', place: 'home', attribute: 'wind_speed', name: 'WIND', color: 'var(--lcars-orange)' }, { place: 'home', entity: 'weather.home', forecast: { type: 'hourly' } }] };
+    assert.deepEqual(check(chart), []);
+    const { console: _c, ...bare } = chart;
+    assert.deepEqual(check(bare).filter(i => i.code === 'console-key').map(i => i.path), ['sources[0].place_key']);
+});
+
 test('console keys: a card with console checks clean; a key, a set-state or a slider key with no console to belong to warns', () => {
     const keyed = {
         type: 'custom:lcards-button', preset: 'lozenge',

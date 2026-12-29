@@ -34,6 +34,8 @@ test('the lines under a place and a source count what they hold', () => {
     const r = resolvePlace(place, hass);
     assert.equal(placeLine(r), '2 weather services · 1 of your own');
     assert.equal(placeLine(null), 'Nothing linked yet');
+    assert.equal(placeLine(null, { name: 'Ottawa', distance: 12 }), 'Weather of Ottawa, 12 km away');
+    assert.equal(placeLine(null, { name: 'Ottawa', distance: 0 }, true), 'Weather of Ottawa, less than 1 mi away');
     assert.equal(sourceLine(r.sources[0], 'Environment Canada'), 'Environment Canada · weather');
     assert.equal(sourceLine(r.sources.find((s) => s.id === 'g') ?? r.sources[0], ''), '1 sensor');
 });

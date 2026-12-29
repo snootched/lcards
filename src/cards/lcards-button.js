@@ -105,6 +105,9 @@ export class LCARdSButton extends LCARdSCard {
     /** The card's entity can come from a console key (`entity_key`, LCARdSCard.setConfig) */
     static ENTITY_KEY = true;
 
+    /** ...or be the weather of a place (`place`, `place_key`, LCARdSCard._placeShown) */
+    static PLACE = true;
+
     static get properties() {
         return {
             ...super.properties,
@@ -359,7 +362,7 @@ export class LCARdSButton extends LCARdSCard {
         }
 
         // Process templates when entity state changes
-        if (this.config.entity && this._entity) {
+        if ((this.config.entity || this._placeShown()) && this._entity) {
             // (a card that shows a forecast compares with what it showed, not with Home Assistant's state)
             const oldState = this._entityWas(oldHass)?.state;
             const newState = this._entity.state;

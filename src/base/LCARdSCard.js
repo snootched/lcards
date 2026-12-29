@@ -44,7 +44,7 @@ import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
-import { entityKeyOf, entityFromKey, withEntity } from '../core/bindings/entity-key.js';
+import { entityKeyOf, entityFromKey, withEntity, placeOf } from '../core/bindings/entity-key.js';
 import { consoleTokenKeys } from '../core/templates/console-tokens.js';
 import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities, dynamicKeys } from '../core/bindings/dynamic-values.js';
 import { ACTIVE_STATES } from '../utils/entity-states.js';
@@ -312,6 +312,14 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._forecastOffsetShown = undefined;
         /** @type {(() => void) | null} */
         this._forecastOff = null;
+        /** @type {any} the places service, while the card shows a place (place, place_key) */
+        this._places = null;
+        /** @type {{ off: () => void, id: string, back: number } | null} the place followed */
+        this._placeFollow = null;
+        /** @type {(() => void) | null} */
+        this._placeKeyOff = null;
+        /** @type {Promise<unknown> | null} the first render waits for the list of places */
+        this._placeWait = null;
         /** @type {string[] | null} the console keys the config's text reads ({console:key}) */
         this._consoleTokenKeys = null;
         /** @type {(() => void) | null} */
@@ -983,7 +991,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         });
 
         // Update entity reference
-        if (this.config.entity) {
+        if (this._placeShown()) {
+            // (the place's weather arrives by its own path: _syncForecastEntity(), before the update)
+            this._entityPrev = this._entity;
+        } else if (this.config.entity) {
             this._entityPrev = this._entity;
             this._entity = this._entityStateNow(newHass);
             if (this.config.forecast && !this._forecastOff) this._followForecast();
@@ -1025,6 +1036,10 @@ export class LCARdSCard extends LCARdSNativeCard {
             const cardEntityChanged = this.config?.entity &&
                 oldHass?.states?.[this.config.entity] !== newHass?.states?.[this.config.entity];
 
+            // (what the place it shows is read from: the places service hears it from the core)
+            const placeChanged = this._placesRead().some((id) => this._places.entitiesOf(id).some((/** @type {string} */ entityId) =>
+                oldHass?.states?.[entityId] !== newHass?.states?.[entityId]));
+
             const trackedEntitiesChanged = this._trackedEntities?.some(entityId =>
                 oldHass?.states?.[entityId] !== newHass?.states?.[entityId]
             );
@@ -1042,7 +1057,7 @@ export class LCARdSCard extends LCARdSNativeCard {
             const registriesChanged = !!oldHass && (oldHass.entities !== newHass?.entities
                 || oldHass.devices !== newHass?.devices || oldHass.areas !== newHass?.areas);
 
-            if (!oldHass || cardEntityChanged || trackedEntitiesChanged || subscribedEntitiesChanged || registriesChanged) {
+            if (!oldHass || cardEntityChanged || placeChanged || trackedEntitiesChanged || subscribedEntitiesChanged || registriesChanged) {
                 lcardsLog.trace(`[LCARdSCard] Forwarding HASS to core.ingestHass() for ${this._cardGuid}`, {
                     reason: !oldHass ? 'initial' : cardEntityChanged ? 'card entity'
                         : trackedEntitiesChanged ? 'tracked entity' : subscribedEntitiesChanged ? 'subscribed entity' : 'registries',
@@ -1119,6 +1134,7 @@ export class LCARdSCard extends LCARdSNativeCard {
             if (this._initialized) this._scheduleTemplateUpdate();
         }
         this._followForecast();
+        this._followPlace();
 
         // Re-populate the per-card light-colour CSS variable when the card reconnects
         // (e.g. after HA enters/exits edit mode). _onHassChanged is NOT re-fired on
@@ -2077,7 +2093,83 @@ export class LCARdSCard extends LCARdSNativeCard {
     }
 
     /**
-     * The card's entity state: the entity as Home Assistant has it, or, on a card with
+     * The id of the place whose weather is the card's entity (`place`, `place_key`); null when
+     * the card names none, or one that is not in the list of LCARdS Config: then `entity` is shown.
+     * @returns {string | null}
+     * @protected
+     */
+    _placeShown() {
+        const id = this._places ? this._placeNamed() : null;
+        return id && this._places.get(id) ? id : null;
+    }
+
+    /** The places the card reads, whose entities' changes it hands on to the core @returns {string[]} @protected */
+    _placesRead() {
+        const id = this._placeShown();
+        return id ? [id] : [];
+    }
+
+    /**
+     * The places service with its list read, in `this._places`.
+     * @returns {Promise<void>}
+     * @protected
+     */
+    async _loadPlaces() {
+        const service = await window.lcards?.core?.placesService?.load();
+        await service?.load();
+        this._places = service ?? null;
+    }
+
+    /** @returns {string | null} @private */
+    _placeNamed() {
+        const config = this.config;
+        if (!/** @type {any} */ (this.constructor).PLACE || (!config?.place && !config?.place_key)) return null;
+        return placeOf(config, (id, key) => window.lcards?.core?.consoleStateService?.get(id, key));
+    }
+
+    /**
+     * Follow the place the card shows and the console key that names it, while connected.
+     * Called when the tracked entities are worked out and on connect.
+     * @protected
+     */
+    _followPlace() {
+        this._placeKeyOff?.();
+        this._placeKeyOff = null;
+        const config = this.config, loader = window.lcards?.core?.placesService;
+        if (!/** @type {any} */ (this.constructor).PLACE || (!config?.place && !config?.place_key) || !loader || !this.isConnected) { this._unfollowPlace(); return; }
+        if (config.place_key && config.console) {
+            this._placeKeyOff = window.lcards.core.consoleStateService?.subscribe(config.console, [config.place_key], () => { this._attachPlace(); this.requestUpdate(); }) ?? null;
+        }
+        if (this._places) { this._attachPlace(); return; }
+        this._placeWait ??= this._loadPlaces().then(() => {
+            this._placeWait = null;
+            if (this.isConnected) { this._attachPlace(); this.requestUpdate(); }
+        }).catch((/** @type {any} */ err) => { this._placeWait = null; lcardsLog.warn('[LCARdSCard] the places could not be read', err); });
+    }
+
+    /** Follow the place named now, with as much of the record as its offset needs, in whole days @private */
+    _attachPlace() {
+        const id = this._places && this.isConnected ? this._placeNamed() : null;
+        const back = Math.max(0, Math.ceil(-this._forecastOffset() / 24) * 24), now = this._placeFollow;
+        if (now && now.id === id && back <= now.back) return;
+        if (id) this._places.offer(id, this.hass);
+        const off = id ? this._places.follow(id, () => this.requestUpdate(), { back }) : null;
+        // (the new one first: what both read is not let go of)
+        now?.off();
+        this._placeFollow = id && off ? { id, off, back } : null;
+    }
+
+    /** @private */
+    _unfollowPlace() {
+        this._placeKeyOff?.();
+        this._placeKeyOff = null;
+        this._placeFollow?.off();
+        this._placeFollow = null;
+    }
+
+    /**
+     * The card's entity state: the weather of the place it shows, at the time its
+     * `forecast.offset` names; else the entity as Home Assistant has it, or, on a card with
      * `forecast` and an offset that is not 0, as the forecast has it for that hour
      * (forecastState(): the entry's condition and readings; unavailable when the
      * forecast does not reach that time). The same object while nothing changed.
@@ -2089,6 +2181,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         const id = this.config?.entity;
         const real = (id && hass?.states?.[id]) || null;
         const offset = this._forecastOffset();
+        const place = this._placeShown();
+        if (place) return this._places.weatherAt(place, Date.now() + offset * 3_600_000)?.state ?? null;
         if (!real || !offset || !String(id).startsWith('weather.')) return real;
         const found = window.lcards?.core?.forecastService?.stateAt(real, Date.now() + offset * 3_600_000, this.config.forecast.type ?? 'auto');
         if (!found) return real;
@@ -2107,7 +2201,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      * @protected
      */
     _entityWas(oldHass) {
-        return this.config?.forecast ? this._entityPrev : oldHass?.states?.[this.config?.entity];
+        return this.config?.forecast || this._placeShown() ? this._entityPrev : oldHass?.states?.[this.config?.entity];
     }
 
     /**
@@ -2126,12 +2220,13 @@ export class LCARdSCard extends LCARdSNativeCard {
     }
 
     /**
-     * Before an update of a card with `forecast`: when the hour its offset names has
+     * Before an update of a card with `forecast` or a place: when the hour its offset names has
      * another entry (the offset moved, a forecast arrived, the hour passed), the card's
      * entity is that entry, and the card reacts as it does to a state change.
      * @private
      */
     _syncForecastEntity() {
+        if (this._places) this._attachPlace();
         const next = this._entityStateNow();
         const offset = this._forecastOffset();
         if (next === this._entity && offset === this._forecastOffsetShown) return;
@@ -2139,6 +2234,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (next === this._entity) { if (this._initialized) this._scheduleTemplateUpdate(); return; }
         this._entityPrev = this._entity;
         this._entity = next;
+        if (this._placeShown()) this._refreshDynamicValues();
         if (typeof this._handleHassUpdate === 'function' && this.hass) this._handleHassUpdate(this.hass, this.hass);
         if (this._initialized) this._scheduleTemplateUpdate();
     }
@@ -2234,9 +2330,11 @@ export class LCARdSCard extends LCARdSNativeCard {
                 return;
             }
         }
+        // (on a card that shows a place, the card's entity is the place's weather, which is in no hass.states)
+        const place = this._placeShown() ? this._entity?.entity_id ?? null : null;
         const values = this._dynamicSpecs
-            ? dynamicValues(this._dynamicSpecs, (id) => this.hass?.states?.[id], {
-                cardEntity: this.config?.entity ?? null, element: this,
+            ? dynamicValues(this._dynamicSpecs, (id) => (id === place ? this._entity : this.hass?.states?.[id]), {
+                cardEntity: place ?? this.config?.entity ?? null, element: this,
                 cardConsole: this.config?.console ?? null,
                 keyValue: (id, key) => window.lcards?.core?.consoleStateService?.get(id, key),
                 evaluate: (template) => this._evaluateDynamicTemplate(template),
@@ -3075,7 +3173,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     scheduleUpdate() {
         // a card that shows a forecast: the entity for the hour its offset names now
-        if (this.config?.forecast) this._syncForecastEntity();
+        if (this.config?.forecast || this._placeFollow) this._syncForecastEntity();
         // The first render after the placeholder: wait for what is on its way, so
         // the card is drawn once and not once per arrival (_holdFirstRender()).
         if (this.hasUpdated && !this._firstRenderHeld && this._rendersWaitForConfig()) {
@@ -3103,6 +3201,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      *
      * - the saved values of the console an `entity_key` reads, so the card is not
      *   drawn with its own `entity` and then with the one the key holds;
+     * - the list of places, on a card with `place` or `place_key`;
      * - the merged config: a few microtasks away, but Lit's own update needs fewer,
      *   so the card was first drawn with the raw config (presets missing) and again
      *   once the merge landed;
@@ -3120,6 +3219,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             // the console an entity_key reads (its answer may bring a new config)
             if (this._entityKeyWait) await this._entityKeyWait;
             if (this._configMergePending) await this._configMergePending;
+            // the list a place is in, and with it the entity the texts read
+            if (this._placeWait) { await this._placeWait; this._syncForecastEntity(); }
             if (this._templateUpdateScheduled && this._templatePassDone && !this._configHasJinja2()) {
                 this._renderWaitsForTemplatePass = true;
                 await this._templatePassDone;
@@ -3254,6 +3355,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._consoleTokenKeys = tokenKeys.size ? [...tokenKeys] : null;
         this._followConsoleTokens();
         this._followForecast();
+        this._followPlace();
 
         // Scan for map_range descriptors ({ map_range: { entity, ... } }) anywhere
         // in the config — most commonly an animation's duration/delay/params
@@ -4747,6 +4849,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._consoleTokenOff = null;
         this._forecastOff?.();
         this._forecastOff = null;
+        this._unfollowPlace();
         CONNECTED_CARDS.delete(this);
         if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
         // a glide cut short carries on from where it is when the card is back

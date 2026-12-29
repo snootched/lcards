@@ -152,6 +152,42 @@ sources:
 | `attribute` | string | `temperature` | The reading of each forecast entry to plot |
 | `entity_key` | string | - | A key of the card's console that holds the entity id to plot. Without a value the source plots `entity`, or nothing when it has none. A chart with nothing to plot says "No data" |
 
+## The weather at a place
+
+**A source with `place` plots a reading of a [place of LCARdS Config](../../configuration/weather-sources#places), from every weather source the place links.** Where one source has a gap the next one fills it.
+
+- Without `forecast` it plots what Home Assistant recorded over the chart's window. With `forecast` it plots what is ahead. Two sources, one of each, make one line through now.
+- `attribute` names the reading as a weather entity does. `condition` is the sky, for a [`rangeBar` timeline](./types#timelines).
+- `place_key` follows a [console key](../../core/console-state) that holds the place's id. The card needs `console`.
+- Long-term statistics do not apply: which sensor gives a reading can change from hour to hour.
+
+The example needs a place and weather services, which this site does not have, so it is YAML only.
+
+```yaml
+# The last day as it was recorded, and the next two as forecast.
+type: custom:lcards-chart
+graph_span: 72h
+span:
+  offset: +48h
+sources:
+  - place: toronto
+    attribute: temperature
+    name: Recorded
+  - place: toronto
+    attribute: temperature
+    name: Forecast
+    forecast:
+      type: hourly
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `place` | string | - | The id of a place set up in **LCARdS Config > Weather > Places** |
+| `place_key` | string | - | A key of the card's console that holds the place's id. `place` is plotted while it has no value |
+| `attribute` | string | `temperature` | The reading to plot. On a `rangeBar` timeline the default is `condition` |
+| `forecast.type` | string | `hourly` | `hourly`, `twice_daily` or `daily` |
+| `entity` | string | - | What the source plots while the place is not in the list |
+
 ## Data sources
 
 **`datasource` plots an LCARdS data source: a live buffer in your browser that can smooth, convert or otherwise process an entity's values.** Use it to plot a processed value, or to share one value between several cards.

@@ -70,6 +70,8 @@ export class LCARdSBaseEditor extends LitElement {
         this._configUpdateDebounce = null; // Debounce timer for config updates
         this._schemaMissing = false;
         this._developerSubTab = 0;
+        /** @type {any} the places service, undefined until asked for */
+        this._placesList = undefined;
     }
 
     /** @returns {import('lit').CSSResultArray} */
@@ -1342,17 +1344,42 @@ export class LCARdSBaseEditor extends LitElement {
     }
 
     /**
+     * The card's `place` and `place_key` fields: a pick from the places of LCARdS Config.
+     * @returns {import('lit').TemplateResult}
+     * @protected
+     */
+    _renderPlaceFields() {
+        const service = this._placesList;
+        if (service === undefined) {
+            this._placesList = null;
+            window.lcards?.core?.placesService?.load().then(async (/** @type {any} */ s) => { await s?.load(); this._placesList = s ?? null; this.requestUpdate(); });
+        }
+        const places = service?.places ?? [], named = this.config?.place;
+        const known = !named || places.some((/** @type {any} */ p) => p.id === named);
+        return html`
+            ${places.length || named ? html`<ha-selector data-field="place" .hass=${this.hass} .label=${'Place'} .required=${false}
+                .helper=${known ? 'Show the weather at a place of LCARdS Config in place of the entity. Actions still use the entity.' : `No place in LCARdS Config has the id ${named}: the entity is shown.`}
+                .selector=${{ select: { mode: 'dropdown', options: [...places.map((/** @type {any} */ p) => ({ value: p.id, label: p.name })), ...(known ? [] : [{ value: named, label: named }])] } }}
+                .value=${named}
+                @value-changed=${(/** @type {any} */ e) => { e.stopPropagation(); if (e.detail.value) this._setConfigValue('place', e.detail.value); else if (this.config?.place) this._removeConfigPath('place'); }}></ha-selector>` : ''}
+            ${places.length || this.config?.place_key ? FormField.renderField(this, 'place_key') : ''}
+            ${this.config?.place_key && !this.config?.console ? html`<lcards-message data-place-key-note="console" type="warning"
+                .message=${'A console key needs the card\'s console. Set Console under Card Identification.'}></lcards-message>` : ''}
+        `;
+    }
+
+    /**
      * The card's `forecast` fields: shown while the card's entity is a weather entity
-     * (or comes from a console key, which may name one), or the card has the key.
+     * (or comes from a console key, which may name one), or the card shows a place or has the key.
      * @returns {import('lit').TemplateResult | string}
      * @protected
      */
     _renderForecastFields() {
         const weather = typeof this.config?.entity === 'string' && this.config.entity.startsWith('weather.');
-        if (!weather && !this.config?.entity_key && !this.config?.forecast) return '';
+        if (!weather && !this.config?.entity_key && !this.config?.place && !this.config?.place_key && !this.config?.forecast) return '';
         return html`
             ${FormField.renderField(this, 'forecast.offset')}
-            ${FormField.renderField(this, 'forecast.type')}
+            ${this.config?.place || this.config?.place_key ? '' : FormField.renderField(this, 'forecast.type')}
         `;
     }
 

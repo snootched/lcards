@@ -40,7 +40,7 @@ test('every style option in the schema has a row in the chart-type table', () =>
 
 test('every row names an option in the schema and real chart types', () => {
     const style = new Set(styleOptions());
-    const card = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands', 'cursor.offset', 'cursor.color', 'split.start', 'split.chip', 'split.columns', 'split.same_scale']);
+    const card = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands', 'count_key', 'cursor.offset', 'cursor.color', 'split.start', 'split.chip', 'split.columns', 'split.same_scale']);
     for (const [path, types] of Object.entries(OPTION_CHART_TYPES)) {
         assert.ok(style.has(path) || card.has(path), `${path} is not a chart option`);
         for (const t of types) assert.ok(isKind(t), `${path}: ${t} is not a chart type or variant`);
@@ -53,8 +53,8 @@ test('every row names an option in the schema and real chart types', () => {
 test('every per-source option has a row, except where the data comes from', () => {
     const sourceKeys = new Set(schema.properties.sources.items.anyOf.flatMap((b) => Object.keys(b.properties ?? {})));
     // the source itself (entity, statistics, data source, target), the same on every chart type
-    // (and an entity that comes from a console key, or a weather entity's forecast in place of its history)
-    const where = new Set(['entity', 'entity_key', 'forecast', 'attribute', 'statistics', 'datasource', 'buffer', 'target', 'filter', 'sort', 'max_items', 'id', 'key', 'source', 'yaxis']);
+    // (and an entity that comes from a console key, or a weather entity's forecast in place of its history, or the weather at a place)
+    const where = new Set(['entity', 'entity_key', 'place', 'place_key', 'forecast', 'attribute', 'statistics', 'datasource', 'buffer', 'target', 'filter', 'sort', 'max_items', 'id', 'key', 'source', 'yaxis']);
     const missing = [...sourceKeys].filter((k) => !where.has(k) && !(k in SOURCE_OPTION_CHART_TYPES));
     assert.deepEqual(missing, [], 'add these to SOURCE_OPTION_CHART_TYPES');
     for (const [key, types] of Object.entries(SOURCE_OPTION_CHART_TYPES)) {

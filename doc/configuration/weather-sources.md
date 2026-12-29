@@ -45,7 +45,7 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 - **What it links:** a weather entity brings the sensors of its service along. **Zone**, **Area**, **Label**, **Device** and **Entity** add more. From an area or a label only sensors and weather entities are taken, and what joins it later joins the place.
 - **Weather, in this order:** for each reading the first source that has a value gives it, and the next one fills the gaps. A station of your own stands before the weather services. Drag a source by its handle to change the order.
 - **One source for one reading:** choose it in the table under **What the consoles will show**, for now and for the forecast apart. The arrow beside your choice goes back to the order.
-- **A place that moves:** with a person or a tracker as its position, the map, its layers and the alerts follow. A linked weather service stays the weather of its own location.
+- **A place that moves:** with a person or a tracker as its position, the map, its layers and the alerts follow. Link nothing to it and it shows the weather of the nearest place that stays where it is, with its name and how far it is, up to a distance you set (50 km at first; 0 shows none). A weather service you link stays the weather of its own location, and is shown in place of the nearest one.
 - **Leaving a sensor out:** open a source and choose **leave out** beside the sensor.
 
 ::: details How the table is worked out
