@@ -258,6 +258,22 @@ keys:
   deck.uv:
     type: boolean
     default: false
+  deck.view:
+    type: string
+    default: hours
+    saved: false
+  deck.reading:
+    type: string
+    default: temperature
+    saved: false
+  deck.reading.name:
+    type: string
+    default: TEMPERATURE
+    saved: false
+  deck.reading.form:
+    type: string
+    default: landscape
+    saved: false
   deck.split.temperature:
     type: boolean
     default: false
