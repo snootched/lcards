@@ -3,13 +3,12 @@
  * announced to every other by its name (never its value), and a user's or a device's own record is not.
  */
 import { test, expect } from '@playwright/test';
-import { HAClient } from './ha-client.mjs';
+import { HAClient, readToken } from './ha-client.mjs';
 
 const KEYS = ['lcards_test_events_a', 'lcards_test_events_b'];
 
 test('storage_changed names the shared keys that changed, not their values and no scoped record', async () => {
-    const client = new HAClient();
-    await client.connect();
+    const client = await HAClient.connect(readToken());
     /** @type {any[]} */
     const heard = [];
     const stop = await client.subscribe({ type: 'lcards/subscribe' }, (/** @type {any} */ e) => { if (e.action === 'storage_changed') heard.push(e); });
