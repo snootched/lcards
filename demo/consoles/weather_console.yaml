@@ -147,7 +147,13 @@ keys:
     type: string
     default: null
     saved: false
-  lightning.on:
+  events.lcards_demo_lightning.on:
+    type: boolean
+    default: true
+  events.blitzortung.on:
+    type: boolean
+    default: true
+  layers.on:
     type: boolean
     default: true
   cards.on:
@@ -171,6 +177,10 @@ keys:
     default: null
     saved: false
   drawer.layers:
+    type: boolean
+    default: false
+    saved: false
+  drawer.marks:
     type: boolean
     default: false
     saved: false
