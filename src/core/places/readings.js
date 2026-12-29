@@ -53,9 +53,8 @@ export const UNIT_ATTRIBUTES = {
 };
 
 /**
- * Translation keys that name a reading, for every integration.
- * Several sensors of one source can be the same reading: the first in this list wins (a
- * wind chill counts as "feels like" only where nothing better is reported).
+ * Translation keys that name a reading, for every integration. Several sensors of one source
+ * can be the same reading: they are asked in the order of this list, the first value counts.
  * @type {Record<string, string>}
  */
 const KEYS = {

@@ -78,7 +78,7 @@ test('a weather entity brings its device along; each sensor is the reading it is
     const [ec, owm] = r.sources;
     assert.deepEqual([ec.name, ec.integration, ec.weather], ['Toronto Island', 'environment_canada', 'weather.island']);
     assert.deepEqual(ec.readings, { dew_point: 'sensor.ec_dew', pressure: 'sensor.ec_pressure', apparent_temperature: 'sensor.ec_humidex', normal_high: 'sensor.ec_normal', temperature: 'sensor.ec_temperature' });
-    assert.deepEqual(ec.others.sort(), ['sensor.ec_chill', 'sensor.ec_high']);
+    assert.deepEqual([ec.fallbacks, ec.others], [{ apparent_temperature: ['sensor.ec_chill'] }, ['sensor.ec_high']]);
     assert.equal(owm.readings.cloud_coverage, 'sensor.owm_clouds');
 });
 
@@ -109,6 +109,10 @@ test('now: the first source that has a value gives it, gaps are filled, units ar
     // one reading can have its own first source, and the wind's direction goes with its speed
     const own = weatherNow(resolvePlace(place({ readings: { wind_speed: 'owm', temperature: 'owm' } }), hass), hass);
     assert.deepEqual([own.state.attributes.wind_speed, own.state.attributes.wind_bearing, own.state.attributes.temperature, own.state.attributes.humidity], [22.2, 100, 0.8, 56]);
+    // the humidex has no value in winter: the wind chill is what it feels like
+    hass.states['sensor.ec_humidex'].state = 'unknown';
+    hass.states['sensor.ec_chill'].state = '-9';
+    assert.equal(weatherNow(resolvePlace(place({ entities: ['weather.island'] }), hass), hass).state.attributes.apparent_temperature, -9);
     // the weather entity is down: its sensors still answer, in the place's unit
     hass.states['weather.island'].state = 'unavailable';
     const down = weatherNow(resolvePlace(place({ entities: ['weather.island'] }), hass), hass);

@@ -78,6 +78,7 @@ declare global {
         'lcards-object-editor': import('../editor/components/editors/lcards-object-editor.js').LCARdSObjectEditor;
         'lcards-pack-explorer-tab': import('../editor/components/pack-explorer/lcards-pack-explorer-tab.js').LCARdSPackExplorerTab;
         'lcards-padding-editor': import('../editor/components/editors/lcards-padding-editor.js').LCARdSPaddingEditor;
+        'lcards-places-view': import('../panels/components/lcards-places-view.js').LCARdSPlacesView;
         'lcards-position-picker': import('../editor/components/editors/lcards-position-picker.js').LCARdSPositionPicker;
         'lcards-processor-form': import('../editor/components/datasources/lcards-processor-form.js').LCARdSProcessorForm;
         'lcards-processor-preview': import('../editor/components/datasources/lcards-processor-preview.js').LCARdSProcessorPreview;

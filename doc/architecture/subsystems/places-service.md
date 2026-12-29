@@ -37,6 +37,7 @@ One global storage key, `places`: `{ version: 1, places: [...] }`. Administrator
 - **The order** is the stored one. Sources it does not name follow it: those without a weather entity (a station of your own) before the providers.
 - **A reading** has the name of a weather entity's attribute (`temperature`, `wind_gust_speed`, ...). A few have none and are added: `rain_rate`, `snow_rate`, `air_quality`, `normal_high`, `normal_low`, `pressure_tendency`, `summary`, `observed`.
 - **A sensor is recognised** by its translation key. Only a sensor without one is recognised by its device class, since a dew point, a wind chill and a normal high all have the class `temperature`.
+- **Several sensors of one source can be one reading** ("feels like" is a humidex in summer and a wind chill in winter): they are asked in the order of the key list, and the first value counts.
 
 The rules are pure, in `readings.js` and `place-record.js`.
 
@@ -78,4 +79,5 @@ The record of an entity is read once, grows with each new state, is read again a
 
 | Test | Covers |
 |---|---|
+| `tests/editor/places-view-model.test.js`, `tests/ha/places.spec.js` | The Places sub-tab (`src/panels/components/lcards-places-view.js`): its rows and edits, and the page used with real clicks in Home Assistant |
 | `tests/core/places.test.js` | Which sensor is which reading, units, the stored list, links, now, ahead and back, places from zones, the service and its stand-in |

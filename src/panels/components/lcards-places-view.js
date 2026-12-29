@@ -1,0 +1,452 @@
+/**
+ * @fileoverview The Places sub-tab (LCARdS Config > Weather > Places): the places every
+ * weather console can show. A list, and the picked place's page: where it is, its zones, the
+ * areas and labels it follows, its sources in the order they are asked, and every reading with
+ * the source it comes from.
+ *
+ * An edit is stored at once (administrators), and open consoles take it. What the page says is
+ * worked out in places-view-model.js.
+ *
+ * @element lcards-places-view
+ * @property {any} hass
+ */
+import { LitElement, html, css, nothing } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
+import { fetchLabelRegistry } from '../../utils/ha-targets.js';
+import { placeId, placesFromZones, sensorsFor } from '../../core/places/place-record.js';
+import { showConfirmDeleteDialog, showPromptDialog } from '../../views/layout-edit-dialogs.js';
+import '../../editor/components/shared/lcards-message.js';
+import { READING_NAMES, FIRST_READINGS, readingLabel, placeLine, sourceLine, integrationWords, readingRows, sourceOrigin, withLink, withoutLink, withoutSource, withOrder, withReading } from './places-view-model.js';
+
+/** @typedef {import('../../core/places/place-record.js').Place} Place */
+/** @typedef {import('../../core/places/place-record.js').ResolvedPlace} ResolvedPlace */
+
+const HOUR = 3_600_000;
+/** How far ahead the table looks, hours */
+const AHEAD = 12;
+/** Where a place can be: what has a latitude and a longitude */
+const POSITION_DOMAINS = ['zone', 'person', 'device_tracker'];
+const ADD = /** @type {const} */ ({
+    zone: { name: 'Zone', selector: { entity: { filter: { domain: 'zone' } } }, help: 'A circle on the place\'s street map.' },
+    area: { name: 'Area', selector: { area: {} }, help: 'Its sensors join the place, and so do the ones you add to the area later. Lights and switches do not.' },
+    label: { name: 'Label', selector: { label: {} }, help: 'Zones, devices, sensors and areas with this label join the place, and so do the ones you label later.' },
+    device: { name: 'Device', selector: { device: {} }, help: 'A garden station or a weather service, with all its sensors.' },
+    entity: { name: 'Entity', selector: { entity: { filter: { domain: ['weather', 'sensor', 'binary_sensor'] } } }, help: 'A weather entity brings the sensors of its service along.' },
+});
+
+export class LCARdSPlacesView extends LitElement {
+    static get properties() {
+        return {
+            hass: { type: Object },
+            _ready: { type: Boolean, state: true },
+            _picked: { type: String, state: true },
+            _adding: { type: String, state: true },
+            _moving: { type: Boolean, state: true },
+            _all: { type: Boolean, state: true },
+            _open: { type: String, state: true },
+            _error: { type: String, state: true },
+            _zones: { type: Object, state: true },
+            _labels: { type: Object, state: true },
+        };
+    }
+
+    constructor() {
+        super();
+        /** @type {any} */
+        this.hass = null;
+        this._ready = false;
+        /** The picked place's id; '' for the first */
+        this._picked = '';
+        /** The kind of link being added ('' for none), and whether the place's position is being changed */
+        this._adding = '';
+        this._moving = false;
+        /** Whether the table shows every reading */
+        this._all = false;
+        /** The source whose sensors are listed */
+        this._open = '';
+        this._error = '';
+        /** Zones ticked or unticked in the first-time list, by id (the rest are as suggested) @type {Record<string, boolean>} */
+        this._zones = {};
+        /** @type {Map<string, any>} label names */
+        this._labels = new Map();
+        /** @type {any} the places service, once loaded */
+        this._service = null;
+        /** @type {(() => void)[]} */
+        this._offs = [];
+        this._followed = '';
+    }
+
+    get _admin() { return this.hass?.user?.is_admin === true; }
+
+    connectedCallback() {
+        super.connectedCallback();
+        this._start();
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this._offs.forEach((off) => off());
+        this._offs = [];
+        this._followed = '';
+    }
+
+    async _start() {
+        const service = await window.lcards?.core?.placesService?.load();
+        if (!service || !this.isConnected) return;
+        this._service = service;
+        this._offs.push(service.onChange(() => this._changed()));
+        await service.load();
+        this._ready = true;
+        this._changed();
+        if (!this.hass) return;
+        this._labels = await fetchLabelRegistry(this.hass);
+        // (the names of the integrations: Home Assistant loads them when a page asks)
+        await this.hass.loadBackendTranslation?.('title');
+        this.requestUpdate();
+    }
+
+    /** Follow every place in the list: each shows its temperature */
+    _changed() {
+        const ids = this._service.places.map((/** @type {Place} */ p) => p.id).join();
+        if (ids !== this._followed && this.isConnected) {
+            this._followed = ids;
+            this._offs.splice(1).forEach((off) => off());
+            for (const p of this._service.places) this._offs.push(this._service.follow(p.id, () => this.requestUpdate()));
+        }
+        this.requestUpdate();
+    }
+
+    /** @param {Place[]} places @returns {Promise<boolean>} */
+    async _save(places) {
+        const ok = await this._service.save(places);
+        this._error = ok ? '' : 'The places could not be stored. Check that Home Assistant is reachable and that you are an administrator.';
+        this.requestUpdate();
+        return ok;
+    }
+
+    /** @param {Place} place */
+    _store(place) {
+        return this._save(this._service.places.map((/** @type {Place} */ p) => (p.id === place.id ? place : p)));
+    }
+
+    async _addPlace() {
+        const name = await showPromptDialog({ title: 'New place', message: 'What is it called? The name shows on your consoles.', label: 'Name', confirmText: 'Create' });
+        if (!name?.trim()) return;
+        const id = placeId(name.trim(), new Set(this._service.places.map((/** @type {Place} */ p) => p.id)));
+        const place = { id, name: name.trim(), position: null, zones: [], areas: [], labels: [], devices: [], entities: [], exclude: [], order: [], readings: {} };
+        if (await this._save([...this._service.places, place])) { this._pick(id); this._moving = true; }
+    }
+
+    /** @param {Place} place */
+    async _rename(place) {
+        const name = await showPromptDialog({ title: 'Rename place', label: 'Name', value: place.name, confirmText: 'Rename' });
+        if (name?.trim() && name.trim() !== place.name) this._store({ ...place, name: name.trim() });
+    }
+
+    /** @param {Place} place */
+    async _delete(place) {
+        const ok = await showConfirmDeleteDialog({ title: `Delete ${place.name}?`, message: 'The place is deleted for every console that shows it. Its zones, areas, labels, devices and entities stay in Home Assistant.' });
+        if (ok && await this._save(this._service.places.filter((/** @type {Place} */ p) => p.id !== place.id))) this._pick('');
+    }
+
+    /** @param {string} id */
+    _pick(id) {
+        this._picked = id;
+        this._adding = '';
+        this._moving = false;
+        this._open = '';
+    }
+
+    _name(/** @type {string} */ entity) { return this.hass?.states?.[entity]?.attributes?.friendly_name ?? entity; }
+    _integration(/** @type {string} */ id) {
+        const said = id ? this.hass?.localize?.(`component.${id}.title`) : '';
+        return said || integrationWords(id);
+    }
+
+    render() {
+        if (!this._ready || !this.hass) return html`<ha-spinner size="small" aria-label="Loading places"></ha-spinner>`;
+        const places = /** @type {Place[]} */ (this._service.places);
+        const picked = places.find((p) => p.id === this._picked) ?? places[0] ?? null;
+        return html`
+            ${this._error ? html`<lcards-message type="error" .message=${this._error}></lcards-message>` : nothing}
+            ${places.length ? nothing : this._renderZones(places)}
+            ${places.length ? html`<div class="page">
+                <div class="list" role="list">
+                    ${repeat(places, (p) => p.id, (p) => this._renderPlace(p, p === picked))}
+                    ${this._admin ? html`<div class="end"><ha-button appearance="outlined" size="s" data-action="add-place" @click=${this._addPlace}><ha-icon icon="mdi:plus" slot="start"></ha-icon>Add place</ha-button></div>` : nothing}
+                    ${this._renderZones(places)}
+                </div>
+                ${picked ? this._renderDetail(picked) : nothing}
+            </div>` : nothing}`;
+    }
+
+    /** The zones that are in no place yet, offered as places @param {Place[]} places */
+    _renderZones(places) {
+        if (!this._admin) return places.length ? nothing : html`<lcards-message type="info" message="There are no places yet. An administrator can add them here."></lcards-message>`;
+        // (from the states: the home zone, and zones written in YAML, are not in the entity registry)
+        const all = Object.keys(this.hass.states).filter((id) => !this.hass.entities?.[id]?.hidden);
+        const offered = placesFromZones(this.hass, all.filter((id) => id.startsWith('zone.')), all.filter((id) => id.startsWith('weather.')), places);
+        const own = html`<ha-button appearance="plain" size="s" data-action="add-place" @click=${this._addPlace}>Add a place by hand</ha-button>`;
+        if (!offered.length) return places.length ? nothing : html`<div class="box first"><h3>No places yet</h3>${own}</div>`;
+        // (once there are places, the rest of the zones is a quiet offer, nothing ticked)
+        const on = (/** @type {Place} */ p) => this._zones[p.id] ?? (!places.length && p.entities.length > 0);
+        const chosen = offered.filter(on);
+        const list = html`
+            <div class="ticks">${offered.map((p) => html`
+                <label class="tick" data-zone=${p.zones[0]}>
+                    <input type="checkbox" .checked=${on(p)} @change=${(/** @type {any} */ e) => { this._zones = { ...this._zones, [p.id]: e.target.checked }; }}>
+                    <span class="grow">${p.name}</span>
+                    <span class="hint">${p.entities.length ? `weather: ${p.entities.map((e) => this._name(e)).join(', ')}` : 'no weather entity of that name'}</span>
+                </label>`)}</div>
+            <div class="end">${places.length ? nothing : own}
+                <ha-button size="s" data-action="make-places" ?disabled=${!chosen.length} @click=${async () => { if (await this._save([...places, ...chosen])) this._zones = {}; }}>${chosen.length === 1 ? 'Make 1 place' : `Make ${chosen.length} places`}</ha-button></div>`;
+        if (places.length) return html`<details class="box more-zones"><summary>${offered.length === 1 ? '1 more zone' : `${offered.length} more zones`}</summary>${list}</details>`;
+        return html`<div class="box first">
+            <h3>Start from your zones</h3>
+            <p class="hint">Home Assistant has ${offered.length}. Tick the ones that are places. The weather entity beside each was found by its name, so check that it is the right one.</p>
+            ${list}
+        </div>`;
+    }
+
+    /** @param {Place} place @param {boolean} picked */
+    _renderPlace(place, picked) {
+        const resolved = this._service.resolve(place.id), now = this._service.weatherAt(place.id);
+        const has = now?.state.attributes.temperature !== undefined;
+        return html`<button class="place" role="listitem" data-place=${place.id} ?data-picked=${picked} aria-pressed=${picked ? 'true' : 'false'} @click=${() => this._pick(place.id)}>
+            <span class="grow"><span class="name">${place.name}</span><span class="hint">${placeLine(resolved)}</span></span>
+            ${has ? html`<span class="value">${readingLabel('temperature', now.state.attributes, this.hass.locale?.language)}</span>` : resolved?.sources.length ? html`<span class="value">-</span>` : html`<span class="ask">Add a source</span>`}
+        </button>`;
+    }
+
+    /** @param {Place} place */
+    _renderDetail(place) {
+        const resolved = /** @type {ResolvedPlace | null} */ (this._service.resolve(place.id));
+        if (!resolved) return nothing;
+        const admin = this._admin;
+        const follows = [...place.areas.map((id) => ({ kind: /** @type {const} */ ('area'), id, icon: 'mdi:texture-box', name: this.hass.areas?.[id]?.name ?? id })), ...place.labels.map((id) => ({ kind: /** @type {const} */ ('label'), id, icon: 'mdi:label-outline', name: this._labels.get(id)?.name ?? id }))];
+        const at = resolved.position?.entity ?? null;
+        return html`<div class="detail" data-detail=${place.id}>
+            <div class="head">
+                <span class="title">${place.name}</span>
+                ${admin ? html`
+                    <ha-icon-button data-action="rename" .label=${'Rename'} @click=${() => this._rename(place)}><ha-icon icon="mdi:pencil-outline"></ha-icon></ha-icon-button>
+                    <ha-icon-button data-action="delete" .label=${'Delete'} @click=${() => this._delete(place)}><ha-icon icon="mdi:delete-outline"></ha-icon></ha-icon-button>` : nothing}
+                <span class="where">${this._where(place, resolved)}${admin ? html` · <button class="link" data-action="move" aria-expanded=${this._moving ? 'true' : 'false'} @click=${() => { this._moving = !this._moving; }}>${this._moving ? 'done' : resolved.position ? 'change' : 'set'}</button>` : nothing}</span>
+            </div>
+            ${this._moving && admin ? this._renderPosition(place) : nothing}
+
+            ${resolved.zones.length ? html`<h3>Zones on its map</h3>
+                ${resolved.zones.map((id) => html`<div class="row" data-zone=${id}>
+                    <ha-icon icon=${id === at ? 'mdi:map-marker-radius' : 'mdi:circle-outline'}></ha-icon>
+                    <span class="grow"><span>${this._name(id)}</span><span class="hint">zone${this._radius(id)}</span></span>
+                    ${id === at ? html`<span class="hint">its position</span>` : nothing}
+                    ${place.zones.includes(id) ? this._removeButton(this._name(id), () => this._store(withoutLink(place, 'zone', id))) : html`<span class="hint">by its label</span>`}
+                </div>`)}` : nothing}
+
+            ${follows.length ? html`<h3>Follows</h3>
+                ${follows.map((f) => {
+                    const brought = resolved.sources.filter((s) => { const o = sourceOrigin(resolved, s, this.hass); return o[f.kind] === f.id; });
+                    return html`<div class="row" data-follow=${f.id}>
+                        <ha-icon icon=${f.icon}></ha-icon>
+                        <span class="grow"><span>${f.name}</span><span class="hint">${f.kind} · ${brought.length ? `brings ${brought.map((s) => s.name).join(', ')}` : 'no sensors yet'}</span></span>
+                        <span class="hint">new ones join by themselves</span>
+                        ${this._removeButton(f.name, () => this._store(withoutLink(place, f.kind, f.id)))}
+                    </div>`;
+                })}` : nothing}
+
+            <h3>Weather, in this order</h3>
+            ${resolved.sources.length ? this._renderSources(resolved) : html`<p class="hint">Nothing yet. Link a weather entity: the sensors of its service come along.</p>`}
+            ${admin ? this._renderAdd(place) : nothing}
+            ${this._renderLeftOut(place)}
+            ${resolved.sources.length ? this._renderReadings(resolved) : nothing}
+        </div>`;
+    }
+
+    /** Where a place is, in words @param {Place} place @param {ResolvedPlace} resolved */
+    _where(place, resolved) {
+        const p = resolved.position;
+        if (!p) return place.position && 'entity' in place.position ? `${this._name(place.position.entity)} has no position now` : 'No position yet';
+        const point = `${p.latitude.toFixed(2)}, ${p.longitude.toFixed(2)}`;
+        return p.entity ? html`where: ${this._name(p.entity)} <span class="hint">(${point})</span>` : html`where: ${point}`;
+    }
+
+    _radius(/** @type {string} */ id) {
+        const m = Number(this.hass.states?.[id]?.attributes?.radius);
+        if (!m) return '';
+        const miles = this.hass.config?.unit_system?.length === 'mi';
+        const number = (/** @type {number} */ v) => new Intl.NumberFormat(this.hass.locale?.language, { maximumFractionDigits: 1 }).format(v);
+        return ` · ${miles ? (m < 305 ? `${number(Math.round(m / 0.3048))} ft` : `${number(m / 1609.344)} mi`) : m < 1000 ? `${number(m)} m` : `${number(m / 1000)} km`} round`;
+    }
+
+    _removeButton(/** @type {string} */ name, /** @type {() => void} */ remove) {
+        return this._admin ? html`<ha-icon-button data-action="remove" .label=${`Remove ${name}`} @click=${remove}><ha-icon icon="mdi:close"></ha-icon></ha-icon-button>` : nothing;
+    }
+
+    /** @param {Place} place */
+    _renderPosition(place) {
+        const typed = place.position && 'latitude' in place.position ? place.position : null;
+        const point = (/** @type {'latitude' | 'longitude'} */ key, /** @type {any} */ e) => {
+            const value = e.detail.value === undefined || e.detail.value === '' ? NaN : Number(e.detail.value);
+            const now = this._service.resolve(place.id)?.position;
+            const next = { latitude: typed?.latitude ?? now?.latitude ?? 0, longitude: typed?.longitude ?? now?.longitude ?? 0, [key]: value };
+            if (Number.isFinite(value) && Math.abs(next.latitude) <= 90 && Math.abs(next.longitude) <= 180) this._store({ ...place, position: next });
+        };
+        const shown = typed ?? this._service.resolve(place.id)?.position;
+        return html`<div class="box form" data-form="position">
+            <ha-selector .hass=${this.hass} .label=${'Follow a zone, a person or a tracker'} .required=${false}
+                .selector=${{ entity: { filter: { domain: POSITION_DOMAINS } } }}
+                .value=${place.position && 'entity' in place.position ? place.position.entity : undefined}
+                @value-changed=${(/** @type {any} */ e) => {
+                    e.stopPropagation();
+                    const id = e.detail.value;
+                    // (a zone the place follows is on its map as well)
+                    this._store(id ? { ...(id.startsWith('zone.') ? withLink(place, 'zone', id) : place), position: { entity: id } } : { ...place, position: null });
+                }}></ha-selector>
+            <div class="pair">
+                <ha-selector .hass=${this.hass} .label=${'Or type a latitude'} .required=${false} .selector=${{ number: { min: -90, max: 90, step: 'any', mode: 'box' } }} .value=${shown?.latitude} @value-changed=${(/** @type {any} */ e) => { e.stopPropagation(); point('latitude', e); }}></ha-selector>
+                <ha-selector .hass=${this.hass} .label=${'and a longitude'} .required=${false} .selector=${{ number: { min: -180, max: 180, step: 'any', mode: 'box' } }} .value=${shown?.longitude} @value-changed=${(/** @type {any} */ e) => { e.stopPropagation(); point('longitude', e); }}></ha-selector>
+            </div>
+        </div>`;
+    }
+
+    /** @param {Place} place */
+    _renderAdd(place) {
+        const adding = /** @type {keyof typeof ADD | ''} */ (this._adding);
+        return html`<div class="adds">${Object.entries(ADD).map(([kind, a]) => html`<ha-button size="s" appearance=${adding === kind ? 'filled' : 'outlined'} data-add=${kind} @click=${() => { this._adding = adding === kind ? '' : kind; }}><ha-icon icon="mdi:plus" slot="start"></ha-icon>${a.name}</ha-button>`)}</div>
+            ${adding ? html`<div class="box form" data-form="add">
+                <ha-selector .hass=${this.hass} .label=${ADD[adding].name} .required=${false} .selector=${ADD[adding].selector} .value=${undefined}
+                    @value-changed=${(/** @type {any} */ e) => {
+                        e.stopPropagation();
+                        const id = Array.isArray(e.detail.value) ? e.detail.value[0] : e.detail.value;
+                        if (!id) return;
+                        this._adding = '';
+                        this._store(withLink(place, adding, id));
+                    }}></ha-selector>
+                <span class="hint">${ADD[adding].help}</span>
+            </div>` : nothing}`;
+    }
+
+    /** @param {ResolvedPlace} resolved */
+    _renderSources(resolved) {
+        const { place, sources } = resolved, many = sources.length > 1 && this._admin;
+        return html`<ha-sortable handle-selector=".grip" draggable-selector=".source" .disabled=${!many}
+            @item-moved=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); this._store(withOrder(resolved, e.detail.oldIndex, e.detail.newIndex)); }}>
+            <div class="sources">${repeat(sources, (s) => s.id, (s, i) => {
+                const origin = sourceOrigin(resolved, s, this.hass), open = this._open === s.id;
+                const how = origin.linked ? '' : origin.area ? `with ${this.hass.areas?.[origin.area]?.name ?? origin.area}` : origin.label ? `with the label ${this._labels.get(origin.label)?.name ?? origin.label}` : '';
+                const entities = [...(s.weather ? [s.weather] : []), ...Object.keys(s.readings).flatMap((r) => sensorsFor(s, r)), ...s.others];
+                const reads = Object.fromEntries(Object.keys(s.readings).flatMap((r) => sensorsFor(s, r).map((e) => [e, READING_NAMES[r]])));
+                return html`<div class="source" data-source=${s.id}>
+                    <div class="row">
+                        ${many ? html`<ha-icon class="grip" icon="mdi:drag-vertical" title="Drag to change the order"></ha-icon>` : nothing}
+                        <span class="number">${i + 1}</span>
+                        <button class="grow open" aria-expanded=${open ? 'true' : 'false'} @click=${() => { this._open = open ? '' : s.id; }}><span>${s.name}</span><span class="hint">${sourceLine(s, this._integration(s.integration))}</span></button>
+                        <span class="hint">${how}</span>
+                        ${origin.linked ? this._removeButton(s.name, () => this._store(withoutSource(place, s, this.hass))) : nothing}
+                        <ha-icon class="chevron" icon=${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}></ha-icon>
+                    </div>
+                    ${open ? html`<div class="sensors">${entities.map((id) => html`<div class="sensor" data-entity=${id}>
+                        <span class="grow">${this._name(id)}</span>
+                        <span class="hint">${id === s.weather ? 'weather and forecast' : reads[id] ?? 'as itself'}</span>
+                        ${this._admin ? html`<button class="link" @click=${() => this._store({ ...place, exclude: [...place.exclude, id] })}>leave out</button>` : nothing}
+                    </div>`)}</div>` : nothing}
+                </div>`;
+            })}</div>
+        </ha-sortable>`;
+    }
+
+    /** @param {Place} place */
+    _renderLeftOut(place) {
+        if (!place.exclude.length) return nothing;
+        return html`<div class="hint left-out">Left out: ${place.exclude.map((id, i) => html`${i ? ', ' : ''}${this._name(id)}${this._admin ? html` <button class="link" data-back=${id} @click=${() => this._store({ ...place, exclude: place.exclude.filter((e) => e !== id) })}>take back</button>` : nothing}`)}</div>`;
+    }
+
+    /** What consoles show: every reading now and ahead, with its source @param {ResolvedPlace} resolved */
+    _renderReadings(resolved) {
+        const id = resolved.place.id, language = this.hass.locale?.language;
+        const now = this._service.weatherAt(id), ahead = this._service.weatherAt(id, Date.now() + AHEAD * HOUR);
+        const rows = readingRows(resolved, now, ahead, this.hass.states), shown = this._all ? rows : rows.slice(0, FIRST_READINGS);
+        const nameOf = (/** @type {string | null} */ s) => { const source = resolved.sources.find((x) => x.id === s); return source ? this._integration(source.integration) || source.name : ''; };
+        // (two sources of one integration are told apart by their own names)
+        const label = (/** @type {string | null} */ s) => { const name = nameOf(s); return resolved.sources.filter((x) => nameOf(x.id) === name).length > 1 ? resolved.sources.find((x) => x.id === s)?.name ?? '' : name; };
+        return html`<h3>What the consoles will show</h3>
+            <table>
+                <thead><tr><th>Reading</th><th>Now</th><th>From</th><th>In ${AHEAD} h</th><th>From</th></tr></thead>
+                <tbody>${shown.map((r) => r.reading === 'summary' ? html`<tr data-reading="summary"><td>${r.name}</td><td class="words" colspan="4">${readingLabel('summary', now?.state.attributes)}${r.from ? html` <span class="hint">${label(r.from)}</span>` : nothing}</td></tr>` : html`<tr data-reading=${r.reading}>
+                    <td>${r.name}</td>
+                    <td>${readingLabel(r.reading, now?.state.attributes, language)}</td>
+                    <td>${r.choices.length > 1 && this._admin ? html`<select aria-label=${`Source of ${r.name}`} @change=${(/** @type {any} */ e) => this._store(withReading(resolved, r.reading, e.target.value, r.choices))}>
+                            ${r.choices.map((s) => html`<option value=${s.id} ?selected=${s.id === (r.own ? resolved.place.readings[r.reading] : r.from ?? r.choices[0].id)}>${label(s.id)}</option>`)}
+                        </select>${r.own ? html`<span class="hint"> your choice · </span><button class="link" aria-label=${`${r.name}: as the order says`} title="As the order says" @click=${() => this._store(withReading(resolved, r.reading, null))}>↺</button>` : nothing}`
+                        : r.from ? label(r.from) : html`<span class="hint">${r.choices.length ? 'not reported now' : '-'}</span>`}</td>
+                    <td>${readingLabel(r.reading, ahead?.state.attributes, language)}</td>
+                    <td>${r.fromAhead ? label(r.fromAhead) : html`<span class="hint">no forecast</span>`}</td>
+                </tr>`)}</tbody>
+            </table>
+            ${rows.length > FIRST_READINGS ? html`<button class="link" data-action="all-readings" @click=${() => { this._all = !this._all; }}>${this._all ? 'Fewer readings' : `${rows.length - FIRST_READINGS} more readings`}</button>` : nothing}`;
+    }
+
+    static styles = css`
+        :host { display: block; container: places / inline-size; }
+        :host > * + * { margin-top: var(--ha-space-3); }
+        button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: start; cursor: pointer; }
+        button:focus-visible, select:focus-visible { outline: var(--ha-border-width-md) solid var(--primary-color); outline-offset: 2px; border-radius: var(--ha-border-radius-sm); }
+        .page { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr); gap: var(--ha-space-4); align-items: start; }
+        .list { display: flex; flex-direction: column; gap: var(--ha-space-2); min-width: 0; }
+        .place, .detail, .box { border: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); }
+        .place { display: flex; align-items: center; gap: var(--ha-space-3); padding: var(--ha-space-3) var(--ha-space-4); }
+        .place:hover { border-color: var(--primary-color); }
+        .place[data-picked] { border-color: var(--primary-color); box-shadow: 0 0 0 var(--ha-border-width-sm) var(--primary-color); }
+        .grow { flex: 1 1 auto; min-width: 0; }
+        .place .grow > span, .row .grow > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+        .name, .title { font-size: var(--ha-font-size-xl); }
+        .value { font-size: var(--ha-font-size-xl); white-space: nowrap; }
+        .ask { color: var(--lcars-orange, var(--warning-color)); white-space: nowrap; }
+        .hint { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
+        .end { display: flex; justify-content: flex-end; gap: var(--ha-space-2); }
+        .detail { padding: var(--ha-space-4); min-width: 0; }
+        .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-1); }
+        .title { font-size: var(--ha-font-size-2xl); }
+        .where { margin-inline-start: auto; }
+        ha-icon-button { --mdc-icon-size: 20px; --ha-icon-button-size: 36px; color: var(--secondary-text-color); }
+        h3 { margin: var(--ha-space-4) 0 var(--ha-space-2); font-size: var(--ha-font-size-l); font-weight: var(--ha-font-weight-medium); color: var(--primary-color); }
+        p { margin: var(--ha-space-1) 0; }
+        .row { display: flex; align-items: center; gap: var(--ha-space-3); min-height: var(--ha-space-12); padding: var(--ha-space-1) var(--ha-space-3); }
+        .row, .sources .source { border-radius: var(--ha-border-radius-md); background: color-mix(in srgb, var(--secondary-background-color) 50%, color-mix(in srgb, var(--primary-background-color) 25%, transparent)); }
+        .row + .row, .source + .source { margin-top: var(--ha-space-1); }
+        .source .row { background: none; }
+        .row > ha-icon { flex: none; color: var(--secondary-text-color); --mdc-icon-size: 20px; }
+        .grip { cursor: grab; }
+        .number { flex: none; display: grid; place-items: center; width: var(--ha-space-6); height: var(--ha-space-6); border-radius: var(--ha-border-radius-circle); background: var(--chip-background-color, var(--divider-color)); }
+        .sensors { padding: 0 var(--ha-space-4) var(--ha-space-3) var(--ha-space-12); }
+        .sensor { display: flex; align-items: baseline; gap: var(--ha-space-3); padding: var(--ha-space-1) 0; border-top: var(--ha-border-width-sm) solid var(--divider-color); }
+        .link { color: var(--primary-color); }
+        .link:hover { text-decoration: underline; }
+        .adds { display: flex; flex-wrap: wrap; gap: var(--ha-space-2); margin-top: var(--ha-space-3); }
+        .box { padding: var(--ha-space-3) var(--ha-space-4); }
+        .form { margin-top: var(--ha-space-3); }
+        .form > * + * { display: grid; margin-top: var(--ha-space-3); }
+        .pair { grid-template-columns: 1fr 1fr; gap: var(--ha-space-3); }
+        .left-out { margin-top: var(--ha-space-2); }
+        .first { max-width: 720px; }
+        .first h3 { margin-top: 0; }
+        .more-zones summary { cursor: pointer; color: var(--secondary-text-color); }
+        .ticks { margin: var(--ha-space-2) 0 var(--ha-space-3); }
+        .tick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-1) var(--ha-space-3); padding: var(--ha-space-2) 0; border-bottom: var(--ha-border-width-sm) solid var(--divider-color); cursor: pointer; }
+        .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary-color); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: var(--ha-space-2) var(--ha-space-2) var(--ha-space-2) 0; text-align: start; border-bottom: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); }
+        td:nth-child(2), td:nth-child(4) { white-space: nowrap; }
+        th { font-weight: var(--ha-font-weight-normal); color: var(--secondary-text-color); }
+        td:nth-child(3), td:nth-child(5) { color: var(--primary-color); }
+        td.words { white-space: normal; }
+        td .hint { color: var(--secondary-text-color); }
+        select { font: inherit; color: var(--primary-color); background: none; border: 0; padding: 0; max-width: 100%; cursor: pointer; }
+        option { color: var(--primary-text-color); background: var(--card-background-color); }
+        table + .link { display: block; margin-top: var(--ha-space-2); }
+        @container places (max-width: 760px) { .page { grid-template-columns: minmax(0, 1fr); } }
+        @container places (max-width: 560px) { th, td { padding-inline-end: var(--ha-space-1); font-size: var(--ha-font-size-s); } select { max-width: 76px; text-overflow: ellipsis; } .detail { padding: var(--ha-space-3); } }
+    `;
+}
+
+if (!customElements.get('lcards-places-view')) customElements.define('lcards-places-view', LCARdSPlacesView);

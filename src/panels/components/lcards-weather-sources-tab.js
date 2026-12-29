@@ -49,6 +49,7 @@ import { bundleUrl } from '../../utils/bundle-url.js';
 import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
 import { renderFilterChips } from '../../editor/components/shared/filter-chips.js';
 import './lcards-weather-use-chart.js';
+import './lcards-places-view.js';
 import { emptyAreaDraft, areaDraftProblems, emptyEntityDraft, entityDraftProblems, entityFeedId, emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
@@ -152,9 +153,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._usePick = '';
         /** Whether Usage shows every feed tile, or the first few */
         this._useAll = false;
-        /** The open sub-tab: layers, areas, own, use or settings (`?tab=weather&sub=use` opens on one) */
+        /** The open sub-tab: places, sources, layers, areas or usage (`?tab=weather&sub=use` opens on one) */
         // (older links: Your own layers and Settings and credits are Sources now, Use is Usage)
-        const sub = new URLSearchParams(window.location.search).get('sub') ?? 'layers';
+        const sub = new URLSearchParams(window.location.search).get('sub') ?? 'places';
         this._subTab = /** @type {Record<string, string>} */ ({ own: 'sources', settings: 'sources', use: 'usage' })[sub] ?? sub;
         /** The tile picked in the Sources gallery: a source id, `own:<layer id>`, or `new` (the form for a new one) */
         this._pickedSource = '';
@@ -558,15 +559,16 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const layers = /** @type {[string, any][]} */ (Object.entries(this._catalogue?.layers ?? {}));
         const tiles = layerTiles(this._catalogue, this._status, { search: this._search, filter: this._filter });
         const feeds = Object.values(this._areaFeeds);
-        // (in the order of the guide above them: who publishes, what they give, what it costs)
+        // (where you look, then in the order of the guide above them: who publishes, what they give, what it costs)
         const tabs = [
+            { id: 'places', icon: 'mdi:map-marker-outline', label: 'Places' },
             // (every source: the built-in providers, and for an administrator the sources of their own)
             { id: 'sources', icon: 'mdi:satellite-uplink', label: `Sources · ${new Set([...Object.keys(this._catalogue?.sources ?? {}), ...(admin ? Object.keys(this._settings?.user?.layers ?? {}) : [])]).size}` },
             { id: 'layers', icon: 'mdi:layers-outline', label: `Layers · ${tiles.enabled} on` },
             ...(feeds.length ? [{ id: 'areas', icon: 'mdi:vector-polygon', label: `Alert feeds · ${feeds.filter((f) => f.enabled).length} on` }] : []),
             ...(admin && this._stats ? [{ id: 'usage', icon: 'mdi:chart-box-outline', label: 'Usage' }] : []),
         ];
-        const tab = tabs.some((t) => t.id === this._subTab) ? this._subTab : 'layers';
+        const tab = tabs.some((t) => t.id === this._subTab) ? this._subTab : 'places';
         return html`
             <div class="studio-layout"><div class="scrollable-body">
                 <lcards-message type="warning" data-disclaimer message="For display only. Weather data is shown as received and can be late, incomplete or wrong. LCARdS is for interest and entertainment, not a safety device: follow your official weather service."></lcards-message>
@@ -582,7 +584,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 </ha-tab-group>
                 <div class="tab-panel" data-panel=${tab}>
                     ${this._renderGuide(tab)}
-                    ${tab === 'areas' ? this._renderAreaFeeds(admin)
+                    ${tab === 'places' ? html`<lcards-places-view .hass=${this.hass}></lcards-places-view>`
+                        : tab === 'areas' ? this._renderAreaFeeds(admin)
                         : tab === 'sources' ? this._renderSourcesTab(layers, admin)
                         : tab === 'usage' ? this._renderUse(admin)
                         : this._renderGallery(tiles, admin)}
@@ -614,7 +617,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     ${arrow}
                     ${box('3 · The integration', html`The LCARdS integration fetches what is switched on, on each one's own schedule, and keeps it in a cache. ${to('usage', 'Usage')} shows the traffic and the disk.`)}
                     ${arrow}
-                    ${box('4 · Your displays', 'A weather console or an Astrometrics card asks the integration for what it shows. A display never contacts a source itself.')}
+                    ${box('4 · Your displays', html`A weather console or an Astrometrics card asks the integration for what it shows, over your ${to('places', 'places')}. A display never contacts a source itself.`)}
                 </div>
                 <p class="lead">Not here: lightning, earthquakes and trackers are entities your Home Assistant already has. A console draws them directly, with nothing to switch on in this tab.</p>`
         });
@@ -640,6 +643,20 @@ export class LCARdSWeatherSourcesTab extends LitElement {
      * @param {string} tab
      */
     _renderGuide(tab) {
+        if (tab === 'places') {
+            return renderInfoGuide({
+                id: 'weather-places',
+                header: 'How places work',
+                body: html`
+                    <p class="lead">A place is somewhere you want to know the weather: your home, a cottage, a city. You set it up once, here.</p>
+                    ${this._topics([
+                        ['mdi:map-marker-outline', 'Where it is', 'A place follows a zone, a person or a tracker, or stands at coordinates you type. It needs no zone of its own, and it can have several: each is a circle on its street map.'],
+                        ['mdi:link-variant', 'What it links', 'Link a weather entity and the sensors of its service come along. Add a garden station, or follow an area or a label: what you add to those later joins the place by itself.'],
+                        ['mdi:format-list-numbered', 'One answer from several sources', 'For each reading the first source that has it is used, and the next one fills the gaps. Drag the sources into your order, or choose a source for a single reading in the table.'],
+                        ['mdi:map-search-outline', 'Nothing to link for the map', 'Alerts, lightning, events and trackers have coordinates. A console finds those near a place by itself.'],
+                    ])}`
+            });
+        }
         if (tab === 'areas') {
             return renderInfoGuide({
                 id: 'weather-areas',

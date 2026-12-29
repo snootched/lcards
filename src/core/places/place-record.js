@@ -35,6 +35,7 @@ export const PLACES_VERSION = 1;
  * @property {string} integration - its integration's id, '' when not known
  * @property {string | null} weather - its weather entity
  * @property {Record<string, string>} readings - reading → sensor
+ * @property {Record<string, string[]>} fallbacks - reading → further sensors of it, asked when the first has no value (a wind chill in winter, a humidex in summer)
  * @property {string[]} others - entities that are none of the readings
  *
  * @typedef {Object} ResolvedPlace
@@ -138,7 +139,7 @@ export function resolvePlace(place, hass) {
         const key = entry?.device_id ?? id;
         let source = sources.get(key);
         if (!source) {
-            source = { id: key, name: device?.name_by_user || device?.name || states[id]?.attributes?.friendly_name || id, integration: entry?.platform ?? '', weather: null, readings: {}, others: [] };
+            source = { id: key, name: device?.name_by_user || device?.name || states[id]?.attributes?.friendly_name || id, integration: entry?.platform ?? '', weather: null, readings: {}, fallbacks: {}, others: [] };
             sources.set(key, source);
         }
         entities.push(id);
@@ -148,8 +149,11 @@ export function resolvePlace(place, hass) {
         const had = reading ? source.readings[reading] : null;
         if (!reading) source.others.push(id);
         else if (!had) source.readings[reading] = id;
-        else if (readingRank(entry) < readingRank(registry[had])) { source.readings[reading] = id; source.others.push(had); }
-        else source.others.push(id);
+        else {
+            const all = [had, ...(source.fallbacks[reading] ?? []), id].sort((a, b) => readingRank(registry[a]) - readingRank(registry[b]));
+            source.readings[reading] = all[0];
+            source.fallbacks[reading] = all.slice(1);
+        }
     }
     // the order given; then a station of one's own (no weather entity) before a provider, as linked
     const rank = (/** @type {Source} */ s) => { const i = place.order.indexOf(s.id); return i >= 0 ? i - place.order.length : s.weather ? 1 : 0; };
@@ -166,6 +170,9 @@ export function sourcesFor(resolved, reading) {
     const own = resolved.place.readings[reading];
     return own ? [...resolved.sources].sort((a, b) => Number(b.id === own) - Number(a.id === own)) : resolved.sources;
 }
+
+/** A source's sensors for a reading, in the order they are asked @param {Source} source @param {string} reading @returns {string[]} */
+export const sensorsFor = (source, reading) => (source.readings[reading] ? [source.readings[reading], ...(source.fallbacks[reading] ?? [])] : []);
 
 /** A name without the words a weather entity adds to it, for comparing @param {string} name */
 const bare = (name) => name.toLowerCase().replace(/\b(forecast|weather|zone)\b/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/s$/, '');

@@ -244,7 +244,7 @@ export class PlacesService extends BaseService {
     _loadRecords(resolved, back) {
         const from = Date.now() - back * HOUR;
         // only what a reading comes from: a source's warnings and codes are not shown over time
-        const wanted = [...new Set(resolved.sources.flatMap((s) => [...Object.values(s.readings), ...(s.weather ? [s.weather] : [])]))].filter((entity) => {
+        const wanted = [...new Set(resolved.sources.flatMap((s) => [...Object.values(s.readings), ...Object.values(s.fallbacks).flat(), ...(s.weather ? [s.weather] : [])]))].filter((entity) => {
             const record = this._records.get(entity);
             // (a record that began within the hour asked for is long enough: the window moves on)
             return !record || (!record.loading && (record.stale || record.from > from + HOUR));

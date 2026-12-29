@@ -1,10 +1,10 @@
 ---
-description: "Weather sources in LCARdS: enabling the weather layers your dashboards show, choosing a source, alert feeds such as weather alert areas, adding a source of your own from map tiles or a WMS, how much history is kept, usage and the cache, and the credit each provider asks for. In LCARdS Config > Weather sources."
+description: "The Weather tab of LCARdS: the places your consoles show, enabling the weather layers your dashboards show, choosing a source, alert feeds such as weather alert areas, adding a source of your own from map tiles or a WMS, how much history is kept, usage and the cache, and the credit each provider asks for. In LCARdS Config > Weather."
 ---
 
 # Weather Sources
 
-**LCARdS can show live weather on a globe: clouds, rain, radar and forecasts. LCARdS Config > Weather sources is where an administrator chooses which of these layers the household uses.** The LCARdS integration fetches the pictures once on your Home Assistant server and every display shows them from there.
+**LCARdS can show live weather on a globe: clouds, rain, radar and forecasts. LCARdS Config > Weather is where an administrator chooses which of these layers the household uses.** The LCARdS integration fetches the pictures once on your Home Assistant server and every display shows them from there.
 
 - Every layer is off on a new installation. Nothing is fetched for a layer that is off.
 - An enabled layer is fetched only while a display is showing it, and for a day after. A tablet that sleeps at night costs the providers nothing.
@@ -15,25 +15,41 @@ Weather data here comes from the feeds you switch on and is shown as received: i
 :::
 
 ::: tip Try it
-Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch on the **Clouds** tile, then add `layer: clouds` to a sphere on an astrometrics card: [Sphere Layers](../cards/astrometrics/layers#weather-layers).
+Open **LCARdS Config > Weather** (`/lcards-config?tab=weather`), switch on the **Clouds** tile, then add `layer: clouds` to a sphere on an astrometrics card: [Sphere Layers](../cards/astrometrics/layers#weather-layers).
 :::
 
 ---
 
 ## The Page
 
-**The page has a sub-tab for each thing you do there.** The first three say in their names how many layers and feeds are on and how many sources there are.
+**The page has a sub-tab for each thing you do there.** Sources, Layers and Alert feeds say in their names how many there are or how many are on.
 
 | Sub-tab | What it is for |
 |---|---|
+| [Places](#places) | Where you want to know the weather, and what gives it there |
 | [Sources](#sources) | Every provider with what it feeds, its key and its credit, and the [sources of your own](#your-own-sources) (administrators) |
 | [Layers](#layers) | Every weather layer as a picture tile with its switch, and the detail of the one you pick: its source and how much of it is kept |
 | [Alert feeds](#alert-feeds) | Feeds of outlined areas, such as weather alert areas |
 | [Usage](#usage) | What was asked of each provider, what each layer was sent and what the cache holds (administrators) |
 
-Every sub-tab works the same way: tiles on the left, and the picked tile's detail beside them. On a narrow page the detail opens under the picked tile, and a second pick closes it.
+Layers, Sources, Alert feeds and Usage work the same way: tiles on the left, and the picked tile's detail beside them. On a narrow page the detail opens under the picked tile, and a second pick closes it.
 
-An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage` (`sources`, `layers`, `areas` or `usage`).
+An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage` (`places`, `sources`, `layers`, `areas` or `usage`).
+
+## Places
+
+**A place is somewhere you want to know the weather: your home, a cottage, a city.** You set it up once, and an administrator's change reaches every open page.
+
+- **The first time**, your Home Assistant zones are offered as places, each with the weather entity of the same name. Check that it is the right one: a name can mislead.
+- **Where it is:** a place follows a zone, a person or a tracker, or stands at coordinates you type. It needs no zone, and it can have several: one gives its position.
+- **What it links:** a weather entity brings the sensors of its service along. **Zone**, **Area**, **Label**, **Device** and **Entity** add more. From an area or a label only sensors and weather entities are taken, and what joins it later joins the place.
+- **Weather, in this order:** for each reading the first source that has a value gives it, and the next one fills the gaps. A station of your own stands before the weather services. Drag a source by its handle to change the order.
+- **One source for one reading:** choose it in the table under **What the consoles will show**. The arrow beside your choice goes back to the order.
+- **Leaving a sensor out:** open a source and choose **leave out** beside the sensor.
+
+::: details How the table is worked out
+**Now** comes from the weather entity, then from the sensors of the same source. **In 12 h** comes from the forecasts: an hour's forecast from the second source is used before the first source's forecast for the whole day. Every value is shown in the unit of the first weather entity.
+:::
 
 ## Layers
 

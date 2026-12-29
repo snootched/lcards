@@ -663,7 +663,7 @@ export class LCARdSConfigPanel extends LitElement {
           </ha-tab-group-tab>
           <ha-tab-group-tab value="9" ?active=${this._selectedTab === 9}>
             <ha-icon icon="mdi:weather-partly-cloudy"></ha-icon>
-            Weather sources
+            Weather
           </ha-tab-group-tab>
           <ha-tab-group-tab value="6" ?active=${this._selectedTab === 6}>
             <ha-icon icon="mdi:account-multiple-outline"></ha-icon>

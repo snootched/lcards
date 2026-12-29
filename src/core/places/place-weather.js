@@ -9,7 +9,7 @@
  */
 import { FORECAST_TYPES, entryAt } from '../services/forecast-entries.js';
 import { PLACE_READINGS, UNIT_ATTRIBUTES, readingValue } from './readings.js';
-import { sourcesFor } from './place-record.js';
+import { sourcesFor, sensorsFor } from './place-record.js';
 
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
 /** @typedef {import('./place-record.js').Source} Source */
@@ -99,8 +99,11 @@ export function weatherNow(resolved, hass) {
         const weather = source.weather ? states[source.weather] : null;
         const given = real(weather?.state) ? readingValue(weather.attributes?.[reading], reading, unitOf(reading, weather.attributes), unitOf(reading, units)) : null;
         if (given !== null) return given;
-        const sensor = source.readings[reading] ? states[source.readings[reading]] : null;
-        return sensor ? readingValue(sensor.state, reading, sensor.attributes?.unit_of_measurement, unitOf(reading, units)) : null;
+        for (const id of sensorsFor(source, reading)) {
+            const value = states[id] ? readingValue(states[id].state, reading, states[id].attributes?.unit_of_measurement, unitOf(reading, units)) : null;
+            if (value !== null) return value;
+        }
+        return null;
     }, (source) => (source.weather ? real(states[source.weather]?.state) : null));
 }
 
@@ -160,10 +163,11 @@ export function weatherRecorded(resolved, hass, time, rows) {
     const units = placeUnits(resolved, hass);
     const at = (/** @type {string | null | undefined} */ id) => (id ? recordedAt(rows(id), time) : null);
     return merge(resolved, units, 'record', (source, reading) => {
-        const sensor = source.readings[reading];
-        const row = at(sensor);
-        const value = row ? readingValue(row.s, reading, hass?.states?.[sensor]?.attributes?.unit_of_measurement, unitOf(reading, units)) : null;
-        if (value !== null) return value;
+        for (const id of sensorsFor(source, reading)) {
+            const row = at(id);
+            const value = row ? readingValue(row.s, reading, hass?.states?.[id]?.attributes?.unit_of_measurement, unitOf(reading, units)) : null;
+            if (value !== null) return value;
+        }
         const weather = at(source.weather);
         return real(weather?.s) ? readingValue(weather.a?.[reading], reading, unitOf(reading, weather.a), unitOf(reading, units)) : null;
     }, (source) => real(at(source.weather)?.s));

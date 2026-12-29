@@ -360,7 +360,7 @@ test('the Layers sub-tab: tiles with the layers that are on first; a pick shows 
         }));
     }, { token: TOKEN, hassUrl: HA_URL });
     await page.setViewportSize({ width: 1700, height: 1300 });
-    await page.goto(`${HA_URL}/lcards-config?tab=weather`);
+    await page.goto(`${HA_URL}/lcards-config?tab=weather&sub=layers`);
     const tab = page.locator('lcards-weather-sources-tab');
     const tile = (id) => tab.locator(`.tile[data-layer="${id}"]`);
     await expect(tile('test_clouds')).toBeVisible({ timeout: 40_000 });
@@ -486,7 +486,7 @@ test('Usage: totals, a tile per provider and per layer, the picked tile\'s chart
     }, { token: TOKEN, hassUrl: HA_URL });
     await page.setViewportSize({ width: 1300, height: 1400 });
     // Usage is a sub-tab of the page: the address opens on it, and a real click on its tab does too
-    await page.goto(`${HA_URL}/lcards-config?tab=weather`);
+    await page.goto(`${HA_URL}/lcards-config?tab=weather&sub=layers`);
     const subTab = page.locator('lcards-weather-sources-tab ha-tab-group-tab[data-sub-tab="usage"]');
     await expect(subTab).toBeVisible({ timeout: 40_000 });
     await subTab.click();
