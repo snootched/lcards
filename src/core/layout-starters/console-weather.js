@@ -352,6 +352,26 @@ export function restingPlace(places, answer) {
 /** An area feed's id as written (`alerts_canada`, `user_my_alerts`), or '' @param {any} v @returns {string} */
 export const consoleFeed = (v) => (typeof v === 'string' && /^[a-z0-9]+(_[a-z0-9]+)*$/.test(v.trim()) && v.trim() !== 'none' ? v.trim() : '');
 
+/** How many alerts over the place the timeline's lane shows, a bar each (the areas objects write as many) */
+const PLACE_BARS = 8;
+
+/**
+ * The area feeds a console draws, from its answer: every feed the integration lists (`enabled`: a feed
+ * that is switched off there has no row and draws nothing until it is on), or the one named.
+ * @param {any} answer - `enabled`, a feed's id, or none
+ * @param {Record<string, any> | null | undefined} [listed] - the feeds of `lcards/weather/areas`; without them, Canada's
+ * @returns {{ id: string, name: string, short: string, enabled: boolean }[]} name: the country or your own name for it, in capitals
+ */
+export function consoleFeeds(answer, listed) {
+  const known = listed && Object.keys(listed).length ? listed : { alerts_canada: { name: 'Weather alerts, Canada', enabled: true } };
+  const one = consoleFeed(answer);
+  if (!one) return [];
+  return (one === 'enabled' ? Object.keys(known) : [one]).filter((id) => consoleFeed(id)).map((id) => {
+    const info = known[id] ?? {};
+    return { id, name: String(info.name || id.replace(/^user_/, '').replace(/_/g, ' ')).replace(/^Weather alerts, /, '').toUpperCase(), short: SOURCE_SHORT[id] ?? String(info.credit?.acronym || info.credit?.credit_short || (id.startsWith('user_') ? 'OWN' : sourceShort(id))).toUpperCase(), enabled: info.enabled === true };
+  });
+}
+
 /**
  * The sources of a `geo_locations` object, from a list or a comma list as text
  * (`blitzortung`, `usgs_earthquakes_feed`): lowercase, none twice.
@@ -385,7 +405,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display, unless `extras.place` names another
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alerts?: boolean, lightning?: boolean, events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
+ * @param {{ alerts?: boolean, alertPoint?: boolean, feeds?: string[], lightning?: boolean, events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -413,8 +433,10 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   // (what is tapped on an alert area, `alert.*`, is not declared: it belongs to the display it was tapped on;
   // so does `alert.index`, which BACK and NEXT step: the globe marks it this display's own before they can)
   if (extras.alerts) keys['alerts.on'] = { type: 'boolean', default: true };
+  // (a wide console: a switch for each feed of alert areas, in the marks drawer)
+  for (const feed of extras.feeds ?? []) keys[`alerts.${feed}.on`] = { type: 'boolean', default: true };
   // (the selected alert's point, which the camera goes to: a tap on a place or a tracker lets go of it; never saved)
-  if (extras.alerts) keys['alert.point'] = { type: 'string', default: null, saved: false };
+  if (extras.alertPoint) keys['alert.point'] = { type: 'string', default: null, saved: false };
   if (extras.lightning) keys['lightning.on'] = { type: 'boolean', default: true };
   // (a wide console: a switch for each source of events, in the marks drawer)
   for (const source of extras.events ?? []) keys[`events.${source}.on`] = { type: 'boolean', default: true };
@@ -559,7 +581,7 @@ export default {
       id: 'marks', title: 'Alerts, events and trackers', icon: 'mdi:map-marker-alert-outline',
       summary: (/** @type {Record<string, any>} */ v) => {
         const feed = consoleFeed(v.alerts), sources = consoleSources(v.lightning).length, trackers = consoleTrackers(v.trackers).length;
-        return [feed ? 'alert areas' : 'no alert areas', `${sources} event ${sources === 1 ? 'source' : 'sources'}`, `${trackers} ${trackers === 1 ? 'tracker' : 'trackers'}`].join(' · ');
+        return [feed === 'enabled' ? 'alerts follow Weather sources' : feed ? 'alert areas' : 'no alert areas', `${sources} event ${sources === 1 ? 'source' : 'sources'}`, `${trackers} ${trackers === 1 ? 'tracker' : 'trackers'}`].join(' · ');
       }
     },
     { id: 'deck', title: 'The place deck', icon: 'mdi:chart-line', summary: (/** @type {Record<string, any>} */ v) => { const n = consoleReadings(v.readings).length; return `${n} ${n === 1 ? 'reading' : 'readings'}`; } },
@@ -594,7 +616,7 @@ export default {
     { key: 'places', group: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with, unless a resting level below orbit names another. A place can have instruments of its own (an outdoor sensor, a rain gauge): they are listed beside its street map at the local level, in the wide arrangement' },
     { key: 'layer_set', group: 'layers', label: 'Which weather layers', type: 'text', default: 'enabled', options: [{ value: 'enabled', label: 'Follow Weather sources' }, { value: 'chosen', label: 'Only the layers below' }], helper: 'Follow Weather sources: every layer has a row while it is switched on in LCARdS Config > Weather sources, with no change to the dashboard (switch a layer on there and it is on the console). Only the layers below: the console keeps to your list, whatever is switched on later' },
     { key: 'layers', group: 'layers', when: { key: 'layer_set', equals: 'chosen' }, label: 'Layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are switched on show a picture' },
-    { key: 'alerts', group: 'marks', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the regional map, from an area feed, with an ALERTS button and a drawer for the one you tap. Choose a feed that covers your places. Enable it in LCARdS Config > Weather sources' },
+    { key: 'alerts', group: 'marks', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the maps, with an ALERTS button and one list of them all. Follow Weather sources: every area feed that is switched on in LCARdS Config > Weather sources, each with its own switch in the MARKS drawer. Or one feed' },
     { key: 'lightning', group: 'marks', label: 'Lightning and other events', type: 'sources', default: '', helper: 'A mark for every geo_location entity of these sources, each source in its own colour with its own switch: blitzortung (lightning), usgs_earthquakes_feed and others. Tick the sources your Home Assistant has now, or type their names, comma separated (a source that has no event at the moment is not listed). Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'trackers', group: 'marks', label: 'People and devices', type: 'entities', domain: ['person', 'device_tracker'], default: '', helper: 'People and device trackers to mark on the maps. Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them. Wide arrangement only' },
     { key: 'readings', group: 'deck', label: 'Readings', type: 'choices', choices: Object.entries(READINGS).map(([value, r]) => ({ value, label: r.label })), default: READINGS_DEFAULT, helper: 'The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. A reading the place\'s weather entity does not report stays empty' }
@@ -622,9 +644,9 @@ export default {
     // the maps come from Home Assistant's map tiles: without the integration, the globe alone
     if (Array.isArray(hass?.config?.components) && !hass.config.components.includes('map_tiles')) out.zoom = 'none';
     if (catalogue?.layers) out.layers = Object.entries(catalogue.layers).filter(([, l]) => /** @type {any} */ (l).enabled).map(([id]) => id);
-    // alert areas: on where a feed covers home
+    // alert areas: on where a feed covers home, or one is switched on; the console follows Weather sources
     const covering = feedCovering(areas, home?.attributes?.latitude ?? hass?.config?.latitude, home?.attributes?.longitude ?? hass?.config?.longitude);
-    if (covering) out.alerts = covering;
+    if (covering || Object.values(areas ?? {}).some((f) => /** @type {any} */ (f)?.enabled)) out.alerts = 'enabled';
     // lightning: the sources of the geo_location entities this Home Assistant has that are lightning (an editor's look, once)
     const sources = [...new Set(Object.entries(hass?.states ?? {}).filter(([id]) => id.startsWith('geo_location.')).map(([, st]) => String(/** @type {any} */ (st)?.attributes?.source ?? '')).filter((src) => /lightning|blitz/.test(src)))];
     if (sources.length) out.lightning = sources.join(', ');
@@ -632,7 +654,7 @@ export default {
   },
   /**
    * @param {Record<string, any>} params
-   * @param {{ catalogue?: any }} [context] - the weather catalogue, for each layer's kind, name, opacity and reach
+   * @param {{ catalogue?: any, areas?: Record<string, any> | null }} [context] - the weather catalogue, for each layer's kind, name, opacity and reach; and the area feeds the integration lists
    * @returns {{ view: Record<string, any>, card: Record<string, any>, console: string, declaration: ReturnType<typeof consoleDeclaration>, layers: ReturnType<typeof consoleLayers>, places: ReturnType<typeof consolePlaces> }}
    */
   build(params, context = {}) {
@@ -684,7 +706,12 @@ export default {
     const regionWidth = [500, 1000, 1500, 2500].includes(Number(params.region_width)) ? Number(params.region_width) : 1500;
     /** The point the maps centre on for a place: its reticle on the globe (a point keeps its latitude and longitude wherever it stands) */
     const pointOf = (/** @type {any} */ p) => `${id}_place_${p.id}`;
-    const feed = consoleFeed(params.alerts);
+    /** The feeds of alert areas: every one the integration lists, a row each only while it is switched on there, or the one chosen */
+    const feeds = consoleFeeds(params.alerts, context.areas);
+    const feed = feeds.length > 0;
+    const followsFeeds = consoleFeed(params.alerts) === 'enabled';
+    /** A feed's switch: its own where the marks drawer has a row for each (a wide console), else the one for them all */
+    const feedOn = (/** @type {{ id: string }} */ f) => (params.arrangement !== 'phone' ? `alerts.${f.id}.on` : 'alerts.on');
     const sources = consoleSources(params.lightning);
     /** Each source of events as the marks drawer and the map show it: a name, a short name, a colour */
     const events = sources.map((source, n) => ({ id: source, ...eventLook(source), color: EVENT_COLORS[n % EVENT_COLORS.length] }));
@@ -698,7 +725,7 @@ export default {
     const T = /** @type {{ [K in keyof typeof TEXT.standard]: number }} */ (Object.fromEntries(Object.entries(TEXT[params.text_size === 'large' ? 'large' : 'standard']).map(([k, v]) => [k, Math.round(v * textScale)])));
     /** The drawers of the wide arrangement: each an area of the layout that follows `drawer.<name>` */
     /** A wide console with anything that stands on the map has a marks drawer, and a master switch over the marks */
-    const hasMarks = wide && (places.length > 0 || !!feed || sources.length > 0 || trackers.length > 0);
+    const hasMarks = wide && (places.length > 0 || feed || sources.length > 0 || trackers.length > 0);
     const drawers = wide ? ['layers', ...(hasMarks ? ['marks'] : []), ...(places.length ? ['place'] : []), ...(feed ? ['alert'] : [])] : [];
     /** Seconds the console is left alone before it returns to rest (0: it never does) */
     const restSeconds = params.rest === 'none' ? 0 : Math.round(Math.max(1, Number.isFinite(Number(params.rest_after)) && Number(params.rest_after) > 0 ? Number(params.rest_after) : 5) * 60);
@@ -712,7 +739,7 @@ export default {
     const placesShown = wide && places.length ? marked('places.on') : [];
     /** While the cards on the map show: a place's, and a tracker's open one */
     const cardsShown = wide && places.length ? [{ key: 'cards.on', state: true, default: true }] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, placeList: wide && places.length > 1, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: feed && !wide, alertPoint: feed, feeds: wide ? feeds.map((f) => f.id) : [], lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, placeList: wide && places.length > 1, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -888,14 +915,16 @@ export default {
     const letGoOfAlert = feed ? { 'alert.point': null } : {};
     const selectPlace = (/** @type {any} */ p) => ({ action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p), ...(trackers.length ? { tracker: null, 'tracker.point': null } : {}), ...letGoOfAlert } });
     const selectTracker = (/** @type {any} */ t) => ({ action: 'set-state', values: { tracker: t.id, 'tracker.point': `${id}_tracker_0_${t.id}`, ...letGoOfAlert } });
-    // Alert areas: the same feed on the globe and on the map, sharing one selection (a tap on either
-    // writes `alert.*`, on this display only), shown while ALERTS is on
+    // Alert areas: every feed on the globe and on the maps, one list and one selection (the objects share
+    // `alert`: a tap on any of them writes `alert.*`, on this display only), each feed shown while its switch is on
     // (and count the alerts over each place, `alert.places.<place>.count` and `.severity`: the mark on a place's tile)
-    const areasOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => ({
-      type: 'areas', id: `${id}_alerts_${host}`, object: `${id}_${host}`, feed, select_key: 'alert', ...shows,
+    // (each also reports on the selected place: which alerts cover it, for the band)
+    const areasOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => feeds.map((f, n) => ({
+      type: 'areas', id: `${id}_alerts_${host}${n ? `_${f.id}` : ''}`, object: `${id}_${host}`, feed: f.id, select_key: 'alert', ...shows,
       ...(wide && places.length ? { places: Object.fromEntries(places.map((p) => [p.id, pointOf(p)])) } : {}),
-      visible: { when: allOf(marked('alerts.on')) }
-    });
+      visible: { when: allOf(marked(feedOn(f))) },
+      ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {})
+    }));
     // Events: a wide console draws each source on its own, in its own colour, with its own switch and count
     // (the globe's object counts, for the source's row in the marks drawer; as many as the object takes: the
     // count is honest up to there). The phone arrangement has one switch and one colour for them all.
@@ -908,9 +937,8 @@ export default {
         type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, max: EVENTS_MAX, ...shows,
         visible: { when: allOf(marked('lightning.on')) }
       }] : []);
-    // (the globe's areas also report on the selected place: which alerts cover it, for the band)
-    const overEarth = [...(feed ? [{ ...areasOn('earth', onGlobe), ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {}) }] : []), ...dotsOn('earth', onGlobe)];
-    const overRegion = hasRegion ? [...(feed ? [{ ...areasOn('region', onRegion), ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {}) }] : []), ...dotsOn('region', onRegion)] : [];
+    const overEarth = [...areasOn('earth', onGlobe), ...dotsOn('earth', onGlobe)];
+    const overRegion = hasRegion ? [...areasOn('region', onRegion), ...dotsOn('region', onRegion)] : [];
 
     // ── The local level: what stands on the street map round the selected place ──
     const hasStreets = hasLocal && places.length > 0;
@@ -929,7 +957,7 @@ export default {
     const overStreets = hasStreets ? [
       // the alert areas: at this scale the frame lies inside an area, so it is a tint in the alert's colour, with the
       // band over the map. Not selectable here: a tap anywhere would select it and take the map to its middle
-      ...(feed ? [{ type: 'areas', id: `${id}_alerts_streets`, object: `${id}_streets`, feed, ...onStreets, visible: { when: allOf(marked('alerts.on')) } }] : []),
+      ...feeds.map((f, n) => ({ type: 'areas', id: `${id}_alerts_streets${n ? `_${f.id}` : ''}`, object: `${id}_streets`, feed: f.id, ...onStreets, visible: { when: allOf(marked(feedOn(f))) } })),
       ...dotsOn('streets', onStreets),
       // range rings round the place: a street map has no scale of its own. A solid ring at the nearer distance and
       // a dashed one at the farther, each named, with the compass points outside the outer one. Each lies on a
@@ -958,7 +986,7 @@ export default {
     ] : [];
 
     // (the area's map has the alert areas and the events as the regional map has them)
-    const overArea = hasArea && places.length ? [...(feed ? [{ ...areasOn('area', onArea), ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {}) }] : []), ...dotsOn('area', onArea)] : [];
+    const overArea = hasArea && places.length ? [...areasOn('area', onArea), ...dotsOn('area', onArea)] : [];
 
     /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
     const weatherLayers = (lit) => [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
@@ -1275,9 +1303,9 @@ export default {
     ] : [];
 
     // The marks drawer's rows: [the row's cards, its areas, its height]. A row is a block lit while its switch is on
-    /** @type {{ cards: any[], areas: string, height: string }[]} */
+    /** @type {{ cards: any[], areas: string, height: string, when: any }[]} */
     const markRows = [];
-    const markRow = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ key, /** @type {{ short?: string, color?: string, shape?: string }} */ more = {}) => {
+    const markRow = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ key, /** @type {{ short?: string, color?: string, shape?: string, when?: any }} */ more = {}) => {
       const follow = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key, active: lit, inactive: quiet, default: lit } });
       const tap_action = { action: 'set-state', key, toggle: true, default: true };
       const cell = (/** @type {string} */ part, /** @type {Record<string, any>} */ text, /** @type {any} */ background) => ({ type: 'custom:lcards-button', id: `${id}_mark_${name}${part}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `m_${name}${part}` }, text: { name: { show: false }, ...text }, style: { card: { color: { background } } }, tap_action });
@@ -1289,14 +1317,17 @@ export default {
           ...(more.short ? [cell('_c', { label: { content: more.short, show: true, position: 'center', font_size: T.fine - 2, color: LIGHT, fit: true } }, follow(LIT_CELL, DARK))] : [])
         ],
         areas: `${more.color ? `m_${name}_g` : `m_${name}`} m_${name} ${more.short ? `m_${name}_c` : `m_${name}`}`,
-        height: `${T.row - 6}px`
+        height: `${T.row - 6}px`,
+        when: more.when ?? null
       });
     };
     /** @type {{ name: string, text: string, at: number }[]} the drawer's headings, each before the row it was added at */
     const markHeads = [];
     const markHead = (/** @type {string} */ name, /** @type {string} */ text) => markHeads.push({ name, text, at: markRows.length });
     if (hasMarks) {
-      if (feed) { markHead('areas', 'ALERT AREAS'); markRow('areas', 'AREAS · {console:alert.count}', 'alerts.on', { short: sourceShort(feed) }); }
+      if (feed) markHead('areas', 'ALERT AREAS');
+      // (a row for each feed, with how many of its alerts are in force; following Weather sources, while the feed is switched on there)
+      for (const f of feeds) markRow(`areas_${f.id}`, `${f.name} · {console:alert.feeds.${f.id}.count}`, feedOn(f), { short: f.short, ...(followsFeeds ? { when: { key: `alert.feeds.${f.id}.enabled`, state: true, default: f.enabled } } : {}) });
       if (events.length) markHead('events', 'EVENTS');
       for (const e of events) markRow(`events_${e.id}`, `${e.name} · {console:events.${e.id}.count}`, `events.${e.id}.on`, { short: e.short, color: e.color, shape: e.shape });
       if (trackers.length || places.length) markHead('map', 'ON THE MAP');
@@ -1317,7 +1348,7 @@ export default {
       // (how many layers show: the globe counts them, beside each layer's state)
       layers: { text: 'Layers', count: '{console:layer.count}' },
       // (how many kinds of mark the drawer has a switch for)
-      marks: { text: 'Marks', count: String(markRows.length) },
+      marks: { text: 'Marks', count: String(markRows.filter((r) => r.when?.default !== false).length) },
       place: { text: 'Place', count: String(places.length) },
       // (how many alerts are in force: the areas object counts them)
       alert: { text: 'Alerts', count: '{console:alert.count}' }
@@ -1439,7 +1470,8 @@ export default {
         'grid-gap': '3px',
         'grid-template-columns': `${Math.round(T.row * 0.62)}px minmax(0, 5fr) minmax(0, 3fr)`,
         'grid-template-rows': [...markTracks.map(([, size]) => size), 'minmax(0, 1fr)'].join(' '),
-        'grid-template-areas': [...markTracks.map(([areas]) => `"${areas}"`), '". . ."'].join('\n')
+        'grid-template-areas': [...markTracks.map(([areas]) => `"${areas}"`), '". . ."'].join('\n'),
+        ...(markRows.some((r) => r.when) ? { areas: Object.fromEntries(markRows.filter((r) => r.when).flatMap((r) => [...new Set(r.areas.split(' '))].map((a) => [a, { visible: { when: r.when } }]))) } : {})
       },
       cards: markCards
     } : null;
@@ -1963,7 +1995,9 @@ export default {
         name: { show: false },
         label: { content: `{console:alert.list.${n}.title}`, show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: true },
         // (lit while the alert covers the selected place)
-        where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: { min_font_size: 11 }, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } }
+        where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: { min_font_size: 11 }, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } },
+        // (whose alert it is, where the list can hold several feeds')
+        ...(feeds.length > 1 ? { source: { content: `{console:alert.list.${n}.source}`, show: true, position: 'top-right', font_size: T.fine - 4, color: OFF } } : {})
       },
       // a deep tile with its severity's colour along its left edge
       style: {
@@ -2022,7 +2056,7 @@ export default {
             name: { show: false },
             area: { content: '{console:alert.area}', show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: { max_lines: 2, min_font_size: 12 } },
             // (when it ends, and whose alert it is)
-            until: { content: `UNTIL {console:alert.until} · ${sourceShort(feed)}`, show: true, position: 'bottom-left', font_size: T.fine, color: ON }
+            until: { content: 'UNTIL {console:alert.until} · {console:alert.source}', show: true, position: 'bottom-left', font_size: T.fine, color: ON, fit: ONE_LINE }
           }
         },
         // the alert's own words, as they were received, in the room that is left: a data grid of one cell
@@ -2170,10 +2204,13 @@ export default {
             ranges: [
               { min: wide ? -back : from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
               ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
-              // the most severe alert over the selected place, from the hour it starts (or now) to the hour it ends...
-              ...(feed && wide && first ? [{ min: '{console:alert.place.from_h}', max: '{console:alert.place.until_h}', lane: ahead ? 3 : 2, color: bySeverity('alert.place.severity', ALERT), opacity: 0.45, label: { text: 'ALERTS' } }] : []),
-              // ...and over it the alert being read (a tap, a row of the list)
-              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: bySeverity('alert.severity', ALERT), opacity: wide ? 0.95 : 0.7, ...(wide && !first ? { label: { text: 'ALERT' } } : {}) }] : [])
+              // the alert being read (a tap, a row of the list), wherever it is...
+              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: bySeverity('alert.severity', ALERT), opacity: wide ? 1 : 0.7, ...(wide ? { label: { text: '{console:alert.title}' } } : {}) }] : []),
+              // ...every alert over the selected place, a bar each from the hour it starts to the hour it ends, in its own
+              // colour with its name in it: the most severe drawn last, over the others...
+              ...(feed && wide && first ? Array.from({ length: PLACE_BARS }, (_, i) => PLACE_BARS - i).map((n) => ({ min: `{console:alert.place.list.${n}.from_h}`, max: `{console:alert.place.list.${n}.until_h}`, lane: ahead ? 3 : 2, color: bySeverity(`alert.place.list.${n}.severity`, ALERT), opacity: 1, label: { text: `{console:alert.place.list.${n}.title}` } })) : []),
+              // ...and round the one being read an outline alone, so that it never covers a more severe one
+              ...(feed && wide ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: LIGHT, opacity: 0, border: { color: LIGHT, width: 2 } }] : [])
             ]
           }
         }
@@ -2263,7 +2300,7 @@ export default {
     const open = (/** @type {string} */ name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     const layout = {
       padding: '8px', 'grid-gap': '8px',
-      ...(wide ? wideGrid(T, !!feed, !!deck, lanesBlock ? Math.min(layers.length, LANES_SHOWN) * (laneRow + 2) + 4 : 0, !!instColumn, hasMarks) : phoneGrid(!!levelRow, !!feed, !!deck)),
+      ...(wide ? wideGrid(T, feed, !!deck, lanesBlock ? Math.min(layers.length, LANES_SHOWN) * (laneRow + 2) + 4 : 0, !!instColumn, hasMarks) : phoneGrid(!!levelRow, feed, !!deck)),
       // the drawers: each an area that follows its key, opened from the rail
       // (and the band, while an alert is in force over the selected place and the place deck is closed)
       // (and the instruments' column, at the local level while the selected place has instruments of its own)

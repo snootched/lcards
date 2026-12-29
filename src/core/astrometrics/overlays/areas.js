@@ -100,6 +100,21 @@ export function areaHolds(area, lon, lat) {
 
 /** How many of the areas in force a report lists (a console's alert list) */
 export const AREAS_LIST_MAX = 24;
+/** How many of the areas over the place it lists with their hours (a bar each on a timeline) */
+export const PLACE_LIST_MAX = 8;
+
+/**
+ * The areas of several feeds as one list: each once (the same feed is on the globe and on a map),
+ * the most severe last, as chooseAreas leaves them.
+ * @param {any[][]} lists - each area with its `feed`
+ * @returns {any[]}
+ */
+export function mergeAreas(lists) {
+  /** @type {Map<string, any>} */
+  const all = new Map();
+  for (const list of lists) for (const a of list) if (!all.has(`${a.feed}|${a.id}`)) all.set(`${a.feed}|${a.id}`, a);
+  return [...all.values()].sort((a, b) => (a.severity ?? 0) - (b.severity ?? 0) || (a.id < b.id ? -1 : 1));
+}
 
 /**
  * The areas in force in the order a list shows them and a step (`<select_key>.index`) goes through
@@ -126,7 +141,7 @@ export function areasInOrder(inForce, place) {
  * @param {[number, number] | null} place - [lat, lon], or null when there is none (or it is not known)
  * @param {any[]} [known] - the areas of the feed that pass its kinds and severity, at any time (default: those in force)
  * @param {Record<string, [number, number] | null> | null} [places] - named places (`places`), each [lat, lon] or null while it is not known: how many areas in force cover each, and the most severe one's severity
- * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null, places?: Record<string, { count: number, severity: number }> }}
+ * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source: string }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }> }}
  */
 export function areasReport(inForce, place, known = inForce, places = null) {
   if (places) {
@@ -140,13 +155,16 @@ export function areasReport(inForce, place, known = inForce, places = null) {
   const over = place ? inForce.filter((a) => areaHolds(a, place[1], place[0])) : [];
   const held = new Set(over);
   const list = areasInOrder(inForce, place).slice(0, AREAS_LIST_MAX).map((a) => ({
-    id: String(a.id), title: String(a.short ?? a.title ?? ''), area: String(a.area ?? ''), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a)
+    id: String(a.id), title: String(a.short ?? a.title ?? ''), area: String(a.area ?? ''), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a), source: String(a.source ?? '')
   }));
   if (!place) return { count, list, place: null };
   const first = areasInOrder(over, null)[0];
   // (its hours: of the most severe area the feed has over the place, in force at the scene's time or not)
-  const timed = known === inForce ? first : areasInOrder(known.filter((a) => areaHolds(a, place[1], place[0])), null)[0];
-  return { count, list, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: timed?.from ?? null, until: timed?.until ?? null } };
+  const ever = known === inForce ? areasInOrder(over, null) : areasInOrder(known.filter((a) => areaHolds(a, place[1], place[0])), null);
+  const timed = ever[0];
+  return { count, list, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: timed?.from ?? null, until: timed?.until ?? null,
+    // (each of them with its hours, the most severe first)
+    list: ever.slice(0, PLACE_LIST_MAX).map((a) => ({ title: String(a.short ?? a.title ?? ''), severity: Number(a.severity ?? 0), from: a.from ?? null, until: a.until ?? null })) } };
 }
 
 /** The middle of an area's box: [lat, lon] (where its label stands) */
@@ -189,7 +207,8 @@ export function buildAreas(cfg, ctx) {
   node.add(picked);
   /** @type {string | null} */
   let selected = null;
-  let lastTap = '', tapTurn = 0;
+  /** An area of another feed of the group is selected: these are dimmed as the others are */
+  let elsewhere = false;
   /** @type {any[]} */
   let shown = [];
   let due = true, status = 'loading', placedOn = /** @type {any} */ (null), placedKey = '', named = '', tagged = '';
@@ -208,29 +227,49 @@ export function buildAreas(cfg, ctx) {
     const each = placeNames ? Object.fromEntries(placeNames.map(([name, point]) => { const ll = ctx.latlonOf?.({ point }) ?? null; return [name, Array.isArray(ll) ? ll : null]; })) : null;
     return { at, each, key: JSON.stringify([at, each]) };
   };
-  /** The place it watches, [lat, lon]: its areas lead the list @type {[number, number] | null} */
-  let placeAt = null;
   /** The feed as the service has it now @returns {any} */
   const feedNow = () => ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
   const service = () => !!ctx.weather && ctx.weather.available !== false;
+  /** The feed's areas, each with the feed it is of and the source's short name @type {{ of: any, areas: any[] }} */
+  let marked = { of: null, areas: [] };
+  const areasOf = (/** @type {any} */ set) => {
+    if (marked.of !== set.areas) marked = { of: set.areas, areas: (set.areas ?? []).map((/** @type {any} */ a) => ({ ...a, feed, source: set.credit?.acronym ?? set.credit?.credit_short ?? set.name ?? '' })) };
+    return marked.areas;
+  };
+  const choiceNow = () => ({ kinds, minSeverity, at: ctx.date?.() ?? Date.now() });
+  /**
+   * The areas objects that write the same keys of the same console: one list, one count and one
+   * selection, whether they draw the same feed (on a globe and on a map) or feeds of their own.
+   * @returns {any[]}
+   */
+  const group = () => {
+    const console = (/** @type {any} */ c) => ctx.areaConsole?.(c) ?? c.console ?? '';
+    const mine = console(cfg);
+    const all = [...(ctx.objects?.().values() ?? [])].filter((/** @type {any} */ o) => o.areasNow && o.config?.select_key === cfg.select_key && console(o.config) === mine);
+    return all.includes(/** @type {any} */ (out)) ? all : [out, ...all];
+  };
+  /** Another feed is in the group: one that is switched off is then nothing to speak of */
+  const among = () => typeof cfg.select_key === 'string' && group().some((o) => o.config?.feed !== feed);
 
   /** Draw the areas that show now on the host as it is now */
   const fill = () => {
     due = false;
     const h = /** @type {any} */ (host());
     const set = feedNow();
-    if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog.warn(`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Area feeds)' : 'not a feed the integration has'}`);
+    if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog[among() ? 'debug' : 'warn'](`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Area feeds)' : 'not a feed the integration has'}`);
     status = set.status;
-    const choice = { kinds, minSeverity, at: ctx.date?.() ?? Date.now() };
-    const inForce = chooseAreas(set.areas ?? [], choice);
+    const choice = choiceNow();
+    const inForce = chooseAreas(areasOf(set), choice);
     shown = h ? inForce : [];
     // beside the drawing: how many are in force, and which cover the place it watches (the card writes them to the console)
     if (typeof cfg.select_key === 'string') {
       const { at, each, key } = placesNow();
       placeWas = key;
-      placeAt = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
-      const report = areasReport(inForce, Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, chooseAreas(set.areas ?? [], { kinds, minSeverity, at: NaN }), /** @type {any} */ (each));
-      const told = JSON.stringify(report);
+      const peers = group().map((o) => o.areasNow());
+      const place = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
+      const report = { ...areasReport(mergeAreas(peers.map((x) => x.inForce)), place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each)), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
+      // (its hours are written as hours from now: told again as they pass, when the feed is received again)
+      const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
       if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
     }
     span = areaSpan(set.areas ?? [], choice);
@@ -238,7 +277,7 @@ export function buildAreas(cfg, ctx) {
     /** @type {number[][]} */ const linePos = [[], [], [], []];
     /** @type {number[][]} */ const fillPos = [[], [], [], []];
     /** @type {number[]} */ const pickedPos = [];
-    if (selected !== null && !shown.some((x) => x.id === selected)) selected = null;
+    if (selected !== null && !shown.some((x) => x.id === selected)) { selected = null; if (typeof cfg.select_key === 'string') for (const o of group()) if (o !== out) o.selectArea(null); }
     for (const area of shown) {
       const s = Math.max(0, Math.min(3, area.severity ?? 0));
       const from = linePos[s].length;
@@ -268,7 +307,7 @@ export function buildAreas(cfg, ctx) {
     picked.geometry = new BufferGeometry();
     picked.geometry.setAttribute('position', new Float32BufferAttribute(pickedPos, 3));
     for (let s = 0; s < 4; s++) {
-      lineMaterials[s].opacity = opacity * (colours[s][3] ?? 1) * (selected === null ? 1 : 0.45);
+      lineMaterials[s].opacity = opacity * (colours[s][3] ?? 1) * (selected === null && !elsewhere ? 1 : 0.45);
       lines[s].geometry.dispose();
       lines[s].geometry = new BufferGeometry();
       lines[s].geometry.setAttribute('position', new Float32BufferAttribute(linePos[s], 3));
@@ -326,6 +365,7 @@ export function buildAreas(cfg, ctx) {
   /** The feed's source tag: its credit, when it was received, and whether it still updates */
   out.sourceTags = () => {
     const set = feedNow(), at = feedState(set, service(), Date.now());
+    if (at.state === 'off' && among()) return [];
     /** @type {import('../layers/frames.js').LayerTag} */
     const tag = {
       id, layer: feed, name: set.name ?? feed.replace(/_/g, ' '), credit: set.credit?.credit_short ?? '', state: at.state,
@@ -336,13 +376,13 @@ export function buildAreas(cfg, ctx) {
   /** @type {any} */ (out).areasInfo = () => ({ feed, status, selected, shown: shown.map((a) => a.id), on: placedOn?.id ?? null, lines: lines.map((l) => (l.geometry.getAttribute('position')?.count ?? 0) / 2), triangles: fills.map((f) => (f.geometry.getAttribute('position')?.count ?? 0) / 3), labels: named ? named.split('|').length : 0 });
   const near = new Vector3(), far = new Vector3(), toHost = new Matrix4();
   /**
-   * The area under a point of the screen (-1 to 1 each way), the most severe first; a second
-   * tap on the same spot takes the next one there. Null where there is none.
+   * The areas under a point of the screen (-1 to 1 each way), the most severe first.
+   * @returns {any[]}
    */
-  /** @type {any} */ (out).areaUnder = (/** @type {any} */ camera, /** @type {number} */ nx, /** @type {number} */ ny) => {
+  /** @type {any} */ (out).areasUnder = (/** @type {any} */ camera, /** @type {number} */ nx, /** @type {number} */ ny) => {
     const h = /** @type {any} */ (host());
     const on = h?.placeNode ?? h?.node;
-    if (!on || !shown.length) return null;
+    if (!on || !shown.length) return [];
     on.updateWorldMatrix(true, false);
     toHost.copy(on.matrixWorld).invert();
     near.set(nx, ny, -1).unproject(camera).applyMatrix4(toHost);
@@ -361,18 +401,26 @@ export function buildAreas(cfg, ctx) {
         place = [(Math.atan2(p.x, p.z) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, p.y / h.radius))) * 180) / Math.PI];
       }
     }
-    if (!place) return null;
-    const under = [...shown].reverse().filter((a) => areaHolds(a, /** @type {number[]} */ (place)[0], /** @type {number[]} */ (place)[1]));
-    if (!under.length) { lastTap = ''; return null; }
-    const key = under.map((a) => a.id).join('|');
-    tapTurn = key === lastTap ? (tapTurn + 1) % under.length : 0;
-    lastTap = key;
-    return under[tapTurn];
+    if (!place) return [];
+    return [...shown].reverse().filter((a) => areaHolds(a, /** @type {number[]} */ (place)[0], /** @type {number[]} */ (place)[1]));
   };
-  /** The areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them */
-  /** @type {any} */ (out).areasList = () => areasInOrder(shown, placeAt);
-  /** Mark an area as the selected one (null: none) */
-  /** @type {any} */ (out).selectArea = (/** @type {string | null} */ areaId) => { if (areaId !== selected) { selected = areaId; due = true; ctx.requestFrame(); } };
+  /** What it adds to its group's list: its areas in force and all it has, whether its feed is switched on (null: not known yet) */
+  /** @type {any} */ (out).areasNow = () => {
+    const set = feedNow(), areas = areasOf(set);
+    return { feed, inForce: chooseAreas(areas, choiceNow()), known: chooseAreas(areas, { kinds, minSeverity, at: NaN }), enabled: set.status === 'loading' || (set.status === 'error' && !set.fetched) ? null : set.status !== 'disabled' && set.status !== 'unknown' };
+  };
+  /** The group's areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them */
+  /** @type {any} */ (out).areasList = () => {
+    const at = placesNow().at;
+    return areasInOrder(mergeAreas(group().map((o) => o.areasNow().inForce)), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
+  };
+  /** Whether it draws an area now */
+  /** @type {any} */ (out).showsArea = (/** @type {any} */ area) => area?.feed === feed && shown.some((a) => a.id === area.id);
+  /** Mark an area as the selected one (null: none); one of another feed only dims these */
+  /** @type {any} */ (out).selectArea = (/** @type {any | null} */ area) => {
+    const own = area && area.feed === feed ? area.id : null, other = !!area && area.feed !== feed;
+    if (own !== selected || other !== elsewhere) { selected = own; elsewhere = other; due = true; ctx.requestFrame(); }
+  };
   /** The areas that hold a place, the most severe first (a tap) */
   /** @type {any} */ (out).areasAt = (/** @type {number} */ lon, /** @type {number} */ lat) => [...shown].reverse().filter((a) => areaHolds(a, lon, lat));
   out.dispose = () => { stop?.(); for (const l of lines) l.geometry.dispose(); for (const f of fills) f.geometry.dispose(); for (const m of [...lineMaterials, ...fillMaterials, pickedMaterial]) m.dispose(); picked.geometry.dispose(); };

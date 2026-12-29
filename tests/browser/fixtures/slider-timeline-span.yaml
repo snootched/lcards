@@ -45,5 +45,8 @@ style:
       color: var(--lcars-blue)
       opacity: 0.4
       hatch: true
+      border:
+        color: var(--lcars-orange)
+        width: 2
       label:
         text: FORECAST

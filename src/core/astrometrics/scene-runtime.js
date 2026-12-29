@@ -506,6 +506,8 @@ export function createAstroScene(host, config, options = {}) {
     latlonOf: (spec) => latlonOf(spec),
     // an areas object's count of areas in force, and the ones over the place it watches: the card writes them to its console
     areasReport: (config, report) => options.onAreas?.({ config, ...report }),
+    // the console an areas object writes to: those that write the same keys are one list
+    areaConsole: (config) => options.areaConsole?.(config) ?? null,
     // a geo_locations object's count of events (count_key): the card writes it to its console
     geoReport: (config, report) => options.onGeo?.({ config, ...report }),
     // how much an object shows now (its `opacity`, live or as written): a street map starts only once it does
@@ -2097,6 +2099,9 @@ export function createAstroScene(host, config, options = {}) {
   const shows = (b) => world?.outer.get(b)?.visible !== false
     && (liveAlpha.get(b.id) ?? Math.min(1, Math.max(0, num(b.config?.opacity, 1)))) > 0.02;
 
+  /** The areas under each group's last tap, and which of them it took @type {Map<string, { spot: string, turn: number }>} */
+  const areaTap = new Map();
+
   /**
    * The area under a tap, for the areas objects that select (`select_key`) and show. Objects that
    * write the same key of the same console (the same feed on a globe and on a map) are one: the
@@ -2105,12 +2110,12 @@ export function createAstroScene(host, config, options = {}) {
    * @param {number} x @param {number} y - CSS px in the scene
    * @returns {boolean} true when an area was under the tap
    */
-  /** The areas objects that select, by the console and key they write: the same feed on a globe and on a map is one @returns {Map<string, any[]>} */
+  /** The areas objects that select, by the console and key they write: the same feed on a globe and on a map is one, and so are several feeds @returns {Map<string, any[]>} */
   function areaGroups() {
     /** @type {Map<string, any[]>} */
     const groups = new Map();
     for (const b of world?.list ?? []) {
-      if (!(/** @type {any} */ (b).areaUnder) || typeof b.config?.select_key !== 'string') continue;
+      if (!(/** @type {any} */ (b).areasUnder) || typeof b.config?.select_key !== 'string') continue;
       const key = `${options.areaConsole?.(b.config) ?? b.config.console ?? ''}|${b.config.select_key}`;
       groups.set(key, [...groups.get(key) ?? [], b]);
     }
@@ -2127,11 +2132,11 @@ export function createAstroScene(host, config, options = {}) {
   function selectAreaAt(group, n) {
     const objects = areaGroups().get(group);
     if (!objects?.length) return null;
-    const from = objects.find((b) => b.areasList().length) ?? objects[0];
-    const list = from.areasList();
+    const list = (objects.find((b) => b.config?.place !== undefined) ?? objects[0]).areasList();
     const at = list.length ? (((Math.round(n) - 1) % list.length) + list.length) % list.length : -1;
     const area = at < 0 ? null : list[at];
-    for (const b of objects) b.selectArea(area?.id ?? null);
+    for (const b of objects) b.selectArea(area);
+    const from = objects.find((b) => b.showsArea(area)) ?? objects[0];
     return { object: from.id, config: from.config, area, index: area ? at + 1 : null };
   }
 
@@ -2146,19 +2151,23 @@ export function createAstroScene(host, config, options = {}) {
   function tapArea(x, y) {
     const groups = areaGroups();
     let found = false;
-    for (const group of groups.values()) {
+    for (const [key, group] of groups) {
       // (out of its distance range is not showing either)
       const seen = group.filter((b) => shows(b) && (fader.alphas.get(b.id) ?? 1) > 0.02);
       if (!seen.length) continue;
-      let from = seen[0];
-      let area = null;
-      for (const b of seen) {
-        area = b.areaUnder(rig.camera, (x / cssW) * 2 - 1, -((y / cssH) * 2 - 1));
-        if (area) { from = b; break; }
-      }
-      for (const b of group) b.selectArea(area?.id ?? null);
+      // every area under the tap, of every feed, the most severe first (each once: a feed can be on two hosts);
+      // a second tap on the same spot takes the next one there
+      /** @type {{ area: any, from: any }[]} */
+      const under = [];
+      for (const b of seen) for (const area of b.areasUnder(rig.camera, (x / cssW) * 2 - 1, -((y / cssH) * 2 - 1))) if (!under.some((u) => u.area.id === area.id && u.area.feed === area.feed)) under.push({ area, from: b });
+      under.sort((a, b) => (b.area.severity ?? 0) - (a.area.severity ?? 0));
+      const spot = under.map((u) => `${u.area.feed}|${u.area.id}`).join(' ');
+      const turn = spot && areaTap.get(key)?.spot === spot ? ((areaTap.get(key)?.turn ?? 0) + 1) % under.length : 0;
+      areaTap.set(key, { spot, turn });
+      const { area, from } = under[turn] ?? { area: null, from: seen[0] };
+      for (const b of group) b.selectArea(area);
       // (its place in the list, so a step goes on from it)
-      const at = area ? from.areasList().findIndex((/** @type {any} */ a) => a.id === area.id) : -1;
+      const at = area ? (group.find((b) => b.config?.place !== undefined) ?? from).areasList().findIndex((/** @type {any} */ a) => a.id === area.id && a.feed === area.feed) : -1;
       options.onArea?.({ object: from.id, config: from.config, area, index: at < 0 ? null : at + 1 });
       if (area) found = true;
     }

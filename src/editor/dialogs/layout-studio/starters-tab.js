@@ -144,7 +144,7 @@ function renderField(studio, starter, p, values) {
     else if (p.type === 'area_feed') {
         // the area feeds the integration lists (an id of your own can be typed); none: no alert areas
         const feeds = Object.entries(studio._areaFeeds ?? {});
-        selector = { select: { mode: 'dropdown', custom_value: true, options: [{ value: 'none', label: '(None)' }, ...feeds.map(([id, feed]) => ({ value: id, label: `${/** @type {any} */ (feed).name ?? id}${/** @type {any} */ (feed).enabled ? '' : ' (not enabled yet)'}` }))] } };
+        selector = { select: { mode: 'dropdown', custom_value: true, options: [{ value: 'enabled', label: 'Follow Weather sources' }, { value: 'none', label: '(None)' }, ...feeds.map(([id, feed]) => ({ value: id, label: `${/** @type {any} */ (feed).name ?? id}${/** @type {any} */ (feed).enabled ? '' : ' (not enabled yet)'}` }))] } };
         value = value || 'none';
     }
     else if (p.type === 'layers' && enabled) {

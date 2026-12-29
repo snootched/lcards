@@ -267,3 +267,53 @@ test('an areas object reports to the console: how many are in force, and the one
     expect([await value('alert.places.montreal.count'), await value('alert.places.montreal.severity')]).toEqual([0, undefined]);
     await expectNoErrors(page);
 });
+
+test('two feeds with one select_key are one list: one count, one selection, a count for each feed', async ({ page }) => {
+    await mountCase(page, 'astro-areas-feeds', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'canada'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    const value = (key) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('feeds_test', k), key);
+    // a feed the integration does not have adds nothing, and its key says so
+    await expect.poll(() => value('alert.count'), { timeout: 10_000 }).toBe(3);
+    expect(await value('alert.feeds.alerts_canada.enabled')).toBe(true);
+    expect(await value('alert.feeds.user_mine.enabled')).toBe(false);
+    // it is switched on: a red one over Toronto with an id Canada's feed has too, still to come, and a yellow one far away
+    await page.evaluate(() => {
+        const box = (w, s, e, n) => [[[[w, s], [e, s], [e, n], [w, n], [w, s]]]];
+        const t = (h) => new Date(Date.now() + h * 3600000).toISOString();
+        /** @type {any} */ (window).__weather.setAreas('user_mine', [
+            { id: 'tor.SSV', kind: 'warning', severity: 3, short: 'tornado', title: 'tornado warning', area: 'Toronto', from: t(-1), until: t(2), shape: box(-81, 43, -79, 44.5) },
+            { id: 'soon', kind: 'warning', severity: 2, short: 'flood', title: 'flood warning', area: 'Toronto', from: t(5), until: t(9), shape: box(-81, 43, -79, 44.5) }
+        ]);
+    });
+    await expect.poll(() => value('alert.count'), { timeout: 10_000 }).toBe(4);
+    expect([await value('alert.feeds.alerts_canada.count'), await value('alert.feeds.user_mine.count'), await value('alert.feeds.user_mine.enabled')]).toEqual([3, 1, true]);
+    // the most severe over the place leads, whichever feed it is of; then the rest over the place, then the others
+    expect([await value('alert.list.1.title'), await value('alert.list.2.title'), await value('alert.list.3.title')]).toEqual(['tornado', 'snow squall warning', 'wind warning']);
+    expect([await value('alert.place.count'), await value('alert.place.title')]).toEqual([2, 'tornado']);
+    // every alert over the place with its hours, the one still to come too
+    expect([await value('alert.place.list.1.title'), await value('alert.place.list.2.title'), await value('alert.place.list.3.title')]).toEqual(['tornado', 'flood', 'snow squall warning']);
+    expect(await value('alert.place.list.2.from_h')).toBeCloseTo(5, 0);
+    // a step selects across the feeds: one is marked, the other only steps back
+    const step = (n) => page.evaluate((i) => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.index': i }), n);
+    await step(1);
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('tornado warning');
+    expect(await value('alert.point')).toBe('mine.selected');
+    await expect.poll(async () => [(await info(page, 'mine')).selected, (await info(page, 'canada')).selected]).toEqual(['tor.SSV', null]);
+    await step(2);
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('snow squall warning');
+    expect(await value('alert.point')).toBe('canada.selected');
+    await expect.poll(async () => [(await info(page, 'mine')).selected, (await info(page, 'canada')).selected]).toEqual([null, 'tor.SSV']);
+    // a tap takes the most severe under it, a second one the next, across the feeds
+    await step(null);
+    const name = await page.locator('#mount > *').getByText('TORNADO', { exact: true }).boundingBox();
+    const at = { x: name.x + name.width / 2, y: name.y + name.height / 2 };
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('tornado warning');
+    expect(await value('alert.source')).toBeTruthy();
+    // (two taps, not a double tap)
+    await page.waitForTimeout(500);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('snow squall warning');
+    expect(await value('alert.index')).toBe(2);
+    await expectNoErrors(page);
+});

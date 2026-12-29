@@ -4606,7 +4606,7 @@ cards:
       grid-template-rows: 26px 42px 26px 42px 42px 26px 42px 42px 42px minmax(0, 1fr)
       grid-template-areas: |-
         "mh_areas mh_areas mh_areas"
-        "m_areas m_areas m_areas_c"
+        "m_areas_alerts_canada m_areas_alerts_canada m_areas_alerts_canada_c"
         "mh_events mh_events mh_events"
         "m_events_lcards_demo_lightning_g m_events_lcards_demo_lightning m_events_lcards_demo_lightning_c"
         "m_events_blitzortung_g m_events_blitzortung m_events_blitzortung_c"
@@ -4615,6 +4615,19 @@ cards:
         "m_places m_places m_places"
         "m_cards m_cards m_cards"
         ". . ."
+      areas:
+        m_areas_alerts_canada:
+          visible:
+            when:
+              key: alert.feeds.alerts_canada.enabled
+              state: true
+              default: true
+        m_areas_alerts_canada_c:
+          visible:
+            when:
+              key: alert.feeds.alerts_canada.enabled
+              state: true
+              default: true
     cards:
       - type: custom:lcards-button
         id: weather_console_marks_areas
@@ -4662,17 +4675,17 @@ cards:
             font_size: 14
             color: theme:colors.card.buttonOff
       - type: custom:lcards-button
-        id: weather_console_mark_areas
+        id: weather_console_mark_areas_alerts_canada
         console: weather_console
         preset: filled
         min_height: 0
         view_layout:
-          grid-area: m_areas
+          grid-area: m_areas_alerts_canada
         text:
           name:
             show: false
           label:
-            content: AREAS · {console:alert.count}
+            content: CANADA · {console:alert.feeds.alerts_canada.count}
             show: true
             position: center-left
             font_size: 20
@@ -4682,22 +4695,22 @@ cards:
             color:
               background:
                 map_range:
-                  key: alerts.on
+                  key: alerts.alerts_canada.on
                   active: theme:colors.card.buttonOn
                   inactive: theme:colors.card.buttonOff
                   default: theme:colors.card.buttonOn
         tap_action:
           action: set-state
-          key: alerts.on
+          key: alerts.alerts_canada.on
           toggle: true
           default: true
       - type: custom:lcards-button
-        id: weather_console_mark_areas_c
+        id: weather_console_mark_areas_alerts_canada_c
         console: weather_console
         preset: filled
         min_height: 0
         view_layout:
-          grid-area: m_areas_c
+          grid-area: m_areas_alerts_canada_c
         text:
           name:
             show: false
@@ -4713,13 +4726,13 @@ cards:
             color:
               background:
                 map_range:
-                  key: alerts.on
+                  key: alerts.alerts_canada.on
                   active: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
                   inactive: theme:colors.card.topColor
                   default: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
         tap_action:
           action: set-state
-          key: alerts.on
+          key: alerts.alerts_canada.on
           toggle: true
           default: true
       - type: custom:lcards-button
@@ -9876,7 +9889,7 @@ cards:
           halifax: weather_console_place_halifax
         visible:
           when:
-            - key: alerts.on
+            - key: alerts.alerts_canada.on
               state: true
               default: true
             - key: marks.on
@@ -10260,7 +10273,7 @@ cards:
           halifax: weather_console_place_halifax
         visible:
           when:
-            - key: alerts.on
+            - key: alerts.alerts_canada.on
               state: true
               default: true
             - key: marks.on
@@ -10645,7 +10658,7 @@ cards:
           halifax: weather_console_place_halifax
         visible:
           when:
-            - key: alerts.on
+            - key: alerts.alerts_canada.on
               state: true
               default: true
             - key: marks.on
@@ -10741,7 +10754,7 @@ cards:
             default: 0
         visible:
           when:
-            - key: alerts.on
+            - key: alerts.alerts_canada.on
               state: true
               default: true
             - key: marks.on
@@ -16422,11 +16435,13 @@ cards:
                   max_lines: 2
                   min_font_size: 12
               until:
-                content: UNTIL {console:alert.until} · ECCC
+                content: UNTIL {console:alert.until} · {console:alert.source}
                 show: true
                 position: bottom-left
                 font_size: 16
                 color: theme:colors.card.buttonOn
+                fit:
+                  max_lines: 1
           - type: custom:lcards-data-grid
             id: weather_console_alert_text
             console: weather_console
@@ -17214,20 +17229,6 @@ cards:
               hatch: true
               label:
                 text: FORECAST
-            - min: '{console:alert.place.from_h}'
-              max: '{console:alert.place.until_h}'
-              lane: 3
-              color:
-                map_range:
-                  key: alert.place.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
-                  below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
-              opacity: 0.45
-              label:
-                text: ALERTS
             - min: '{console:alert.from_h}'
               max: '{console:alert.until_h}'
               lane: 3
@@ -17239,7 +17240,129 @@ cards:
                   between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
                   below:0.5: theme:colors.ui.secondary
                   default: theme:colors.status.error
-              opacity: 0.95
+              opacity: 1
+              label:
+                text: '{console:alert.title}'
+            - min: '{console:alert.place.list.8.from_h}'
+              max: '{console:alert.place.list.8.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.8.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.8.title}'
+            - min: '{console:alert.place.list.7.from_h}'
+              max: '{console:alert.place.list.7.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.7.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.7.title}'
+            - min: '{console:alert.place.list.6.from_h}'
+              max: '{console:alert.place.list.6.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.6.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.6.title}'
+            - min: '{console:alert.place.list.5.from_h}'
+              max: '{console:alert.place.list.5.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.5.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.5.title}'
+            - min: '{console:alert.place.list.4.from_h}'
+              max: '{console:alert.place.list.4.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.4.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.4.title}'
+            - min: '{console:alert.place.list.3.from_h}'
+              max: '{console:alert.place.list.3.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.3.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.3.title}'
+            - min: '{console:alert.place.list.2.from_h}'
+              max: '{console:alert.place.list.2.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.2.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.2.title}'
+            - min: '{console:alert.place.list.1.from_h}'
+              max: '{console:alert.place.list.1.until_h}'
+              lane: 3
+              color:
+                map_range:
+                  key: alert.place.list.1.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
+              opacity: 1
+              label:
+                text: '{console:alert.place.list.1.title}'
+            - min: '{console:alert.from_h}'
+              max: '{console:alert.until_h}'
+              lane: 3
+              color: var(--primary-text-color)
+              opacity: 0
+              border:
+                color: var(--primary-text-color)
+                width: 2
   - type: custom:lcards-layout-card
     id: weather_console_lanes
     console: weather_console

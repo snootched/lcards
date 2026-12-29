@@ -140,7 +140,7 @@ keys:
   layer.dust.opacity:
     type: number
     default: 0.8
-  alerts.on:
+  alerts.alerts_canada.on:
     type: boolean
     default: true
   alert.point:

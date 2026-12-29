@@ -857,7 +857,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const cards = flat(out.view.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     // both toggles start on, and are declared (what is tapped is not: it belongs to the display)
-    assert.deepEqual(out.declaration.keys['alerts.on'], { type: 'boolean', default: true });
+    assert.deepEqual([out.declaration.keys['alerts.on'], out.declaration.keys['alerts.alerts_canada.on']], [undefined, { type: 'boolean', default: true }]);
     // (a wide console: a switch for each source of events)
     assert.deepEqual([out.declaration.keys['lightning.on'], out.declaration.keys['events.blitzortung.on'], out.declaration.keys['events.usgs_earthquakes_feed.on']], [undefined, { type: 'boolean', default: true }, { type: 'boolean', default: true }]);
     // (but the selected alert's point, which the camera goes to: declared and never saved, so a tap on a place can let go of it)
@@ -889,12 +889,12 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const toggles = (key) => ({ action: 'set-state', key, toggle: true, default: true });
     const markRows = marks.cards.filter((c) => /^wx_mark_/.test(c.id)).map((c) => [c.id, c.text.label?.content, c.tap_action.key]);
     assert.deepEqual(markRows, [
-        ['wx_mark_areas', 'AREAS · {console:alert.count}', 'alerts.on'], ['wx_mark_areas_c', 'ECCC', 'alerts.on'],
+        ['wx_mark_areas_alerts_canada', 'CANADA · {console:alert.feeds.alerts_canada.count}', 'alerts.alerts_canada.on'], ['wx_mark_areas_alerts_canada_c', 'ECCC', 'alerts.alerts_canada.on'],
         ['wx_mark_events_blitzortung_g', undefined, 'events.blitzortung.on'], ['wx_mark_events_blitzortung', 'LIGHTNING · {console:events.blitzortung.count}', 'events.blitzortung.on'], ['wx_mark_events_blitzortung_c', 'BLITZ', 'events.blitzortung.on'],
         ['wx_mark_events_usgs_earthquakes_feed_g', undefined, 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed', 'EARTHQUAKES · {console:events.usgs_earthquakes_feed.count}', 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed_c', 'USGS', 'events.usgs_earthquakes_feed.on'],
         ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
     ]);
-    assert.deepEqual(marks.cards.find((c) => c.id === 'wx_mark_areas').tap_action, toggles('alerts.on'));
+    assert.deepEqual(marks.cards.find((c) => c.id === 'wx_mark_areas_alerts_canada').tap_action, toggles('alerts.alerts_canada.on'));
     assert.deepEqual(marks.cards.filter((c) => /^wx_marks_/.test(c.id)).map((c) => c.text.label.content), ['ALERT AREAS', 'EVENTS', 'ON THE MAP']);
     // (a source's mark is in the colour its dots have on the map: theme colours, the first the map's orange)
     // (and it is the glyph the map draws for the source: a bolt for lightning, rings for an earthquake)
@@ -929,7 +929,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const areas = globe.objects.filter((o) => o.type === 'areas');
     assert.deepEqual(areas.map((o) => [o.id, o.object, o.feed, o.select_key]), [['wx_alerts_earth', 'wx_earth', 'alerts_canada', 'alert'], ['wx_alerts_region', 'wx_region', 'alerts_canada', 'alert'], ['wx_alerts_streets', 'wx_streets', 'alerts_canada', undefined]]);
     // (each shows while its own switch and the rail's master switch are on)
-    for (const o of areas) assert.deepEqual(o.visible, { when: [{ key: 'alerts.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }] });
+    for (const o of areas) assert.deepEqual(o.visible, { when: [{ key: 'alerts.alerts_canada.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }] });
     // the globe's areas also report on the selected place, and a band over the map says the most severe alert over
     // it, in its severity's colour, while there is one; a tap opens the alert drawer
     // (both watch the place: their lists start with the alerts over it, in one order)
@@ -971,7 +971,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(list.layout.areas.r_3, { visible: { when: { key: 'alert.list.3.title', not_state: '', default: false } } });
     // one alert: its title on its severity's colour, its area and end, its own words, and LIST, BACK and NEXT
     assert.deepEqual(detail.cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_where', 'wx_alert_text', 'wx_alert_steps']);
-    assert.deepEqual([detail.cards[0].text.label.content, detail.cards[1].text.area.content, detail.cards[1].text.until.content], ['{console:alert.title}', '{console:alert.area}', 'UNTIL {console:alert.until} · ECCC']);
+    assert.deepEqual([detail.cards[0].text.label.content, detail.cards[1].text.area.content, detail.cards[1].text.until.content], ['{console:alert.title}', '{console:alert.area}', 'UNTIL {console:alert.until} · {console:alert.source}']);
     const words = detail.cards[2];
     const steps = detail.cards[3];
     assert.deepEqual(steps.cards.map((c) => [c.id, c.tap_action ?? null]), [
@@ -987,11 +987,11 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.equal(new Set(cards.map((c) => c.id)).size, cards.length);
     assert.deepEqual([words.id, words.type, words.console, words.data_mode], ['wx_alert_text', 'custom:lcards-data-grid', 'wx', 'data']);
     assert.deepEqual(words.rows, [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: 20, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', color: 'var(--primary-text-color)', overflow_y: 'auto' } }]]);
-    // the alert lane of the timeline is about the selected place (its most severe alert), and over it the alert being read
+    // the alert lane of the timeline is about the selected place (a bar for each of its alerts), and the alert being read has an outline over them
     assert.deepEqual(cards.find((c) => c.preset === 'timeline' && c.id === 'wx_timeline').style.ranges.slice(-2), [
         // (each band in the colour of its own alert's severity, as the alert has everywhere; the theme's red while nothing says)
-        { min: '{console:alert.place.from_h}', max: '{console:alert.place.until_h}', lane: 3, color: severity('alert.place.severity', 'theme:colors.status.error'), opacity: 0.45, label: { text: 'ALERTS' } },
-        { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 3, color: severity('alert.severity', 'theme:colors.status.error'), opacity: 0.95 }
+        { min: '{console:alert.place.list.1.from_h}', max: '{console:alert.place.list.1.until_h}', lane: 3, color: severity('alert.place.list.1.severity', 'theme:colors.status.error'), opacity: 1, label: { text: '{console:alert.place.list.1.title}' } },
+        { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 3, color: 'var(--primary-text-color)', opacity: 0, border: { color: 'var(--primary-text-color)', width: 2 } }
     ]);
     // every other key a control writes or a display follows is declared
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
@@ -1006,7 +1006,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const bare = build({ console_id: 'wx', places: [], alerts: 'alerts_canada' });
     assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_alert').cards.map((c) => c.id), ['wx_alert_list', 'wx_alert_detail']);
     // (with no place the timeline's alert lane is the alert being read, and the list is the most severe first)
-    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_timeline').style.ranges.at(-1).label, { text: 'ALERT' });
+    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_timeline').style.ranges.find((r) => r.min === '{console:alert.from_h}').label, { text: '{console:alert.title}' });
     assert.match(flat(bare.view.cards).find((c) => c.id === 'wx_alert_list_head').text.label.content, /IN FORCE/);
     assert.deepEqual(Object.keys(bare.view.layout.areas), ['layers', 'marks', 'lanes', 'alert', 'band']);
     assert.doesNotMatch(bare.view.layout['grid-template-areas'], /deck/);
@@ -1084,6 +1084,39 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     assert.equal(alone.camera.views.orbit.over, 'wx_focus_alert');
 });
 
+test('several alert feeds: every feed the integration lists, one list, a switch and a count each while it is switched on', () => {
+    const areas = { alerts_canada: { name: 'Weather alerts, Canada', enabled: true, credit: { credit_short: 'ECCC' } }, alerts_germany: { name: 'Weather alerts, Germany', enabled: false, credit: { credit_short: 'DWD' } }, user_mine: { name: 'My alerts', enabled: true } };
+    const starter = layoutStarterById('weather_console');
+    const make = (/** @type {Record<string, any>} */ more) => starter.build(layoutStarterParams(starter, { console_id: 'wx', places: PLACES, alerts: 'enabled', ...more }), { areas });
+    const out = make({});
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // an object for each feed on each host, all with one select_key: the card makes them one list
+    const on = (/** @type {string} */ host) => globe.objects.filter((o) => o.type === 'areas' && o.object === `wx_${host}`).map((o) => [o.id, o.feed, o.select_key, o.visible.when[0].key]);
+    assert.deepEqual(on('earth'), [['wx_alerts_earth', 'alerts_canada', 'alert', 'alerts.alerts_canada.on'], ['wx_alerts_earth_alerts_germany', 'alerts_germany', 'alert', 'alerts.alerts_germany.on'], ['wx_alerts_earth_user_mine', 'user_mine', 'alert', 'alerts.user_mine.on']]);
+    assert.equal(new Set(globe.objects.map((o) => o.id)).size, globe.objects.length, 'no id twice');
+    // a row for each in the marks drawer, open while its feed is switched on in Weather sources
+    const marks = cards.find((c) => c.id === 'wx_marks');
+    assert.deepEqual(marks.cards.filter((c) => /^wx_mark_areas_.*_c$/.test(c.id)).map((c) => c.text.label.content), ['ECCC', 'DWD', 'OWN']);
+    assert.deepEqual(marks.layout.areas.m_areas_alerts_germany, { visible: { when: { key: 'alert.feeds.alerts_germany.enabled', state: true, default: false } } });
+    assert.deepEqual(marks.layout.areas.m_areas_user_mine_c, { visible: { when: { key: 'alert.feeds.user_mine.enabled', state: true, default: true } } });
+    // (the rail counts the rows that show: two feeds, the places and their cards)
+    assert.equal(cards.find((c) => c.id === 'wx_marks_all').text.label.content, '4');
+    assert.deepEqual(['alerts_canada', 'alerts_germany', 'user_mine'].map((f) => out.declaration.keys[`alerts.${f}.on`]), Array(3).fill({ type: 'boolean', default: true }));
+    // a row of the list says whose alert it is, and so does the open one
+    assert.equal(cards.find((c) => c.id === 'wx_alert_row_1').text.source.content, '{console:alert.list.1.source}');
+    assert.match(cards.find((c) => c.id === 'wx_alert_where').text.until.content, /\{console:alert\.source\}$/);
+    // the phone arrangement has one switch for them all
+    const phone = make({ arrangement: 'phone' });
+    assert.deepEqual([phone.declaration.keys['alerts.on'], phone.declaration.keys['alerts.user_mine.on']], [{ type: 'boolean', default: true }, undefined]);
+    // the lane: a bar for every alert over the place, the most severe drawn last; the one being read is under them, and its outline alone over them
+    const bars = cards.find((c) => c.id === 'wx_timeline').style.ranges.filter((r) => String(r.min).includes('alert'));
+    assert.deepEqual(bars.map((r) => r.min), ['{console:alert.from_h}', ...[8, 7, 6, 5, 4, 3, 2, 1].map((n) => `{console:alert.place.list.${n}.from_h}`), '{console:alert.from_h}']);
+    assert.deepEqual(bars.map((r) => !!r.border), [...Array(9).fill(false), true]);
+    // (a feed the checker does not know is a warning, in case it is yours: Germany's is not built in here)
+    assert.deepEqual(issues({ views: [out.view, phone.view] }).filter((i) => !/unknown area feed "alerts_germany"/.test(i)), []);
+});
+
 test('alert areas and lightning are asked for: none unless a feed covers home, or this Home Assistant has lightning', () => {
     // nothing asked, nothing built
     const plain = build({ console_id: 'wx', places: PLACES });
@@ -1100,7 +1133,8 @@ test('alert areas and lightning are asked for: none unless a feed covers home, o
     assert.equal(feedCovering(feeds, 0, 0), '', 'a Home Assistant with no home set is nowhere');
     assert.equal(feedCovering(null, 43.65, -79.38), '');
     const home = (lat, lon, more = {}) => ({ config: { latitude: lat, longitude: lon, components: ['map_tiles'] }, states: { 'zone.home': { attributes: { latitude: lat, longitude: lon, friendly_name: 'Home' } }, ...more } });
-    assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue, areas: feeds }).alerts, 'alerts_canada');
+    assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue, areas: feeds }).alerts, 'enabled', 'the console follows Weather sources');
+    assert.equal(starter.defaults({ hass: home(51.5, -0.12), catalogue, areas: { ...feeds, user_mine: { name: 'Mine', enabled: true } } }).alerts, 'enabled', 'a feed that is switched on, wherever home is');
     assert.equal(starter.defaults({ hass: home(51.5, -0.12), catalogue, areas: feeds }).alerts, undefined);
     assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue }).alerts, undefined, 'an integration without area feeds');
     // lightning where this Home Assistant has such entities; other geo_location sources are for the user to name
@@ -1293,8 +1327,8 @@ test('the starter\'s own defaults: four levels, and at rest only the drawers ret
     assert.deepEqual(railAreas.slice(-4), ['fill', '.', 'c_alert d_alert', 'cap_b']);
     // (no small squares in the blocks' corners: the maintainer, 2026-12-28)
     assert.ok(flat(out.view.cards).every((c) => !Object.values(c.text ?? {}).some((f) => /^■$/.test(f?.content ?? '') && f.position !== 'center')));
-    assert.deepEqual(flat(out.view.cards).filter((c) => /^wx_mark_[a-z]+$/.test(c.id)).map((c) => [c.id, c.text.label.content, c.tap_action.key]), [
-        ['wx_mark_areas', 'AREAS · {console:alert.count}', 'alerts.on'], ['wx_mark_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
+    assert.deepEqual(flat(out.view.cards).filter((c) => /^wx_mark_[a-z_]+$/.test(c.id) && !/_[cg]$|_events_/.test(c.id)).map((c) => [c.id, c.text.label.content, c.tap_action.key]), [
+        ['wx_mark_areas_alerts_canada', 'CANADA · {console:alert.feeds.alerts_canada.count}', 'alerts.alerts_canada.on'], ['wx_mark_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
     ]);
     // (the master and the places' switch are keys of their own: off, the master hides every mark and leaves each switch as it was)
     assert.deepEqual([out.declaration.keys['marks.on'], out.declaration.keys['places.on']], [{ type: 'boolean', default: true }, { type: 'boolean', default: true }]);

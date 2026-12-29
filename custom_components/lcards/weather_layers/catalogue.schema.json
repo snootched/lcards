@@ -73,6 +73,7 @@
         "url": { "$ref": "#/definitions/https_url", "description": "The provider's page; the credits panel links to it." },
         "credit": { "type": "string", "minLength": 1, "description": "The exact credit text the provider asks for." },
         "credit_short": { "type": "string", "minLength": 1, "maxLength": 120, "description": "The line the source tag shows. Where the provider requires particular words on the display, these are those words." },
+        "acronym": { "type": "string", "minLength": 1, "maxLength": 12, "description": "The provider's own short name (ECCC, DWD), where a list has no room for more." },
         "licence_url": { "$ref": "#/definitions/https_url", "description": "The licence the data is under." },
         "terms_url": { "$ref": "#/definitions/https_url", "description": "The page the credit text and the usage rules were read from." },
         "requires_key": { "type": "boolean", "description": "The user must enter their own key for this source." },

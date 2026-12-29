@@ -92,8 +92,9 @@ style:
 - The track has as many rows as the highest `lane` used. Lane 1 is the top row of a level track and the left one of an upright track.
 - A band without `lane` fills the track as before, behind the rows.
 - With `style.gauge.lanes.height` the lanes are thin rows of that height under the marks, so a track holds many of them and its marks stay clear.
-- A band's `label.text` names its lane: it is written in the lane at the band's start (on a level gauge).
+- A band's `label.text` names its lane: it is written in the lane at the band's start, in capitals (on a level gauge). On a solid band (`opacity: 1`) the name is dark and is cut at the band's end.
 - `hatch: true` fills a band with slanted lines in place of a solid colour, for what is expected and not measured.
+- `border` draws an outline round a band, to mark one among others in the same lane.
 
 ```yaml live
 # A timeline in hours from now: recorded data, the forecast, and a warning from 6 to 30 hours ahead
@@ -132,6 +133,9 @@ style:
       lane: 3
       color: theme:colors.status.error
       opacity: 0.7
+      border:
+        color: var(--lcars-text-light)
+        width: 2
       label:
         text: WARNING
 ```
@@ -140,6 +144,8 @@ style:
 |-----|------|---------|-------------|
 | `lane` | number | - | The band's row, `1` the first. Left out, the band fills the track |
 | `hatch` | boolean | `false` | Fill the band with slanted lines in its colour (a level gauge) |
+| `border.color` | color | `var(--lcars-text-light)` | An outline round the band, inside its edge and at full strength whatever the band's `opacity` (a level gauge) |
+| `border.width` | number | `2` | The outline's width, px; `0` draws none |
 | `label.text` | string | - | On a band with a `lane`: the lane's name, written at the band's start. `label.color`, `label.font_size` and `label.offset` apply as on a [value marker](#value-marker-fields) |
 | `style.gauge.lanes.height` | number | - | The height of each lane, px. Left out, the lanes share the track's height |
 | `style.gauge.lanes.gap` | number | `2` | The space between two lanes, px, when `height` is set |

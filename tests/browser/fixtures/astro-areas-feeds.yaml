@@ -1,0 +1,40 @@
+# Two area feeds as one list (astro-areas.spec.js): the objects share a select_key. The sample
+# service (?weather=1) has alerts_canada; the test fills user_mine.
+type: custom:lcards-astrometrics-card
+height: 460
+console: feeds_test
+camera:
+  controls: false
+  view: map
+  views:
+    map:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 90
+points:
+  - id: toronto
+    latlon: [43.7, -79.4]
+    object: region
+objects:
+  - type: map
+    id: region
+    latlon: [45, -84]
+    span: 1400
+    size: 60
+    names: false
+  - type: areas
+    id: canada
+    object: region
+    feed: alerts_canada
+    select_key: alert
+    place:
+      point: toronto
+  - type: areas
+    id: mine
+    object: region
+    feed: user_mine
+    label: true
+    select_key: alert
+    place:
+      point: toronto

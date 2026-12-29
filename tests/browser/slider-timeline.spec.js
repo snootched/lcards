@@ -215,6 +215,9 @@ test('a span control: the range follows a console key; the value stays where the
     const fills = await page.evaluate(() => [.../** @type {any} */ (window).__card.renderRoot.querySelectorAll('rect.range-bg[data-lane]')].map((r) => [r.hasAttribute('data-hatch'), /^url\(#lcards-band-hatch-\d+\)$/.test(r.getAttribute('fill')), !!r.getAttribute('stroke')]));
     expect(fills).toEqual([[false, false, false], [true, true, true]]);
     expect(await page.evaluate(() => /** @type {any} */ (window).__card.renderRoot.querySelectorAll('pattern[id^="lcards-band-hatch-"]').length)).toBe(1);
+    // the second band has an outline (border), inside its edge
+    const border = await page.evaluate(() => [.../** @type {any} */ (window).__card.renderRoot.querySelectorAll('rect.range-band-border')].map((r) => ['y', 'height', 'stroke-width', 'fill'].map((a) => r.getAttribute(a))));
+    expect(border).toEqual([[String(lanes.bands[1].y + 1), '8', '2', 'none']]);
     expect(lanes.names[1].x).toBeGreaterThan(lanes.bands[1].x);
     expect(Math.abs(lanes.names[1].y - (lanes.bands[1].y + 5))).toBeLessThan(1);
     // the ruler is drawn for the new range, on the clock: from 01:00 to 01:00, NOW at 07:00, one midnight

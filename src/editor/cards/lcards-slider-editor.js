@@ -1113,6 +1113,14 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 label: 'Lane',
                 helper: 'A row across the track for this band, 1 the first: bands in lanes stand one over the other. Empty: the whole track.'
             }) : ''}
+            ${trackType === 'gauge' ? FormField.renderField(this, `${basePath}.border.width`, {
+                label: 'Outline width',
+                helper: 'Pixels. Empty with no colour: no outline'
+            }) : ''}
+            ${trackType === 'gauge' ? FormField.renderField(this, `${basePath}.border.color`, {
+                label: 'Outline colour',
+                helper: 'An outline round this band, to mark it among others (a level gauge)'
+            }) : ''}
         `;
     }
 

@@ -14,6 +14,7 @@
       "url": "https://eccc-msc.github.io/open-data/en/",
       "credit": "Data Source: Environment and Climate Change Canada",
       "credit_short": "Environment and Climate Change Canada",
+      "acronym": "ECCC",
       "licence_url": "https://eccc-msc.github.io/open-data/en/licence/",
       "terms_url": "https://eccc-msc.github.io/open-data/en/usage-policy/",
       "requires_key": false

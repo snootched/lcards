@@ -1839,6 +1839,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             [`${key}.title`]: a?.title ?? a?.short ?? null,
             [`${key}.area`]: a?.area ?? null,
             [`${key}.kind`]: a?.kind ?? null,
+            // (whose it is: the feed's short name, where several feeds are one list)
+            [`${key}.source`]: a?.source || null,
             [`${key}.severity`]: a ? Number(a.severity ?? 0) : null,
             [`${key}.text`]: a?.text || null,
             [`${key}.until`]: until && !Number.isNaN(until.getTime()) ? until.toLocaleString(language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null,
@@ -1879,7 +1881,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * ends), `.severity` and `.over` (it covers the place); row n is the area `<key>.index: n` selects.
      * On this page only, as a tapped area is.
      * Named places (`places`) each get `<key>.places.<name>.count` and `.severity`.
-     * @param {{ config: any, count: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null } | null, places?: Record<string, { count: number, severity: number }> }} report
+     * Areas objects with the same key are one report, whatever feed each draws: `<key>.feeds.<feed>.count` and `.enabled`
+     * say how much of it is each feed's, and `<key>.list.<n>.source` whose a row is. `<key>.place.list.<n>.title`, `.severity`,
+     * `.from_h` and `.until_h` are every alert the feeds have over the place, at any time.
+     * @param {{ config: any, count: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source?: string }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
      */
     _onAreasReport(report) {
         const consoleId = this._areaConsole(report.config);
@@ -1911,10 +1916,28 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             rows[`${at}.where`] = [row.area, until ? `until ${until}` : ''].filter(Boolean).join(' · ') || null;
             rows[`${at}.severity`] = row.severity;
             rows[`${at}.over`] = row.over;
+            rows[`${at}.source`] = row.source || null;
         });
         const had = this._areaRows.get(group) ?? 0;
-        for (let n = list.length + 1; n <= had; n++) for (const part of ['title', 'where', 'severity', 'over']) rows[`${key}.list.${n}.${part}`] = null;
+        for (let n = list.length + 1; n <= had; n++) for (const part of ['title', 'where', 'severity', 'over', 'source']) rows[`${key}.list.${n}.${part}`] = null;
         this._areaRows.set(group, list.length);
+        // every alert over the place with its hours, the most severe first (a bar each on a timeline)
+        const bars = here?.list ?? [];
+        bars.forEach((bar, i) => {
+            const at = `${key}.place.list.${i + 1}`;
+            rows[`${at}.title`] = bar.title || null;
+            rows[`${at}.severity`] = bar.severity;
+            rows[`${at}.from_h`] = hoursFromNow(bar.from);
+            rows[`${at}.until_h`] = hoursFromNow(bar.until);
+        });
+        const hadBars = this._areaRows.get(`${group}|place`) ?? 0;
+        for (let n = bars.length + 1; n <= hadBars; n++) for (const part of ['title', 'severity', 'from_h', 'until_h']) rows[`${key}.place.list.${n}.${part}`] = null;
+        if (here) this._areaRows.set(`${group}|place`, bars.length);
+        // each feed of the list: how many of its areas are in force, and whether it is switched on
+        for (const [feed, of] of Object.entries(report.feeds ?? {})) {
+            rows[`${key}.feeds.${feed}.count`] = of.count;
+            if (of.enabled !== null) rows[`${key}.feeds.${feed}.enabled`] = of.enabled;
+        }
         consoles.set(consoleId, {
             ...mark,
             [`${key}.count`]: report.count,

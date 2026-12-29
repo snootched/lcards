@@ -2777,6 +2777,22 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * An outline round a band (`ranges[].border`, a level gauge): inside the band's edge, at full
+     * strength whatever the band's opacity, so it reads over a band of the same colour.
+     * @param {any} range - the band's config
+     * @param {number} x @param {number} y @param {number} width @param {number} height - the band, px
+     * @returns {string} SVG, or '' without a border
+     * @private
+     */
+    _bandBorder(range, x, y, width, height) {
+        const border = range?.border;
+        const w = Math.max(0, Math.min(Number(border?.width ?? 2) || 0, height / 2, width / 2));
+        if (!border || typeof border !== 'object' || !(w > 0)) return '';
+        const color = this._resolveRangeColor(border.color ?? 'var(--lcars-text-light, #ffffff)');
+        return `<rect class="range-band-border" x="${x + w / 2}" y="${y + w / 2}" width="${Math.max(0, width - w)}" height="${Math.max(0, height - w)}" fill="none" stroke="${color}" stroke-width="${w}" pointer-events="none" />`;
+    }
+
+    /**
      * A band's name in its lane (`ranges[].label.text` on a band with `lane`, a level gauge): at
      * the band's start, in the lane, outlined in the page's background so it reads over the band.
      * @param {any} range - the band's config
@@ -2788,18 +2804,24 @@ export class LCARdSSlider extends LCARdSButton {
     _laneName(range, row, xStart, xEnd) {
         const raw = range?.label?.text;
         if (!row.lane || !raw) return '';
-        const text = String(this._resolveTemplateValue(raw) ?? raw);
+        // (in capitals, as every name on a console: a name from a console key comes as its source wrote it)
+        const text = String(this._resolveTemplateValue(raw) ?? raw).toUpperCase();
         if (!text) return '';
         const size = Number(range.label.font_size) || Math.max(8, Math.min(12, Math.round(row.size)));
+        // On a solid band the name is dark and stays inside the band (another band can stand beside it);
+        // on any other it is light with the page's background round it, and may be longer than the band
+        const solid = Number(range.opacity) === 1 && range.hatch !== true;
         const color = this._resolveColorValue(String(this._resolveStateValue({
             actualState: this._entity?.state,
             classifiedState: this._classifyEntityState(),
             colorConfig: range.label.color,
-            fallback: 'theme:components.slider.indicator.label.color'
+            fallback: solid ? 'var(--primary-background-color, black)' : 'theme:components.slider.indicator.label.color'
         }) ?? ''));
         const x = xStart + 4 + (Number(range.label.offset?.x) || 0);
         const y = row.from + row.size / 2 + (Number(range.label.offset?.y) || 0);
-        return `<text class="lane-name" data-lane="${row.lane}" x="${x}" y="${y}" font-size="${size}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif" fill="${color}" text-anchor="start" dominant-baseline="central" style="paint-order: stroke; stroke: var(--primary-background-color); stroke-width: 3px; stroke-linejoin: round;">${escapeHtml(text)}</text>`;
+        const name = (/** @type {number} */ atX, /** @type {number} */ atY, /** @type {string} */ style) => `<text class="lane-name" data-lane="${row.lane}" x="${atX}" y="${atY}" font-size="${size}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif" fill="${color}" text-anchor="start" dominant-baseline="central"${style}>${escapeHtml(text)}</text>`;
+        if (solid) return `<svg x="${xStart}" y="${row.from}" width="${Math.max(0, xEnd - xStart)}" height="${row.size}" overflow="hidden">${name(x - xStart, y - row.from, '')}</svg>`;
+        return name(x, y, ' style="paint-order: stroke; stroke: var(--primary-background-color); stroke-width: 3px; stroke-linejoin: round;"');
     }
 
     /**
@@ -3053,6 +3075,7 @@ export class LCARdSSlider extends LCARdSButton {
                               fill="${fill.fill}"${fill.stroke}
                               opacity="${rangeOpacity}" />
                     `;
+                    svg += this._bandBorder(rangeConfig, xStart, row.from, rangeWidth, row.size);
                     svg += this._laneName(rangeConfig, row, xStart, xEnd);
                 }
             });
@@ -5084,6 +5107,7 @@ export class LCARdSSlider extends LCARdSButton {
                     Math.max(Number(gauge?.scale?.tick_marks?.minor?.height) || 10, Number(gauge?.progress_bar?.height) || 12) + 4);
                 const fill = this._bandFill(rangeConfig, idx, rangeColor);
                 svg += `${fill.defs}<rect class="range-bg"${laneMark}${fill.mark} x="${xStart}" y="${row.from}" width="${xEnd - xStart}" height="${row.size}" fill="${fill.fill}"${fill.stroke} opacity="${rangeOpacity}" />`;
+                svg += this._bandBorder(rangeConfig, xStart, row.from, xEnd - xStart, row.size);
                 svg += this._laneName(rangeConfig, row, xStart, xEnd);
             }
         });

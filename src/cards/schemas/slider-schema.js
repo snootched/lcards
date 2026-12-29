@@ -1170,6 +1170,15 @@ export function getSliderSchema(options = {}) {
                                     default: false,
                                     description: 'A band on a level gauge: true fills it with slanted lines in its colour, inside a thin outline, in place of a solid fill: what is expected beside what was measured (a timeline\'s forecast). Default: false.'
                                 },
+                                border: {
+                                    type: 'object',
+                                    additionalProperties: false,
+                                    description: 'A band on a level gauge: an outline round it, inside its edge and at full strength whatever the band\'s opacity, to mark one band among others (the alert that is selected).',
+                                    properties: {
+                                        color: { ...stateColorSchema, description: 'Outline colour. Default: var(--lcars-text-light).' },
+                                        width: { type: 'number', minimum: 0, default: 2, description: 'Outline width in pixels. Default: 2; 0 draws none.' }
+                                    }
+                                },
                                 opacity: {
                                     type: 'number',
                                     minimum: 0,
