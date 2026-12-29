@@ -268,6 +268,35 @@ test('an areas object reports to the console: how many are in force, and the one
     await expectNoErrors(page);
 });
 
+test('an alert with no outline is a dashed ring round its place, over that place, and in the list as any other', async ({ page }) => {
+    await mountCase(page, 'astro-areas-feeds', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'canada'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    const value = (key) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('feeds_test', k), key);
+    await page.evaluate(() => {
+        const t = (h) => new Date(Date.now() + h * 3600000).toISOString();
+        const at = (id, severity, title, where) => ({ id, severity, short: title, title, area: 'Home', at: where, from: t(-1), until: t(2), shape: [] });
+        /** @type {any} */ (window).__weather.setAreas('user_mine', [at('a', 3, 'flood', [-79.4, 43.7]), at('b', 1, 'frost', [-79.4, 43.7]), at('far', 2, 'wind', [-88, 47])]);
+    });
+    await expect.poll(() => value('alert.count'), { timeout: 10_000 }).toBe(6);
+    // the place it speaks for has it; one far away does not count there
+    expect([await value('alert.place.count'), await value('alert.place.title')]).toEqual([3, 'flood']);
+    expect(await value('alert.list.1.where')).toMatch(/^Home \u00b7 no outline \u00b7 until /);
+    // one ring for a place, in the colour of the most severe; another for the other place
+    const ring = page.locator('#mount > *').locator('svg:has(circle[stroke-dasharray])');
+    await expect(ring).toHaveCount(2);
+    const box = await ring.first().boundingBox();
+    expect(Math.round(box.width)).toBe(72);
+    // selecting it takes the camera's point to the place
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.index': 1 }));
+    await expect.poll(() => value('alert.point'), { timeout: 10_000 }).toBe('mine.selected');
+    await expect.poll(() => ring.first().evaluate((el) => Number(getComputedStyle(/** @type {any} */ (el.closest('.astro-label'))).opacity)), { timeout: 5_000 }).toBe(1);
+    await page.screenshot({ path: 'test-results/astro-areas-ring.png' });
+    // the feed has nothing more: the rings go
+    await page.evaluate(() => /** @type {any} */ (window).__weather.setAreas('user_mine', []));
+    await expect(ring).toHaveCount(0);
+    await expectNoErrors(page);
+});
+
 test('two feeds with one select_key are one list: one count, one selection, a count for each feed', async ({ page }) => {
     await mountCase(page, 'astro-areas-feeds', { weather: '1' });
     await expect.poll(async () => (await info(page, 'canada'))?.shown?.length, { timeout: 30_000 }).toBe(3);

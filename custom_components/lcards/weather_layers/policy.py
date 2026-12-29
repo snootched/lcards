@@ -404,7 +404,7 @@ def merge_settings(settings: dict, changes, base: dict) -> tuple[dict | None, st
     if not isinstance(changes, dict):
         return None, "changes must be an object"
     for name in changes:
-        if name not in ("layers", "keys", "cache_max_mb", "allow_user_layers", "allow_local_sources", "user_layers", "resume", "areas", "user_areas"):
+        if name not in ("layers", "keys", "cache_max_mb", "allow_user_layers", "allow_local_sources", "user_layers", "resume", "areas", "user_areas", "entity_areas"):
             return None, f"{name}: unknown setting"
     out = {
         "layers": {k: dict(v) for k, v in settings["layers"].items()}, "keys": dict(settings["keys"]), "cache_max_mb": settings["cache_max_mb"],
@@ -1396,10 +1396,15 @@ def effective_catalogue(base: dict, settings: dict) -> dict:
     area_settings = settings.get("areas") or {}
     own_areas = (area_settings.get("user") or {}).get("feeds") or {}
     allowed = bool(settings.get("allow_user_layers"))
-    if not allowed or not (user.get("layers") or own_areas):
+    from_entities = areas.entity_feeds(area_settings)
+    if not from_entities and (not allowed or not (user.get("layers") or own_areas)):
         return base
     out = {"contract": base["contract"], "sources": dict(base["sources"]), "layers": {k: dict(v) for k, v in base["layers"].items()}, "aliases": dict(base["aliases"]),
            "areas": areas.effective(base.get("areas") or {}, area_settings, allowed)}
+    for fid, (_feed, source) in from_entities.items():
+        out["sources"][fid] = source
+    if not allowed:
+        return out
     for fid in own_areas:
         source = (area_settings["user"].get("sources") or {}).get(fid)
         if fid not in base["sources"] and fid not in base["layers"] and isinstance(source, dict):

@@ -1113,8 +1113,11 @@ test('several alert feeds: every feed the integration lists, one list, a switch 
     const bars = cards.find((c) => c.id === 'wx_timeline').style.ranges.filter((r) => String(r.min).includes('alert'));
     assert.deepEqual(bars.map((r) => r.min), ['{console:alert.from_h}', ...[8, 7, 6, 5, 4, 3, 2, 1].map((n) => `{console:alert.place.list.${n}.from_h}`), '{console:alert.from_h}']);
     assert.deepEqual(bars.map((r) => !!r.border), [...Array(9).fill(false), true]);
-    // (a feed the checker does not know is a warning, in case it is yours: Germany's is not built in here)
-    assert.deepEqual(issues({ views: [out.view, phone.view] }).filter((i) => !/unknown area feed "alerts_germany"/.test(i)), []);
+    assert.deepEqual(issues({ views: [out.view, phone.view] }), []);
+    // the alerts of an entity are a feed as any other: its row says ENTITY
+    const own = starter.build(layoutStarterParams(starter, { console_id: 'wx', places: PLACES, alerts: 'enabled' }), { areas: { ...areas, entity_nws: { name: 'NWS Alerts', entity: 'sensor.nws_alerts', enabled: true, credit: { credit_short: 'NWS Alerts' } } } });
+    assert.equal(flat(own.view.cards).find((c) => c.id === 'wx_mark_areas_entity_nws_c').text.label.content, 'ENTITY');
+    assert.deepEqual(issues(own.view), []);
 });
 
 test('alert areas and lightning are asked for: none unless a feed covers home, or this Home Assistant has lightning', () => {

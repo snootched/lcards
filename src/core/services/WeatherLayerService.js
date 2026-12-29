@@ -366,6 +366,11 @@ export class WeatherLayerService extends BaseService {
         return !!this._integration()?.capabilities?.has?.('weather_areas_peek');
     }
 
+    /** Whether the integration can make a feed of an entity's alerts (`entity_areas`) */
+    get canEntityAreas() {
+        return !!this._integration()?.capabilities?.has?.('weather_areas_entity');
+    }
+
     /**
      * The areas the integration holds for a feed, for a page that lists feeds. Only a look:
      * the feed is not marked as used, so nothing is fetched because of it.

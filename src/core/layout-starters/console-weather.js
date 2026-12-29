@@ -368,7 +368,7 @@ export function consoleFeeds(answer, listed) {
   if (!one) return [];
   return (one === 'enabled' ? Object.keys(known) : [one]).filter((id) => consoleFeed(id)).map((id) => {
     const info = known[id] ?? {};
-    return { id, name: String(info.name || id.replace(/^user_/, '').replace(/_/g, ' ')).replace(/^Weather alerts, /, '').toUpperCase(), short: SOURCE_SHORT[id] ?? String(info.credit?.acronym || info.credit?.credit_short || (id.startsWith('user_') ? 'OWN' : sourceShort(id))).toUpperCase(), enabled: info.enabled === true };
+    return { id, name: String(info.name || id.replace(/^(user|entity)_/, '').replace(/_/g, ' ')).replace(/^Weather alerts, /, '').toUpperCase(), short: SOURCE_SHORT[id] ?? String(info.entity || id.startsWith('entity_') ? 'ENTITY' : info.credit?.acronym || info.credit?.credit_short || (id.startsWith('user_') ? 'OWN' : sourceShort(id))).toUpperCase(), enabled: info.enabled === true };
   });
 }
 

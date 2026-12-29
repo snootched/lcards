@@ -22,7 +22,7 @@ from email.utils import parsedate_to_datetime
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 
 from ..const import DOMAIN, DOMAIN_VERSION
 from . import areas, cache, policy, reproject, stats
@@ -55,6 +55,10 @@ HIDDEN_ERROR = "the last fetch failed"
 # An area feed counts as in use this long after the last page asked for it (a page that
 # cannot hold a subscription open still keeps it fresh)
 AREA_USE = 900.0
+# The zones an alert names are asked for a few at a time, this far apart (seconds), and pages hear of them this often
+ZONES_AT_A_TIME = 10
+ZONE_APART = 2.0
+ZONES_TELL_EVERY = 120.0
 
 
 def _areas_file(root: str, fid: str) -> str | None:
@@ -97,10 +101,50 @@ def _read_areas(root: str, fids: list) -> dict:
             with open(path, encoding="utf-8") as handle:
                 held = json.load(handle)
             if isinstance(held.get("areas"), list) and isinstance(held.get("fetched"), (int, float)):
-                out[fid] = {"areas": held["areas"], "fetched": float(held["fetched"]), "dropped": int(held.get("dropped") or 0)}
+                out[fid] = {"read": held["areas"], "fetched": float(held["fetched"]), "unsent": int(held.get("unsent") or held.get("dropped") or 0)}
         except (OSError, ValueError, AttributeError):
             continue
     return out
+
+
+def _http_time(text) -> float | None:
+    """A date header as a time, or None."""
+    try:
+        return parsedate_to_datetime(text).timestamp() if text else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _zones_file(root: str) -> str:
+    import os  # noqa: PLC0415
+
+    return os.path.join(root, "areas", "_zones.json")
+
+
+def _read_zones(root: str) -> dict:
+    """The zone outlines kept (blocking); an unreadable file is none."""
+    import os  # noqa: PLC0415
+
+    try:
+        with open(_zones_file(root), encoding="utf-8") as handle:
+            held = json.load(handle)
+        return {k: v for k, v in held.items() if isinstance(v, dict)} if isinstance(held, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_zones(root: str, zones: dict) -> None:
+    """Keep the zone outlines (blocking)."""
+    import os  # noqa: PLC0415
+
+    path = _zones_file(root)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(f"{path}.tmp", "w", encoding="utf-8") as handle:
+            json.dump(zones, handle, separators=(",", ":"))
+        os.replace(f"{path}.tmp", path)
+    except OSError:
+        _LOGGER.debug("LCARdS weather: could not write the zone outlines", exc_info=True)
 
 
 class WeatherManager:
@@ -114,7 +158,13 @@ class WeatherManager:
         self.root = root
         self._guarded = None           # the session user layers are fetched with
         self._trial: dict | None = None  # a test of a user layer in progress: its scratch index, state and result
-        self._area_state: dict = {}    # area feed -> {"next", "failures", "error", "fetched", "areas", "dropped"}
+        self._area_state: dict = {}    # area feed -> {"next", "failures", "error", "fetched", "read", "areas", "dropped", "waiting"} (`read`: as received, `areas`: what a page gets)
+        self._zones: dict = {}         # zone -> {"shape", "at", "fetched"}: the outlines alerts name (the United States)
+        self._zones_next = 0.0         # when zones may be asked for again after the source refused
+        self._zones_failed = 0
+        self._zones_told = 0.0
+        self._zones_busy = False
+        self._entity_unsub = None      # the watch on the entities whose alerts are a feed
         self._area_subs: dict = {}     # area feed -> open subscriptions naming it
         self._area_used: dict = {}     # area feed -> when a page last asked for it
         self._area_busy: set = set()
@@ -161,8 +211,11 @@ class WeatherManager:
                     frame["extent"] = extent
         # the areas fetched before the restart show at once
         held = await self.hass.async_add_executor_job(_read_areas, self.root, list(self.feeds))
+        self._zones = await self.hass.async_add_executor_job(_read_zones, self.root)
         for fid, kept in held.items():
             self._ast(fid).update(kept)
+            await self._settle(fid)
+        self._watch_entities()
         # the counters, and with them what each host was asked in the last day: a restart does not
         # give the daily budget back
         self.stats = stats.roll(stats.read(await self.hass.async_add_executor_job(cache.read_stats, self.root)), time.time())
@@ -177,6 +230,9 @@ class WeatherManager:
         return json.dumps(stats.roll(self.stats, time.time()), separators=(",", ":"))
 
     async def async_stop(self) -> None:
+        if self._entity_unsub:
+            self._entity_unsub()
+            self._entity_unsub = None
         if self._unsub:
             self._unsub()
             self._unsub = None
@@ -285,7 +341,7 @@ class WeatherManager:
         return self.catalogue.get("areas") or {}
 
     def _ast(self, fid: str) -> dict:
-        return self._area_state.setdefault(fid, {"next": 0.0, "failures": 0, "error": None, "fetched": None, "areas": [], "dropped": 0})
+        return self._area_state.setdefault(fid, {"next": 0.0, "failures": 0, "error": None, "fetched": None, "read": [], "unsent": 0, "areas": [], "dropped": 0, "waiting": 0})
 
     def area_enabled(self, fid: str) -> bool:
         return bool(((self.settings["areas"].get("feeds") or {}).get(fid) or {}).get("enabled"))
@@ -325,7 +381,7 @@ class WeatherManager:
         lang = areas.language(setting, asked_language, tuple(feed.get("languages") or ("en",)))
         # (what has ended since the fetch is left out without asking again)
         current = [a for a in state["areas"] if a.get("until") is None or a["until"] > now]
-        payload = areas.public(fid, current, lang, state["fetched"], state["dropped"])
+        payload = areas.public(fid, current, lang, state["fetched"], state["dropped"], state["waiting"])
         payload["contract"] = policy.CONTRACT
         # (what the card's source tag needs: who made it, and how old is too old)
         source = self.catalogue["sources"].get(feed["source"]) or {}
@@ -333,6 +389,20 @@ class WeatherManager:
         if state["error"]:
             payload["error"] = state["error"] if admin or not feed.get("user") else HIDDEN_ERROR
         return "ok", payload, areas.etag(payload)
+
+    async def _settle(self, fid: str) -> None:
+        """What a page gets of a feed, from what was received and the zone outlines that are here."""
+        state = self._ast(fid)
+        kept, dropped, waiting = await self.hass.async_add_executor_job(areas.settle, list(state["read"]), dict(self._zones))
+        state.update(areas=kept, dropped=dropped + state["unsent"], waiting=waiting)
+
+    def _area_params(self, fid: str, feed: dict) -> dict:
+        """The query of a feed's request; a source that answers in one language at a time is asked in the feed's."""
+        params = dict(feed.get("params") or {})
+        if feed.get("language_param"):
+            setting = ((self.settings["areas"].get("feeds") or {}).get(fid) or {}).get("language", "auto")
+            params[feed["language_param"]] = areas.language(setting, self.hass.config.language, tuple(feed["languages"]))
+        return params
 
     async def _check_areas(self, fid: str, feed: dict) -> None:
         """One scheduled fetch of an area feed: read, thinned, kept, and announced.
@@ -343,25 +413,41 @@ class WeatherManager:
         state = self._ast(fid)
         now = time.time()
         outcome = None
+        expires = None
         mark = self._count(stats.feed_key(stats.AREAS, fid))
         try:
-            request = {"url": feed["url"], "params": dict(feed.get("params") or {}), "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}
+            request = {"url": feed["url"], "params": self._area_params(fid, feed), "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}
+            # (asked only for what changed, while the answer it was given for is still the one held)
+            tags = state.get("tags") or {}
+            if state["fetched"] and tags.get("params") == request["params"]:
+                request["headers"].update(tags["headers"])
             if not self._spend_alert(request["url"], now) or (feed.get("user") and not self._spend_user(request["url"], now)):
                 outcome = "wait"
             else:
+                most = int(feed["max_mb"]) * 1_000_000 if feed.get("max_mb") else areas.MAX_BYTES
                 async with self._slots:
-                    status, _headers, body = await self._send({"user": bool(feed.get("user")), "source": feed["source"]}, request, areas.MAX_BYTES + 1)
-                if status != 200:
+                    status, headers, body = await self._send({"user": bool(feed.get("user")), "source": feed["source"]}, request, most + 1)
+                expires = _http_time(headers.get("expires"))
+                # (203: the answer is good, and the source says this version of its service will end)
+                if status == 203:
+                    _LOGGER.warning("LCARdS: the source of weather areas %s says this address will be replaced", fid)
+                if status == 304 and request["headers"].get("If-None-Match", request["headers"].get("If-Modified-Since")):
+                    stats.add_feed(self.stats, mark["key"], now, unchanged=1)
+                    state["fetched"] = now
+                    await self._settle(fid)
+                elif status not in (200, 203):
                     outcome = f"status {status}"
                 else:
-                    read, dropped, problem = await self.hass.async_add_executor_job(areas.digest, body, feed["reader"], now)
+                    read, unsent, problem = await self.hass.async_add_executor_job(areas.read_answer, body, feed["reader"], now, most)
                     if problem:
                         outcome = policy.redact(problem, self._keys())
                     else:
                         # (the same areas again is an answer with nothing new)
-                        stats.add_feed(self.stats, mark["key"], now, **({"unchanged": 1} if read == state["areas"] and state["fetched"] else {"stored": 1}))
-                        state.update(areas=read, dropped=dropped, fetched=now)
-                        await self.hass.async_add_executor_job(_write_areas, self.root, fid, {"fetched": now, "areas": read, "dropped": dropped})
+                        stats.add_feed(self.stats, mark["key"], now, **({"unchanged": 1} if read == state["read"] and state["fetched"] else {"stored": 1}))
+                        sent = {name: headers[given] for name, given in (("If-None-Match", "etag"), ("If-Modified-Since", "last-modified")) if headers.get(given)}
+                        state.update(read=read, unsent=unsent, fetched=now, tags={"params": request["params"], "headers": sent})
+                        await self._settle(fid)
+                        await self.hass.async_add_executor_job(_write_areas, self.root, fid, {"fetched": now, "areas": read, "unsent": unsent})
         except FetchError as err:
             outcome = policy.redact(err, self._keys())
         except asyncio.CancelledError:
@@ -376,7 +462,7 @@ class WeatherManager:
             stats.add_feed(self.stats, mark["key"], now, failed=1)
         self._stats_changed()
         if outcome is None:
-            state.update(failures=0, error=None, next=policy.next_check(now, self._area_refresh(fid, feed), random.random()))
+            state.update(failures=0, error=None, next=areas.next_after(now, policy.next_check(now, self._area_refresh(fid, feed), random.random()), expires))
             self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
         elif outcome == "wait":
             state["next"] = policy.next_check(now, self._area_refresh(fid, feed), random.random())
@@ -385,9 +471,101 @@ class WeatherManager:
             if state["failures"] == 1:
                 _LOGGER.warning("LCARdS: weather areas %s could not be fetched: %s", fid, outcome)
             new = state["error"] != outcome
-            state.update(error=outcome, next=now + policy.retry_delay(state["failures"]))
+            state.update(error=outcome, next=areas.next_after(now, now + policy.retry_delay(state["failures"]), expires))
             if new:
                 self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
+
+    def _zones_due(self, fid: str, now: float) -> dict:
+        """The zones a feed's alerts name that are not here (or are months old)."""
+        return areas.zones_wanted(self._ast(fid)["read"], self._zones, now)
+
+    async def _fetch_zones(self, fid: str, feed: dict) -> None:
+        """A few of the zones a feed's alerts name: each is fetched once and kept.
+
+        They are asked for a few at a time inside the host's budget, those near home first
+        (areas.zone_order; where home is stays here), and only while a display shows the feed.
+        """
+        self._count(stats.feed_key(stats.AREAS, fid))
+        got = 0
+        try:
+            home = (self.hass.config.latitude, self.hass.config.longitude)
+            order = areas.zone_order(self._zones_due(fid, time.time()), self._zones, home)
+            for key in order[:ZONES_AT_A_TIME]:
+                now = time.time()
+                url = areas.zone_url(key)
+                if not self._spend(url, now):
+                    break
+                async with self._slots:
+                    status, _headers, body = await self._send({"source": feed["source"]}, {"url": url, "params": {}, "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}, areas.MAX_BYTES)
+                zone = await self.hass.async_add_executor_job(areas.read_zone, body) if status == 200 else None
+                if status not in (200, 404):
+                    raise FetchError(f"status {status}")
+                # (one the source does not have, or has no outline for, is not asked for again for a week)
+                self._zones[key] = {**(zone or {"shape": []}), "fetched": now}
+                got += 1
+                await asyncio.sleep(ZONE_APART)
+            self._zones_failed = 0
+        except FetchError as err:
+            self._zones_failed += 1
+            self._zones_next = time.time() + policy.retry_delay(self._zones_failed)
+            _LOGGER.debug("LCARdS: the zones of weather areas %s: %s", fid, err)
+        finally:
+            self._zones_busy = False
+        if not got:
+            return
+        await self.hass.async_add_executor_job(_write_zones, self.root, dict(self._zones))
+        await self._settle(fid)
+        now = time.time()
+        # (every message makes each page read the whole feed: now and then, and when the last zone is here)
+        if now - self._zones_told > ZONES_TELL_EVERY or not self._zones_due(fid, now):
+            self._zones_told = now
+            self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
+
+    # ── Alerts from an entity ────────────────────────────────────────────────
+
+    @callback
+    def _watch_entities(self) -> None:
+        """Follow the entities whose alerts are a feed, and the places they speak for."""
+        if self._entity_unsub:
+            self._entity_unsub()
+            self._entity_unsub = None
+        named: dict = {}
+        for fid, feed in self.feeds.items():
+            if feed.get("entity") and self.area_enabled(fid):
+                named.setdefault(feed["entity"], set()).add(fid)
+                named.setdefault(feed["place"], set()).add(fid)
+                self._read_entity(fid, feed)
+        if not named:
+            return
+
+        @callback
+        def _changed(event) -> None:
+            for fid in named.get(event.data["entity_id"], ()):
+                feed = self.feeds.get(fid)
+                if feed is not None and feed.get("entity"):
+                    self._read_entity(fid, feed)
+
+        self._entity_unsub = async_track_state_change_event(self.hass, list(named), _changed)
+
+    @callback
+    def _read_entity(self, fid: str, feed: dict) -> None:
+        """An entity's alerts as they are now; pages hear of a change, and now and then that it still answers."""
+        state, now = self._ast(fid), time.time()
+        held, place = self.hass.states.get(feed["entity"]), self.hass.states.get(feed["place"])
+        lat, lon = (place.attributes.get("latitude"), place.attributes.get("longitude")) if place else (None, None)
+        error = None
+        if held is None or held.state == "unavailable":
+            error = f"{feed['entity']} is not available"
+        elif not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            error = f"{feed['place']} has no position"
+        before = (state["areas"], state["error"])
+        if error is None:
+            read = areas.entity_areas(feed["entity"], held.state, dict(held.attributes), [round(float(lon), 4), round(float(lat), 4)], place.attributes.get("friendly_name"), now)
+            state.update(read=read, areas=read, dropped=0, waiting=0, fetched=now, failures=0)
+        due = state["next"] <= now
+        state.update(error=error, next=now + self._area_refresh(fid, feed))
+        if due or before != (state["areas"], state["error"]):
+            self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
 
     # ── Schedule ─────────────────────────────────────────────────────────────
 
@@ -402,9 +580,17 @@ class WeatherManager:
         # (alerts first: two requests run at a time, and a picture can take a while)
         for fid, feed in self.feeds.items():
             state = self._ast(fid)
-            if fid in self._area_busy or not self.area_enabled(fid) or state["next"] > now:
+            if fid in self._area_busy or not self.area_enabled(fid):
                 continue
             if not self._area_subs.get(fid) and now - self._area_used.get(fid, 0.0) > AREA_USE:
+                continue
+            if feed["reader"] == "nws" and state["next"] > now and not self._zones_busy and self._zones_next <= now and self._zones_due(fid, now):
+                self._zones_busy = True
+                self._spawn(self._fetch_zones(fid, feed))
+            if state["next"] > now:
+                continue
+            if feed.get("entity"):
+                self._read_entity(fid, feed)
                 continue
             self._area_busy.add(fid)
             self._spawn(self._check_areas(fid, feed))
@@ -1074,6 +1260,7 @@ class WeatherManager:
         """Merge settings; a layer switched off loses its frames, and the schedule looks again."""
         before = {lid: e.get("enabled") for lid, e in self.settings["layers"].items()}
         local = self.settings["allow_local_sources"]
+        spoken = {fid: self._area_params(fid, feed) for fid, feed in self.feeds.items() if feed.get("language_param")}
         areas_on = {fid: self._area_refresh(fid, feed) for fid, feed in self.feeds.items() if self.area_enabled(fid)}
         had = {key: json.dumps((self.settings["user"]["layers"].get(key[1]) or {}).get("fetch"), sort_keys=True) for key in self.indexes if key[1].startswith(policy.USER_PREFIX)}
         error = await self.store.async_merge(changes)
@@ -1106,10 +1293,11 @@ class WeatherManager:
             if not self.area_enabled(fid):
                 continue
             state, refresh = self._ast(fid), self._area_refresh(fid, feed)
-            if fid not in areas_on:
+            if fid not in areas_on or (fid in spoken and spoken[fid] != self._area_params(fid, feed)):
                 state["next"] = min(state["next"], time.time())
             elif refresh < areas_on[fid]:
                 state["next"] = min(state["next"], time.time() + refresh)
+        self._watch_entities()
         await self._evict()
         # Open pages read the catalogue again: what is enabled, and from which source, may have changed.
         self.hass.bus.async_fire(EVENT, {"action": "weather_settings"})

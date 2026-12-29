@@ -207,6 +207,33 @@ export function emptyAreaDraft() {
     return { name: '', url: '', credit: '', creditUrl: '', rights: false };
 }
 
+/** The id of a feed made of an entity's alerts, from its name (areas.py ENTITY_PREFIX) @param {string} name */
+export function entityFeedId(name) {
+    return `entity_${userLayerId(name).slice(USER_PREFIX.length)}`.slice(0, 48).replace(/_+$/, name.trim() ? '' : '_');
+}
+
+/** A feed made of an entity's alerts that has nothing yet @returns {{ name: string, entity: string, place: string }} */
+export function emptyEntityDraft() {
+    return { name: '', entity: '', place: 'zone.home' };
+}
+
+/**
+ * What a feed from an entity still lacks, by field (the integration checks again: areas.py read_entity_feed).
+ * @param {{ name: string, entity: string, place: string }} d @param {string[]} [taken]
+ * @returns {Record<string, string>}
+ */
+export function entityDraftProblems(d, taken = []) {
+    /** @type {Record<string, string>} */
+    const out = {};
+    const id = entityFeedId(d.name);
+    if (!d.name.trim()) out.name = 'Give the feed a name.';
+    else if (!/^entity_[a-z0-9]/.test(id)) out.name = 'The name needs a letter or a digit.';
+    else if (taken.includes(id)) out.name = 'Another feed has this name.';
+    if (!/^(sensor|binary_sensor)\./.test(d.entity)) out.entity = 'Pick the sensor that holds the alerts.';
+    if (!/^(zone|person|device_tracker)\./.test(d.place)) out.place = 'Pick the place its alerts are for.';
+    return out;
+}
+
 /**
  * What an area feed draft still lacks, by field (the integration checks again: areas.py read_user_feed).
  * @param {AreaFeedDraft} d @param {{ taken?: string[], allowLocal?: boolean }} [o]

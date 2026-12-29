@@ -467,7 +467,7 @@ objects:
 
 ## Markers
 
-**`marker` draws a shape at the point: a dot, a triangle, a diamond, a square, a reticle, corner brackets, bracket arcs, a starship or a starbase seen from above, the moon's lit part, or a picture of your own.** A point with a marker can be tapped.
+**`marker` draws a shape at the point: a dot, a triangle, a diamond, a square, a reticle, corner brackets, bracket arcs, a dashed ring, a starship or a starbase seen from above, the moon's lit part, or a picture of your own.** A point with a marker can be tapped.
 
 - `color` on the point colours the marker, and is the default for its text fields; a state map follows the point's entity. A field's own `color` colours only that text.
 - `ship` and `starbase` stand in for a model far away: see [Distance](./objects#distance).
@@ -527,7 +527,7 @@ objects:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `marker` | string / object | `none` | `dot`, `triangle`, `diamond`, `square`, `reticle` (a target ring), `corners` (corner brackets round a dot), `brackets` (two arcs round a dot), `ship`, `starbase`, `moon_phase` (the moon's lit part, from the sky) or `none`; or an object with the keys below |
+| `marker` | string / object | `none` | `dot`, `triangle`, `diamond`, `square`, `reticle` (a target ring), `corners` (corner brackets round a dot), `brackets` (two arcs round a dot), `ring` (a large dashed ring), `ship`, `starbase`, `moon_phase` (the moon's lit part, from the sky) or `none`; or an object with the keys below |
 | `marker.shape` | string | - | A built-in marker, by the names above |
 | `marker.src` | string | - | A picture in place of a built-in: a path or URL, a media item or `builtin:<name>` |
 | `marker.size` | number | the shape's own, `32` for a picture | Width and height, px (4 to 256) |

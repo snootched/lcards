@@ -49,7 +49,7 @@ import { bundleUrl } from '../../utils/bundle-url.js';
 import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
 import { renderFilterChips } from '../../editor/components/shared/filter-chips.js';
 import './lcards-weather-use-chart.js';
-import { emptyAreaDraft, areaDraftProblems, emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
+import { emptyAreaDraft, areaDraftProblems, emptyEntityDraft, entityDraftProblems, entityFeedId, emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
 const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 day'], ['P3D', '3 days'], ['P7D', '7 days']];
@@ -94,6 +94,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _areaFeeds: { type: Object, state: true },
             _areaDraft: { type: Object, state: true },
             _areaTried: { type: Boolean, state: true },
+            _entityDraft: { type: Object, state: true },
             _stats: { type: Object, state: true },
             _useSpan: { type: String, state: true },
             _useSort: { type: String, state: true },
@@ -137,6 +138,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         /** An area feed of the user's own being added, null when its form is closed @type {any} */
         this._areaDraft = null;
         this._areaTried = false;
+        /** A feed made of an entity's alerts being added, null when its form is closed @type {{ name: string, entity: string, place: string } | null} */
+        this._entityDraft = null;
         /** What was fetched and what the cache holds, per feed (lcards/weather/stats; administrators) @type {any} */
         this._stats = null;
         /** The Use section's choices: the span of its charts, what the by-layer chart counts, the provider shown */
@@ -401,7 +404,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             message: 'The feed and the areas it last received are deleted. A dashboard that draws it draws nothing there until the feed is added again.',
             confirmText: 'Delete'
         });
-        if (ok) this._set({ user_areas: { [id]: null } }, `area:remove:${id}`);
+        if (ok) this._set({ [this._areaFeeds[id]?.entity ? 'entity_areas' : 'user_areas']: { [id]: null } }, `area:remove:${id}`);
     }
 
     /** @param {string} type @param {string | null} layer */
@@ -629,7 +632,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     <ul>
                         <li><strong>What a feed is:</strong> a list of outlined areas, each with a text: weather alerts. A console draws each outline in the colour of its severity, lists the alerts, and says which lie over a place.</li>
                         <li><strong>On and off:</strong> a feed is off until you switch it on. The integration then reads it as often as <em>Check for changes</em> says.</li>
-                        <li><strong>A feed of your own:</strong> a link that answers with GeoJSON whose features are polygons (Polygon or MultiPolygon). An alert's title is read from the property <code>headline</code> or <code>title</code>, its level from <code>severity</code>, and its times from <code>onset</code> and <code>expires</code>, written in lower case. A feature with no polygon is left out.</li>
+                        <li><strong>A feed of your own:</strong> a link that answers with GeoJSON whose features are polygons (Polygon or MultiPolygon). An alert's title is read from the property <code>headline</code> or <code>title</code>, its level from <code>severity</code>, and its times from <code>onset</code> and <code>expires</code>, in capitals or not. A feature with no polygon is left out.</li>
+                        <li><strong>From an entity:</strong> an alert sensor of an integration you already have gives a text and no outline. You name the place it speaks for: a map draws a dashed ring round it, and the alert is in the list, the band and the timeline as any other.</li>
                         <li><strong>Points are not areas:</strong> a service that gives a place and no outline (earthquakes, lightning strikes) is an event source of Home Assistant, not an area feed.</li>
                     </ul>`
             });
@@ -1590,9 +1594,19 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         if (await this._set({ user_areas: { [id]: entry } }, 'area:save')) { this._areaDraft = null; this._areaTried = false; this._pickedArea = id; }
     }
 
+    async _saveEntityDraft() {
+        const d = this._entityDraft;
+        if (!d) return;
+        this._areaTried = true;
+        if (Object.keys(entityDraftProblems(d, Object.keys(this._areaFeeds))).length) return;
+        const id = entityFeedId(d.name);
+        if (await this._set({ entity_areas: { [id]: { name: d.name.trim(), entity: d.entity, place: d.place } } }, 'area:save')) { this._entityDraft = null; this._areaTried = false; this._pickedArea = id; }
+    }
+
     /**
-     * Area feeds: outlines on a map (weather alert areas), each with a switch; a feed in more
-     * than one language has a choice; a feed of the user's own is a GeoJSON address.
+     * Area feeds: outlines on a map (weather alert areas), each with a switch: the built-in ones, the
+     * user's own (a GeoJSON address), and the alerts of an entity, which have no outline and speak for
+     * a place. A feed in more than one language has a choice.
      * @param {boolean} admin
      */
     _renderAreaFeeds(admin) {
@@ -1617,13 +1631,13 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     </svg>
                 </div>`;
         };
-        const pickedId = d ? 'new' : feeds.some(([id]) => id === this._pickedArea) ? this._pickedArea : this._wide ? feeds[0]?.[0] ?? '' : '';
+        const pickedId = d ? 'new' : this._entityDraft ? 'new-entity' : feeds.some(([id]) => id === this._pickedArea) ? this._pickedArea : this._wide ? feeds[0]?.[0] ?? '' : '';
         const pick = (/** @type {string} */ id) => {
-            if (this._areaDraft) { this._areaDraft = null; this._areaTried = false; }
+            this._areaDraft = null; this._entityDraft = null; this._areaTried = false;
             this._pickedArea = !this._wide && this._pickedArea === id ? '' : id;
         };
-        const sourceName = (/** @type {any} */ feed) => feed.credit?.name ?? this._catalogue?.sources?.[feed.source]?.name ?? feed.source ?? 'Your own';
-        const word = (/** @type {any} */ feed) => (!feed.enabled ? null : feed.error ? ['Fetch failed', 'warn'] : [`${feed.count ?? 0} ${feed.count === 1 ? 'area' : 'areas'}`, 'ok']);
+        const sourceName = (/** @type {any} */ feed) => feed.entity ? feed.entity : feed.credit?.name ?? this._catalogue?.sources?.[feed.source]?.name ?? feed.source ?? 'Your own';
+        const word = (/** @type {any} */ feed) => (!feed.enabled ? null : feed.error ? [feed.entity ? 'Not available' : 'Fetch failed', 'warn'] : [`${feed.count ?? 0} ${feed.entity ? 'alert' : 'area'}${feed.count === 1 ? '' : 's'}`, 'ok']);
         const toggle = (/** @type {string} */ id, /** @type {any} */ feed) => html`
             <ha-switch aria-label=${`${feed.name}: on or off`} .checked=${live(!!feed.enabled)} ?disabled=${!admin || this._busy === `area:${id}`} data-area-switch=${id}
                 @click=${(/** @type {Event} */ e) => e.stopPropagation()}
@@ -1640,9 +1654,29 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     <ha-button appearance="plain" @click=${() => { this._areaDraft = null; this._areaTried = false; }}>Cancel</ha-button>
                 </div>
             </lcards-form-section>`;
+        const entityForm = () => {
+            const e = /** @type {any} */ (this._entityDraft);
+            const lacks = this._areaTried ? entityDraftProblems(e, feeds.map(([id]) => id)) : {};
+            const row = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {string} */ helper) => html`
+                <ha-selector .hass=${this.hass} .label=${label} .value=${e[key] || undefined} .helper=${helper} .selector=${selector} .required=${true} data-entity-field=${key}
+                    @value-changed=${(/** @type {CustomEvent} */ ev) => { this._entityDraft = { .../** @type {any} */ (this._entityDraft), [key]: ev.detail.value ?? '' }; }}>
+                </ha-selector>
+                ${lacks[key] ? html`<lcards-message type="error" .message=${lacks[key]}></lcards-message>` : nothing}`;
+            return html`
+                <lcards-form-section header="Alerts from an entity" icon="mdi:alert-outline" ?expanded=${true} ?outlined=${true} class="user-form area-form">
+                    ${row('entity', 'Entity', { entity: { filter: [{ domain: ['sensor', 'binary_sensor'] }] } }, 'An alert sensor of an integration you already have, such as MeteoAlarm, NWS Alerts, Deutscher Wetterdienst or Environment Canada.')}
+                    ${row('place', 'Place', { entity: { filter: [{ domain: ['zone', 'person', 'device_tracker'] }] } }, 'Where its alerts are for. They have no outline: a map draws a dashed ring round this place.')}
+                    ${row('name', 'Name', { text: {} }, `Cards name it ${/^entity_[a-z0-9]/.test(entityFeedId(e.name)) ? entityFeedId(e.name) : 'entity_...'}.`)}
+                    <div class="actions start">
+                        <ha-button variant="brand" data-action="save-entity-feed" ?loading=${this._busy === 'area:save'} @click=${this._saveEntityDraft}>Add feed</ha-button>
+                        <ha-button appearance="plain" @click=${() => { this._entityDraft = null; this._areaTried = false; }}>Cancel</ha-button>
+                    </div>
+                </lcards-form-section>`;
+        };
         /** The picked feed: its facts, its two settings side by side, its credit */
         const detail = (/** @type {string} */ id) => {
             if (id === 'new') return d ? form() : nothing;
+            if (id === 'new-entity') return this._entityDraft ? entityForm() : nothing;
             const feed = this._areaFeeds[id];
             if (!feed) return nothing;
             const chip = word(feed);
@@ -1653,11 +1687,13 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             // (an integration from before the look says nothing of a feed's use: those facts stay away)
             const usage = feed.enabled && typeof feed.in_use === 'boolean';
             const facts = [
-                ...(feed.enabled ? [['Areas now', String(feed.count ?? 0)], ['Last checked', whenText(feed.fetched)]] : []),
-                usage ? ['Next check', feed.in_use ? whenText(feed.next_fetch) : 'When a display shows it'] : ['Checked', `every ${minutes} minutes`],
+                ...(feed.enabled ? [[feed.entity ? 'Alerts now' : 'Areas now', String(feed.count ?? 0)], [feed.entity ? 'Last read' : 'Last checked', whenText(feed.fetched)]] : []),
+                ...(feed.entity ? [['Entity', feed.entity], ['Place', this.hass?.states?.[feed.place]?.attributes?.friendly_name ?? feed.place]] : []),
+                ...(feed.waiting ? [['Waiting for an outline', String(feed.waiting)]] : []),
+                ...(feed.entity ? [] : [usage ? ['Next check', feed.in_use ? whenText(feed.next_fetch) : 'When a display shows it'] : ['Checked', `every ${minutes} minutes`]]),
                 ...(feed.enabled && feed.dropped ? [['Left out', `${feed.dropped} (over the limits)`]] : []),
                 ...(usage ? [['Shown on', feed.displays ? `${feed.displays} ${feed.displays === 1 ? 'display' : 'displays'}` : 'No display']] : []),
-                ...(admin && this._stats ? [['Alert checks, 24 hours', limit ? `${checks.toLocaleString()} of ${Number(limit).toLocaleString()}` : checks.toLocaleString()]] : [])
+                ...(admin && this._stats && !feed.entity ? [['Alert checks, 24 hours', limit ? `${checks.toLocaleString()} of ${Number(limit).toLocaleString()}` : checks.toLocaleString()]] : [])
             ];
             const links = [['Source', feed.credit?.url ?? this._catalogue?.sources?.[feed.source]?.url], ['Licence', feed.credit?.licence_url ?? this._catalogue?.sources?.[feed.source]?.licence_url]].filter(([, url]) => url);
             return html`
@@ -1666,38 +1702,50 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     <div class="detail-text">
                         <div class="detail-head">
                             <span class="detail-name">${feed.name}</span>
-                            ${feed.enabled && feed.error ? html`<span class="chip" data-tone="warn">Fetch failed</span>` : usage ? html`<span class="chip" data-tone=${feed.in_use ? 'ok' : 'idle'}>${feed.in_use ? 'In use' : 'Not in use'}</span>` : chip ? html`<span class="chip" data-tone=${chip[1]}>${chip[0]}</span>` : nothing}
+                            ${feed.enabled && feed.error ? html`<span class="chip" data-tone="warn">${chip?.[0]}</span>` : usage ? html`<span class="chip" data-tone=${feed.in_use ? 'ok' : 'idle'}>${feed.in_use ? 'In use' : 'Not in use'}</span>` : chip ? html`<span class="chip" data-tone=${chip[1]}>${chip[0]}</span>` : nothing}
                             ${toggle(id, feed)}
                         </div>
                         <div class="facts"><code>${id}</code> · ${sourceName(feed)}${feed.user ? ' · your own' : ''}</div>
-                        ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${`The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
+                        ${feed.waiting ? html`<div class="hint" data-area-waiting>Some alerts name zones and not an outline. Each zone is fetched once, a few at a time and those near your home first, and is then kept: the first time that can take most of an hour while a display shows the feed.</div>` : nothing}
+                        ${feed.entity ? html`<div class="hint">These alerts have no outline. A map draws a dashed ring round the place; the list, the band and the timeline work as for any alert.</div>` : nothing}
+                        ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${feed.entity ? `No alerts can be read: ${feed.error}` : `The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
                         <div class="fact-grid">${facts.map(([label, value]) => html`<div class="fact"><span class="fact-label">${label}</span><span class="fact-value">${value}</span></div>`)}</div>
-                        ${admin && feed.enabled ? html`
+                        ${admin && feed.enabled && !feed.entity ? html`
                             <div class="panel" data-area-settings=${id}>
                                 <div class="panel-head">Settings</div>
                                 <div class="pair">
                                     ${(feed.languages ?? []).length > 1 ? html`
                                         <ha-selector .hass=${this.hass} .required=${false} .label=${'Language'} .value=${feed.language ?? 'auto'} data-area-language=${id}
-                                            .selector=${{ select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Auto' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'French' }].filter((o) => o.value === 'auto' || feed.languages.includes(o.value)) } }}
+                                            .selector=${{ select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Auto' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'French' }, { value: 'no', label: 'Norwegian' }].filter((o) => o.value === 'auto' || feed.languages.includes(o.value)) } }}
                                             @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== (feed.language ?? 'auto')) this._set({ areas: { [id]: { language: e.detail.value } } }); }}>
                                         </ha-selector>` : nothing}
                                     <ha-selector .hass=${this.hass} .required=${false} .label=${'Check for changes'} .value=${String(feed.refresh)} data-area-refresh=${id}
-                                        .selector=${{ select: { mode: 'dropdown', options: AREA_REFRESH_CHOICES } }}
+                                        .selector=${{ select: { mode: 'dropdown', options: AREA_REFRESH_CHOICES.filter((o) => Number(o.value) >= (feed.min_refresh ?? 0)) } }}
                                         @value-changed=${(/** @type {CustomEvent} */ e) => { const v = Number(e.detail.value); if (v && v !== feed.refresh) this._set({ areas: { [id]: { refresh: v } } }); }}>
                                     </ha-selector>
                                 </div>
                                 <span class="hint">A new alert can appear on a display up to about ${minutes} minutes after the source publishes it. The feed is checked only while a display shows it.${(feed.languages ?? []).length > 1 ? ' Auto follows Home Assistant\'s language.' : ''}</span>
                             </div>` : nothing}
-                        ${admin && feed.user ? html`<div class="actions"><ha-button appearance="plain" variant="danger" ?loading=${this._busy === `area:remove:${id}`} data-action="delete-area-feed" @click=${() => this._removeAreaFeed(id, feed.name)}>Delete</ha-button></div>` : nothing}
-                        <div class="facts credit">
+                        ${admin && (feed.user || feed.entity) ? html`<div class="actions"><ha-button appearance="plain" variant="danger" ?loading=${this._busy === `area:remove:${id}`} data-action="delete-area-feed" @click=${() => this._removeAreaFeed(id, feed.name)}>Delete</ha-button></div>` : nothing}
+                        ${feed.entity ? nothing : html`<div class="facts credit">
                             ${feed.credit?.text ?? this._catalogue?.sources?.[feed.source]?.credit ?? (typeof feed.credit === 'string' ? feed.credit : '')}
                             ${links.map(([w, url]) => html` · <a href=${url} target="_blank" rel="noopener noreferrer">${w}</a>`)}
-                        </div>
+                        </div>`}
                     </div>
                 </div>`;
         };
-        const on = feeds.filter(([, f]) => f.enabled), off = feeds.filter(([, f]) => !f.enabled);
-        const group = (/** @type {string} */ name, /** @type {string} */ key, /** @type {[string, any][]} */ list, /** @type {boolean} */ withAdd = false) => (list.length || withAdd ? html`
+        const own = feeds.filter(([, f]) => f.user), entities = feeds.filter(([, f]) => f.entity), builtIn = feeds.filter(([, f]) => !f.user && !f.entity);
+        const openNew = () => { this._entityDraft = null; this._areaTried = false; this._areaDraft = emptyAreaDraft(); };
+        const openEntity = () => { this._areaDraft = null; this._areaTried = false; this._entityDraft = emptyEntityDraft(); };
+        /** The tile that opens a form, last of its group */
+        const adding = (/** @type {string} */ id, /** @type {string} */ action, /** @type {string} */ name, /** @type {string} */ about, /** @type {() => void} */ open) => html`
+            <div class="tile add" role="button" tabindex="0" data-action=${action} ?data-picked=${pickedId === id} @click=${open}
+                @keydown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}>
+                <span class="name">${name}</span>
+                <span class="facts">${about}</span>
+            </div>
+            ${!this._wide && pickedId === id ? html`<div class="detail in-grid">${detail(id)}</div>` : nothing}`;
+        const group = (/** @type {string} */ name, /** @type {string} */ key, /** @type {[string, any][]} */ list, /** @type {any} */ last = nothing) => (list.length || last !== nothing ? html`
             <div class="group-head" data-group-head=${key}>${name} · ${list.length}</div>
             <div class="tiles" data-group=${key}>
                 ${repeat(list, ([id]) => id, ([id, feed]) => {
@@ -1713,22 +1761,16 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                         </div>
                         ${!this._wide && pickedId === id ? html`<div class="detail in-grid">${detail(id)}</div>` : nothing}`;
                 })}
-                ${withAdd && admin && allowed ? html`
-                    <div class="tile add" role="button" tabindex="0" data-action="add-area-feed" ?data-picked=${pickedId === 'new'}
-                        @click=${() => { this._areaTried = false; this._areaDraft = emptyAreaDraft(); }}
-                        @keydown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._areaTried = false; this._areaDraft = emptyAreaDraft(); } }}>
-                        <span class="name">+ Add a feed of your own</span>
-                        <span class="facts">A GeoJSON address</span>
-                    </div>
-                    ${!this._wide && pickedId === 'new' ? html`<div class="detail in-grid">${detail('new')}</div>` : nothing}` : nothing}
+                ${last}
             </div>` : nothing);
         return html`
             <div class="hint" data-areas-intro>Outlined areas on a map or a globe, such as weather alert areas. An areas object on an astrometrics card draws a feed; it is checked only while a display shows it.</div>
             <div class="gallery" ?data-wide=${this._wide} data-section="areas">
                 <div class="gallery-main">
-                    ${group('On', 'on', on, !off.length)}
-                    ${off.length ? group('Available', 'off', off, true) : nothing}
+                    ${group('Built in', 'built-in', builtIn)}
+                    ${group('Your own', 'own', own, admin && allowed ? adding('new', 'add-area-feed', '+ Add a feed of your own', 'A GeoJSON address', openNew) : nothing)}
                     ${admin && !allowed ? html`<div class="hint">To add a feed of your own (a GeoJSON address), switch on Allow your own sources on the Sources tab.</div>` : nothing}
+                    ${group('From an entity, with no outline', 'entity', entities, admin && window.lcards?.core?.weatherLayerService?.canEntityAreas ? adding('new-entity', 'add-entity-feed', '+ Add alerts from an entity', 'A sensor you have, tied to a place', openEntity) : nothing)}
                 </div>
                 ${this._wide ? html`<div class="detail side">${pickedId ? detail(pickedId) : html`<div class="hint">Pick a feed to see what it is.</div>`}</div>` : nothing}
             </div>

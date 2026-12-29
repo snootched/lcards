@@ -67,11 +67,14 @@ They make tinkering with Home Assistant dashboards genuinely fun.
 
 ## Data Feeds
 
-Weather layers are fetched by the LCARdS integration from these providers, and only for the layers an administrator has turned on. Every visible layer shows its provider's credit line on the card. LCARdS is not affiliated with or endorsed by any of them.
+Weather layers are fetched by the LCARdS integration from these providers, and only for the layers and area feeds an administrator has turned on. Every visible layer shows its provider's credit line on the card. LCARdS is not affiliated with or endorsed by any of them.
 
 | Provider | Used for | Credit | Terms |
 | --- | --- | --- | --- |
-| [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/) | Radar and lightning for North America, global forecasts | Data Source: Environment and Climate Change Canada | [End-use licence](https://eccc-msc.github.io/open-data/en/licence/) |
+| [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/) | Radar and lightning for North America, global forecasts, weather alerts for Canada | Data Source: Environment and Climate Change Canada | [End-use licence](https://eccc-msc.github.io/open-data/en/licence/) |
+| [Deutscher Wetterdienst](https://www.dwd.de/EN/) | Weather alerts, Germany | Source: Deutscher Wetterdienst | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [legal notice](https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html) |
+| [MET Norway](https://www.met.no/en) | Weather alerts, Norway | Based on data from MET Norway (The Norwegian Meteorological Institute) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [terms of service](https://api.met.no/doc/TermsOfService) |
+| [National Weather Service](https://www.weather.gov/) | Weather alerts, United States | Data from the National Weather Service (United States) | [Disclaimer](https://www.weather.gov/disclaimer) |
 | [NASA GIBS](https://www.earthdata.nasa.gov/gibs) | Precipitation rate, sea temperature, sea ice, fires, true colour | We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). | [Data use guidance](https://nasa-gibs.github.io/gibs-api-docs/) |
 | [Live cloud maps](https://github.com/matteason/live-cloud-maps) by Matt Eason | Clouds | Contains modified EUMETSAT data | [EUMETSAT data licensing](https://www.eumetsat.int/eumetsat-data-licensing); the maps themselves are CC0 |
 | [Cloudy Marble](https://github.com/adejong5/cloudy-marble) by adejong5 | Clouds, when selected | Clouds: Cloudy Marble, from NOAA satellite data including imagery from EUMETSAT and the Japan Meteorological Agency. | [Credits and terms](https://clouds.duotronic.dev/docs/credits) |

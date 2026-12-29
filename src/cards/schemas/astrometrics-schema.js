@@ -712,7 +712,7 @@ const pointSchema = {
         text: pointTextSchema,
         style: styleNameSchema('Label style: a built-in (title 34 px, major 20 px, minor 13 px, tiny 10 px; larger ones win when labels overlap) or one of yours in labels.styles. Default minor.'),
         marker: {
-            description: 'Marker drawn at the point: a built-in name, or { shape, size } for a built-in at a size of your own, or { src, size, tint } for a picture of yours. Built in: dot, triangle, diamond, square, reticle (a target ring), corners (corner brackets round a dot), brackets (two arcs round a dot), ship (a starship from above), starbase (a station: stands in for a model far away), moon_phase (the moon\'s lit part, from the sky) or none. A point with a marker can be tapped.',
+            description: 'Marker drawn at the point: a built-in name, or { shape, size } for a built-in at a size of your own, or { src, size, tint } for a picture of yours. Built in: dot, triangle, diamond, square, reticle (a target ring), corners (corner brackets round a dot), brackets (two arcs round a dot), ring (a large dashed ring), ship (a starship from above), starbase (a station: stands in for a model far away), moon_phase (the moon\'s lit part, from the sky) or none. A point with a marker can be tapped.',
             default: 'none',
             anyOf: [
                 { type: 'string', enum: [...MARKERS] },
@@ -1835,7 +1835,7 @@ const areasObject = {
         face: scoped({ key: 'type', not_in: ['areas'] }, objectCommon.face),
         type: { type: 'string', const: 'areas', description: 'areas: the outlines of an area feed.' },
         object: { type: 'string', description: 'The map or sphere the areas are drawn on (an object id). On a map they are cut to its edge and can have a filled inside; on a sphere the outlines only.' },
-        feed: { type: 'string', pattern: '^[a-z0-9]+(_[a-z0-9]+)*$', examples: ['alerts_canada'], description: 'The area feed to draw, by its id on LCARdS Config > Weather sources: alerts_canada (weather alerts from Environment and Climate Change Canada), or a feed of your own (user_...). The feed must be switched on there.' },
+        feed: { type: 'string', pattern: '^[a-z0-9]+(_[a-z0-9]+)*$', examples: ['alerts_canada'], description: 'The area feed to draw, by its id on LCARdS Config > Weather sources: alerts_canada, alerts_germany, alerts_norway or alerts_united_states (weather alerts), a feed of your own (user_...) or the alerts of an entity (entity_...), which have no outline and are drawn as a dashed ring round their place. The feed must be switched on there.' },
         kinds: {
             type: 'array', items: { type: 'string', enum: [...AREA_KINDS] }, uniqueItems: true, default: ['warning', 'watch', 'advisory'],
             description: 'Which kinds of area to draw: warning, watch, advisory, statement. Default the first three: statements cover large regions. An area of a feed that has no kinds is always drawn.'

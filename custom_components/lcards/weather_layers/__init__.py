@@ -19,6 +19,8 @@ PEEK_CAPABILITY = "weather_peek"
 # The areas endpoint takes ?peek=1 too (the areas held, without marking the feed as used), and the
 # feed list says whether a feed is in use, on how many displays, and when it is checked next.
 AREAS_PEEK_CAPABILITY = "weather_areas_peek"
+# A feed can be made of an entity's alerts (settings/set takes entity_areas), and a feed says which alerts wait for an outline
+AREAS_ENTITY_CAPABILITY = "weather_areas_entity"
 
 
 def async_register(hass) -> None:

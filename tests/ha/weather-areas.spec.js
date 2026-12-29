@@ -40,6 +40,7 @@ const login = (page) => page.addInitScript(({ token, hassUrl }) => {
 async function reset() {
     await settings({ allow_user_layers: true }).catch(() => {});
     await settings({ user_areas: Object.fromEntries(OWN.map((id) => [id, null])) }).catch(() => {});
+    await settings({ entity_areas: { entity_test_alerts: null } }).catch(() => {});
     await settings({ allow_local_sources: false }).catch(() => {});
     await settings({ allow_user_layers: false }).catch(() => {});
 }
@@ -145,6 +146,43 @@ test('the Weather sources page: the Area feeds section lists the feeds, and a fe
     await expect(panel).toContainText('up to about 30 minutes after');
     await page.screenshot({ path: 'test-results/weather-area-feeds.png', fullPage: true });
     await settings({ user_areas: { user_test_page_feed: null } });
+});
+
+test('alerts from an entity: a sensor tied to a place is a feed; its alerts follow the sensor and have no outline', async ({ page }) => {
+    const list = await feeds();
+    test.skip(!('waiting' in list.alerts_canada), 'this Home Assistant runs the integration from before alerts from an entity: restart it');
+    // the other countries are there; nothing here switches one on
+    expect(['alerts_germany', 'alerts_norway', 'alerts_united_states'].map((id) => list[id]?.credit.acronym)).toEqual(['DWD', 'MET', 'NWS']);
+    const sensor = 'sensor.lcards_test_alerts';
+    const state = (value, attributes) => fetch(`${HA_URL}/api/states/${sensor}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ state: value, attributes: { friendly_name: 'Test alerts', ...attributes } }) });
+    const hour = (n) => new Date(Date.now() + n * 3600000).toISOString();
+    try {
+        await state('1', { alerts: [{ id: 'a', event: 'Wind Advisory', headline: 'Wind Advisory until noon', severity: 'Moderate', onset: hour(-1), ends: hour(5) }] });
+        await login(page);
+        await page.goto('/lcards-config?tab=weather&sub=areas');
+        const section = page.locator('lcards-weather-sources-tab [data-section="areas"]');
+        await section.locator('[data-action="add-entity-feed"]').click({ timeout: 30_000 });
+        const form = section.locator('lcards-form-section.area-form');
+        await form.locator('ha-button[data-action="save-entity-feed"]').click();
+        await expect(form.locator('lcards-message', { hasText: 'Pick the sensor that holds the alerts.' })).toBeVisible();
+        await page.screenshot({ path: 'test-results/weather-entity-feed-form.png', fullPage: true });
+        await settings({ entity_areas: { entity_test_alerts: { name: 'Test alerts', entity: sensor, place: 'zone.home' } } });
+        const read = async () => (await (await get('areas/entity_test_alerts?lang=en')).json()).areas;
+        const [first] = await read();
+        expect([first.title, first.severity, first.kind, first.shape]).toEqual(['Wind Advisory until noon', 1, 'advisory', []]);
+        expect(first.at).toHaveLength(2);
+        await page.reload();
+        const tile = section.locator('[data-group="entity"] [data-area-feed="entity_test_alerts"]');
+        await expect(tile).toContainText('1 alert', { timeout: 30_000 });
+        await tile.click();
+        await expect(section.locator('[data-area-detail="entity_test_alerts"]')).toContainText('dashed ring');
+        await page.screenshot({ path: 'test-results/weather-entity-feed.png', fullPage: true });
+        await state('0', { alerts: [] });
+        await expect.poll(async () => (await read()).length, { timeout: 10_000 }).toBe(0);
+    } finally {
+        await settings({ entity_areas: { entity_test_alerts: null } }).catch(() => {});
+        await fetch(`${HA_URL}/api/states/${sensor}`, { method: 'DELETE', headers: { Authorization: `Bearer ${TOKEN}` } });
+    }
 });
 
 test('a card draws a feed\'s areas on a map, and a click selects one: its details reach the console', async ({ page }) => {

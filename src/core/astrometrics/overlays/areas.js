@@ -82,11 +82,16 @@ export function feedState(set, service, now) {
   return now >= until ? tell('ok', true) : tell('ok', false, until);
 }
 
+/** An alert with no outline speaks for one place: it lies over the places this near to it, km */
+export const AT_KM = 10;
+
 /**
- * Whether a place is inside an area (its outline, less its holes).
+ * Whether a place is inside an area (its outline, less its holes). An alert with no outline
+ * (`at`, from an entity) holds the place it speaks for.
  * @param {any} area @param {number} lon @param {number} lat
  */
 export function areaHolds(area, lon, lat) {
+  if (!area.shape?.length) return Array.isArray(area.at) && Math.hypot((lon - area.at[0]) * Math.cos((lat * Math.PI) / 180), lat - area.at[1]) * 111.2 <= AT_KM;
   const inside = (/** @type {number[][]} */ ring) => {
     let hit = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -97,6 +102,9 @@ export function areaHolds(area, lon, lat) {
   };
   return (area.shape ?? []).some((/** @type {number[][][]} */ polygon) => polygon.length && inside(polygon[0]) && !polygon.slice(1).some(inside));
 }
+
+/** What a list says of where an area is: its name, and that it has no outline */
+export const areaName = (/** @type {any} */ a) => [a.area, a.at && !a.shape?.length ? 'no outline' : ''].filter(Boolean).join(' \u00b7 ');
 
 /** How many of the areas in force a report lists (a console's alert list) */
 export const AREAS_LIST_MAX = 24;
@@ -155,7 +163,7 @@ export function areasReport(inForce, place, known = inForce, places = null) {
   const over = place ? inForce.filter((a) => areaHolds(a, place[1], place[0])) : [];
   const held = new Set(over);
   const list = areasInOrder(inForce, place).slice(0, AREAS_LIST_MAX).map((a) => ({
-    id: String(a.id), title: String(a.short ?? a.title ?? ''), area: String(a.area ?? ''), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a), source: String(a.source ?? '')
+    id: String(a.id), title: String(a.short ?? a.title ?? ''), area: areaName(a), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a), source: String(a.source ?? '')
   }));
   if (!place) return { count, list, place: null };
   const first = areasInOrder(over, null)[0];
@@ -167,8 +175,9 @@ export function areasReport(inForce, place, known = inForce, places = null) {
     list: ever.slice(0, PLACE_LIST_MAX).map((a) => ({ title: String(a.short ?? a.title ?? ''), severity: Number(a.severity ?? 0), from: a.from ?? null, until: a.until ?? null })) } };
 }
 
-/** The middle of an area's box: [lat, lon] (where its label stands) */
+/** The middle of an area's box: [lat, lon] (where its label stands); the place it speaks for when it has no outline */
 export function areaCentre(area) {
+  if (!area.shape?.length && Array.isArray(area.at)) return [area.at[1], area.at[0]];
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   for (const polygon of area.shape ?? []) for (const [lon, lat] of polygon[0] ?? []) { w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); }
   return Number.isFinite(w) ? [(s + n) / 2, (w + e) / 2] : null;
@@ -211,6 +220,8 @@ export function buildAreas(cfg, ctx) {
   let elsewhere = false;
   /** @type {any[]} */
   let shown = [];
+  /** It has drawn a ring: its points are told again when the last one goes */
+  let ringed = false;
   let due = true, status = 'loading', placedOn = /** @type {any} */ (null), placedKey = '', named = '', tagged = '';
   /** The scene dates the areas drawn are good for @type {[number, number]} */
   let span = [-Infinity, Infinity];
@@ -233,7 +244,7 @@ export function buildAreas(cfg, ctx) {
   /** The feed's areas, each with the feed it is of and the source's short name @type {{ of: any, areas: any[] }} */
   let marked = { of: null, areas: [] };
   const areasOf = (/** @type {any} */ set) => {
-    if (marked.of !== set.areas) marked = { of: set.areas, areas: (set.areas ?? []).map((/** @type {any} */ a) => ({ ...a, feed, source: set.credit?.acronym ?? set.credit?.credit_short ?? set.name ?? '' })) };
+    if (marked.of !== set.areas) marked = { of: set.areas, areas: (set.areas ?? []).map((/** @type {any} */ a) => ({ ...a, feed, source: set.credit?.entity ? `${set.credit.name} (entity)` : set.credit?.acronym ?? set.credit?.credit_short ?? set.name ?? '' })) };
     return marked.areas;
   };
   const choiceNow = () => ({ kinds, minSeverity, at: ctx.date?.() ?? Date.now() });
@@ -320,7 +331,17 @@ export function buildAreas(cfg, ctx) {
     const chosen = selected !== null ? shown.find((x) => x.id === selected) : null;
     const middle = chosen ? areaCentre(chosen) : null;
     const selectedPoint = middle && typeof cfg.select_key === 'string' ? [{ id: `${id}.selected`, object: cfg.object, latlon: middle, marker: 'none', tap_action: { action: 'none' } }] : [];
-    if (labels || typeof cfg.select_key === 'string') {
+    // An alert with no outline is a dashed ring round the place it speaks for (one ring for a place, in the
+    // colour of the most severe): dashed, because it is not where the alert ends.
+    /** @type {any[]} */
+    const rings = [];
+    for (const area of [...shown].reverse()) {
+      if (area.shape?.length || !Array.isArray(area.at) || rings.some((r) => r.latlon[0] === area.at[1] && r.latlon[1] === area.at[0])) continue;
+      const step = Math.max(0, Math.min(3, area.severity ?? 0));
+      rings.push({ id: `${id}.at_${rings.length + 1}`, object: cfg.object, latlon: [area.at[1], area.at[0]], marker: 'ring', overlap: true, tap_action: { action: 'none' }, color: written[step] ?? DEFAULT_COLORS[step] });
+    }
+    ringed ||= rings.length > 0;
+    if (labels || ringed || typeof cfg.select_key === 'string') {
       // the most severe first; an area's short name at the middle of its box.
       // Neighbours under the same alert share one name where theirs would touch; a different alert always shows
       const defs = [...shown].reverse().slice(0, labels || 0).map((area) => ({ area, at: areaCentre(area) })).filter((x) => x.at).map(({ area, at }) => ({
@@ -329,7 +350,7 @@ export function buildAreas(cfg, ctx) {
         group: `${id}|${area.severity ?? 0}|${area.short ?? area.title ?? ''}`,
         color: written[Math.max(0, Math.min(3, area.severity ?? 0))] ?? DEFAULT_COLORS[Math.max(0, Math.min(3, area.severity ?? 0))]
       }));
-      const all = [...defs, ...selectedPoint];
+      const all = [...defs, ...selectedPoint, ...rings];
       const key = all.map((/** @type {any} */ d) => `${d.id}@${(d.latlon ?? []).join(',')}=${d.label ?? ''}:${d.color ?? ''}`).join('|');
       if (key !== named) { named = key; ctx.objectPoints?.(id, all); }
     }

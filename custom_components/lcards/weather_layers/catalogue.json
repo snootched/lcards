@@ -35,6 +35,36 @@
       "credit_short": "Cloudy Marble, from NOAA satellite data including imagery from EUMETSAT and the Japan Meteorological Agency",
       "terms_url": "https://clouds.duotronic.dev/docs/credits",
       "requires_key": false
+    },
+    "dwd": {
+      "name": "Deutscher Wetterdienst",
+      "url": "https://www.dwd.de/EN/",
+      "credit": "Source: Deutscher Wetterdienst",
+      "credit_short": "Source: Deutscher Wetterdienst",
+      "acronym": "DWD",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "terms_url": "https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html",
+      "requires_key": false
+    },
+    "metno": {
+      "name": "MET Norway",
+      "url": "https://www.met.no/en",
+      "credit": "Based on data from MET Norway (The Norwegian Meteorological Institute)",
+      "credit_short": "Based on data from MET Norway",
+      "acronym": "MET",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "terms_url": "https://api.met.no/doc/TermsOfService",
+      "requires_key": false
+    },
+    "nws": {
+      "name": "National Weather Service",
+      "url": "https://www.weather.gov/",
+      "credit": "Data from the National Weather Service (United States)",
+      "credit_short": "National Weather Service",
+      "acronym": "NWS",
+      "licence_url": "https://www.weather.gov/disclaimer",
+      "terms_url": "https://www.weather.gov/documentation/services-web-api",
+      "requires_key": false
     }
   },
   "layers": {
@@ -493,6 +523,47 @@
       "languages": ["en", "fr"],
       "refresh": 600,
       "coverage": [-145.27, 37.3, -48.11, 87.61]
+    },
+    "alerts_germany": {
+      "name": "Weather alerts, Germany",
+      "source": "dwd",
+      "url": "https://maps.dwd.de/geoserver/dwd/ows",
+      "params": {
+        "service": "WFS",
+        "version": "2.0.0",
+        "request": "GetFeature",
+        "typeName": "dwd:Warnungen_Gemeinden_vereinigt",
+        "outputFormat": "application/json"
+      },
+      "reader": "dwd",
+      "languages": ["de"],
+      "refresh": 600,
+      "max_mb": 6,
+      "coverage": [5.5, 47.0, 15.5, 55.3]
+    },
+    "alerts_norway": {
+      "name": "Weather alerts, Norway",
+      "source": "metno",
+      "url": "https://api.met.no/weatherapi/metalerts/2.0/current.json",
+      "reader": "metno",
+      "languages": ["en", "no"],
+      "language_param": "lang",
+      "refresh": 600,
+      "min_refresh": 600,
+      "coverage": [-15.0, 55.0, 40.0, 83.0]
+    },
+    "alerts_united_states": {
+      "name": "Weather alerts, United States",
+      "source": "nws",
+      "url": "https://api.weather.gov/alerts/active",
+      "params": {
+        "status": "actual"
+      },
+      "reader": "nws",
+      "languages": ["en"],
+      "refresh": 600,
+      "max_mb": 10,
+      "coverage": [-180.0, 13.0, -60.0, 72.0]
     }
   }
 }

@@ -21,6 +21,8 @@ const SHAPES = {
   corners: '<svg width="24" height="24" viewBox="-12 -12 24 24"><path d="M-11 -5V-11H-5M5 -11H11V-5M11 5V11H5M-5 11H-11V5" fill="none" stroke="currentColor" stroke-width="2"/><circle r="1.6" fill="currentColor"/></svg>',
   // two arcs, ( and ), round a centre dot (the bracket arcs of the button component, as a mark)
   brackets: '<svg width="24" height="24" viewBox="-12 -12 24 24"><path d="M-5.5 -10.4A12 12 0 0 0 -5.5 10.4M5.5 -10.4A12 12 0 0 1 5.5 10.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle r="1.6" fill="currentColor"/></svg>',
+  // a dashed ring, dark under the dashes: something that belongs to the point and has no edge of its own (an alert with no outline)
+  ring: '<svg width="72" height="72" viewBox="-36 -36 72 72"><circle r="32" fill="none" stroke="var(--primary-background-color, black)" stroke-width="7"/><circle r="32" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="9 6.7"/></svg>',
   // a starship from above, bow up: saucer, secondary hull, two nacelles
   ship: '<svg width="16" height="16" viewBox="-8 -8 16 16"><circle cy="-3.6" r="3.6" fill="currentColor"/><ellipse cy="2.4" rx="1.4" ry="2.8" fill="currentColor"/><path d="M-1 2.2L-3.9 3.8M1 2.2L3.9 3.8" stroke="currentColor" stroke-width="1"/><rect x="-5.4" y="0.6" width="1.6" height="7" rx="0.8" fill="currentColor"/><rect x="3.8" y="0.6" width="1.6" height="7" rx="0.8" fill="currentColor"/></svg>',
   // a starbase from the side: Spacedock's dome, stem and base
@@ -28,7 +30,7 @@ const SHAPES = {
 };
 
 /** Marker size in px (its box is centred on the point) */
-export const MARKER_SIZE = { dot: 10, triangle: 12, diamond: 12, square: 10, reticle: 22, corners: 24, brackets: 24, ship: 16, starbase: 18, moon_phase: 16, none: 0 };
+export const MARKER_SIZE = { dot: 10, triangle: 12, diamond: 12, square: 10, reticle: 22, corners: 24, brackets: 24, ring: 72, ship: 16, starbase: 18, moon_phase: 16, none: 0 };
 /** The size of a marker from a file of the user's (`marker.src`) when `size` is not set, px */
 export const MARKER_IMAGE_SIZE = 32;
 

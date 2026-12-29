@@ -86,10 +86,19 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 **The Area feeds sub-tab switches on feeds of outlined areas, such as weather alert areas, which an astrometrics card draws on a map or a globe.** A feed is fetched like a layer: on your Home Assistant server, and only while a display shows it.
 
 - **A tile for each feed** has its switch, its source and how many areas it holds now. Its picture is the feed's own areas, drawn in the colour of their severity over the ground the feed covers.
-- **Weather alerts, Canada** (`alerts_canada`) is built in: the warnings, watches, advisories and statements of Environment and Climate Change Canada, with their outlines.
+- **Four countries are built in**, each off until you switch it on. None needs a key.
+
+| Feed | Id | Source | Texts in |
+|---|---|---|---|
+| Weather alerts, Canada | `alerts_canada` | Environment and Climate Change Canada | English, French |
+| Weather alerts, Germany | `alerts_germany` | Deutscher Wetterdienst | German |
+| Weather alerts, Norway | `alerts_norway` | MET Norway | English, Norwegian |
+| Weather alerts, United States | `alerts_united_states` | National Weather Service | English |
+
+- **Alerts from an entity** come from an integration you already have, such as MeteoAlarm. See [Alerts from an Entity](#alerts-from-an-entity).
 - **The detail** of the picked feed says how many areas it holds, when it was last checked and when it is checked next, on how many displays it shows, and how many alert checks the last 24 hours took.
-- **Language:** a feed in more than one language follows Home Assistant's language. The Language choice sets it for everyone: Auto, English or French.
-- **Check for changes:** how often an enabled feed is checked while a display shows it: every 5, 10, 15 or 30 minutes, 10 unless an administrator chooses another. A new alert can appear on a display that much later than its source publishes it.
+- **Language:** a feed in more than one language follows Home Assistant's language. The Language choice sets it for everyone: Auto, or one of the languages the feed has.
+- **Check for changes:** how often an enabled feed is checked while a display shows it: every 5, 10, 15 or 30 minutes, 10 unless an administrator chooses another. Norway's service allows 10 minutes at the least. A new alert can appear on a display that much later than its source publishes it.
 - **Add a feed of your own** is a tile of its own, with **Allow your own sources** on (under [Sources](#your-own-sources)). It takes the address of a GeoJSON feature collection with polygons, and the credit its source asks for. The feed gets an id that starts with `user_`.
 
 ```yaml
@@ -110,11 +119,33 @@ objects:
 - **Looking costs nothing:** the page draws a feed's picture from the areas your server already holds. Opening the page never makes the server ask the source.
 - **Alerts go first:** LCARdS sends a provider at most 2,000 requests a day. When that is used up pictures wait, and area feeds are still checked (up to 600 times a day for one provider).
 - **What is fetched:** the whole feed in one request, as often as **Check for changes** says and only while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
+- **The United States:** a storm warning has an outline of its own, and most other alerts name forecast zones. Each zone's outline is fetched once and kept for months, a few at a time and those near your home first; where your home is never leaves your server. The first time that can take most of an hour while a display shows the feed, and the detail says how many alerts are waiting for an outline. An alert shows when its whole outline is there.
+- **Germany's levels** are drawn in the nearest colours: level 1 yellow, level 2 orange, levels 3 and 4 red.
 - **Left out:** the detail says when a feed has areas that are not shown: the least severe go first when there are more than 500, and so do areas the source has but did not send. An alert text longer than 4,000 characters is cut and ends in "[...]".
-- **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). A feature without a polygon is left out.
+- **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description` and `instruction`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). The names can be in capitals or not. A test message is left out. A feature without a polygon is left out.
 - The same guards apply as to a source of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB. A feed of your own cannot use a key, and an address that names one is refused. Its address is for administrators only.
 - **Delete** on a feed of your own deletes it and the areas it last received, after asking.
 - The keys of the `areas` object are on the [areas](../cards/astrometrics/objects/surfaces#areas) page.
+:::
+
+### Alerts from an Entity
+
+**An alert sensor of an integration you already have can be a feed too: you pick the sensor and the place its alerts are for.** Such alerts have a text and times but no outline.
+
+- **To add one,** pick **Add alerts from an entity** under **From an entity, with no outline**, then the entity, the place (a zone, a person or a device tracker) and a name. The feed gets an id that starts with `entity_`.
+- **On a map** the place gets a dashed ring in the colour of the alert: dashed, because it is not where the alert ends.
+- **Everything else** works as for an alert with an outline: the list, the count, the band over the map and the bar on the timeline.
+- **Nothing is fetched:** the alerts are read from the entity in your Home Assistant, as often as it changes.
+
+::: details Which entities can be read
+| The entity has | Such as | What is read |
+|---|---|---|
+| A list in the attribute `alerts` or `warnings` | NWS Alerts, Weather Alerts | An alert for each entry, with the same names as a GeoJSON feed |
+| Numbered attributes (`warning_1_headline`, `alert_1`) | Deutscher Wetterdienst, Environment Canada | An alert for each number |
+| A colour for each hazard | Météo-France | An alert for each hazard that is not green |
+| One alert in its attributes (`headline` or `event`) | MeteoAlarm | That alert |
+| A `type`, a `level` and times | GeoSphere Austria | That alert |
+| Only that there is one (on, or a number above 0) | NINA | One alert with the entity's name, without a severity |
 :::
 
 ## Sources

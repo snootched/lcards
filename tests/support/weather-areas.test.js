@@ -22,6 +22,7 @@ function py(body, data = {}) {
     return JSON.parse(r.stdout);
 }
 
+const BUILT_IN = Object.keys(catalogueDoc.areas).sort();
 const NOW = Date.parse('2026-12-26T12:00:00Z') / 1000;
 const square = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
 const canada = (code, over = {}, ring = square(-80, 43, -79, 44)) => ({
@@ -34,19 +35,23 @@ const canada = (code, over = {}, ring = square(-80, 43, -79, 44)) => ({
 });
 const digest = (features, reader = 'eccc_alerts') => py('out = areas.digest(json.dumps(data["doc"]).encode(), data["reader"], data["now"])', { doc: { type: 'FeatureCollection', features }, reader, now: NOW });
 
-test('the catalogue has the Canadian alerts feed, and a bad feed is left out', { skip }, () => {
+test('the catalogue has the built-in alert feeds, and a bad feed is left out', { skip }, () => {
     const bad = structuredClone(catalogueDoc);
     bad.areas.latest = bad.areas.alerts_canada;                       // a route word
     bad.areas.nowhere = { ...bad.areas.alerts_canada, source: 'nobody' };
     bad.areas.odd = { ...bad.areas.alerts_canada, reader: 'xml' };
     const out = py('cat, problems = policy.read_catalogue(data["doc"])\nbad, bad_problems = policy.read_catalogue(data["bad"])\nout = [cat["areas"], problems, sorted(bad["areas"]), len(bad_problems)]', { doc: catalogueDoc, bad });
-    assert.deepEqual(Object.keys(out[0]), ['alerts_canada']);
+    assert.deepEqual(Object.keys(out[0]), ['alerts_canada', 'alerts_germany', 'alerts_norway', 'alerts_united_states']);
     assert.equal(out[0].alerts_canada.source, 'eccc');
     assert.equal(out[0].alerts_canada.reader, 'eccc_alerts');
     assert.equal(out[0].alerts_canada.refresh, 600, 'every 10 minutes until an administrator chooses');
     assert.deepEqual(out[1], []);
-    assert.deepEqual(out[2], ['alerts_canada']);
+    assert.deepEqual(out[2], ['alerts_canada', 'alerts_germany', 'alerts_norway', 'alerts_united_states']);
     assert.equal(out[3], 3);
+    // what each source allows: Norway no more than a check every ten minutes, and an answer of the United States is large
+    assert.equal(out[0].alerts_norway.min_refresh, 600);
+    assert.equal(out[0].alerts_united_states.max_mb, 10);
+    assert.ok(Object.values(catalogueDoc.areas).every((f) => catalogueDoc.sources[f.source].acronym && catalogueDoc.sources[f.source].terms_url), 'each source has its short name and its terms');
 });
 
 test('a Canadian alert is read into the common shape; ended and expired ones are left out', { skip }, () => {
@@ -205,15 +210,15 @@ out = [steps, sorted(with_own["areas"]), with_own["sources"]["user_mine"], with_
     assert.match(steps[6], /must start with user_/);
     assert.match(steps[7], /user_areas\.user_mine: url/);
     assert.equal(steps[8], null);
-    assert.deepEqual(withOwn, ['alerts_canada', 'user_mine']);
+    assert.deepEqual(withOwn, [...BUILT_IN, 'user_mine']);
     assert.deepEqual(source, { name: 'My alerts', url: 'https://example.org/terms', credit: 'Alerts: Example', credit_short: 'Alerts: Example', requires_key: false, user: true });
     assert.deepEqual(feed, { name: 'My alerts', source: 'user_mine', url: own.url, reader: 'geojson', refresh: 600, user: true });
     // the stored record reads back the same
     assert.deepEqual(again.feeds, { alerts_canada: { enabled: true, language: 'fr' }, user_mine: { enabled: true } });
     assert.deepEqual(Object.keys(again.user.feeds), ['user_mine']);
     // switched off, a feed of your own leaves the catalogue and is kept for later
-    assert.deepEqual(without, ['alerts_canada']);
-    assert.deepEqual(last, { feeds: { alerts_canada: { enabled: true, language: 'fr' } }, user: { feeds: {}, sources: {} } });
+    assert.deepEqual(without, BUILT_IN);
+    assert.deepEqual(last, { feeds: { alerts_canada: { enabled: true, language: 'fr' } }, user: { feeds: {}, sources: {} }, entities: {} });
     assert.deepEqual(masked, last);
 });
 
@@ -234,9 +239,9 @@ out = [keyed, [e1, e2, e3, e4], json.dumps([listed, policy.public_catalogue(eff,
     assert.match(keyed, /user_areas\.user_mine: url: the address holds a key \("apikey"\)/);
     assert.deepEqual(errors, [null, null, null, null]);
     assert.ok(!seen.includes('alerts.example.org'), 'what every signed-in user reads does not hold the feed\'s address');
-    assert.deepEqual(off, ['alerts_canada']);
+    assert.deepEqual(off, BUILT_IN);
     assert.deepEqual(back, { user_mine: { enabled: true, language: 'fr', refresh: 900 } }, 'off, a restart, and on again: as it was');
-    assert.deepEqual(on, ['alerts_canada', 'user_mine']);
+    assert.deepEqual(on, [...BUILT_IN, 'user_mine']);
 });
 
 test('how often a feed is checked: 5, 10, 15 or 30 minutes per feed, 10 until chosen', { skip }, () => {
@@ -258,13 +263,147 @@ odd = json.loads(json.dumps(s))
 odd["areas"]["feeds"]["alerts_canada"] = {"enabled": True, "refresh": 5}
 out = [at_first, taken, refused, policy.read_settings(odd, cat)["areas"]["feeds"]["alerts_canada"]]`, { doc: catalogueDoc, own });
     const [atFirst, taken, refused, odd] = out;
-    assert.deepEqual(atFirst, { alerts_canada: 600, user_mine: 600 });
+    assert.deepEqual(atFirst, { alerts_canada: 600, alerts_germany: 600, alerts_norway: 600, alerts_united_states: 600, user_mine: 600 });
     assert.deepEqual(taken.map(([error, now]) => [error, now]), [[null, 300], [null, 600], [null, 900], [null, 1800]]);
     // the stored record reads back the same, and a feed of your own has the same choice
-    assert.deepEqual(taken.map(([, , again]) => again), [300, 600, 900, 1800].map((r) => ({ alerts_canada: r, user_mine: 1800 })));
+    assert.deepEqual(taken.map(([, , again]) => again), [300, 600, 900, 1800].map((r) => ({ alerts_canada: r, alerts_germany: 600, alerts_norway: 600, alerts_united_states: 600, user_mine: 1800 })));
     for (const [merged, error] of refused) {
         assert.equal(merged, null);
         assert.match(error, /areas\.alerts_canada\.refresh/);
     }
     assert.deepEqual(odd, { enabled: true }, 'an odd stored value is dropped');
+});
+
+const feature = (properties, ring = square(8, 50, 9, 51), more = {}) => ({ type: 'Feature', id: 'f1', geometry: ring && { type: 'Polygon', coordinates: [ring] }, properties, ...more });
+
+test('names in capitals read as the same names; a test and a message that takes an alert back are no alert', { skip }, () => {
+    const props = { IDENTIFIER: 'x1', EVENT: 'Storm', HEADLINE: 'Storm warning', SEVERITY: 'Severe', DESCRIPTION: 'Wind.', INSTRUCTION: 'Stay in.', ONSET: '2026-12-26T10:00:00Z', EXPIRES: '2026-12-27T10:00:00Z', AreaDesc: 'The coast' };
+    const [[a], , ] = digest([feature(props)], 'geojson');
+    assert.deepEqual([a.id, a.title, a.short, a.severity, a.kind, a.text, a.area, a.from, a.until], ['x1', 'Storm warning', 'Storm', 2, 'warning', 'Wind.\n\nStay in.', 'The coast', NOW - 7200, NOW + 79200]);
+    assert.deepEqual(digest([feature({ ...props, STATUS: 'Test' }), feature({ ...props, MSGTYPE: 'Cancel' })], 'geojson')[0], []);
+    // a message that expires before what it warns of begins: the end is not known, and the alert is not lost
+    const [[late]] = digest([feature({ ...props, ONSET: '2026-12-28T00:00:00Z' })], 'geojson');
+    assert.equal(late.until, null);
+});
+
+test('Germany: four levels in the colours its own maps give them, a warning or its early notice', { skip }, () => {
+    const one = (SEVERITY, HEADLINE, id) => feature({ IDENTIFIER: id, EVENT: 'STURMB\u00d6EN', SEVERITY, HEADLINE, STATUS: 'Actual', MSGTYPE: 'Alert', EFFECTIVE: '2026-12-26T08:00:00Z', ONSET: '2026-12-26T10:00:00Z', EXPIRES: '2026-12-27T10:00:00Z' });
+    const [areas] = digest([one('Minor', 'Amtliche WARNUNG', 'a'), one('Moderate', 'Amtliche WARNUNG', 'b'), one('Severe', 'Amtliche UNWETTERWARNUNG', 'c'), one('Extreme', 'Amtliche WARNUNG', 'd'), one('Severe', 'VORABINFORMATION UNWETTER', 'e')], 'dwd');
+    assert.deepEqual(Object.fromEntries(areas.map((a) => [a.id, [a.severity, a.kind]])), { a: [1, 'warning'], b: [2, 'warning'], c: [3, 'warning'], d: [3, 'warning'], e: [3, 'watch'] });
+    assert.equal(areas[0].from, NOW - 7200);
+});
+
+test('Norway: the name of the event is the title, and the hours beside the properties are read', { skip }, () => {
+    const [[a]] = digest([feature({ id: 'n1', title: 'Kuling, Indre Skagerrak, 29 desember 03:00 UTC', event: 'gale', eventAwarenessName: 'Kuling', severity: 'Severe', area: 'Indre Skagerrak', description: 'Vind.', consequences: 'B\u00f8lger.', instruction: 'Bli inne.', status: 'Actual', type: 'Update' }, undefined, { when: { interval: ['2026-12-26T10:00:00+00:00', '2026-12-27T10:00:00+00:00'] } })], 'metno');
+    assert.deepEqual([a.id, a.title, a.short, a.kind, a.severity, a.area, a.text, a.from, a.until], ['n1', 'Kuling', 'Kuling', 'warning', 2, 'Indre Skagerrak', 'Vind.\n\nB\u00f8lger.\n\nBli inne.', NOW - 7200, NOW + 79200]);
+});
+
+test('the United States: an alert that names zones waits for all their outlines, each fetched once and kept', { skip }, () => {
+    const zoned = (id, zones, severity = 'Moderate') => feature({ id, event: 'Wind Advisory', severity, status: 'Actual', messageType: 'Alert', areaDesc: 'Two zones', affectedZones: zones.map((z) => `https://api.weather.gov/zones/${z}`), onset: '2026-12-26T10:00:00Z', ends: '2026-12-27T10:00:00Z' }, null);
+    const doc = { type: 'FeatureCollection', features: [zoned('two', ['forecast/OHZ001', 'forecast/OHZ002']), zoned('one', ['forecast/OHZ001'], 'Severe'), zoned('gone', ['forecast/TXZ009']), feature({ id: 'storm', event: 'Tornado Warning', severity: 'Extreme', status: 'Actual' }), feature({ id: 'odd', event: 'Odd', affectedZones: ['https://elsewhere.example.org/zones/forecast/OHZ001', 'https://api.weather.gov/zones/../alerts'] }, null)] };
+    const zone = (geometry) => ({ type: 'Feature', geometry, properties: {} });
+    const out = py(`read, unsent, problem = areas.read_answer(json.dumps(data["doc"]).encode(), "nws", data["now"])
+zones = {}
+steps = [[len(read), areas.zones_wanted(read, zones, data["now"])]]
+def settled():
+    kept, dropped, waiting = areas.settle(read, zones)
+    steps.append([{a["id"]: len(a["shape"]) for a in kept}, dropped, waiting])
+settled()
+zones["forecast/OHZ001"] = {**areas.read_zone(json.dumps(data["a"]).encode()), "fetched": data["now"]}
+settled()
+zones["forecast/OHZ002"] = {**areas.read_zone(json.dumps(data["b"]).encode()), "fetched": data["now"]}
+zones["forecast/TXZ009"] = {"shape": [], "fetched": data["now"]}
+settled()
+later = [sorted(areas.zones_wanted([{**a, "until": None} for a in read], zones, data["now"] + d * 86400)) for d in (1, 8, 121)]
+out = [steps, later, zones["forecast/OHZ002"], areas.read_zone(b'{"geometry": null}'), areas.read_zone(b"x"), areas.zone_url("forecast/OHZ001")]`,
+    { doc, now: NOW, a: zone({ type: 'Polygon', coordinates: [square(-84, 40, -83, 41)] }), b: zone({ type: 'GeometryCollection', geometries: [{ type: 'Polygon', coordinates: [square(-83, 40, -82, 41)] }, { type: 'MultiPolygon', coordinates: [[square(-83, 42, -82.9, 42.1)]] }] }) });
+    const [steps, later, held, none, bad, url] = out;
+    assert.deepEqual(steps[0], [4, { 'forecast/OHZ001': 2, 'forecast/OHZ002': 1, 'forecast/TXZ009': 1 }], 'an address that is no zone of the service is never asked for');
+    assert.deepEqual(steps[1], [{ storm: 1 }, 0, 3]);
+    assert.deepEqual(steps[2], [{ storm: 1, one: 1 }, 0, 2], 'an alert with a part of its outline would be a wrong one');
+    assert.deepEqual(steps[3], [{ storm: 1, one: 1, two: 3 }, 1, 0], 'one whose zones have no outline is counted as left out');
+    assert.deepEqual(later, [[], ['forecast/TXZ009'], ['forecast/OHZ001', 'forecast/OHZ002', 'forecast/TXZ009']]);
+    assert.deepEqual(held.at, [-82.5, 40.5]);
+    assert.deepEqual([none, bad, url], [null, null, 'https://api.weather.gov/zones/forecast/OHZ001']);
+});
+
+test('zones are asked for near home first: one of each state, then the nearest states, the most severe in each', { skip }, () => {
+    const wanted = { 'forecast/TXZ001': 2, 'forecast/TXZ002': 3, 'forecast/OHZ001': 1, 'forecast/OHZ002': 1, 'forecast/OHZ003': 3 };
+    const zones = { 'forecast/TXZ000': { at: [-99, 31] }, 'forecast/OHZ000': { at: [-83, 40] } };
+    const out = py('out = [areas.zone_order(data["wanted"], {}, (41, -82)), areas.zone_order(data["wanted"], data["zones"], (41, -82)), areas.zone_order(data["wanted"], data["zones"], None)]', { wanted, zones });
+    assert.deepEqual(out[0].slice(0, 2).map((k) => k.slice(9, 11)).sort(), ['OH', 'TX']);
+    assert.deepEqual(out[1].map((k) => k.slice(9)), ['OHZ003', 'OHZ001', 'OHZ002', 'TXZ002', 'TXZ001']);
+    assert.deepEqual(out[2].map((k) => k.slice(9)), ['OHZ003', 'TXZ002', 'TXZ001', 'OHZ001', 'OHZ002']);
+});
+
+test('a zone with a long coast is thinned to a few hundred points and its largest parts', { skip }, () => {
+    const wavy = Array.from({ length: 2000 }, (_, i) => { const t = (i / 2000) * 2 * Math.PI, r = 1 + 0.06 * Math.sin(t * 90); return [-150 + r * Math.cos(t), 60 + r * Math.sin(t)]; });
+    const islands = Array.from({ length: 60 }, (_, i) => [square(-140 + i / 10, 55, -139.95 + i / 10, 55.05)]);
+    const out = py(`z = areas.read_zone(json.dumps(data).encode())
+out = [len(z["shape"]), sum(len(r) for p in z["shape"] for r in p)]`, { geometry: { type: 'MultiPolygon', coordinates: [...islands, [[...wavy, wavy[0]]]] } });
+    assert.equal(out[0], 8);
+    assert.ok(out[1] <= 160, `${out[1]} points`);
+});
+
+test('alerts from an entity: read by the form of its attributes, each at the place it speaks for', { skip }, () => {
+    const read = (state, attributes) => py('out = areas.entity_areas("sensor.alerts", data["state"], data["attributes"], [-79.4, 43.6], "Home", data["now"])', { state, attributes, now: NOW });
+    const said = (list) => list.map((a) => [a.title ?? a.short, a.severity, a.kind, a.from, a.until]);
+    // a list (NWS Alerts)
+    const list = read('2', { Alerts: [{ Event: 'Wind Advisory', ID: 'w', Headline: 'Wind Advisory until noon', Severity: 'Moderate', Onset: '2026-12-26T10:00:00Z', Ends: '2026-12-27T10:00:00Z', AreasAffected: 'Erie' }, { Event: 'Flood Watch', ID: 'o', Ends: '2026-12-26T11:00:00Z' }] });
+    assert.deepEqual(said(list), [['Wind Advisory until noon', 1, 'advisory', NOW - 7200, NOW + 79200]], 'one that has ended is left out');
+    assert.deepEqual([list[0].at, list[0].shape, list[0].area, list[0].id], [[-79.4, 43.6], [], 'Erie', 'sensor.alerts.w']);
+    // numbered attributes (Deutscher Wetterdienst; Environment Canada, whose title names the colour)
+    assert.deepEqual(said(read('2', { warning_count: 1, warning_1: { x: 1 }, warning_1_name: 'FROST', warning_1_headline: 'Amtliche WARNUNG vor FROST', warning_1_level: 2, warning_1_start: '2026-12-26T10:00:00Z', warning_1_end: '2026-12-27T10:00:00Z' })), [['Amtliche WARNUNG vor FROST', 2, null, NOW - 7200, NOW + 79200]]);
+    assert.deepEqual(said(read('1', { alert_1: 'Orange Warning - Snow Squall', alert_time_1: '2026-12-26T10:00:00Z', station: 's' })), [['Orange Warning - Snow Squall', 2, 'warning', NOW - 7200, null]]);
+    // a colour for each hazard (M\u00e9t\u00e9o-France)
+    assert.deepEqual(said(read('orange', { Orages: 'Orange', Inondation: 'Jaune', Canicule: 'Vert', attribution: 'x' })), [['Orages', 2, null, null, null], ['Inondation', 1, null, null, null]]);
+    // one alert (MeteoAlarm; GeoSphere Austria), or only that there is one
+    assert.deepEqual(said(read('on', { headline: 'Orange wind', event: 'Wind', severity: 'Severe', onset: '2026-12-26T10:00:00Z', expires: '2026-12-27T10:00:00Z' })), [['Orange wind', 2, null, NOW - 7200, NOW + 79200]]);
+    assert.deepEqual(said(read('red', { type: 'black_ice', level: 'red', start: '2026-12-26T10:00:00Z', end: '2026-12-27T10:00:00Z' })), [['black ice', 3, null, NOW - 7200, NOW + 79200]]);
+    assert.deepEqual(said(read('on', { friendly_name: 'Warning 1' })), [['Warning 1', 0, 'warning', null, null]]);
+    for (const nothing of ['off', '0', 'unknown', 'unavailable', 'green', '']) assert.deepEqual(read(nothing, { friendly_name: 'Warning 1' }), [], nothing);
+});
+
+test('a feed from an entity: an entity and the place it speaks for, on at once, and no address to guard', { skip }, () => {
+    const out = py(`cat, _ = policy.read_catalogue(data["doc"])
+s = policy.empty_settings()
+steps = []
+def merge(changes):
+    global s
+    merged, error = policy.merge_settings(s, changes, cat)
+    if merged is not None:
+        s = merged
+    steps.append(error)
+good = {"name": "NWS Alerts", "entity": "sensor.nws_alerts", "place": "zone.home"}
+merge({"entity_areas": {"entity_nws": good}})
+merge({"entity_areas": {"nws": good}})
+merge({"entity_areas": {"entity_b": {**good, "entity": "light.kitchen"}}})
+merge({"entity_areas": {"entity_b": {**good, "place": "home"}}})
+eff = policy.effective_catalogue(cat, s)
+again = policy.read_settings(json.loads(json.dumps(s)), cat)
+listed = areas.public_feeds(eff["areas"], s["areas"], eff["sources"], {})["entity_nws"]
+merge({"areas": {"entity_nws": {"enabled": False}}})
+off = s["areas"]["feeds"]
+merge({"entity_areas": {"entity_nws": None}})
+out = [steps, eff["sources"]["entity_nws"], again["areas"] == policy.merge_settings(policy.empty_settings(), {"entity_areas": {"entity_nws": good}}, cat)[0]["areas"], listed, off, s["areas"]]`, { doc: catalogueDoc });
+    const [steps, source, same, listed, off, last] = out;
+    assert.equal(steps[0], null);
+    assert.match(steps[1], /must start with entity_/);
+    assert.match(steps[2], /entity: a sensor/);
+    assert.match(steps[3], /place: a zone/);
+    assert.deepEqual([steps[4], steps[5]], [null, null]);
+    assert.deepEqual(source, { name: 'NWS Alerts', credit: 'NWS Alerts', credit_short: 'NWS Alerts', requires_key: false, entity: true });
+    assert.ok(same, 'the stored record reads back the same');
+    assert.deepEqual([listed.enabled, listed.entity, listed.place, listed.user], [true, 'sensor.nws_alerts', 'zone.home', false]);
+    assert.deepEqual(off, { entity_nws: { enabled: false } });
+    assert.deepEqual(last, { feeds: {}, user: { feeds: {}, sources: {} }, entities: {} });
+});
+
+test('when a feed is checked next: not before its answer expires, and never more often than its source allows', { skip }, () => {
+    const out = py(`cat, _ = policy.read_catalogue(data["doc"])
+s, _ = policy.merge_settings(policy.empty_settings(), {"areas": {"alerts_norway": {"refresh": 300}, "alerts_canada": {"refresh": 300}}}, cat)
+out = [[areas.next_after(1000, 1600, e) for e in (None, 1200, 2000, 99999999)],
+       [areas.refresh_of(f, cat["areas"][f], s["areas"]) for f in ("alerts_norway", "alerts_canada")],
+       [areas.language("auto", "nb-NO", ("en", "no")), areas.language("auto", "nn", ("en", "no")), areas.language("auto", "fr", ("en", "no")), areas.language("no", "en", ("en", "no"))]]`, { doc: catalogueDoc });
+    assert.deepEqual(out, [[1600, 1600, 2001, 4600], [600, 300], ['no', 'no', 'en', 'no']]);
 });

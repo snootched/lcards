@@ -43,8 +43,11 @@
           "source": { "$ref": "#/definitions/id", "description": "A key of sources: who is credited." },
           "url": { "$ref": "#/definitions/https_url", "description": "The address of the GeoJSON feature collection." },
           "params": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Query parameters sent with the request." },
-          "reader": { "enum": ["eccc_alerts", "geojson"], "description": "How its features are read into the common shape: a provider's own fields, or the usual GeoJSON alert fields." },
-          "languages": { "type": "array", "items": { "enum": ["en", "fr"] }, "description": "The languages its texts come in." },
+          "reader": { "enum": ["eccc_alerts", "geojson", "dwd", "metno", "nws"], "description": "How its features are read into the common shape: a provider's own fields, or the usual GeoJSON alert fields." },
+          "languages": { "type": "array", "items": { "enum": ["en", "fr", "de", "no"] }, "description": "The languages its texts come in." },
+          "language_param": { "type": "string", "minLength": 1, "description": "The query parameter that names the language, for a source that answers in one language at a time." },
+          "max_mb": { "type": "integer", "minimum": 1, "maximum": 12, "description": "The largest answer read, MB (default 2)." },
+          "min_refresh": { "type": "integer", "minimum": 60, "maximum": 3600, "description": "The least time between checks its source allows, seconds: a shorter choice is held to it." },
           "refresh": { "type": "integer", "minimum": 60, "description": "Seconds between checks while a display shows it, until an administrator chooses 5, 10, 15 or 30 minutes." },
           "coverage": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "The box it covers: [west, south, east, north]." }
         }
