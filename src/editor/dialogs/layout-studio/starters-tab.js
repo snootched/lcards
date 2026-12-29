@@ -101,6 +101,7 @@ function renderField(studio, starter, p, values) {
     // (a question that hangs on another's answer: `not`, `in` a list, or `equals`)
     if (p.when && (p.when.not !== undefined ? values[p.when.key] === p.when.not : Array.isArray(p.when.in) ? !p.when.in.includes(values[p.when.key]) : values[p.when.key] !== p.when.equals)) return nothing;
     if (p.type === 'places') return renderPlaces(studio, starter, p, values);
+    if (p.type === 'sources') return renderSources(studio, starter, p, values);
     const enabled = enabledLayers(studio._catalogue);
     let value = values[p.key];
     /** @type {Record<string, any>} */
@@ -142,6 +143,56 @@ function renderField(studio, starter, p, values) {
             data-param=${p.key}
             @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setAnswer(studio, starter, p.key, e.detail.value ?? ''); }}>
         </ha-selector>`;
+}
+
+/**
+ * The sources of events (geo_location entities) this Home Assistant has now, each with how many
+ * entities it has. Read once when the starter is first shown: an editor's look, not a display's.
+ * @param {any} studio
+ * @returns {[string, number][]} the most entities first
+ */
+function geoSources(studio) {
+    if (!studio._geoSources && studio.hass?.states) {
+        /** @type {Map<string, number>} */
+        const count = new Map();
+        for (const [id, state] of Object.entries(studio.hass.states)) {
+            if (!id.startsWith('geo_location.')) continue;
+            const source = String(/** @type {any} */ (state)?.attributes?.source ?? '').trim().toLowerCase();
+            if (/^[a-z0-9_]{1,64}$/.test(source)) count.set(source, (count.get(source) ?? 0) + 1);
+        }
+        studio._geoSources = [...count].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    }
+    return studio._geoSources ?? [];
+}
+
+/**
+ * The sources of events: the ones found are ticked on and off as chips (each says how many events
+ * it has now), and the answer stays a typed list, for a source that has no event at the moment.
+ * @param {any} studio
+ * @param {any} starter
+ * @param {any} p - the param
+ * @param {Record<string, any>} values
+ */
+function renderSources(studio, starter, p, values) {
+    const typed = (Array.isArray(values[p.key]) ? values[p.key] : String(values[p.key] ?? '').split(/[,\n]+/)).map((/** @type {any} */ x) => String(x).trim().toLowerCase()).filter(Boolean);
+    const chosen = [...new Set(typed)];
+    const found = geoSources(studio);
+    const toggle = (/** @type {string} */ source) => setAnswer(studio, starter, p.key, (chosen.includes(source) ? chosen.filter((x) => x !== source) : [...chosen, source]).join(', '));
+    return html`
+        <div class="starter-sources" data-param=${p.key}>
+            ${found.length ? html`
+                <div class="hint">Found in your Home Assistant now:</div>
+                <div class="starter-chips" role="group" aria-label="Sources found">
+                    ${found.map(([source, n]) => html`
+                        <ha-button role="checkbox" aria-checked=${chosen.includes(source) ? 'true' : 'false'} data-source=${source}
+                            variant=${chosen.includes(source) ? 'brand' : 'neutral'} appearance=${chosen.includes(source) ? 'accent' : 'filled'}
+                            @click=${() => toggle(source)}>${source} · ${n}</ha-button>`)}
+                </div>` : html`<div class="hint">No geo_location entity in your Home Assistant right now.</div>`}
+            <ha-selector .hass=${studio.hass} .label=${p.label} .helper=${p.helper ?? ''} .value=${chosen.join(', ')} .selector=${{ text: {} }} .required=${false}
+                data-param-text=${p.key}
+                @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setAnswer(studio, starter, p.key, e.detail.value ?? ''); }}>
+            </ha-selector>
+        </div>`;
 }
 
 /**
@@ -220,6 +271,17 @@ function setAnswer(studio, starter, key, value) {
  * @param {any} studio
  * @param {any} starter
  */
+/** The group of questions that is open: the one last opened, else the starter's own first (`expanded`) @param {any} studio @param {any} starter @returns {string} */
+function openGroup(studio, starter) {
+    if (studio._starterGroup?.starter === starter.id) return studio._starterGroup.id;
+    return starter.groups?.find((/** @type {any} */ g) => g.expanded === true)?.id ?? '';
+}
+
+/** What a closed group says of its answers (a starter's own words; nothing when they cannot be said) @param {any} g @param {Record<string, any>} values @param {any} context @returns {string} */
+function groupSummary(g, values, context) {
+    try { return String(g.summary(values, context) ?? ''); } catch { return ''; }
+}
+
 function renderDetail(studio, starter) {
     const context = { hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds };
     const values = layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, context);
@@ -247,11 +309,21 @@ function renderDetail(studio, starter) {
             ${starter.params.length ? html`
                 <lcards-form-section header="Settings" icon="mdi:tune-variant" outlined expanded>
                     ${Array.isArray(starter.groups) && starter.groups.length
-                        // a starter with many questions has them in groups: a section each, the first ones open
-                        ? starter.groups.map((/** @type {any} */ g) => html`
-                            <lcards-form-section nested outlined ?expanded=${g.expanded === true} header=${g.title} icon=${g.icon ?? 'mdi:tune'} data-question-group=${g.id}>
+                        // A starter with many questions has them in groups: a section each, one open at a time (the
+                        // group that says so, to begin with), and a closed one says what was answered
+                        ? starter.groups.map((/** @type {any} */ g) => {
+                            const open = openGroup(studio, starter) === g.id;
+                            return html`
+                            <lcards-form-section nested outlined ?expanded=${open} header=${g.title} icon=${g.icon ?? 'mdi:tune'} data-question-group=${g.id}
+                                secondary=${open || typeof g.summary !== 'function' ? '' : groupSummary(g, values, context)}
+                                @expanded-changed=${(/** @type {CustomEvent} */ e) => {
+                                    e.stopPropagation();
+                                    studio._starterGroup = { starter: starter.id, id: e.detail.expanded ? g.id : (open ? '' : openGroup(studio, starter)) };
+                                    studio.requestUpdate();
+                                }}>
                                 <div class="starter-fields">${starter.params.filter((/** @type {any} */ p) => p.group === g.id).map((/** @type {any} */ p) => renderField(studio, starter, p, values))}</div>
-                            </lcards-form-section>`)
+                            </lcards-form-section>`;
+                        })
                         : html`<div class="starter-fields">${starter.params.map((/** @type {any} */ p) => renderField(studio, starter, p, values))}</div>`}
                 </lcards-form-section>` : nothing}
             <lcards-form-section header="YAML" icon="mdi:code-braces" description=${`What it puts into the ${what}`} outlined>

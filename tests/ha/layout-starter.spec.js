@@ -18,6 +18,21 @@ const DEVICE = '1c4d5e57-0000-4000-8000-0000000c57a7';
 const CONSOLE = 'lcards_test_starter';
 const STUDIO = 'lcards-layout-studio-dialog';
 
+/**
+ * The starter's questions are in sections, one open at a time (the places to begin with): open the
+ * one a question is in, with a real click on its header.
+ * @param {import('@playwright/test').Page} page @param {string} group
+ */
+async function openSection(page, group) {
+    const section = page.locator(`${STUDIO} [data-question-group="${group}"]`).first();
+    if (await section.evaluate((el) => /** @type {any} */ (el).expanded === true)) return;
+    await section.scrollIntoViewIfNeeded();
+    const box = await section.boundingBox();
+    if (!box) throw new Error(`no section ${group}`);
+    await page.mouse.click(box.x + 80, box.y + 22);
+    await expect.poll(() => section.evaluate((el) => /** @type {any} */ (el).expanded === true)).toBe(true);
+}
+
 test.skip(!TOKEN, 'HA_TOKEN (or .ha-token) not set: skipping real-HA tests');
 test.setTimeout(180_000);
 
@@ -60,17 +75,24 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await expect(tile).toBeVisible();
     await expect.poll(() => tile.locator('img').evaluate((/** @type {HTMLImageElement} */ img) => img.naturalWidth)).toBeGreaterThan(0);
     await tile.click();
+    // the questions are in sections that say their answers; the places are open, the rest are closed
+    await expect(studio.locator('[data-starter-detail="weather_console"] [data-question-group="places"]')).toHaveAttribute('expanded', '');
+    expect(await studio.locator('[data-question-group="advanced"]').evaluate((el) => /** @type {any} */ (el).secondary)).toMatch(/^id weather · per device · wide · standard text$/);
+    await openSection(page, 'advanced');
+    // (one at a time: the places closed, and say how many there are)
+    expect(await studio.locator('[data-question-group="places"]').evaluate((el) => [/** @type {any} */ (el).expanded === true, /** @type {any} */ (el).secondary])).toEqual([false, '1 place']);
     await expect(studio.locator('[data-starter-detail="weather_console"] ha-selector[data-param="console_id"]')).toBeVisible();
 
     // the questions, answered with the keyboard and the mouse; the layer question offers the enabled layers
     const enabled = Object.entries((await admin.call({ type: 'lcards/weather/catalogue' })).layers).filter(([, l]) => l.enabled).map(([id]) => id);
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared');
-    await typeInto(page, `${STUDIO} ha-selector[data-param="longitude"]`, '-79.4');
     // (the field is at the top of its host: under it stands a helper of three lines, where a click in the host's middle would land)
     await page.locator(`${STUDIO} ha-selector[data-param="arrangement"]`).click({ position: { x: 80, y: 26 } });
     await page.locator('text="Phone" >> visible=true').last().click({ timeout: 5000 });
     await page.waitForTimeout(600);
+    await openSection(page, 'map');
+    await typeInto(page, `${STUDIO} ha-selector[data-param="longitude"]`, '-79.4');
 
     // Try: the preview shows the console, nothing is committed, and the other tabs and Save wait
     await clickOn(page, `${STUDIO} ha-button[data-action="try"]`);
@@ -251,6 +273,7 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
         await field.locator(`text="${option}" >> visible=true`).last().click({ timeout: 5000 });
         await page.waitForTimeout(600);
     };
+    await openSection(page, 'rest');
     await pick('rest_level', 'Local');
     await expect(studio.locator('ha-selector[data-param="rest_place"]')).toBeVisible();
     await pick('rest_place', 'Cottage');
@@ -272,17 +295,19 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     expect(onGlobe).toHaveLength(2);
     expect(onGlobe[0].latlon).toEqual({ entity: 'zone.home' });
     expect(onGlobe[1].latlon).toEqual([45.3, -79.9]);
-    expect(onGlobe[1].label).toBe('COTTAGE');
+    // (a name on the map starts with its plate's bar)
+    expect(onGlobe[1].label).toBe('▎COTTAGE');
     // (a tap on a place lets go of the selected alert's point, so the map goes to the place: this Home Assistant has an area feed over home)
     expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id, 'alert.point': null } });
     expect(onGlobe[0].tap_action.values.place).toBeTruthy();
     // left alone, only the drawers return (the starter's own answer): the keys come into the card with the time
     expect(card.reset_after).toBe(300);
     expect(card.reset_keys.length).toBeGreaterThan(0);
-    expect(card.reset_keys.every((/** @type {string} */ k) => k.startsWith('drawer.'))).toBe(true);
+    // (the drawers, and the list of places that drops from the header)
+    expect(card.reset_keys.every((/** @type {string} */ k) => k.startsWith('drawer.') || k === 'list.places')).toBe(true);
     // the resting place is the selected one while nothing is: a display opens on it, at the resting level
     expect(onGlobe.map((p) => p.selected.when.default)).toEqual([false, true]);
-    expect(cards.filter((c) => /_level_(orbit|region|area|local)$/.test(c.id ?? '')).sort((a, b) => a.tap_action.value - b.tap_action.value).map((c) => c.style.card.color.background.map_range.default)).toEqual(['theme:colors.card.buttonOff', 'theme:colors.card.buttonOff', 'theme:colors.card.buttonOff', 'theme:colors.card.buttonOn']);
+    expect(cards.filter((c) => /_level_(orbit|region|area|local)$/.test(c.id ?? '')).sort((a, b) => a.tap_action.value - b.tap_action.value).map((c) => c.style.border.color.map_range.default === 'theme:colors.card.buttonOn')).toEqual([false, false, false, true]);
     // the maps: a regional one round the resting place (it keeps that centre: the camera flies across it to what is
     // selected), the area's of 150 km and a street one; the zone shows its radius on the street map
     // (an installation with an alert feed or lightning entities answers those too: areas and dots stand between the maps)
@@ -328,6 +353,7 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
     const studio = page.locator(STUDIO);
     await expect(studio.locator('ha-tab-group-tab[value="starters"]')).toHaveAttribute('active', '');
     await clickOn(page, `${STUDIO} button[data-starter="weather_console"]`);
+    await openSection(page, 'advanced');
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     // a blank view has nothing to lose: Use does not ask
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
@@ -345,7 +371,8 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
     const saved = await view();
     expect([saved.type, saved.title, saved.theme]).toEqual(['custom:lcards-layout-view', 'Starter', 'LCARS Zeldaar']);
     expect(saved.layout.height).toContain('100dvh');
-    expect(saved.layout['grid-template-areas']).toContain('rail layers globe');
+    // (the rail, the layers' and the marks' drawers, then the map)
+    expect(saved.layout['grid-template-areas']).toMatch(/rail layers marks (band|globe)/);
     // the drawers: areas of the view on the console's keys, with the view's own console named
     expect(saved.console).toBe(CONSOLE);
     expect(saved.layout.areas.layers).toEqual({ visible: { when: { key: 'drawer.layers', state: true, default: false } } });

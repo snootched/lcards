@@ -38,7 +38,7 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
     for (const s of LAYOUT_STARTERS) {
         assert.match(s.id, /^[a-z0-9_]+$/);
         assert.ok(LAYOUT_STARTER_KINDS.some((k) => k.kind === s.kind), `${s.id}: a kind the gallery has a group for`);
-        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'entities', 'choices', 'layers', 'places', 'area_feed'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
+        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'entities', 'choices', 'layers', 'places', 'area_feed', 'sources'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         // (questions in groups: every one is in a group the starter names, and one that hangs on another's answer names a real question)
         if (s.groups) for (const p of s.params) assert.ok(s.groups.some((g) => g.id === p.group), `${s.id}.${p.key}: in a group`);
         for (const p of s.params) if (p.when) assert.ok(s.params.some((o) => o.key === p.when.key && [p.when.not ?? p.when.equals, ...(p.when.in ?? [])].filter((v) => v !== undefined).every((v) => (o.options ?? []).some((opt) => opt.value === v))), `${s.id}.${p.key}: its condition names a question and its answers`);
@@ -574,6 +574,33 @@ test('text sizes: one table, on Home Assistant\'s steps where one fits, and ever
     assert.deepEqual(issues({ views: [build({ console_id: 'wx', places: PLACES, text_scale: 1.25 }).view] }), []);
 });
 
+test('the questions in sections: the places open first, and every section says its answers', () => {
+    // (one section is open at a time in the Studio, and a closed one shows its summary: the console is read in seven lines)
+    assert.deepEqual(starter.groups.map((g) => [g.id, g.expanded === true]), [['places', true], ['map', false], ['layers', false], ['marks', false], ['deck', false], ['rest', false], ['advanced', false]]);
+    for (const p of starter.params) assert.ok(starter.groups.some((g) => g.id === p.group), `${p.key} is in a section`);
+    // what nobody needs for a first console is under Advanced; the places have a section to themselves
+    const of = (group) => starter.params.filter((p) => p.group === group).map((p) => p.key);
+    assert.deepEqual(of('advanced'), ['console_id', 'scope', 'arrangement', 'title', 'text_size', 'text_scale']);
+    assert.deepEqual([of('places'), of('rest')], [['places'], ['rest_level', 'rest_place', 'rest', 'rest_after']]);
+    assert.deepEqual(of('map').slice(0, 3), ['zoom', 'region_width', 'detail']);
+    const values = layoutStarterParams(starter, { places: PLACES, trackers: 'person.anna', lightning: 'blitzortung, usgs_earthquakes_feed', alerts: 'alerts_canada' });
+    const says = Object.fromEntries(starter.groups.map((g) => [g.id, g.summary(values, { catalogue })]));
+    assert.equal(says.places, '3 places');
+    assert.equal(says.map, 'orbit, region, area, local · 1500 km');
+    assert.match(says.layers, /^follows Weather sources · \d+ on$/);
+    assert.equal(says.marks, 'alert areas · 2 event sources · 1 tracker');
+    assert.equal(says.deck, '6 readings');
+    assert.equal(says.rest, 'the drawers close after 5 min');
+    assert.equal(says.advanced, 'id weather · per device · wide · standard text');
+    // other answers, other words
+    const other = layoutStarterParams(starter, { places: PLACES.slice(0, 1), zoom: 'none', layer_set: 'chosen', layers: 'clouds, air_temperature', rest: 'none', arrangement: 'phone', text_size: 'large', scope: 'shared', console_id: 'wx' });
+    const then = Object.fromEntries(starter.groups.map((g) => [g.id, g.summary(other, { catalogue })]));
+    assert.deepEqual([then.places, then.map, then.layers, then.marks, then.rest, then.advanced], ['1 place', 'orbit', '2 chosen', 'no alert areas · 0 event sources · 0 trackers', 'nothing returns', 'id wx · shared · phone · large text']);
+    // the sources of events are ticked from the ones found (the answer stays a typed list)
+    assert.equal(starter.params.find((p) => p.key === 'lightning').type, 'sources');
+    for (const g of starter.groups) assert.ok(!/\u2014/.test(String(g.summary(values, { catalogue }))));
+});
+
 test('the transport: NOW over the span, PLAY over what it does while playing', () => {
     // (the three spans and the rate were four equal blocks in a row, and the rate read as a fourth span, 2026-12-28)
     const cards = flat(build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view.cards);
@@ -1051,7 +1078,7 @@ test('alert areas and lightning are asked for: none unless a feed covers home, o
     assert.equal(starter.defaults({ hass: home(43.65, -79.38, strikes), catalogue }).lightning, 'blitzortung');
     assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue }).lightning, undefined);
     // the questions are there, with None first for the feed
-    assert.deepEqual(starter.params.filter((p) => ['alerts', 'lightning'].includes(p.key)).map((p) => [p.key, p.type, p.default]), [['alerts', 'area_feed', ''], ['lightning', 'text', '']]);
+    assert.deepEqual(starter.params.filter((p) => ['alerts', 'lightning'].includes(p.key)).map((p) => [p.key, p.type, p.default]), [['alerts', 'area_feed', ''], ['lightning', 'sources', '']]);
 });
 
 test('which layers: following Weather sources, a row for every layer of the catalogue, there while the layer is switched on; or the chosen ones', () => {

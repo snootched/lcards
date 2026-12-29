@@ -1064,6 +1064,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 .tab-header { display: flex; margin-bottom: var(--ha-space-2); }
                 .starter-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-3); }
                 .starter-link { margin-bottom: var(--ha-space-3); }
+                .starter-sources { display: grid; gap: var(--ha-space-2); }
+                .starter-chips { display: flex; flex-wrap: wrap; gap: var(--ha-space-2); }
                 .starter-detail lcards-message { display: block; margin-bottom: var(--ha-space-3); }
 
                 .layout-tab { display: flex; flex-direction: column; gap: 12px; }
