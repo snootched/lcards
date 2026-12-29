@@ -294,6 +294,32 @@ test('a pointer: a place outside the frame stands at the frame\'s edge with how 
     await expectNoErrors(page);
 });
 
+test('labels.pointer.shape: block draws a pointer as an arrow cell beside a block, whole inside the card', async ({ page }) => {
+    await mountCase(page, 'astro-map-pan');
+    await expect.poll(async () => (await info(page))?.known, { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const mount = page.locator('#mount > *');
+    const pointer = mount.locator('.astro-pointer[data-pointer="vancouver"]');
+    await expect(pointer).toHaveCSS('opacity', '1', { timeout: 10_000 });
+    const plate = await pointer.evaluate((el) => ({ border: getComputedStyle(el).borderLeftStyle, arrow: getComputedStyle(/** @type {Element} */ (el.querySelector('.arrow'))).backgroundColor }));
+    expect(await mount.locator('.astro-labels.pointer-block').count()).toBe(0);
+    await page.evaluate(() => { const w = /** @type {any} */ (window); const card = /** @type {any} */ (document.querySelector('#mount > *')); const raw = JSON.parse(JSON.stringify(card._rawConfig ?? card.config)); w.__reconfigure({ ...raw, labels: { ...(raw.labels ?? {}), pointer: { shape: 'block' } } }); });
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    // (a scene built again leaves no pointer of the scene before it: one for the place, as there was)
+    await expect(mount.locator('.astro-pointer[data-pointer="vancouver"]')).toHaveCount(1);
+    await expect(pointer).toHaveCSS('opacity', '1', { timeout: 10_000 });
+    // no plate round it: the arrow has a cell of its own, and the name stands on a block of the pointer's colour
+    const block = await pointer.evaluate((el) => { const name = /** @type {Element} */ (el.querySelector('.name')); return { border: getComputedStyle(el).borderLeftStyle, arrow: getComputedStyle(/** @type {Element} */ (el.querySelector('.arrow'))).backgroundColor, name: getComputedStyle(name).backgroundColor, colour: getComputedStyle(name).color }; });
+    expect(await mount.locator('.astro-labels.pointer-block').count()).toBe(1);
+    expect(block.arrow).not.toBe(plate.arrow);
+    expect(block.name).toBe(block.colour);
+    const card = await mount.boundingBox(), box = await pointer.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(card.x);
+    expect(box.x + box.width).toBeLessThan(card.x + card.width);
+    await expect(pointer.locator('.name')).toHaveText('VANCOUVER');
+    await expectNoErrors(page);
+});
+
 test('levels: the globe and the map trade places, the map centres on the selected place, a zone shows its radius', async ({ page }) => {
     await mountCase(page, 'astro-map-levels');
     const set = (values) => page.evaluate((values) => /** @type {any} */ (window).lcards.core.consoleStateService.set('lv', values), values);

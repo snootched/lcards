@@ -580,6 +580,15 @@ const CSS = `
 .astro-pointer .arrow { display: inline-block; font-size: 0.7em; }
 .astro-pointer .away, .astro-pointer .more { opacity: 0.75; font-size: 0.8em; }
 .astro-pointer .away:empty, .astro-pointer .more:empty { display: none; }
+/* labels.pointer.shape: block. The references' paired blocks: the arrow in a dark cell of its own, the name and
+   the distance on a block in the pointer's colour, with the page's colour for its text */
+.astro-labels.pointer-block .astro-pointer { padding: 0; border: 0; gap: var(--ha-space-1); background: none; align-items: stretch; }
+.astro-labels.pointer-block .astro-pointer .arrow { display: flex; align-items: center; padding: 0 var(--ha-space-2); background: var(--lcars-card-top-color, var(--lcards-gray-dark)); font-size: 0.7em; }
+.astro-labels.pointer-block .astro-pointer .name, .astro-labels.pointer-block .astro-pointer .away, .astro-labels.pointer-block .astro-pointer .more {
+  display: flex; align-items: center; background: currentColor !important; -webkit-text-fill-color: var(--primary-background-color, black);
+  padding: var(--ha-space-1) var(--ha-space-2) !important; margin-left: calc(var(--ha-space-1) * -1); }
+.astro-labels.pointer-block .astro-pointer .name { margin-left: 0; }
+.astro-labels.pointer-block .astro-pointer .away, .astro-labels.pointer-block .astro-pointer .more { opacity: 1; }
 `;
 
 /**
@@ -650,7 +659,8 @@ export class LabelLayer {
    * @param {(LabelItem & { color?: string, selectedColor?: string })[]} items
    */
   setItems(items) {
-    for (const { el, ld } of this._els.values()) { el.remove(); ld.remove(); }
+    // (a label's leader and its pointer at the frame's edge go with it: a rebuild left the old pointers behind)
+    for (const { el, ld, pt } of this._els.values()) { el.remove(); ld.remove(); pt?.el.remove(); }
     this._els.clear();
     this._byId.clear();
     this.items = items;
@@ -1039,6 +1049,15 @@ export class LabelLayer {
    * @param {{ scale?: number, hairlines?: boolean }} [look] - scale: its marker's size, times this (1: as it is);
    *   hairlines: a thin line across and one down the card through the point
    */
+  /**
+   * How a pointer at the frame's edge is drawn (`labels.pointer.shape`): `plate`, an outlined plate with
+   * the arrow, the name and the distance in it; or `block`, the arrow in a cell of its own beside a block.
+   * @param {{ shape?: string }} [pointer]
+   */
+  setPointerLook({ shape = 'plate' } = {}) {
+    this.root.classList.toggle('pointer-block', shape === 'block');
+  }
+
   setSelectedLook({ scale = 1, hairlines = false } = {}) {
     const s = Number.isFinite(Number(scale)) ? Math.min(4, Math.max(0.25, Number(scale))) : 1;
     this.root.style.setProperty('--astro-selected-scale', String(s));

@@ -612,6 +612,7 @@ objects:
 - The distance is over the ground from the middle of the view, in kilometres, on a map. `pointer: { distance: false }` leaves it out.
 - A point without a label names its pointer with `pointer.label`.
 - A point that is hidden (its `visible` is off) has no pointer.
+- `labels.pointer.shape: block` on the card draws every pointer as two blocks: the arrow in a dark cell of its own, the name and the distance on a block in the pointer's colour.
 
 ```yaml live
 # Drag the scene: a point that leaves the frame gets a pointer at the edge
@@ -659,6 +660,7 @@ objects:
 | `pointer` | boolean / object | `false` | A pointer at the frame's edge while the point is outside the frame |
 | `pointer.distance` | boolean | `true` | Say how far the point is from the middle of the view, km. On a map only |
 | `pointer.label` | string | the label's first text | The pointer's own words, for a point that has no label |
+| `labels.pointer.shape` | string | `plate` | On the card: `plate` (the arrow, the name and the distance in one outlined plate) or `block` (an arrow cell beside a block in the pointer's colour) |
 
 ## Visibility
 

@@ -1334,6 +1334,7 @@ export function createAstroScene(host, config, options = {}) {
     if (follow) follow.last = null;
     labels.snap = cfg.labels?.snap === true;
     labels.setSelectedLook(cfg.labels?.selected);
+    labels.setPointerLook(cfg.labels?.pointer);
     labels.setItems(world.labels);
     syncCards();
     for (const it of world.labels) if (it.marker !== 'none') drawMarker(it);

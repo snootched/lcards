@@ -192,7 +192,8 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
         assert.equal(p.opacity, undefined);
     }
     // the selected one's brackets are half as large again
-    assert.deepEqual(globe.labels, { selected: { scale: 1.5, hairlines: true }, styles: { place: { font_size: 24 } } });
+    // (a pointer at the map's edge is the references' paired blocks: an arrow cell beside a block)
+    assert.deepEqual(globe.labels, { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block' }, styles: { place: { font_size: 24 } } });
     // an entity's reticle follows the entity; typed coordinates stand still
     assert.deepEqual([reticles(globe)[0].latlon, reticles(globe)[0].entity], [{ entity: 'zone.home' }, 'zone.home']);
     assert.deepEqual([reticles(globe)[1].latlon, reticles(globe)[1].entity], [[45.3, -79.9], undefined]);

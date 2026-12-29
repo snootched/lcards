@@ -1038,7 +1038,7 @@ export default {
       // the selected place: its reticle larger, in its selected colour, with hairlines through it;
       // the places' names in the size of a control
       // (the selected one's brackets half as large again, which thickens their strokes with them)
-      labels: { selected: { scale: 1.5, hairlines: true }, styles: { place: { font_size: T.name } } },
+      labels: { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block' }, styles: { place: { font_size: T.name } } },
       // a reticle for each place: a tap selects it (its id, its weather entity and its name in one
       // write) and a hold goes one level down (back to orbit from the last)
       ...(places.length || trackerPoints.length ? {

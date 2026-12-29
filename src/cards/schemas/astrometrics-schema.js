@@ -1974,6 +1974,14 @@ export const astrometricsSchema = {
                         scale: { type: 'number', minimum: 0.25, maximum: 4, default: 1, description: 'Its marker\'s size, times this. Default 1 (unchanged).' },
                         hairlines: { type: 'boolean', default: false, description: 'true draws a thin line across and one down the card through the selected point, in its selected colour.' }
                     }
+                },
+                pointer: {
+                    type: 'object',
+                    additionalProperties: false,
+                    description: 'How the pointers at the frame\'s edge are drawn (a point\'s pointer: true).',
+                    properties: {
+                        shape: { type: 'string', enum: ['plate', 'block'], default: 'plate', description: 'plate: the arrow, the name and the distance in one outlined plate. block: the arrow in a dark cell of its own beside a block in the pointer\'s colour that holds the name and the distance. Default plate.', enumDescriptions: { plate: 'One outlined plate', block: 'An arrow cell beside a block' } }
+                    }
                 }
             }
         },

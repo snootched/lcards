@@ -5261,6 +5261,8 @@ cards:
       selected:
         scale: 1.5
         hairlines: true
+      pointer:
+        shape: block
       styles:
         place:
           font_size: 24
