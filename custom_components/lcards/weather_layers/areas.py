@@ -355,6 +355,9 @@ def zone_url(key: str) -> str:
 def _nws(feature: dict, shape: list, index: int) -> dict | None:
     """The United States (National Weather Service): a storm warning has its outline, any other alert names its zones."""
     area = _generic(feature, shape, index)
+    if area is not None and area["area"]:
+        # (two zones of one name, a county on both sides of a state line, are named once)
+        area["area"] = "; ".join(dict.fromkeys(area["area"].split("; ")))
     if area is not None and not shape:
         named = _fields(feature).get("affectedzones")
         area["zones"] = [k for k in (zone_key(z) for z in (named if isinstance(named, list) else [])[:MAX_ZONES]) if k]
@@ -491,7 +494,7 @@ def read_answer(body: bytes, reader: str, now: float, most: int = MAX_BYTES) -> 
     features = doc.get("features") if isinstance(doc, dict) else None
     if not isinstance(features, list):
         return None, 0, "the answer is not a GeoJSON feature collection"
-    out, seen = [], set()
+    out, seen = [], {}
     for index, feature in enumerate(features):
         if not isinstance(feature, dict):
             continue
@@ -499,11 +502,17 @@ def read_answer(body: bytes, reader: str, now: float, most: int = MAX_BYTES) -> 
         if not shape and reader != "nws":
             continue
         area = _eccc(feature, shape) if reader == "eccc_alerts" else _READ[reader](feature, shape, index)
-        if area is None or not area["id"] or area["id"] in seen or not (shape or area.get("zones")):
+        if area is None or not area["id"] or not (shape or area.get("zones")):
             continue
         if area["until"] is not None and area["until"] <= now:
             continue
-        seen.add(area["id"])
+        # (one alert in several features, as Germany sends a warning for places that do not touch: one area of all the parts)
+        held = seen.get(area["id"])
+        if held is not None:
+            if all(held[k] == area[k] for k in ("title", "severity", "from", "until")):
+                held["shape"] += [polygon for polygon in shape if polygon not in held["shape"]]
+            continue
+        seen[area["id"]] = area
         out.append(area)
     # (a source that says it has more than it sent, as one asked with a limit does)
     matched = doc.get("numberMatched")

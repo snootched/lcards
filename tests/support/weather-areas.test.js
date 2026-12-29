@@ -293,6 +293,20 @@ test('Germany: four levels in the colours its own maps give them, a warning or i
     assert.equal(areas[0].from, NOW - 7200);
 });
 
+test('one alert sent in several features is one area of all their parts', { skip }, () => {
+    const at = (x) => ({ type: 'Polygon', coordinates: [[[x, 50], [x + 1, 50], [x + 1, 51], [x, 51], [x, 50]]] });
+    const one = (x, more = {}) => ({ ...feature({ IDENTIFIER: 'a', EVENT: 'STURMB\u00d6EN', HEADLINE: 'Amtliche WARNUNG', SEVERITY: 'Moderate', ONSET: '2026-12-26T10:00:00Z', EXPIRES: '2026-12-27T10:00:00Z', ...more }), geometry: at(x) });
+    // (the third says the same part again)
+    const [areas] = digest([one(6), one(8), one(8), one(10)], 'dwd');
+    assert.deepEqual(areas.map((a) => [a.id, a.shape.map((polygon) => polygon[0][0][0])]), [['a', [6, 8, 10]]]);
+    // the same id on another alert is not a part of it
+    assert.equal(digest([one(6), one(8, { SEVERITY: 'Severe' })], 'dwd')[0][0].shape.length, 1);
+});
+
+test('the United States: two zones of one name are named once', { skip }, () => {
+    assert.equal(digest([feature({ id: 'u', event: 'Flood Warning', severity: 'Severe', areaDesc: 'Lake, CA; Lake, CA; Placer, CA' })], 'nws')[0][0].area, 'Lake, CA; Placer, CA');
+});
+
 test('Norway: the name of the event is the title, and the hours beside the properties are read', { skip }, () => {
     const [[a]] = digest([feature({ id: 'n1', title: 'Kuling, Indre Skagerrak, 29 desember 03:00 UTC', event: 'gale', eventAwarenessName: 'Kuling', severity: 'Severe', area: 'Indre Skagerrak', description: 'Vind.', consequences: 'B\u00f8lger.', instruction: 'Bli inne.', status: 'Actual', type: 'Update' }, undefined, { when: { interval: ['2026-12-26T10:00:00+00:00', '2026-12-27T10:00:00+00:00'] } })], 'metno');
     assert.deepEqual([a.id, a.title, a.short, a.kind, a.severity, a.area, a.text, a.from, a.until], ['n1', 'Kuling', 'Kuling', 'warning', 2, 'Indre Skagerrak', 'Vind.\n\nB\u00f8lger.\n\nBli inne.', NOW - 7200, NOW + 79200]);
