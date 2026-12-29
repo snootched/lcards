@@ -84,6 +84,18 @@ export function sourceEntityKeys(config) {
 }
 
 /**
+ * The console keys the sources' `visible` reads (`visible: { when: { key } }`, or a list of
+ * conditions), on the card's own console.
+ * @param {Object} config - Chart card config
+ * @returns {string[]}
+ */
+export function sourceVisibleKeys(config) {
+  const sources = Array.isArray(config?.sources) ? config.sources : [];
+  const conditions = sources.flatMap((s) => { const when = s?.visible && typeof s.visible === 'object' ? s.visible.when : null; return Array.isArray(when) ? when : when ? [when] : []; });
+  return [...new Set(conditions.map((w) => w?.key).filter((k) => typeof k === 'string' && k))];
+}
+
+/**
  * @param {Object} config - Chart card config (legacy or canonical)
  * @param {(item: any) => string[]} [expand] - A target source's entity ids, in order (the
  *   card resolves them against hass). A target source gives one series per entity, with

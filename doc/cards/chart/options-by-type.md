@@ -28,6 +28,7 @@ Shared options:
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts), [split](./linked#split)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.markers](./styling#style-markers), [style.markers.tracer](./styling#style-markers-tracer), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
+- **Overview:** [Card options](./#card-options)
 
 ### Column
 
@@ -45,6 +46,7 @@ Shared options:
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts), [split](./linked#split)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.markers](./styling#style-markers), [style.markers.tracer](./styling#style-markers-tracer), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
+- **Overview:** [Card options](./#card-options)
 
 ### Bar (horizontal)
 
@@ -62,6 +64,7 @@ Shared options:
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.markers](./styling#style-markers), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
+- **Overview:** [Card options](./#card-options)
 
 ### Heatmap
 
@@ -188,6 +191,7 @@ Shared options:
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.markers](./styling#style-markers), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
+- **Overview:** [Card options](./#card-options)
 
 ### Box plot
 
@@ -203,6 +207,7 @@ Shared options:
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
+- **Overview:** [Card options](./#card-options)
 
 ### Candlestick
 
@@ -218,6 +223,7 @@ Shared options:
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
+- **Overview:** [Card options](./#card-options)
 
 ### Calendar
 
@@ -424,6 +430,7 @@ Shared options:
 | `split.columns` | `line`, `area`, `column`, `scatter` | [split](./linked#split) |
 | `split.same_scale` | `line`, `area`, `column`, `scatter` | [split](./linked#split) |
 | `state_bands` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [State bands](./series#state-bands) |
+| `count_key` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Card options](./#card-options) |
 | `cursor.offset` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
 | `cursor.color` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
 | `style.colors.series` | every chart type except `treemap` | [Colours](./styling#colours) |
@@ -459,6 +466,7 @@ Shared options:
 | `style.xaxis.labels.rotate` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis) |
 | `style.xaxis.border.show` | `line`, `area`, `column`, `bar`, `scatter`, `heatmap`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis) |
 | `style.xaxis.ticks.show` | `line`, `area`, `column`, `bar`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis) |
+| `style.yaxis.show_range` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis) |
 | `style.yaxis.labels.show` | `line`, `area`, `column`, `bar`, `scatter`, `heatmap`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick`, `polarBar`, wind rose (`polarBar`) | [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis) |
 | `style.yaxis.labels.width` | `line`, `area`, `column`, `bar`, `scatter`, `heatmap`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis) |
 | `style.yaxis.border.show` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis) |
@@ -469,6 +477,7 @@ Shared options:
 | `style.thresholds` | `line`, `area`, `column`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Reference lines](./labels#reference-lines) |
 | `style.legend.show` | every chart type except `treemap`, `rangeBar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
 | `style.legend.position` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
+| `style.legend.show_icon` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
 | `style.legend.align` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
 | `style.legend.font_size` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
 | `style.data_labels.show` | `line`, `area`, `column`, `bar`, `scatter`, `heatmap`, `pie`, `donut`, `polarArea`, `treemap`, `rangeArea`, `boxPlot`, `candlestick`, `sankey`, chord (`sankey`), `sunburst` | [style.data_labels](./labels#style-data-labels) |
@@ -502,6 +511,7 @@ Shared options:
 | `sources[].yaxis_id` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Series options](./series#series-options) |
 | `sources[].stack` | `line`, `area`, `column`, `bar`, `scatter` | [Stacking](./series#stacking) |
 | `sources[].marks` | `line`, `area`, `column`, `bar`, `scatter` | [Marks](./series#marks) |
+| `sources[].visible` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Series options](./series#series-options) |
 | `sources[].echarts_options` | every chart type | [Series options](./series#series-options) |
 
 <!-- chart-options:end -->

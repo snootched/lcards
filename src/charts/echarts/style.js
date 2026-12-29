@@ -127,9 +127,8 @@ export function legendOption(ctx, names, defaultShow) {
     ...(vertical
       ? { [position]: 4, top: 'middle' }
       : { [position]: 4, left: align }),
-    icon: 'roundRect',
-    itemWidth: 14,
-    itemHeight: 10,
+    // (style.legend.show_icon: false leaves the names alone, each in its own colour: a pane's title)
+    ...(style.legend?.show_icon === false ? { icon: 'none', itemWidth: 0, itemHeight: 10, itemGap: 14 } : { icon: 'roundRect', itemWidth: 14, itemHeight: 10 }),
     textStyle: { color: textColor, fontFamily, fontSize: Number(style.legend?.font_size ?? fontSize + 2) },
     pageTextStyle: { color: textColor },
     pageIconColor: textColor,

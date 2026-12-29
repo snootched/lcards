@@ -296,6 +296,7 @@ style:
 | `type` | string | `chart_type` | `line`, `area`, `column` (or `bar`, the same) or `scatter`: draw this series differently from the chart |
 | `yaxis_id` | string | the first axis | The `id` of the [Y axis](#y-axes) this series uses |
 | `group_by` | object | - | Combine points into time buckets: see [Grouping](#grouping) |
+| `visible` | boolean / object | `true` | `false` leaves the series out of the chart. `{ when: { ... } }` draws it while an entity or a [console key](../../core/console-state) meets the condition, so a switch takes one line out of a chart of several and puts it back |
 | [Line styles](#line-styles) | | | `color`, `curve`, `stroke_width`, `stroke_dash` and `opacity` |
 | [Units and decimals](#units-and-decimals) | | | `unit` and `float_precision` |
 | [Stacking](#stacking) | | | `stack` |
@@ -707,6 +708,7 @@ sources:
 
 ::: details More about the cursor
 - **It is not the hover line.** Hovering the chart still shows its own crosshair and tooltip; the cursor stays where its offset puts it.
+- **Past the data** (a forecast that ends before the chart's window does): while the cursor stands after the last point the plot says `NO DATA PAST` and the time of that point, and a linked chart's hover shows no crosshair there.
 - **Linked charts** ([`sync_group`](./linked)) each need their own `cursor`.
 - **The weather console starter** uses it: its forecast chart shows the timeline's hour.
 :::

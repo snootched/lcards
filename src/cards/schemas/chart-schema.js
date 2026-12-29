@@ -13,7 +13,15 @@
  * @see doc/cards/chart/index.md (user docs), doc/architecture/charts.md
  */
 
-import { withDynamicValues, followsText } from './dynamic-values-schema.js';
+import { withDynamicValues, followsText, whenSettingSchema } from './dynamic-values-schema.js';
+
+/** Whether a series is drawn: a switch on a console key takes one line out of a chart of several and puts it back */
+const sourceVisibleSchema = {
+    anyOf: [{ type: 'boolean' }, whenSettingSchema],
+    default: true,
+    description: 'false leaves this series out of the chart (its line and its legend name). { when: { ... } } draws it while an entity or a console key meets the condition, so a switch takes one line out of a chart of several and puts it back. Default true.',
+    examples: [false, { when: { key: 'deck.dew_point', state: true, default: true } }]
+};
 import { scoped } from './scoped.js';
 import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
 import { CHART_TYPE_VARIANTS } from '../../charts/chart-types.js';
@@ -194,7 +202,8 @@ export function getChartSchema(options = {}) {
                         pattern: DURATION_PATTERN,
                         description: 'rangeBar: a state that lasts less than this joins the run before it (hides a thermostat flickering for seconds), e.g. 30s, 5min.',
                         examples: ['30s', '5min']
-                    }
+                    },
+                    visible: sourceVisibleSchema
                 },
                 required: ['entity'],
                 additionalProperties: false
@@ -205,7 +214,8 @@ export function getChartSchema(options = {}) {
                 properties: {
                     datasource: { type: 'string', description: 'Name of a DataSource (in data_sources or defined by another card)' },
                     buffer: { type: 'string', description: 'Processor key to plot instead of the raw values' },
-                    ...seriesDisplayProperties
+                    ...seriesDisplayProperties,
+                    visible: sourceVisibleSchema
                 },
                 required: ['datasource'],
                 additionalProperties: false
@@ -375,6 +385,13 @@ export function getChartSchema(options = {}) {
                 }
             },
 
+            count_key: {
+                type: 'string',
+                pattern: '^[a-z0-9_.-]{1,64}$',
+                description: 'A console key that gets how many of the chart\'s series are drawn now (those whose visible holds), so a layout can close the chart\'s row while it has none. It belongs to this page: it is not saved. Needs console on the card.',
+                examples: ['deck.shown.temperature'],
+                'x-ui-hints': { label: 'Count key', helper: 'A key of the card\'s console that gets how many series are drawn', selector: { text: {} } }
+            },
             sync_group: {
                 type: 'string',
                 description: 'A name shared by chart cards that move together: hovering one shows the same time on all of them (a cursor line, and the tooltips of charts with the same time window), and their plots line up (y-axis labels at least 60 px wide). Dragging across one to zoom zooms the others, each with a reset that resets them all. Timelines (rangeBar) show the cursor line only. A rolling window ends on the next whole minute so the members match.',
@@ -420,7 +437,7 @@ export function getChartSchema(options = {}) {
             },
             cursor: {
                 type: 'object',
-                description: 'A vertical line across a chart with a time axis (line, area, column, scatter, timeline), at a time of its own: offset hours from now. With an offset that follows a console key the line stands at a timeline\'s hour and moves with it, without the chart being drawn again. Not drawn on a category axis.',
+                description: 'A vertical line across a chart with a time axis (line, area, column, scatter, timeline), at a time of its own: offset hours from now. With an offset that follows a console key the line stands at a timeline\'s hour and moves with it, without the chart being drawn again. While it stands past the last point of the data the plot says where the data ends (NO DATA PAST and the time). Not drawn on a category axis.',
                 properties: {
                     offset: {
                         type: 'number',
@@ -1235,6 +1252,12 @@ opacityTo: {
                                     }
                                 }
                             }),
+                            show_icon: scoped({ key: '/style.legend.show', equals: true }, {
+                                type: 'boolean',
+                                default: true,
+                                description: 'Show the coloured mark beside each name. false leaves the names alone, each in its colour (style.colors.legend.items): with position: inside, a title in the plot\'s corner. Default true.',
+                                'x-ui-hints': { label: 'Marks beside the names', selector: { boolean: {} } }
+                            }),
                             horizontalAlign: {
                                 type: 'string',
                                 deprecated: true,
@@ -1456,6 +1479,12 @@ opacityTo: {
                             defaultCollapsed: true
                         },
                         properties: {
+                            show_range: {
+                                type: 'boolean',
+                                default: false,
+                                description: 'Write the scale\'s range in the plot\'s top right corner (its lowest and highest value, with the unit when every series has the same one), for a chart whose axis numbers are off (style.yaxis.labels.show: false). Default false.',
+                                'x-ui-hints': { label: 'Range in the corner', helper: 'The scale\'s lowest and highest value, written in the plot\'s corner', selector: { boolean: {} } }
+                            },
                             labels: {
                                 type: 'object',
                                 description: 'Y-axis label configuration',

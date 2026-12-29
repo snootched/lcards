@@ -71,6 +71,8 @@ export const OPTION_CHART_TYPES = {
     'split.columns': except(MIXED, ['bar']),
     'split.same_scale': except(MIXED, ['bar']),
     state_bands: STATE_BANDS,
+    // how many series are drawn, for a layout to read
+    count_key: CART,
     // a line at a time of its own, on a time axis
     'cursor.offset': STATE_BANDS,
     'cursor.color': STATE_BANDS,
@@ -136,6 +138,7 @@ export const OPTION_CHART_TYPES = {
     'style.xaxis.border.show': [...CART, 'rangeBar', 'heatmap'],
     'style.xaxis.ticks.show': [...CART, 'rangeBar'],
     // on a 24-hour clock: the rings' values
+    'style.yaxis.show_range': CART,
     'style.yaxis.labels.show': [...CART, 'rangeBar', 'heatmap', 'polarBar'],
     'style.yaxis.labels.width': [...CART, 'rangeBar', 'heatmap'],
     'style.yaxis.border.show': CART,
@@ -151,6 +154,7 @@ export const OPTION_CHART_TYPES = {
     // on a calendar: its colour scale
     'style.legend.show': [...LEGEND, 'calendar'],
     'style.legend.position': LEGEND,
+    'style.legend.show_icon': LEGEND,
     'style.legend.align': LEGEND,
     'style.legend.font_size': LEGEND,
     'style.data_labels.show': DATA_LABELS,
@@ -294,6 +298,7 @@ export const SOURCE_OPTION_CHART_TYPES = {
     path: ['sunburst'],
     states: ['rangeBar'],
     min_duration: ['rangeBar'],
+    visible: CART,
     echarts_options: ALL
 };
 

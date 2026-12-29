@@ -45,7 +45,9 @@ import { resolveAssetFileUrl } from '../utils/asset-file-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys } from '../charts/chart-sources.js';
+import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys, sourceVisibleKeys } from '../charts/chart-sources.js';
+import { resolveWhen, resolveWhenAll } from '../core/bindings/dynamic-values.js';
+import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
 import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
@@ -487,10 +489,17 @@ export class LCARdSChart extends LCARdSCard {
   _followSourceKeys() {
     this._sourceKeysOff?.();
     this._sourceKeysOff = null;
+    this._sourceShownOff?.();
+    this._sourceShownOff = null;
     const keys = sourceEntityKeys(this.config);
     const consoleId = this.config?.console;
     const service = window.lcards?.core?.consoleStateService;
-    if (!keys.length || !service || !this.isConnected || typeof consoleId !== 'string' || !consoleId) return;
+    if (!service || !this.isConnected || typeof consoleId !== 'string' || !consoleId) return;
+    // (a series drawn while a key says so: the chart is drawn again with it, or without it)
+    const shown = sourceVisibleKeys(this.config);
+    if (shown.length) this._sourceShownOff = service.subscribe(consoleId, shown, () => { this._writeShownCount(); if (this._chart && this._chartReady) this._draw({ replace: true }); });
+    this._writeShownCount();
+    if (!keys.length) return;
     this._sourceKeysOff = service.subscribe(consoleId, keys, () => {
       const next = this._normalizedSeries();
       const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.datasource === b?.datasource;
@@ -514,8 +523,49 @@ export class LCARdSChart extends LCARdSCard {
     });
   }
 
+  /**
+   * Whether a series is drawn now (`visible` on its source): false, or a `when` that does not hold,
+   * leaves it out. A `when` reads an entity or a key of the card's console.
+   * @private
+   * @param {any} series
+   * @returns {boolean}
+   */
+  _sourceShown(series) {
+    const visible = series?.visible;
+    if (visible === false) return false;
+    if (!visible || typeof visible !== 'object' || !visible.when) return true;
+    const service = window.lcards?.core?.consoleStateService;
+    const out = resolveWhenAll(visible.when, (item) => {
+      const consoleId = typeof item.console === 'string' && item.console ? item.console : this.config?.console;
+      const source = followsKey(item)
+        ? consoleEntity(typeof consoleId === 'string' && consoleId ? service?.get(consoleId, item.key) : undefined)
+        : this.getEntityState(typeof item.entity === 'string' && item.entity ? item.entity : series.entity);
+      return resolveWhen(item, source);
+    });
+    return out !== false;
+  }
+
+  /**
+   * `count_key`: how many of the chart's series are drawn now (those whose `visible` holds), written to
+   * the card's console on this page only, so a layout can close the chart's row while it has none.
+   * @private
+   */
+  _writeShownCount() {
+    const key = this.config?.count_key;
+    const consoleId = this.config?.console;
+    const service = window.lcards?.core?.consoleStateService;
+    if (typeof key !== 'string' || !key || typeof consoleId !== 'string' || !consoleId || !service) return;
+    const count = this._normalizedSeries().filter((s) => this._sourceShown(s)).length;
+    if (count === this._shownCount) return;
+    this._shownCount = count;
+    service.set(consoleId, { [key]: count }, { local: true });
+  }
+
   /** @private */
   _stopLoading() {
+    this._shownCount = undefined;
+    this._sourceShownOff?.();
+    this._sourceShownOff = null;
     this._sourceKeysOff?.();
     this._sourceKeysOff = null;
     this._fetcher?.stop();
@@ -1190,11 +1240,14 @@ export class LCARdSChart extends LCARdSCard {
     }
 
     if (!chartBuilder) throw new Error('chart code not loaded');
+    // (a series whose `visible` says no is left out of this draw, with its points; it still loads)
+    const shown = this._series.map((s) => this._sourceShown(s));
+    const all = shown.every(Boolean);
     return chartBuilder.buildChartOptions({
       config: this.config,
       style,
-      series: this._displaySeries(),
-      points: this._seriesPoints,
+      series: all ? this._displaySeries() : this._displaySeries().filter((_, i) => shown[i]),
+      points: all ? this._seriesPoints : this._series.map((_, i) => this._seriesPoints[i]).filter((_, i) => shown[i]),
       span: this._fetcher?.span,
       size: [width, height],
       hass: this.hass,

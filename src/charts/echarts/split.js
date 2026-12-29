@@ -222,8 +222,9 @@ export function applySplit(option, { split, count, size, config, series, colors,
   option.xAxis = xAxes;
   option.yAxis = yAxes;
   option.graphic = [...(Array.isArray(option.graphic) ? option.graphic : option.graphic ? [option.graphic] : []), ...titles];
-  // split, each cell is titled: no legend
+  // split, each cell is titled: no legend, and nothing written into one plot's corner
   if (split && option.legend) option.legend = { ...option.legend, show: false };
+  if (split) option.lcardsNotes = null;
 
   // each data series (and its live point) on its own grid; no stacks across grids
   const marks = [];

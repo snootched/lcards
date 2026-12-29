@@ -14,6 +14,7 @@ import { tooltipHeader, tooltipRow } from '../tooltip.js';
 import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 import { formatDate, formatValue, timeLabelFormat, createLabelFormatter, createTooltipTemplate } from '../../chart-format.js';
 import { tooltipTimeFormatter, useAmPm } from '../../chart-time-labels.js';
+import { hoursFromNowText } from '../../../core/templates/console-tokens.js';
 
 /** px reserved for y-axis labels on charts in a sync_group, so their plots line up. */
 export const SYNC_GROUP_LABEL_WIDTH = 60;
@@ -686,6 +687,24 @@ export function buildCartesian(ctx) {
       : { outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' })
   };
 
+  // What the chart says in its own plot: the scale's range in the top right corner (style.yaxis.show_range, for a
+  // chart with its axis numbers off), and where its data ends while the cursor stands past it
+  const rangeUnit = series.length && series.every((s) => s.unit === series[0].unit) ? series[0].unit : undefined;
+  const rangeDecimals = axisConfigs[0]?.decimals ?? decimals;
+  const notes = (style.yaxis?.show_range === true && !horizontal) || config.cursor ? {
+    color: yColor, fontFamily: text.fontFamily, fontSize: text.fontSize,
+    ...(style.yaxis?.show_range === true && !horizontal && { range: (/** @type {number} */ low, /** @type {number} */ high) => `${formatValue(hass, low, { decimals: rangeDecimals })} TO ${formatValue(hass, high, { decimals: rangeDecimals, unit: rangeUnit })}`.toUpperCase() }),
+    ...(config.cursor && { noData: (/** @type {number} */ last) => `NO DATA PAST ${hoursFromNowText(1, last - 3600000, !!ctx.wallClock)}` })
+  } : null;
+
+  // names with no mark beside them (style.legend.show_icon: false) take their series' own colour, unless the
+  // config gives the names colours: a name is then told from the others as its line is. Series that share a
+  // name (what was recorded and what is forecast) are one entry, in the colour of the last of them
+  if (legend.show && style.legend?.show_icon === false && !asArray(style.colors?.legend?.items)?.length) {
+    const byName = new Map(series.map((s, i) => [s.name, seriesColor(ctx, colors, i)]));
+    legend.data = [...byName].map(([name, c]) => ({ name, textStyle: { color: c } }));
+  }
+
   // a legend inside the plot: in its top corner (left unless align says right), over the lines
   if (legend.show && style.legend?.position === 'inside') {
     Object.assign(legend, { top: grid.top - 4, left: style.legend?.align === 'right' ? null : grid.left + 4, right: style.legend?.align === 'right' ? grid.right + 4 : null });
@@ -705,6 +724,8 @@ export function buildCartesian(ctx) {
     ...(visualMap.length && { visualMap }),
     series: echartsSeries,
     // not ECharts': the card draws these (and takes them off before setOption)
-    ...(tracerPlans.length && { lcardsTracers: tracerPlans })
+    ...(tracerPlans.length && { lcardsTracers: tracerPlans }),
+    // not ECharts' either: what the chart host writes into the plot once it is laid out (chart-host.js _writeNotes)
+    lcardsNotes: notes
   };
 }

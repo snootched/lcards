@@ -445,6 +445,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   if (extras.span) keys['time.span'] = { type: 'string', default: SPAN, saved: false };
   // which readings are on the deck's chart: kept, as the layers' switches are
   for (const name of extras.readings ?? []) keys[`deck.${name}`] = { type: 'boolean', default: READINGS[name].on === true };
+  // (and whether a group of readings of one unit is split into a pane each)
+  for (const unit of UNIT_GROUPS) { const members = unit.filter((n) => (extras.readings ?? []).includes(/** @type {any} */ (n))); if (members.length > 1) keys[`deck.split.${members[0]}`] = { type: 'boolean', default: false }; }
   return { scope: ['device', 'user', 'shared'].includes(scope) ? scope : 'device', keys };
 }
 
@@ -502,6 +504,14 @@ const TIME_SIDE = 'clamp(190px, 19%, 300px)';
 
 /** Room for the y-axis labels of the deck's chart, px: with the chart's own edges, where its plot starts */
 const CHART_AXIS = 44;
+/** The tab at a pane's left (a group's split and join), px: it comes out of the axis room, so the plots keep their edge */
+const PANE_TAB = 22;
+/** The least a pane of the deck is high, px: with more panes than fit the block scrolls */
+const PANE_MIN = 56;
+/** Readings that share a unit: one pane of several lines, or split, a pane each */
+const UNIT_GROUPS = [['temperature', 'feels_like', 'dew_point'], ['wind', 'gusts'], ['humidity', 'cloud']];
+/** The colours of a group's lines, in the readings' order: the lit colour, the light text, the structure's grey */
+const GROUP_COLORS = [ON, LIGHT, OFF];
 
 /** The phone arrangement: one column, everything open (no drawers) @param {boolean} levels @param {boolean} alert @param {boolean} deck */
 const phoneGrid = (levels, alert, deck) => ({
@@ -1686,24 +1696,35 @@ export default {
     /** While the selected place has a weather entity */
     const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: !!resting?.weather };
     const window = { graph_span: bySpan((sp) => `${sp.to - sp.from}h`, `${to - from}h`), span: { offset: bySpan((sp) => `+${sp.to}h`, `+${to}h`) } };
-    const readingChart = (/** @type {keyof typeof READINGS} */ name) => {
+    // A pane of the deck: a chart on the timeline's own hours, with nothing but its lines. Its name stands in
+    // the plot's corner in its line's colour (no mark beside it), the scale's range in the other corner, and
+    // no axis numbers: a tab's width at the pane's left comes out of the room the axis numbers had, so every
+    // plot still starts where the timeline's hours start.
+    const paneStyle = { typography: { font_size: T.fine }, colors: { grid: 'alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)' }, yaxis: { labels: { show: false, width: CHART_AXIS - PANE_TAB - 4 }, show_range: true }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'inside', show_icon: false } };
+    /** A reading's lines: what was recorded and what is forecast, as one name */
+    const readingSources = (/** @type {keyof typeof READINGS} */ name, /** @type {string} */ colour, /** @type {Record<string, any>} */ more = {}) => {
       const r = /** @type {any} */ (READINGS[name]);
-      const source = { ...own, entity_key: 'place.weather', attribute: r.attribute };
-      return {
-        // (every chart of the deck is in one sync_group: the same plot edges as the timeline's margins)
-        type: 'custom:lcards-chart', id: `${id}_chart_${name}`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': `p_${name}` },
-        chart_type: r.type ?? 'line', ...window,
-        cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
-        // its name is its legend, inside the plot's corner; the hours are the timeline's own, under the deck
-        style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'inside' } },
-        // (what was recorded in the resting grey, the forecast in the lit colour, as the timeline's lanes)
-        sources: [
-          // (both carry the reading's name: one entry in the pane's corner, its title)
-          ...(r.recorded === false ? [] : [{ ...source, name: r.label.toUpperCase(), color: OFF }]),
-          { ...source, forecast: { type: 'hourly' }, name: r.label.toUpperCase(), color: ON }
-        ]
-      };
+      const source = { ...own, entity_key: 'place.weather', attribute: r.attribute, name: r.label.toUpperCase(), ...more };
+      return [...(r.recorded === false ? [] : [{ ...source, color: colour === ON ? OFF : colour }]), { ...source, forecast: { type: 'hourly' }, color: colour }];
     };
+    const paneChart = (/** @type {string} */ name, /** @type {string} */ area, /** @type {Record<string, any>} */ more) => ({
+      // (every chart of the deck is in one sync_group: the same plot edges as the timeline's margins)
+      type: 'custom:lcards-chart', id: `${id}_chart_${name}`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': area },
+      ...window, cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } }, style: paneStyle, ...more
+    });
+    // (what was recorded in the resting grey, the forecast in the lit colour, as the timeline's lanes)
+    const readingChart = (/** @type {keyof typeof READINGS} */ name) => paneChart(name, `p_${name}`, { chart_type: /** @type {any} */ (READINGS[name]).type ?? 'line', sources: readingSources(name, ON) });
+    // Readings of one unit are a group: one pane of several lines on one scale (each reading in a colour of its
+    // own, there while its tile is on), or, split, a pane each inside one bracket.
+    const groups = UNIT_GROUPS.map((unit) => unit.filter((name) => picked.includes(/** @type {any} */ (name)))).filter((members) => members.length > 1).map((members) => ({ id: members[0], members: /** @type {(keyof typeof READINGS)[]} */ (members) }));
+    const groupOf = (/** @type {string} */ name) => groups.find((g) => g.members.includes(/** @type {any} */ (name)));
+    const isOn = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true });
+    const groupChart = (/** @type {typeof groups[number]} */ g) => paneChart(`join_${g.id}`, `j_${g.id}`, {
+      chart_type: 'line',
+      // (how many of its lines are drawn: the pane's row closes while there are none)
+      count_key: `deck.shown.${g.id}`,
+      sources: g.members.flatMap((name, n) => readingSources(name, GROUP_COLORS[n % GROUP_COLORS.length], { visible: { when: isOn(name) }, ...(n === 2 ? { stroke_dash: 4 } : {}) }))
+    });
     // The days: a lane of the same axis. A cell for each day of the daily forecast, as wide as the day,
     // with its high, its low and its sky (a timeline chart draws a forecast entry by entry). On the
     // ten day span it is the ten day outlook.
@@ -1716,21 +1737,66 @@ export default {
       style: { typography: { font_size: T.fine }, yaxis: { labels: { show: false, width: CHART_AXIS } }, xaxis: { labels: { show: false } }, display: { tooltip: { show: false } } },
       sources: [{ ...own, entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: DARK }]
     };
+    // The panes, in the order of the readings: a group where its first reading stands, then a row for each of
+    // its readings (open while the group is split), and a row for each reading that has a unit to itself
+    /** @type {{ areas: string, on: any[] }[]} */
+    const paneRows = [];
+    /** @type {any[]} */
+    const paneCards = [];
+    const placed = new Set();
+    for (const name of picked) {
+      const g = groupOf(name);
+      if (!g) { paneRows.push({ areas: `. p_${name}`, on: [isOn(name), hasWeather] }); paneCards.push(readingChart(name)); continue; }
+      if (placed.has(g.id)) continue;
+      placed.add(g.id);
+      const split = (/** @type {boolean} */ yes) => ({ key: `deck.split.${g.id}`, state: yes, default: !yes });
+      const first = paneRows.length + 1;
+      // joined: the group's one pane, with a tab at its left that splits it
+      paneRows.push({ areas: `t_${g.id} j_${g.id}`, on: [split(false), { key: `deck.shown.${g.id}`, above: 0, default: g.members.some((m) => /** @type {any} */ (READINGS[m]).on === true) }, hasWeather] });
+      paneCards.push(groupChart(g), {
+        type: 'custom:lcards-button', id: `${id}_split_${g.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `t_${g.id}` },
+        text: { name: { show: false }, label: { content: '⋮', show: true, position: 'center', font_size: T.control, color: LIGHT } },
+        style: { card: { color: { background: DARK } }, border: { radius: 0 } },
+        tap_action: { action: 'set-state', key: `deck.split.${g.id}`, value: true }
+      });
+      // split: a pane a reading, and a lit bracket down their left side that joins them again
+      for (const m of g.members) { paneRows.push({ areas: `. p_${m}`, on: [split(true), isOn(m), hasWeather] }); paneCards.push(readingChart(m)); }
+      paneCards.push({
+        // (it spans the group's rows: as high as the panes that are open. A layout of its own, whose one
+        // area is there while the group is split, so nothing of it is drawn while the group is joined)
+        type: 'custom:lcards-layout-card', id: `${id}_join_${g.id}_states`, console: id, view_layout: { 'grid-column': '1', 'grid-row': `${first + 1} / ${first + 1 + g.members.length}` },
+        layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"bracket"', areas: { bracket: { visible: { when: split(true) } } } },
+        cards: [{
+          type: 'custom:lcards-button', id: `${id}_join_${g.id}`, console: id, preset: 'outline', min_height: 0, view_layout: { 'grid-area': 'bracket' },
+          text: { name: { show: false }, label: { content: '▸', show: true, position: 'center', font_size: T.fine, color: ON } },
+          style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON, radius: { top_left: 12, bottom_left: 12, top_right: 0, bottom_right: 0 } } },
+          tap_action: { action: 'set-state', key: `deck.split.${g.id}`, value: false }
+        }]
+      });
+    }
+    const panes = {
+      // (more panes than fit: none is lower than PANE_MIN, and the block scrolls under the days' lane)
+      type: 'custom:lcards-layout-card', id: `${id}_panes`, console: id, view_layout: { 'grid-area': 'panes', 'overflow-y': 'auto' },
+      layout: {
+        'grid-gap': '4px', 'grid-template-columns': `${PANE_TAB}px minmax(0, 1fr)`,
+        'grid-template-rows': paneRows.map(() => `minmax(${PANE_MIN}px, 1fr)`).join(' '),
+        'grid-template-areas': paneRows.map((r) => `"${r.areas}"`).join('\n'),
+        // a pane's row is open while its reading is switched on (a group's: while one of its readings is)
+        // (and while the place has a weather entity: without one a line over the readings says so)
+        areas: Object.fromEntries(paneRows.flatMap((r) => r.areas.split(' ').filter((a) => a !== '.').map((a) => [a, { visible: { when: r.on } }])))
+      },
+      cards: paneCards
+    };
     const charts = {
       type: 'custom:lcards-layout-card', id: `${id}_charts`, console: id, view_layout: { 'grid-area': 'charts' },
       layout: {
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
-        // (the days first: a lane of its own, lower than a chart)
-        'grid-template-rows': [`${Math.round(T.row * 0.9)}px`, ...picked.map(() => 'minmax(0, 1fr)')].join(' '),
-        'grid-template-areas': ['"p_days"', ...picked.map((name) => `"p_${name}"`)].join('\n'),
-        // a chart's row is open while its reading is switched on
-        // (and all of them, the days too, while the place has a weather entity: without one a line over the readings says so)
-        areas: Object.fromEntries([
-          ['p_days', { visible: { when: hasWeather } }],
-          ...picked.map((name) => [`p_${name}`, { visible: { when: [{ key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true }, hasWeather] } }])
-        ])
+        // (the days first: a lane of its own, lower than a chart, that stays while the panes scroll)
+        'grid-template-rows': `${Math.round(T.row * 0.9)}px minmax(0, 1fr)`,
+        'grid-template-areas': '"p_days"\n"panes"',
+        areas: { p_days: { visible: { when: hasWeather } } }
       },
-      cards: [daysChart, ...picked.map(readingChart)]
+      cards: [daysChart, panes]
     };
     const wideDeck = !places.length || !wide ? null : {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),

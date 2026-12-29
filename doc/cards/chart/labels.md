@@ -76,6 +76,7 @@ style:
 | `style.legend.show` | boolean | `true` with more than one series (always on `pie`, `donut`, `polarArea` and `themeRiver`; off on `radar` and `heatmap` unless set; never on timelines, treemaps, sankeys, bar races, sunbursts and the 3D surface and scatter) | Show the legend; on a `calendar` it shows the colour scale (on unless `false`) |
 | `style.legend.position` | string | `bottom` | `top`, `bottom`, `left` or `right`; `inside` puts it over the plot's top corner, where it takes no room |
 | `style.legend.align` | string | `center` | Where a legend at the top or bottom sits: `left`, `center` or `right` |
+| `style.legend.show_icon` | boolean | `true` | Show the coloured mark beside each name. `false` leaves the names alone, each in its colour (`style.colors.legend.items`): with `position: inside`, a title in the plot's corner |
 | `style.legend.font_size` | number | font size + 2 | Legend font size, px (8 to 24) |
 
 The legend's text colours are [`style.colors.legend`](./styling#colours).
@@ -186,6 +187,7 @@ style:
 | `style.xaxis.border.show` | boolean | `false` | Show the X axis line |
 | `style.xaxis.ticks.show` | boolean | `false` | Show the X axis tick marks |
 | `style.yaxis.labels.show` | boolean | `true` | Show the Y axis labels |
+| `style.yaxis.show_range` | boolean | `false` | Write the scale's range in the plot's top right corner (its lowest and highest value, with the unit when every series has the same one), for a chart whose axis numbers are off |
 | `style.yaxis.labels.width` | number | as wide as the labels (`60` in a `sync_group`) | Room for the Y axis labels, px (0 to 300); longer labels are cut |
 | `style.yaxis.decimals` | number | up to 2 places | Decimal places for the labels, the tooltip and value labels (0 to 10) |
 | `style.yaxis.border.show` | boolean | `false` | Show the Y axis line |

@@ -12713,12 +12713,14 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
-          grid-template-rows: 28px 67px 67px 67px
+          grid-template-rows: 28px 67px 67px 67px 67px 67px
           grid-template-areas: |-
             "status status"
-            "r_temperature r_precipitation"
-            "r_wind r_humidity"
-            "r_pressure r_cloud"
+            "r_temperature r_feels_like"
+            "r_dew_point r_precipitation"
+            "r_wind r_gusts"
+            "r_humidity r_cloud"
+            "r_pressure r_uv"
         cards:
           - type: custom:lcards-button
             id: weather_console_place_status
@@ -12810,6 +12812,123 @@ cards:
               key: deck.temperature
               toggle: true
               default: true
+            hold_action:
+              action: more-info
+          - type: custom:lcards-button
+            id: weather_console_feels_like
+            console: weather_console
+            entity: weather.toronto
+            entity_key: place.weather
+            forecast:
+              offset:
+                map_range:
+                  key: time.offset_h
+                  default: 0
+                  smooth: 0
+            preset: toggle-tab
+            min_height: 0
+            view_layout:
+              grid-area: r_feels_like
+            text:
+              name:
+                show: false
+              label:
+                content: FEELS LIKE
+                show: true
+                position: top-left
+                font_size: 16
+                color:
+                  map_range:
+                    key: deck.feels_like
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+              value:
+                content: >-
+                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['apparent_temperature'] : undefined; if (a ===
+                  undefined || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit =
+                  at['temperature_unit'] || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ?
+                  hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' +
+                  unit : ''); return text; ]]]
+                show: true
+                position: bottom-right
+                font_size: 32
+                fit: true
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                color:
+                  map_range:
+                    key: deck.feels_like
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.topColor
+            tap_action:
+              action: set-state
+              key: deck.feels_like
+              toggle: true
+              default: false
+            hold_action:
+              action: more-info
+          - type: custom:lcards-button
+            id: weather_console_dew_point
+            console: weather_console
+            entity: weather.toronto
+            entity_key: place.weather
+            forecast:
+              offset:
+                map_range:
+                  key: time.offset_h
+                  default: 0
+                  smooth: 0
+            preset: toggle-tab
+            min_height: 0
+            view_layout:
+              grid-area: r_dew_point
+            text:
+              name:
+                show: false
+              label:
+                content: DEW POINT
+                show: true
+                position: top-left
+                font_size: 16
+                color:
+                  map_range:
+                    key: deck.dew_point
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+              value:
+                content: >-
+                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['dew_point'] : undefined; if (a === undefined || a
+                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
+                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
+                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                show: true
+                position: bottom-right
+                font_size: 32
+                fit: true
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                color:
+                  map_range:
+                    key: deck.dew_point
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.topColor
+            tap_action:
+              action: set-state
+              key: deck.dew_point
+              toggle: true
+              default: false
             hold_action:
               action: more-info
           - type: custom:lcards-button
@@ -12931,6 +13050,64 @@ cards:
             hold_action:
               action: more-info
           - type: custom:lcards-button
+            id: weather_console_gusts
+            console: weather_console
+            entity: weather.toronto
+            entity_key: place.weather
+            forecast:
+              offset:
+                map_range:
+                  key: time.offset_h
+                  default: 0
+                  smooth: 0
+            preset: toggle-tab
+            min_height: 0
+            view_layout:
+              grid-area: r_gusts
+            text:
+              name:
+                show: false
+              label:
+                content: GUSTS
+                show: true
+                position: top-left
+                font_size: 16
+                color:
+                  map_range:
+                    key: deck.gusts
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+              value:
+                content: >-
+                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_gust_speed'] : undefined; if (a === undefined
+                  || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['wind_speed_unit'] ||
+                  ''; const places = unit === 'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let
+                  text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                show: true
+                position: bottom-right
+                font_size: 32
+                fit: true
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                color:
+                  map_range:
+                    key: deck.gusts
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.topColor
+            tap_action:
+              action: set-state
+              key: deck.gusts
+              toggle: true
+              default: false
+            hold_action:
+              action: more-info
+          - type: custom:lcards-button
             id: weather_console_humidity
             console: weather_console
             entity: weather.toronto
@@ -12984,6 +13161,64 @@ cards:
             tap_action:
               action: set-state
               key: deck.humidity
+              toggle: true
+              default: false
+            hold_action:
+              action: more-info
+          - type: custom:lcards-button
+            id: weather_console_cloud
+            console: weather_console
+            entity: weather.toronto
+            entity_key: place.weather
+            forecast:
+              offset:
+                map_range:
+                  key: time.offset_h
+                  default: 0
+                  smooth: 0
+            preset: toggle-tab
+            min_height: 0
+            view_layout:
+              grid-area: r_cloud
+            text:
+              name:
+                show: false
+              label:
+                content: CLOUD
+                show: true
+                position: top-left
+                font_size: 16
+                color:
+                  map_range:
+                    key: deck.cloud
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+              value:
+                content: >-
+                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a === undefined ||
+                  a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = '%'; const places = unit ===
+                  'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang,
+                  { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                show: true
+                position: bottom-right
+                font_size: 32
+                fit: true
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                color:
+                  map_range:
+                    key: deck.cloud
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.topColor
+                    default: theme:colors.card.topColor
+            tap_action:
+              action: set-state
+              key: deck.cloud
               toggle: true
               default: false
             hold_action:
@@ -13047,7 +13282,7 @@ cards:
             hold_action:
               action: more-info
           - type: custom:lcards-button
-            id: weather_console_cloud
+            id: weather_console_uv
             console: weather_console
             entity: weather.toronto
             entity_key: place.weather
@@ -13060,27 +13295,27 @@ cards:
             preset: toggle-tab
             min_height: 0
             view_layout:
-              grid-area: r_cloud
+              grid-area: r_uv
             text:
               name:
                 show: false
               label:
-                content: CLOUD
+                content: UV INDEX
                 show: true
                 position: top-left
                 font_size: 16
                 color:
                   map_range:
-                    key: deck.cloud
+                    key: deck.uv
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.buttonOff
                     default: theme:colors.card.buttonOff
               value:
                 content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a === undefined ||
-                  a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = '%'; const places = unit ===
-                  'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang,
-                  { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['uv_index'] : undefined; if (a === undefined || a ===
+                  null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = ''; const places = unit === 'inHg'
+                  ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang, {
+                  maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
                 font_size: 32
@@ -13093,13 +13328,13 @@ cards:
               border:
                 color:
                   map_range:
-                    key: deck.cloud
+                    key: deck.uv
                     active: theme:colors.card.buttonOn
                     inactive: theme:colors.card.topColor
                     default: theme:colors.card.topColor
             tap_action:
               action: set-state
-              key: deck.cloud
+              key: deck.uv
               toggle: true
               default: false
             hold_action:
@@ -13112,15 +13347,10 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: 43px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-rows: 43px minmax(0, 1fr)
           grid-template-areas: |-
             "p_days"
-            "p_temperature"
-            "p_precipitation"
-            "p_wind"
-            "p_humidity"
-            "p_pressure"
-            "p_cloud"
+            "panes"
           areas:
             p_days:
               visible:
@@ -13128,60 +13358,6 @@ cards:
                   key: place.weather
                   not_state: none
                   default: true
-            p_temperature:
-              visible:
-                when:
-                  - key: deck.temperature
-                    state: true
-                    default: true
-                  - key: place.weather
-                    not_state: none
-                    default: true
-            p_precipitation:
-              visible:
-                when:
-                  - key: deck.precipitation
-                    state: true
-                    default: true
-                  - key: place.weather
-                    not_state: none
-                    default: true
-            p_wind:
-              visible:
-                when:
-                  - key: deck.wind
-                    state: true
-                    default: true
-                  - key: place.weather
-                    not_state: none
-                    default: true
-            p_humidity:
-              visible:
-                when:
-                  - key: deck.humidity
-                    state: true
-                    default: false
-                  - key: place.weather
-                    not_state: none
-                    default: true
-            p_pressure:
-              visible:
-                when:
-                  - key: deck.pressure
-                    state: true
-                    default: false
-                  - key: place.weather
-                    not_state: none
-                    default: true
-            p_cloud:
-              visible:
-                when:
-                  - key: deck.cloud
-                    state: true
-                    default: false
-                  - key: place.weather
-                    not_state: none
-                    default: true
         cards:
           - type: custom:lcards-chart
             id: weather_console_chart_days
@@ -13233,331 +13409,1343 @@ cards:
                   type: daily
                 name: DAYS
                 color: theme:colors.card.topColor
-          - type: custom:lcards-chart
-            id: weather_console_chart_temperature
+          - type: custom:lcards-layout-card
+            id: weather_console_panes
             console: weather_console
-            height: 100%
-            sync_group: weather_console_time
             view_layout:
-              grid-area: p_temperature
-            chart_type: line
-            graph_span:
-              map_range:
-                key: time.span
-                24h: 24h
-                3d: 72h
-                10d: 240h
-                default: 72h
-                smooth: 0
-            span:
-              offset:
-                map_range:
-                  key: time.span
-                  24h: +18h
-                  3d: +48h
-                  10d: +192h
-                  default: +48h
-                  smooth: 0
-            cursor:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-            style:
-              typography:
-                font_size: 16
-              yaxis:
-                labels:
-                  width: 44
-              xaxis:
-                labels:
-                  show: false
-              legend:
-                show: true
-                position: inside
-            sources:
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: temperature
-                name: TEMPERATURE
-                color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: temperature
-                forecast:
-                  type: hourly
-                name: TEMPERATURE
-                color: theme:colors.card.buttonOn
-          - type: custom:lcards-chart
-            id: weather_console_chart_precipitation
-            console: weather_console
-            height: 100%
-            sync_group: weather_console_time
-            view_layout:
-              grid-area: p_precipitation
-            chart_type: column
-            graph_span:
-              map_range:
-                key: time.span
-                24h: 24h
-                3d: 72h
-                10d: 240h
-                default: 72h
-                smooth: 0
-            span:
-              offset:
-                map_range:
-                  key: time.span
-                  24h: +18h
-                  3d: +48h
-                  10d: +192h
-                  default: +48h
-                  smooth: 0
-            cursor:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-            style:
-              typography:
-                font_size: 16
-              yaxis:
-                labels:
-                  width: 44
-              xaxis:
-                labels:
-                  show: false
-              legend:
-                show: true
-                position: inside
-            sources:
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: precipitation
-                forecast:
-                  type: hourly
-                name: PRECIPITATION
-                color: theme:colors.card.buttonOn
-          - type: custom:lcards-chart
-            id: weather_console_chart_wind
-            console: weather_console
-            height: 100%
-            sync_group: weather_console_time
-            view_layout:
-              grid-area: p_wind
-            chart_type: line
-            graph_span:
-              map_range:
-                key: time.span
-                24h: 24h
-                3d: 72h
-                10d: 240h
-                default: 72h
-                smooth: 0
-            span:
-              offset:
-                map_range:
-                  key: time.span
-                  24h: +18h
-                  3d: +48h
-                  10d: +192h
-                  default: +48h
-                  smooth: 0
-            cursor:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-            style:
-              typography:
-                font_size: 16
-              yaxis:
-                labels:
-                  width: 44
-              xaxis:
-                labels:
-                  show: false
-              legend:
-                show: true
-                position: inside
-            sources:
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: wind_speed
-                name: WIND
-                color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: wind_speed
-                forecast:
-                  type: hourly
-                name: WIND
-                color: theme:colors.card.buttonOn
-          - type: custom:lcards-chart
-            id: weather_console_chart_humidity
-            console: weather_console
-            height: 100%
-            sync_group: weather_console_time
-            view_layout:
-              grid-area: p_humidity
-            chart_type: line
-            graph_span:
-              map_range:
-                key: time.span
-                24h: 24h
-                3d: 72h
-                10d: 240h
-                default: 72h
-                smooth: 0
-            span:
-              offset:
-                map_range:
-                  key: time.span
-                  24h: +18h
-                  3d: +48h
-                  10d: +192h
-                  default: +48h
-                  smooth: 0
-            cursor:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-            style:
-              typography:
-                font_size: 16
-              yaxis:
-                labels:
-                  width: 44
-              xaxis:
-                labels:
-                  show: false
-              legend:
-                show: true
-                position: inside
-            sources:
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: humidity
-                name: HUMIDITY
-                color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: humidity
-                forecast:
-                  type: hourly
-                name: HUMIDITY
-                color: theme:colors.card.buttonOn
-          - type: custom:lcards-chart
-            id: weather_console_chart_pressure
-            console: weather_console
-            height: 100%
-            sync_group: weather_console_time
-            view_layout:
-              grid-area: p_pressure
-            chart_type: line
-            graph_span:
-              map_range:
-                key: time.span
-                24h: 24h
-                3d: 72h
-                10d: 240h
-                default: 72h
-                smooth: 0
-            span:
-              offset:
-                map_range:
-                  key: time.span
-                  24h: +18h
-                  3d: +48h
-                  10d: +192h
-                  default: +48h
-                  smooth: 0
-            cursor:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-            style:
-              typography:
-                font_size: 16
-              yaxis:
-                labels:
-                  width: 44
-              xaxis:
-                labels:
-                  show: false
-              legend:
-                show: true
-                position: inside
-            sources:
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: pressure
-                name: PRESSURE
-                color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: pressure
-                forecast:
-                  type: hourly
-                name: PRESSURE
-                color: theme:colors.card.buttonOn
-          - type: custom:lcards-chart
-            id: weather_console_chart_cloud
-            console: weather_console
-            height: 100%
-            sync_group: weather_console_time
-            view_layout:
-              grid-area: p_cloud
-            chart_type: line
-            graph_span:
-              map_range:
-                key: time.span
-                24h: 24h
-                3d: 72h
-                10d: 240h
-                default: 72h
-                smooth: 0
-            span:
-              offset:
-                map_range:
-                  key: time.span
-                  24h: +18h
-                  3d: +48h
-                  10d: +192h
-                  default: +48h
-                  smooth: 0
-            cursor:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-            style:
-              typography:
-                font_size: 16
-              yaxis:
-                labels:
-                  width: 44
-              xaxis:
-                labels:
-                  show: false
-              legend:
-                show: true
-                position: inside
-            sources:
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: cloud_coverage
-                name: CLOUD
-                color: theme:colors.card.buttonOff
-              - entity: weather.toronto
-                entity_key: place.weather
-                attribute: cloud_coverage
-                forecast:
-                  type: hourly
-                name: CLOUD
-                color: theme:colors.card.buttonOn
+              grid-area: panes
+              overflow-y: auto
+            layout:
+              grid-gap: 4px
+              grid-template-columns: 22px minmax(0, 1fr)
+              grid-template-rows: >-
+                minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr)
+                minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr)
+              grid-template-areas: |-
+                "t_temperature j_temperature"
+                ". p_temperature"
+                ". p_feels_like"
+                ". p_dew_point"
+                ". p_precipitation"
+                "t_wind j_wind"
+                ". p_wind"
+                ". p_gusts"
+                "t_humidity j_humidity"
+                ". p_humidity"
+                ". p_cloud"
+                ". p_pressure"
+                ". p_uv"
+              areas:
+                t_temperature:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: false
+                        default: true
+                      - key: deck.shown.temperature
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                j_temperature:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: false
+                        default: true
+                      - key: deck.shown.temperature
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_temperature:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: true
+                        default: false
+                      - key: deck.temperature
+                        state: true
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_feels_like:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: true
+                        default: false
+                      - key: deck.feels_like
+                        state: true
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_dew_point:
+                  visible:
+                    when:
+                      - key: deck.split.temperature
+                        state: true
+                        default: false
+                      - key: deck.dew_point
+                        state: true
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_precipitation:
+                  visible:
+                    when:
+                      - key: deck.precipitation
+                        state: true
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                t_wind:
+                  visible:
+                    when:
+                      - key: deck.split.wind
+                        state: false
+                        default: true
+                      - key: deck.shown.wind
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                j_wind:
+                  visible:
+                    when:
+                      - key: deck.split.wind
+                        state: false
+                        default: true
+                      - key: deck.shown.wind
+                        above: 0
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_wind:
+                  visible:
+                    when:
+                      - key: deck.split.wind
+                        state: true
+                        default: false
+                      - key: deck.wind
+                        state: true
+                        default: true
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_gusts:
+                  visible:
+                    when:
+                      - key: deck.split.wind
+                        state: true
+                        default: false
+                      - key: deck.gusts
+                        state: true
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                t_humidity:
+                  visible:
+                    when:
+                      - key: deck.split.humidity
+                        state: false
+                        default: true
+                      - key: deck.shown.humidity
+                        above: 0
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                j_humidity:
+                  visible:
+                    when:
+                      - key: deck.split.humidity
+                        state: false
+                        default: true
+                      - key: deck.shown.humidity
+                        above: 0
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_humidity:
+                  visible:
+                    when:
+                      - key: deck.split.humidity
+                        state: true
+                        default: false
+                      - key: deck.humidity
+                        state: true
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_cloud:
+                  visible:
+                    when:
+                      - key: deck.split.humidity
+                        state: true
+                        default: false
+                      - key: deck.cloud
+                        state: true
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_pressure:
+                  visible:
+                    when:
+                      - key: deck.pressure
+                        state: true
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+                p_uv:
+                  visible:
+                    when:
+                      - key: deck.uv
+                        state: true
+                        default: false
+                      - key: place.weather
+                        not_state: none
+                        default: true
+            cards:
+              - type: custom:lcards-chart
+                id: weather_console_chart_join_temperature
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: j_temperature
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                count_key: deck.shown.temperature
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: temperature
+                    name: TEMPERATURE
+                    visible:
+                      when:
+                        key: deck.temperature
+                        state: true
+                        default: true
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: temperature
+                    name: TEMPERATURE
+                    visible:
+                      when:
+                        key: deck.temperature
+                        state: true
+                        default: true
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: apparent_temperature
+                    name: FEELS LIKE
+                    visible:
+                      when:
+                        key: deck.feels_like
+                        state: true
+                        default: false
+                    color: var(--primary-text-color)
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: apparent_temperature
+                    name: FEELS LIKE
+                    visible:
+                      when:
+                        key: deck.feels_like
+                        state: true
+                        default: false
+                    forecast:
+                      type: hourly
+                    color: var(--primary-text-color)
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: dew_point
+                    name: DEW POINT
+                    visible:
+                      when:
+                        key: deck.dew_point
+                        state: true
+                        default: false
+                    stroke_dash: 4
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: dew_point
+                    name: DEW POINT
+                    visible:
+                      when:
+                        key: deck.dew_point
+                        state: true
+                        default: false
+                    stroke_dash: 4
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOff
+              - type: custom:lcards-button
+                id: weather_console_split_temperature
+                console: weather_console
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: t_temperature
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: ⋮
+                    show: true
+                    position: center
+                    font_size: 20
+                    color: var(--primary-text-color)
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.topColor
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  key: deck.split.temperature
+                  value: true
+              - type: custom:lcards-chart
+                id: weather_console_chart_temperature
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_temperature
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: temperature
+                    name: TEMPERATURE
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: temperature
+                    name: TEMPERATURE
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-chart
+                id: weather_console_chart_feels_like
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_feels_like
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: apparent_temperature
+                    name: FEELS LIKE
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: apparent_temperature
+                    name: FEELS LIKE
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-chart
+                id: weather_console_chart_dew_point
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_dew_point
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: dew_point
+                    name: DEW POINT
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: dew_point
+                    name: DEW POINT
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-layout-card
+                id: weather_console_join_temperature_states
+                console: weather_console
+                view_layout:
+                  grid-column: '1'
+                  grid-row: 2 / 5
+                layout:
+                  grid-gap: 0px
+                  grid-template-columns: minmax(0, 1fr)
+                  grid-template-rows: minmax(0, 1fr)
+                  grid-template-areas: '"bracket"'
+                  areas:
+                    bracket:
+                      visible:
+                        when:
+                          key: deck.split.temperature
+                          state: true
+                          default: false
+                cards:
+                  - type: custom:lcards-button
+                    id: weather_console_join_temperature
+                    console: weather_console
+                    preset: outline
+                    min_height: 0
+                    view_layout:
+                      grid-area: bracket
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: ▸
+                        show: true
+                        position: center
+                        font_size: 16
+                        color: theme:colors.card.buttonOn
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color)
+                      border:
+                        color: theme:colors.card.buttonOn
+                        radius:
+                          top_left: 12
+                          bottom_left: 12
+                          top_right: 0
+                          bottom_right: 0
+                    tap_action:
+                      action: set-state
+                      key: deck.split.temperature
+                      value: false
+              - type: custom:lcards-chart
+                id: weather_console_chart_precipitation
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_precipitation
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: column
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: precipitation
+                    name: PRECIPITATION
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-chart
+                id: weather_console_chart_join_wind
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: j_wind
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                count_key: deck.shown.wind
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_speed
+                    name: WIND
+                    visible:
+                      when:
+                        key: deck.wind
+                        state: true
+                        default: true
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_speed
+                    name: WIND
+                    visible:
+                      when:
+                        key: deck.wind
+                        state: true
+                        default: true
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_gust_speed
+                    name: GUSTS
+                    visible:
+                      when:
+                        key: deck.gusts
+                        state: true
+                        default: false
+                    color: var(--primary-text-color)
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_gust_speed
+                    name: GUSTS
+                    visible:
+                      when:
+                        key: deck.gusts
+                        state: true
+                        default: false
+                    forecast:
+                      type: hourly
+                    color: var(--primary-text-color)
+              - type: custom:lcards-button
+                id: weather_console_split_wind
+                console: weather_console
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: t_wind
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: ⋮
+                    show: true
+                    position: center
+                    font_size: 20
+                    color: var(--primary-text-color)
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.topColor
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  key: deck.split.wind
+                  value: true
+              - type: custom:lcards-chart
+                id: weather_console_chart_wind
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_wind
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_speed
+                    name: WIND
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_speed
+                    name: WIND
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-chart
+                id: weather_console_chart_gusts
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_gusts
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_gust_speed
+                    name: GUSTS
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: wind_gust_speed
+                    name: GUSTS
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-layout-card
+                id: weather_console_join_wind_states
+                console: weather_console
+                view_layout:
+                  grid-column: '1'
+                  grid-row: 7 / 9
+                layout:
+                  grid-gap: 0px
+                  grid-template-columns: minmax(0, 1fr)
+                  grid-template-rows: minmax(0, 1fr)
+                  grid-template-areas: '"bracket"'
+                  areas:
+                    bracket:
+                      visible:
+                        when:
+                          key: deck.split.wind
+                          state: true
+                          default: false
+                cards:
+                  - type: custom:lcards-button
+                    id: weather_console_join_wind
+                    console: weather_console
+                    preset: outline
+                    min_height: 0
+                    view_layout:
+                      grid-area: bracket
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: ▸
+                        show: true
+                        position: center
+                        font_size: 16
+                        color: theme:colors.card.buttonOn
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color)
+                      border:
+                        color: theme:colors.card.buttonOn
+                        radius:
+                          top_left: 12
+                          bottom_left: 12
+                          top_right: 0
+                          bottom_right: 0
+                    tap_action:
+                      action: set-state
+                      key: deck.split.wind
+                      value: false
+              - type: custom:lcards-chart
+                id: weather_console_chart_join_humidity
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: j_humidity
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                count_key: deck.shown.humidity
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: humidity
+                    name: HUMIDITY
+                    visible:
+                      when:
+                        key: deck.humidity
+                        state: true
+                        default: false
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: humidity
+                    name: HUMIDITY
+                    visible:
+                      when:
+                        key: deck.humidity
+                        state: true
+                        default: false
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: cloud_coverage
+                    name: CLOUD
+                    visible:
+                      when:
+                        key: deck.cloud
+                        state: true
+                        default: false
+                    color: var(--primary-text-color)
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: cloud_coverage
+                    name: CLOUD
+                    visible:
+                      when:
+                        key: deck.cloud
+                        state: true
+                        default: false
+                    forecast:
+                      type: hourly
+                    color: var(--primary-text-color)
+              - type: custom:lcards-button
+                id: weather_console_split_humidity
+                console: weather_console
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: t_humidity
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: ⋮
+                    show: true
+                    position: center
+                    font_size: 20
+                    color: var(--primary-text-color)
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.topColor
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  key: deck.split.humidity
+                  value: true
+              - type: custom:lcards-chart
+                id: weather_console_chart_humidity
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_humidity
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: humidity
+                    name: HUMIDITY
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: humidity
+                    name: HUMIDITY
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-chart
+                id: weather_console_chart_cloud
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_cloud
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: cloud_coverage
+                    name: CLOUD
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: cloud_coverage
+                    name: CLOUD
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-layout-card
+                id: weather_console_join_humidity_states
+                console: weather_console
+                view_layout:
+                  grid-column: '1'
+                  grid-row: 10 / 12
+                layout:
+                  grid-gap: 0px
+                  grid-template-columns: minmax(0, 1fr)
+                  grid-template-rows: minmax(0, 1fr)
+                  grid-template-areas: '"bracket"'
+                  areas:
+                    bracket:
+                      visible:
+                        when:
+                          key: deck.split.humidity
+                          state: true
+                          default: false
+                cards:
+                  - type: custom:lcards-button
+                    id: weather_console_join_humidity
+                    console: weather_console
+                    preset: outline
+                    min_height: 0
+                    view_layout:
+                      grid-area: bracket
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: ▸
+                        show: true
+                        position: center
+                        font_size: 16
+                        color: theme:colors.card.buttonOn
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color)
+                      border:
+                        color: theme:colors.card.buttonOn
+                        radius:
+                          top_left: 12
+                          bottom_left: 12
+                          top_right: 0
+                          bottom_right: 0
+                    tap_action:
+                      action: set-state
+                      key: deck.split.humidity
+                      value: false
+              - type: custom:lcards-chart
+                id: weather_console_chart_pressure
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_pressure
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: pressure
+                    name: PRESSURE
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: pressure
+                    name: PRESSURE
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
+              - type: custom:lcards-chart
+                id: weather_console_chart_uv
+                console: weather_console
+                height: 100%
+                sync_group: weather_console_time
+                view_layout:
+                  grid-area: p_uv
+                graph_span:
+                  map_range:
+                    key: time.span
+                    24h: 24h
+                    3d: 72h
+                    10d: 240h
+                    default: 72h
+                    smooth: 0
+                span:
+                  offset:
+                    map_range:
+                      key: time.span
+                      24h: +18h
+                      3d: +48h
+                      10d: +192h
+                      default: +48h
+                      smooth: 0
+                cursor:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                style:
+                  typography:
+                    font_size: 16
+                  colors:
+                    grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                  yaxis:
+                    labels:
+                      show: false
+                      width: 18
+                    show_range: true
+                  xaxis:
+                    labels:
+                      show: false
+                  legend:
+                    show: true
+                    position: inside
+                    show_icon: false
+                chart_type: line
+                sources:
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: uv_index
+                    name: UV INDEX
+                    color: theme:colors.card.buttonOff
+                  - entity: weather.toronto
+                    entity_key: place.weather
+                    attribute: uv_index
+                    name: UV INDEX
+                    forecast:
+                      type: hourly
+                    color: theme:colors.card.buttonOn
   - type: custom:lcards-layout-card
     id: weather_console_alert
     console: weather_console

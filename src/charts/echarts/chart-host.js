@@ -17,6 +17,11 @@
 import { loadECharts } from './loader.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 
+/** The cursor's series (chart-options-builder.js CURSOR_SERIES_ID), and the notes the chart writes into its plot */
+const CURSOR_ID = 'lcards-cursor';
+const NOTE_RANGE = 'lcards-note-range';
+const NOTE_NO_DATA = 'lcards-note-no-data';
+
 const ZOOM_ID = 'lcards-zoom';
 const TOUCH_EVENTS = ['touchstart', 'touchmove', 'touchend'];
 const POINTER_TIME_EVENTS = ['pointerdown', 'pointermove', 'pointerleave'];
@@ -195,8 +200,15 @@ export class ChartHost {
         return format(time === null ? params : list.map((p) => ({ ...p, pointerTime: time })), ...rest);
       } } };
     }
+    // not ECharts': what the chart writes into its own plot (the scale's range, where its data ends)
+    if ('lcardsNotes' in option) {
+      const { lcardsNotes, ...rest } = option;
+      this._notes = lcardsNotes ?? null;
+      option = rest;
+    } else if (replace) this._notes = null;
+    this._readSeries(option.series, true);
     // a replace drops the global cursor along with the toolbox
-    if (replace) this._dragToZoom = false;
+    if (replace) { this._dragToZoom = false; this._notesKey = ''; }
     this._withRemote(() => {
       this.chart.setOption(option, replace ? { notMerge: true } : { replaceMerge: ['series'] });
       this._dragByDistance();
@@ -206,6 +218,82 @@ export class ChartHost {
       }
     });
     this._updateDragToZoom();
+    this._writeNotes();
+  }
+
+  /**
+   * What the series given say about the data: the first and last time of what is plotted (not the
+   * cursor's own series), and where the cursor stands.
+   * @private
+   * @param {any} series @param {boolean} whole - the whole list (a patch names only what it changes)
+   */
+  _readSeries(series, whole) {
+    if (!Array.isArray(series)) return;
+    let min = Infinity, max = -Infinity, most = 0;
+    for (const s of series) {
+      if (s?.id === CURSOR_ID) {
+        const at = Number(s.markLine?.data?.[0]?.xAxis);
+        this._cursorTime = Number.isFinite(at) ? at : null;
+        continue;
+      }
+      if (!whole || !Array.isArray(s?.data) || s.silent) continue;
+      let count = 0;
+      for (const item of s.data) {
+        const x = Number(Array.isArray(item) ? item[0] : Array.isArray(item?.value) ? item.value[0] : NaN);
+        if (!Number.isFinite(x)) continue;
+        count++;
+        if (x < min) min = x;
+        if (x > max) max = x;
+      }
+      most = Math.max(most, count);
+    }
+    // (a time is "past the data" from one step beyond its last point: the points' own spacing)
+    if (whole) this._dataWindow = most > 1 && max > min ? { min, max, step: (max - min) / (most - 1) } : null;
+  }
+
+  /**
+   * Whether a time lies past what this chart has data for (before its first point or after its last).
+   * @param {number} time
+   * @returns {boolean}
+   */
+  pastData(time) {
+    const data = this._dataWindow;
+    return !!data && (time > data.max + data.step || time < data.min - data.step);
+  }
+
+  /**
+   * Write the chart's own notes into its plot: the scale's range in the top right corner
+   * (style.yaxis.show_range), and, while the cursor stands past the data, where the data ends.
+   * Written again only when a text or the plot's place changed.
+   * @private
+   */
+  _writeNotes() {
+    if (this.disposed) return;
+    const notes = this._notes;
+    const rect = notes ? this.plotRect() : null;
+    /** @type {Array<Record<string, any>>} */
+    const elements = [];
+    const text = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ y, /** @type {string} */ vertical) => ({
+      id, type: 'text', silent: true, z: 6, x: /** @type {any} */ (rect).x + /** @type {any} */ (rect).width - 4, y,
+      style: { text: words, fill: notes.color, font: `${notes.fontSize}px ${notes.fontFamily}`, textAlign: 'right', textVerticalAlign: vertical }
+    });
+    if (notes && rect) {
+      if (notes.range) {
+        let extent = null;
+        try { extent = this.chart.getModel()?.getComponent('yAxis', 0)?.axis?.scale?.getExtent?.(); } catch { /* no value axis */ }
+        if (Array.isArray(extent) && extent.every(Number.isFinite) && extent[1] > extent[0]) elements.push(text(NOTE_RANGE, notes.range(extent[0], extent[1]), rect.y + 2, 'top'));
+      }
+      const data = this._dataWindow;
+      if (notes.noData && data && this._cursorTime !== null && this._cursorTime !== undefined && this._cursorTime > data.max + data.step) {
+        elements.push(text(NOTE_NO_DATA, notes.noData(data.max), rect.y + rect.height - 3, 'bottom'));
+      }
+    }
+    const key = JSON.stringify(elements.map((e) => [e.id, e.style.text, e.x, e.y, e.style.fill, e.style.font]));
+    if (key === (this._notesKey ?? '[]')) return;
+    this._notesKey = key;
+    // (the two notes by id: one that has nothing to say is taken away)
+    const all = [NOTE_RANGE, NOTE_NO_DATA].map((id) => elements.find((e) => e.id === id) ?? { id, $action: 'remove' });
+    this._withRemote(() => { try { this.chart.setOption({ graphic: all }); } catch (error) { lcardsLog.debug('[ChartHost] notes', error); } });
   }
 
   /**
@@ -215,7 +303,9 @@ export class ChartHost {
    */
   patch(option) {
     if (this.disposed) return;
+    this._readSeries(option.series, false);
     this._withRemote(() => this.chart.setOption(option));
+    this._writeNotes();
   }
 
   /**
@@ -253,7 +343,9 @@ export class ChartHost {
 
   /** Follow the container's size. */
   resize() {
-    if (!this.disposed) this.chart.resize();
+    if (this.disposed) return;
+    this.chart.resize();
+    this._writeNotes();
   }
 
   /** Whether the user has zoomed in. */
@@ -306,7 +398,8 @@ export class ChartHost {
     if (this.disposed) return;
     const rect = this.plotRect();
     const window = this.xWindow();
-    if (time === null || !rect || !window || time < window.min || time > window.max) {
+    // (nor past its data: the pointer would stand at the last point, as if that were the time asked for)
+    if (time === null || !rect || !window || time < window.min || time > window.max || this.pastData(time)) {
       this._withRemote(() => {
         this.chart.dispatchAction({ type: 'hideTip' });
         this.chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });

@@ -213,18 +213,39 @@ keys:
   deck.temperature:
     type: boolean
     default: true
+  deck.feels_like:
+    type: boolean
+    default: false
+  deck.dew_point:
+    type: boolean
+    default: false
   deck.precipitation:
     type: boolean
     default: true
   deck.wind:
     type: boolean
     default: true
+  deck.gusts:
+    type: boolean
+    default: false
   deck.humidity:
+    type: boolean
+    default: false
+  deck.cloud:
     type: boolean
     default: false
   deck.pressure:
     type: boolean
     default: false
-  deck.cloud:
+  deck.uv:
+    type: boolean
+    default: false
+  deck.split.temperature:
+    type: boolean
+    default: false
+  deck.split.wind:
+    type: boolean
+    default: false
+  deck.split.humidity:
     type: boolean
     default: false

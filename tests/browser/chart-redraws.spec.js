@@ -224,3 +224,56 @@ test('sources on a console key: no entity behind the key is "No data", not a dat
     await expect(card.locator('.chart-empty')).toHaveCount(0, { timeout: 2000 });
     await expectNoErrors(page);
 });
+
+test('a pane of several lines: a series is drawn while its switch is on, the chart counts them, and its plot says its range and where its data ends', async ({ page }) => {
+    await mountCase(page, 'chart-four-series', { width: '600', height: '300' });
+    await page.waitForFunction(() => window.__card?._chartReady && window.__card?._dataArrived, null, { timeout: 15000 });
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        const raw = JSON.parse(JSON.stringify(w.__card._rawConfig ?? w.__card.config));
+        w.__reconfigure({
+            ...raw, console: 'deck_test', count_key: 'chart.shown',
+            // (each series on a switch of its own; the cursor on a key)
+            sources: raw.sources.map((/** @type {any} */ s, /** @type {number} */ i) => ({ ...s, visible: { when: { key: `show.${i}`, state: true, default: true } } })),
+            cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
+            style: { legend: { show: true, position: 'inside', show_icon: false }, yaxis: { labels: { show: false }, show_range: true } }
+        });
+    });
+    const state = () => page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        const option = w.__card._chart?.chart?.getOption();
+        if (!option) return null;
+        const notes = Object.fromEntries((option.graphic?.[0]?.elements ?? []).filter((/** @type {any} */ e) => /^lcards-note-/.test(e.id ?? '')).map((/** @type {any} */ e) => [e.id, e.style?.text]));
+        return {
+            lines: option.series.filter((/** @type {any} */ x) => x && x.id !== 'lcards-cursor' && (x.data?.length ?? 0) > 0).length,
+            legend: (option.legend?.[0]?.data ?? []).map((/** @type {any} */ d) => (typeof d === 'string' ? d : d.name)),
+            icon: option.legend?.[0]?.icon, coloured: (option.legend?.[0]?.data ?? []).every((/** @type {any} */ d) => typeof d === 'object' && !!d.textStyle?.color),
+            notes, count: w.lcards.core.consoleStateService.get('deck_test', 'chart.shown'), axisLabels: option.yAxis?.[0]?.axisLabel?.show
+        };
+    });
+    const set = (/** @type {Record<string, any>} */ values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('deck_test', v), values);
+    // all four drawn and counted; the names have no mark beside them and each is in its line's colour
+    await expect.poll(async () => (await state())?.lines, { timeout: 15_000 }).toBe(4);
+    const all = await state();
+    expect([all.count, all.legend, all.icon, all.coloured, all.axisLabels]).toEqual([4, ['Inside', 'Outside', 'Humidity', 'Level'], 'none', true, false]);
+    // the scale's range in the plot's corner, in place of the axis numbers
+    expect(all.notes['lcards-note-range']).toMatch(/^-?[\d.,]+ TO -?[\d.,]+/);
+    expect(all.notes['lcards-note-no-data']).toBeUndefined();
+    // a switch takes one line out, with its name; the count follows
+    await set({ 'show.1': false });
+    await expect.poll(async () => (await state()).lines, { timeout: 5000 }).toBe(3);
+    expect([(await state()).count, (await state()).legend]).toEqual([3, ['Inside', 'Humidity', 'Level']]);
+    await set({ 'show.0': false, 'show.2': false, 'show.3': false });
+    await expect.poll(async () => (await state()).count, { timeout: 5000 }).toBe(0);
+    await set({ 'show.0': true, 'show.1': true });
+    await expect.poll(async () => (await state()).lines, { timeout: 5000 }).toBe(2);
+    expect((await state()).count).toBe(2);
+    // the cursor past the last point: the plot says where its data ends; back inside it says nothing
+    await set({ 'time.offset_h': 2 });
+    await expect.poll(async () => (await state()).notes['lcards-note-no-data'] ?? '', { timeout: 5000 }).toMatch(/^NO DATA PAST [A-Z]{3} \d+ \d\d:\d\d$/);
+    // (and a linked chart's hover shows no crosshair there: the host says the time is past its data)
+    expect(await page.evaluate(() => { const h = /** @type {any} */ (window).__card._chart; const d = h._dataWindow; return [h.pastData(d.max + 2 * 3600000), h.pastData((d.min + d.max) / 2), h.pastData(d.min - 2 * 3600000)]; })).toEqual([true, false, true]);
+    await set({ 'time.offset_h': -1 });
+    await expect.poll(async () => (await state()).notes['lcards-note-no-data'], { timeout: 5000 }).toBeUndefined();
+    await expectNoErrors(page);
+});
