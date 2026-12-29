@@ -67,6 +67,8 @@ const PAGE = 'var(--primary-background-color, black)';
  * (the maintainer picked this from sheet 15, 2026-12-28).
  * @param {string} position @returns {Record<string, any>}
  */
+/** The bar a name's plate starts with (the references' bar labels): in the text's own colour, light on a dark plate, dark on the selected one's */
+const BAR = '▎';
 const plate = (position) => ({ label: { position, background: { default: PAGE, selected: MARK }, background_padding: 5, background_radius: 0, color: { default: LIGHT, selected: PAGE } } });
 /**
  * The spans a wide console's timeline offers, in hours from now [back, ahead], and the ruler's
@@ -440,8 +442,10 @@ const AREA_SPAN = 150;
  * (a finger needs 48 px), `reticle` a place's mark.
  */
 const TEXT = /** @type {const} */ ({
-  standard: { glance: 96, place: 40, value: 32, control: 20, fine: 16, row: 48, reticle: 40 },
-  large: { glance: 120, place: 48, value: 38, control: 24, fine: 18, row: 56, reticle: 48 }
+  // (name: a place's or a tracker's name on the map; card: the reading on a place's card; tcard: where a tracker is,
+  // on its card. Where Home Assistant has a text step of that size the number is the step's: 16 l, 20 xl, 24 2xl, 32 4xl, 40 5xl)
+  standard: { glance: 96, place: 40, value: 32, control: 20, fine: 16, row: 48, reticle: 40, name: 24, card: 56, tcard: 32 },
+  large: { glance: 120, place: 48, value: 38, control: 24, fine: 18, row: 56, reticle: 48, name: 28, card: 68, tcard: 40 }
 });
 
 /**
@@ -508,6 +512,7 @@ export default {
     { key: 'rest_after', group: 'console', when: { key: 'rest', not: 'none' }, label: 'After how many minutes', type: 'number', default: 5, helper: 'Minutes without a touch before it returns' },
     { key: 'title', group: 'console', label: 'Name on the header', type: 'text', default: 'Weather', helper: 'The word the console is headed with, as a small chip on its header (the phone arrangement: its title bar)' },
     { key: 'text_size', group: 'console', label: 'Text size', type: 'text', default: 'standard', options: [{ value: 'standard', label: 'Standard' }, { value: 'large', label: 'Large' }], helper: 'Standard is read from about two metres; large from further away, with taller rows. The sizes are written into the cards: change any of them afterwards' },
+    { key: 'text_scale', group: 'console', label: 'Text scale', type: 'number', default: 1, helper: 'Every text size, and the rows that hold them, times this number. 1 is the normal size. Filled in from the HA-LCARS font scale helper when there is one; apply the starter again after changing it' },
     { key: 'longitude', group: 'map', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', group: 'map', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
     { key: 'places', group: 'map', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with, unless a resting level below orbit names another. A place can have instruments of its own (an outdoor sensor, a rain gauge): they are listed beside its street map at the local level, in the wide arrangement' },
@@ -532,6 +537,9 @@ export default {
     const out = {};
     const lon = Number(hass?.config?.longitude);
     if (Number.isFinite(lon) && lon !== 0) out.longitude = Math.round(lon * 10) / 10;
+    // (the HA-LCARS font scale helper, when it is set: the console's text and rows are built at that scale)
+    const fontScale = Number(hass?.states?.['input_number.lcars_font_scale']?.state);
+    if (Number.isFinite(fontScale) && fontScale > 0 && fontScale !== 1) out.text_scale = Math.min(2, Math.max(0.5, fontScale));
     const weather = Object.keys(hass?.states ?? {}).find((id) => id.startsWith('weather.'));
     const home = hass?.states?.['zone.home'];
     if (home || weather) out.places = [{ entity: home ? 'zone.home' : '', ...(home ? {} : { latitude: Number(hass?.config?.latitude) || 0, longitude: Number(hass?.config?.longitude) || 0 }), name: home?.attributes?.friendly_name || 'Home', weather: weather ?? '' }];
@@ -609,7 +617,9 @@ export default {
     const wide = params.arrangement !== 'phone';
     /** The console's name on its header (in capitals, as every word of the chrome) */
     const title = (String(params.title ?? '').trim() || 'Weather').toUpperCase().slice(0, 24);
-    const T = TEXT[params.text_size === 'large' ? 'large' : 'standard'];
+    // (every size, and the rows worked out from them, times the text scale: 1 unless the starter was told otherwise)
+    const textScale = Math.min(2, Math.max(0.5, Number(params.text_scale) > 0 ? Number(params.text_scale) : 1));
+    const T = /** @type {{ [K in keyof typeof TEXT.standard]: number }} */ (Object.fromEntries(Object.entries(TEXT[params.text_size === 'large' ? 'large' : 'standard']).map(([k, v]) => [k, Math.round(v * textScale)])));
     /** The drawers of the wide arrangement: each an area of the layout that follows `drawer.<name>` */
     /** A wide console with anything that stands on the map has a marks drawer, and a master switch over the marks */
     const hasMarks = wide && (places.length > 0 || !!feed || sources.length > 0 || trackers.length > 0);
@@ -894,7 +904,7 @@ export default {
     /** Its own name in Home Assistant, or (an entity that is not there) the name from its id */
     const whoIs = (/** @type {{ name: string }} */ t) => `[[[ return '● ' + (entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${t.name}'); ]]]`;
     /** The same on the map, in capitals as the places' names are */
-    const whoOnMap = (/** @type {{ name: string }} */ t) => `[[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${t.name}').toUpperCase(); ]]]`;
+    const whoOnMap = (/** @type {{ name: string }} */ t) => `[[[ return '${BAR}' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${t.name}').toUpperCase(); ]]]`;
     const trackerPoints = trackers.flatMap((t) => {
       const at = { entity: t.entity, latlon: { entity: t.entity } };
       const on = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => [
@@ -914,15 +924,15 @@ export default {
           // (its card: while it is the open one, the trackers show and the rail's CARDS switch is on)
           visible: { when: [{ key: 'tracker', state: t.id, default: false }, ...trackersShown, ...cardsShown, ...(levels ? [atLevel(level)] : [])] },
           card: {
-            show: 'always', position: 'top-right', offset: [Math.round(T.reticle * 1.6), -Math.round(T.reticle)], width: Math.round(T.glance * 2.6), leader: { width: LEAD }, outward: true,
+            show: 'always', position: 'top-right', offset: [Math.round(T.reticle * 1.6), -Math.round(T.reticle)], width: Math.round(T.tcard * 6.25), leader: { width: LEAD }, outward: true,
             card: {
-              type: 'custom:lcards-button', id: `${id}_tcard_card_${level}_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, height: Math.round(T.control * 1.6 + T.place * 1.3 + T.fine * 1.9),
+              type: 'custom:lcards-button', id: `${id}_tcard_card_${level}_${t.id}`, console: id, entity: t.entity, preset: 'outline', min_height: 0, height: Math.round(T.control * 1.6 + T.tcard * 1.3 + T.fine * 1.9),
               text: {
                 name: { show: false },
                 // (its own name in Home Assistant, as the dot's label on the map)
                 label: { content: whoIs(t), show: true, position: 'top-left', font_size: T.control, color: ON },
                 close: { content: '✕', show: true, position: 'top-right', font_size: T.control, color: ON },
-                value: { content: WHERE, show: true, position: 'center-left', font_size: T.place, color: LIGHT, fit: true },
+                value: { content: WHERE, show: true, position: 'center-left', font_size: T.tcard, color: LIGHT, fit: true },
                 more: { content: FAR, show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
               },
               style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
@@ -986,7 +996,7 @@ export default {
       // the selected place: its reticle larger, in its selected colour, with hairlines through it;
       // the places' names in the size of a control
       // (the selected one's brackets half as large again, which thickens their strokes with them)
-      labels: { selected: { scale: 1.5, hairlines: true }, styles: { place: { font_size: T.control } } },
+      labels: { selected: { scale: 1.5, hairlines: true }, styles: { place: { font_size: T.name } } },
       // a reticle for each place: a tap selects it (its id, its weather entity and its name in one
       // write) and a hold goes one level down (back to orbit from the last)
       ...(places.length || trackerPoints.length ? {
@@ -1002,13 +1012,16 @@ export default {
           const colours = { color: { default: 'theme:colors.ui.secondary', selected: MARK } };
           // corner brackets with the name up and to the right on a line
           // (its name on a plate against the brackets: no thin line between them)
-          const reticle = { marker: { shape: 'corners', size: T.reticle }, label: p.name.toUpperCase(), style: 'place', text: plate('top-right'), overlap: true, ...colours };
+          const reticle = { marker: { shape: 'corners', size: T.reticle }, label: `${BAR}${p.name.toUpperCase()}`, style: 'place', text: plate('top-right'), overlap: true, ...colours };
           // (a hold goes one level closer, at this place: it selects it too, so the map never goes to what was tapped before)
           const hold = (/** @type {number} */ level) => (levels ? { hold_action: { action: 'set-state', ...(places.length > 1 ? { values: { ...selectPlace(p).values, 'view.level': level < levels ? level + 1 : 0 } } : { key: 'view.level', value: level < levels ? level + 1 : 0 }) } } : {});
           // The place's card (a wide console): the selected place's name, its reading in large text and a
           // line of conditions, on a line from its reticle; a tap opens the place deck. It stands on a
           // point of its own at the place, shown while that place is the selected one, the deck is
           // closed and its level shows (a `when` with a list), so the reticle itself never hides.
+          /** The head of a place's card: its name's row */
+          const HEAD_ROW = T.control + 8;
+          const openDeck = { action: 'set-state', values: { 'drawer.place': true, ...Object.fromEntries(SIDE_DRAWERS.filter((d) => d !== 'place' && drawers.includes(d)).map((d) => [`drawer.${d}`, false])) } };
           const cardOn = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => (wide ? [{
             // (its colour is the line's: the lit colour, as the selected reticle's)
             id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
@@ -1020,26 +1033,40 @@ export default {
               ...(levels ? [atLevel(level)] : [])
             ] },
             card: {
-              show: 'always', position: 'bottom-right', offset: [Math.round(T.reticle * 1.6), Math.round(T.reticle)], width: Math.round(T.glance * 2.9), leader: { width: LEAD }, outward: true,
+              show: 'always', position: 'bottom-right', offset: [Math.round(T.reticle * 1.6), Math.round(T.reticle)], width: Math.round(T.card * 3.6), leader: { width: LEAD }, outward: true,
+              // A panel of the console: the place's name on a lit bar, and under it the reading and a line of
+              // conditions in a frame of the same colour. A tap on either opens the place deck
               card: {
-                type: 'custom:lcards-button', id: `${id}_pcard_${level}_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
-                preset: 'outline', min_height: 0, height: p.weather ? Math.round(T.control * 1.6 + T.glance * 1.05 + T.fine * 1.9) : Math.round(T.control * 2.2 + T.fine * 1.6),
-                text: {
-                  name: { show: false },
-                  label: { content: p.name.toUpperCase(), show: true, position: 'top-left', font_size: T.control, color: ON },
-                  open: { content: 'PLACE ▸', show: true, position: 'top-right', font_size: T.fine, color: ON },
-                  ...(p.weather ? {
-                    value: { content: readingText('temperature'), show: true, position: 'center-left', font_size: Math.round(T.glance * 0.9), color: LIGHT },
-                    more: { content: CONDITIONS, show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
-                  } : {
-                    // (a place with no weather entity says so)
-                    none: { content: 'NO WEATHER ENTITY', show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
-                  })
+                type: 'custom:lcards-layout-card', id: `${id}_pcard_${level}_${p.id}`, console: id,
+                layout: {
+                  height: `${HEAD_ROW + (p.weather ? Math.round(T.card * 1.05 + T.fine * 1.9) : Math.round(T.fine * 2.4))}px`,
+                  'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${HEAD_ROW}px minmax(0, 1fr)`
                 },
-                // (on the page's own background, so it reads over the map; outlined in the lit colour)
-                style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
-                tap_action: { action: 'set-state', values: { 'drawer.place': true, ...Object.fromEntries(SIDE_DRAWERS.filter((d) => d !== 'place' && drawers.includes(d)).map((d) => [`drawer.${d}`, false])) } },
-                ...(p.weather ? MORE : {})
+                cards: [
+                  {
+                    type: 'custom:lcards-button', id: `${id}_pcard_head_${level}_${p.id}`, console: id, preset: 'filled', min_height: 0,
+                    text: { name: { show: false }, label: { content: p.name.toUpperCase(), show: true, position: 'center-left', font_size: T.control, fit: true }, open: { content: 'PLACE ▸', show: true, position: 'center-right', font_size: T.fine - 1 } },
+                    style: { card: { color: { background: ON } }, border: { radius: 0 } },
+                    tap_action: openDeck, ...(p.weather ? { hold_action: { action: 'more-info', entity: p.weather } } : {})
+                  },
+                  {
+                    type: 'custom:lcards-button', id: `${id}_pcard_body_${level}_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
+                    preset: 'outline', min_height: 0,
+                    text: {
+                      name: { show: false },
+                      ...(p.weather ? {
+                        value: { content: readingText('temperature'), show: true, position: 'center-left', font_size: T.card, color: LIGHT },
+                        more: { content: CONDITIONS, show: true, position: 'bottom-left', font_size: T.fine, color: OFF, fit: { min_font_size: 11 } }
+                      } : {
+                        // (a place with no weather entity says so)
+                        none: { content: 'NO WEATHER ENTITY', show: true, position: 'center-left', font_size: T.fine, color: OFF }
+                      })
+                    },
+                    // (on the page's own background, so it reads over the map; framed in the head's colour)
+                    style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { radius: 0, color: ON } },
+                    tap_action: openDeck, ...(p.weather ? MORE : {})
+                  }
+                ]
               }
             }
           }] : []);

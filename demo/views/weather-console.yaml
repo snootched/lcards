@@ -5261,7 +5261,7 @@ cards:
         hairlines: true
       styles:
         place:
-          font_size: 20
+          font_size: 24
     points:
       - id: weather_console_place_toronto
         latlon:
@@ -5272,7 +5272,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: TORONTO
+        label: ▎TORONTO
         style: place
         text:
           label:
@@ -5335,7 +5335,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: TORONTO
+        label: ▎TORONTO
         style: place
         text:
           label:
@@ -5399,7 +5399,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: TORONTO
+        label: ▎TORONTO
         style: place
         text:
           label:
@@ -5541,75 +5541,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_0_toronto
             console: weather_console
-            entity: weather.toronto
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: TORONTO
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_0_toronto
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: TORONTO
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.toronto
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_0_toronto
+                console: weather_console
+                entity: weather.toronto
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_card_1_toronto
         latlon:
           - 43.7
@@ -5645,75 +5679,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_1_toronto
             console: weather_console
-            entity: weather.toronto
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: TORONTO
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_1_toronto
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: TORONTO
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.toronto
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_1_toronto
+                console: weather_console
+                entity: weather.toronto
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_card_2_toronto
         latlon:
           - 43.7
@@ -5749,75 +5817,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_2_toronto
             console: weather_console
-            entity: weather.toronto
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: TORONTO
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_2_toronto
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: TORONTO
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.toronto
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_2_toronto
+                console: weather_console
+                entity: weather.toronto
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_card_3_toronto
         latlon:
           - 43.7
@@ -5852,75 +5954,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_3_toronto
             console: weather_console
-            entity: weather.toronto
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: TORONTO
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_3_toronto
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: TORONTO
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.toronto
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_3_toronto
+                console: weather_console
+                entity: weather.toronto
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_place_vancouver
         latlon:
           - 49.3
@@ -5930,7 +6066,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: VANCOUVER
+        label: ▎VANCOUVER
         style: place
         text:
           label:
@@ -5993,7 +6129,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: VANCOUVER
+        label: ▎VANCOUVER
         style: place
         text:
           label:
@@ -6057,7 +6193,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: VANCOUVER
+        label: ▎VANCOUVER
         style: place
         text:
           label:
@@ -6199,75 +6335,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_0_vancouver
             console: weather_console
-            entity: weather.engineering_vancouver_forecast
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: VANCOUVER
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_0_vancouver
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: VANCOUVER
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.engineering_vancouver_forecast
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_0_vancouver
+                console: weather_console
+                entity: weather.engineering_vancouver_forecast
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_card_1_vancouver
         latlon:
           - 49.3
@@ -6303,75 +6473,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_1_vancouver
             console: weather_console
-            entity: weather.engineering_vancouver_forecast
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: VANCOUVER
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_1_vancouver
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: VANCOUVER
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.engineering_vancouver_forecast
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_1_vancouver
+                console: weather_console
+                entity: weather.engineering_vancouver_forecast
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_card_2_vancouver
         latlon:
           - 49.3
@@ -6407,75 +6611,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_2_vancouver
             console: weather_console
-            entity: weather.engineering_vancouver_forecast
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: VANCOUVER
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_2_vancouver
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: VANCOUVER
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.engineering_vancouver_forecast
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_2_vancouver
+                console: weather_console
+                entity: weather.engineering_vancouver_forecast
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_card_3_vancouver
         latlon:
           - 49.3
@@ -6510,75 +6748,109 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_3_vancouver
             console: weather_console
-            entity: weather.engineering_vancouver_forecast
-            forecast:
-              offset:
-                map_range:
-                  key: time.offset_h
-                  default: 0
-                  smooth: 0
-            preset: outline
-            min_height: 0
-            height: 163
-            text:
-              name:
-                show: false
-              label:
-                content: VANCOUVER
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              value:
-                content: >-
-                  [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a
-                  === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || '';
-                  const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
-                show: true
-                position: center-left
-                font_size: 86
-                color: var(--primary-text-color)
-              more:
-                content: >-
-                  [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity)
-                  : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let
-                  t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null
-                  && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) %
-                  360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
-                  Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
-            hold_action:
-              action: more-info
+            layout:
+              height: 117px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_3_vancouver
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: VANCOUVER
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
+                  entity: weather.engineering_vancouver_forecast
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_3_vancouver
+                console: weather_console
+                entity: weather.engineering_vancouver_forecast
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    position: center-left
+                    font_size: 56
+                    color: var(--primary-text-color)
+                  more:
+                    content: >-
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
+                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
+                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
+                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
+                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
+                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                    show: true
+                    position: bottom-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                    fit:
+                      min_font_size: 11
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+                hold_action:
+                  action: more-info
       - id: weather_console_place_halifax
         latlon:
           - 44.6
@@ -6588,7 +6860,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: HALIFAX
+        label: ▎HALIFAX
         style: place
         text:
           label:
@@ -6651,7 +6923,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: HALIFAX
+        label: ▎HALIFAX
         style: place
         text:
           label:
@@ -6715,7 +6987,7 @@ cards:
         marker:
           shape: corners
           size: 40
-        label: HALIFAX
+        label: ▎HALIFAX
         style: place
         text:
           label:
@@ -6857,50 +7129,78 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_0_halifax
             console: weather_console
-            preset: outline
-            min_height: 0
-            height: 70
-            text:
-              name:
-                show: false
-              label:
-                content: HALIFAX
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              none:
-                content: NO WEATHER ENTITY
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
+            layout:
+              height: 66px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_0_halifax
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: HALIFAX
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_0_halifax
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  none:
+                    content: NO WEATHER ENTITY
+                    show: true
+                    position: center-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
       - id: weather_console_card_1_halifax
         latlon:
           - 44.6
@@ -6936,50 +7236,78 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_1_halifax
             console: weather_console
-            preset: outline
-            min_height: 0
-            height: 70
-            text:
-              name:
-                show: false
-              label:
-                content: HALIFAX
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              none:
-                content: NO WEATHER ENTITY
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
+            layout:
+              height: 66px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_1_halifax
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: HALIFAX
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_1_halifax
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  none:
+                    content: NO WEATHER ENTITY
+                    show: true
+                    position: center-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
       - id: weather_console_card_2_halifax
         latlon:
           - 44.6
@@ -7015,50 +7343,78 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_2_halifax
             console: weather_console
-            preset: outline
-            min_height: 0
-            height: 70
-            text:
-              name:
-                show: false
-              label:
-                content: HALIFAX
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              none:
-                content: NO WEATHER ENTITY
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
+            layout:
+              height: 66px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_2_halifax
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: HALIFAX
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_2_halifax
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  none:
+                    content: NO WEATHER ENTITY
+                    show: true
+                    position: center-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
       - id: weather_console_card_3_halifax
         latlon:
           - 44.6
@@ -7093,50 +7449,78 @@ cards:
           offset:
             - 64
             - 40
-          width: 278
+          width: 202
           leader:
             width: 5
           outward: true
           card:
-            type: custom:lcards-button
+            type: custom:lcards-layout-card
             id: weather_console_pcard_3_halifax
             console: weather_console
-            preset: outline
-            min_height: 0
-            height: 70
-            text:
-              name:
-                show: false
-              label:
-                content: HALIFAX
-                show: true
-                position: top-left
-                font_size: 20
-                color: theme:colors.card.buttonOn
-              open:
-                content: PLACE ▸
-                show: true
-                position: top-right
-                font_size: 16
-                color: theme:colors.card.buttonOn
-              none:
-                content: NO WEATHER ENTITY
-                show: true
-                position: bottom-left
-                font_size: 16
-                color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                color: theme:colors.card.buttonOn
-            tap_action:
-              action: set-state
-              values:
-                drawer.place: true
-                drawer.layers: false
-                drawer.marks: false
+            layout:
+              height: 66px
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: 28px minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_pcard_head_3_halifax
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: HALIFAX
+                    show: true
+                    position: center-left
+                    font_size: 20
+                    fit: true
+                  open:
+                    content: PLACE ▸
+                    show: true
+                    position: center-right
+                    font_size: 15
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
+              - type: custom:lcards-button
+                id: weather_console_pcard_body_3_halifax
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  none:
+                    content: NO WEATHER ENTITY
+                    show: true
+                    position: center-left
+                    font_size: 16
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color)
+                  border:
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    drawer.place: true
+                    drawer.layers: false
+                    drawer.marks: false
       - id: weather_console_tracker_0_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -7147,7 +7531,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
@@ -7218,7 +7602,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -7229,7 +7613,7 @@ cards:
             entity: device_tracker.lcards_demo_shuttle
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -7253,7 +7637,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -7291,7 +7675,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
@@ -7364,7 +7748,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -7375,7 +7759,7 @@ cards:
             entity: device_tracker.lcards_demo_shuttle
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -7399,7 +7783,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -7437,7 +7821,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
@@ -7510,7 +7894,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -7521,7 +7905,7 @@ cards:
             entity: device_tracker.lcards_demo_shuttle
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -7545,7 +7929,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -7583,7 +7967,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
@@ -7654,7 +8038,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -7665,7 +8049,7 @@ cards:
             entity: device_tracker.lcards_demo_shuttle
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -7689,7 +8073,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -7728,7 +8112,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
@@ -7799,7 +8183,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -7810,7 +8194,7 @@ cards:
             entity: device_tracker.lcards_demo_away_team
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -7834,7 +8218,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -7872,7 +8256,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
@@ -7945,7 +8329,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -7956,7 +8340,7 @@ cards:
             entity: device_tracker.lcards_demo_away_team
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -7980,7 +8364,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -8018,7 +8402,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
@@ -8091,7 +8475,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -8102,7 +8486,7 @@ cards:
             entity: device_tracker.lcards_demo_away_team
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -8126,7 +8510,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -8164,7 +8548,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
         style: place
         text:
@@ -8235,7 +8619,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -8246,7 +8630,7 @@ cards:
             entity: device_tracker.lcards_demo_away_team
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -8270,7 +8654,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -8309,7 +8693,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
@@ -8380,7 +8764,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -8391,7 +8775,7 @@ cards:
             entity: device_tracker.lcards_demo_runabout
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -8415,7 +8799,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -8453,7 +8837,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
@@ -8526,7 +8910,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -8537,7 +8921,7 @@ cards:
             entity: device_tracker.lcards_demo_runabout
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -8561,7 +8945,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -8599,7 +8983,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
@@ -8672,7 +9056,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -8683,7 +9067,7 @@ cards:
             entity: device_tracker.lcards_demo_runabout
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -8707,7 +9091,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:
@@ -8745,7 +9129,7 @@ cards:
           shape: dot
           size: 17
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+          [[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
@@ -8816,7 +9200,7 @@ cards:
           offset:
             - 64
             - -40
-          width: 250
+          width: 200
           leader:
             width: 5
           outward: true
@@ -8827,7 +9211,7 @@ cards:
             entity: device_tracker.lcards_demo_runabout
             preset: outline
             min_height: 0
-            height: 114
+            height: 104
             text:
               name:
                 show: false
@@ -8851,7 +9235,7 @@ cards:
                   String(entity.state).toUpperCase(); ]]]
                 show: true
                 position: center-left
-                font_size: 40
+                font_size: 32
                 color: var(--primary-text-color)
                 fit: true
               more:

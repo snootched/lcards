@@ -179,9 +179,9 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     // corner brackets at the size of the text tier, the name up and to the right against them (no line between)
     assert.deepEqual(reticles(globe).map((p) => [p.id, p.label, p.marker, p.leader, p.text.label.position, p.style]), [
-        ['wx_place_home', 'HOME', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place'],
-        ['wx_place_the_cottage', 'THE COTTAGE', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place'],
-        ['wx_place_jay', 'JAY', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place']
+        ['wx_place_home', '▎HOME', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place'],
+        ['wx_place_the_cottage', '▎THE COTTAGE', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place'],
+        ['wx_place_jay', '▎JAY', { shape: 'corners', size: 40 }, undefined, 'top-right', 'place']
     ]);
     // a name is on a plate, so it reads over any map: dark with light text, and the selected one's in the selected
     // orange with dark text (the page's own background, with black beside it: the variable alone is see-through there)
@@ -192,7 +192,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
         assert.equal(p.opacity, undefined);
     }
     // the selected one's brackets are half as large again
-    assert.deepEqual(globe.labels, { selected: { scale: 1.5, hairlines: true }, styles: { place: { font_size: 20 } } });
+    assert.deepEqual(globe.labels, { selected: { scale: 1.5, hairlines: true }, styles: { place: { font_size: 24 } } });
     // an entity's reticle follows the entity; typed coordinates stand still
     assert.deepEqual([reticles(globe)[0].latlon, reticles(globe)[0].entity], [{ entity: 'zone.home' }, 'zone.home']);
     assert.deepEqual([reticles(globe)[1].latlon, reticles(globe)[1].entity], [[45.3, -79.9], undefined]);
@@ -243,7 +243,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // the strip of places over them: a tile each, lit while it is the selected place, a tap selects it as its reticle does
     const strip = deck.cards.find((c) => c.id === 'wx_strip');
     assert.equal(strip.view_layout['overflow-x'], 'auto');
-    assert.deepEqual(strip.cards.map((c) => [c.id, c.text.label.content, c.entity, c.tap_action]), reticles(globe).map((p, n) => [`wx_strip_${['home', 'the_cottage', 'jay'][n]}`, p.label, [`weather.home`, 'weather.cottage', undefined][n], p.tap_action]));
+    assert.deepEqual(strip.cards.map((c) => [c.id, c.text.label.content, c.entity, c.tap_action]), reticles(globe).map((p, n) => [`wx_strip_${['home', 'the_cottage', 'jay'][n]}`, p.label.replace('▎', ''), [`weather.home`, 'weather.cottage', undefined][n], p.tap_action]));
     // (outlined tiles on the page's background: the selected one's outline and name lit, with a tint)
     assert.deepEqual(strip.cards.map((c) => c.preset), ['outline', 'outline', 'outline']);
     assert.deepEqual(strip.cards[1].style.border.color.map_range, { key: 'place', home: 'theme:colors.card.buttonOff', the_cottage: 'theme:colors.card.buttonOn', jay: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' });
@@ -265,19 +265,25 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(carriers[0].visible, { when: [{ key: 'place', state: 'home', default: true }, { key: 'drawer.place', state: false, default: true }, { key: 'cards.on', state: true, default: true }, { key: 'places.on', state: true, default: true }, MASTER] });
     assert.deepEqual(carriers[1].visible.when[0], { key: 'place', state: 'the_cottage', default: false });
     const pinned = carriers[0].card;
-    assert.deepEqual([pinned.show, pinned.position, pinned.leader, pinned.width], ['always', 'bottom-right', { width: 5 }, 278]);
-    assert.deepEqual([pinned.card.entity, pinned.card.text.label.content, pinned.card.text.value.content, pinned.card.text.value.font_size], ['weather.home', 'HOME', readingText('temperature'), 86]);
+    assert.deepEqual([pinned.show, pinned.position, pinned.leader, pinned.width], ['always', 'bottom-right', { width: 5 }, 202]);
+    // A panel of the console: the place's name on a lit bar (a mark says it opens the place), and under it the
+    // reading and a line of conditions, framed in the same colour
+    const [head, body] = pinned.card.cards;
+    assert.deepEqual([pinned.card.type, pinned.card.layout.height, pinned.card.layout['grid-template-rows']], ['custom:lcards-layout-card', '117px', '28px minmax(0, 1fr)']);
+    assert.deepEqual([head.text.label.content, head.text.open.content, head.style.card.color.background], ['HOME', 'PLACE ▸', 'theme:colors.card.buttonOn']);
+    assert.deepEqual([body.entity, body.text.value.content, body.text.value.font_size, body.style.border.color], ['weather.home', readingText('temperature'), 56, 'theme:colors.card.buttonOn']);
     // (its line: the sky, the wind rounded with the way it blows from, the humidity)
-    assert.match(pinned.card.text.more.content, /^\[\[\[ .*formatEntityState.*'WIND ' \+ Math\.round\(w\).*wind_bearing.*'NW'.*humidity.* \]\]\]$/);
-    // (away from now it reads the forecast, like the deck; a tap opens the deck)
-    assert.deepEqual(pinned.card.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
-    // (a tap opens the place deck, and closes the layers and the marks drawers: one at a time)
-    assert.deepEqual(pinned.card.tap_action, { action: 'set-state', values: { 'drawer.place': true, 'drawer.layers': false, 'drawer.marks': false } });
+    assert.match(body.text.more.content, /^\[\[\[ .*formatEntityState.*'WIND ' \+ Math\.round\(w\).*wind_bearing.*'NW'.*humidity.* \]\]\]$/);
+    // (away from now it reads the forecast, like the deck)
+    assert.deepEqual(body.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
+    // (a tap on either opens the place deck, and closes the layers and the marks drawers: one at a time; a hold opens more info)
+    for (const part of [head, body]) assert.deepEqual(part.tap_action, { action: 'set-state', values: { 'drawer.place': true, 'drawer.layers': false, 'drawer.marks': false } });
+    assert.deepEqual([head.hold_action, body.hold_action], [{ action: 'more-info', entity: 'weather.home' }, { action: 'more-info' }]);
     // a place with no weather entity: its name, and that it has none
-    assert.deepEqual(Object.keys(carriers[2].card.card.text), ['name', 'label', 'open', 'none']);
-    assert.equal(carriers[2].card.card.text.none.content, 'NO WEATHER ENTITY');
-    // (the line to it and its outline are in the lit colour; a mark says it opens the place)
-    assert.deepEqual([carriers[0].color, pinned.card.style.border.color, pinned.card.text.open.content], ['theme:colors.ui.tertiary', 'theme:colors.card.buttonOn', 'PLACE ▸']);
+    assert.deepEqual(carriers[2].card.card.cards.map((c) => Object.keys(c.text)), [['name', 'label', 'open'], ['name', 'none']]);
+    assert.equal(carriers[2].card.card.cards[1].text.none.content, 'NO WEATHER ENTITY');
+    // (the line to it is in the lit colour)
+    assert.equal(carriers[0].color, 'theme:colors.ui.tertiary');
     assert.equal(out.view.cards.find((c) => c.id === 'wx_glance'), undefined, 'no glance in the map\'s corner');
     // a chart for each reading, on the selected place too: what was recorded and the forecast, on the timeline's own
     // hours, each in a row that is open while its reading is switched on
@@ -417,8 +423,8 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     // On the globe and the regional map it is a named reticle; on the street map a position mark with no name
     // (the map names the town itself) and, for a zone, its radius
     assert.deepEqual(reticles(globe).filter((p) => /_home$/.test(p.id)).map((p) => [p.id, p.object, p.marker, p.label, p.visible.when[0], p.zone_radius]), [
-        ['wx_place_home', 'wx_earth', { shape: 'corners', size: 40 }, 'HOME', { key: 'view.level', below: 0.5, default: true }, undefined],
-        ['wx_region_home', 'wx_region', { shape: 'corners', size: 40 }, 'HOME', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
+        ['wx_place_home', 'wx_earth', { shape: 'corners', size: 40 }, '▎HOME', { key: 'view.level', below: 0.5, default: true }, undefined],
+        ['wx_region_home', 'wx_region', { shape: 'corners', size: 40 }, '▎HOME', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
         ['wx_street_home', 'wx_streets', { shape: 'dot', size: 13 }, undefined, { key: 'view.level', above: 1.5, default: false }, true]
     ]);
     assert.equal(reticles(globe).find((p) => p.id === 'wx_street_the_cottage').zone_radius, undefined);
@@ -466,7 +472,7 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
 
 test('no card with an entity is left to a button\'s default tap, which toggles: a weather entity cannot be switched', () => {
     // (the line under the strip asked Home Assistant for weather.turn_off on every tap, hold and double tap, 2026-12-28)
-    const every = (cards) => (cards ?? []).flatMap((c) => [c, ...every(c.cards), ...every((c.points ?? []).map((p) => p.card).filter(Boolean))]);
+    const every = (cards) => (cards ?? []).flatMap((c) => [c, ...every(c.cards), ...every((c.points ?? []).map((p) => p.card?.card).filter(Boolean))]);
     const three = [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }, { latitude: 45.3, longitude: -79.9, name: 'The Cottage', weather: 'weather.cottage' }, { entity: 'person.jay', name: '', weather: '' }];
     const consoles = {
         wide: { places: three, trackers: 'person.jay, device_tracker.car', lightning: 'blitzortung', zoom: 'area' },
@@ -528,6 +534,19 @@ test('the header: a bar, chips with the console\'s name, and three words that ar
     assert.deepEqual(flat(one.view.cards).find((c) => c.id === 'wx_showing').tap_action, { action: 'set-state', values: { 'drawer.place': true, 'drawer.layers': false, 'drawer.marks': false } });
     assert.equal(one.declaration.keys['list.places'], undefined);
     assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
+test('text sizes: one table, on Home Assistant\'s steps where one fits, and every size and row times the text scale', () => {
+    const sizes = (typed) => { const cards = flat(build({ console_id: 'wx', places: PLACES, ...typed }).view.cards); const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card'); return { name: globe.labels.styles.place.font_size, reading: globe.points.find((p) => p.card).card.card.cards[1].text.value.font_size, control: cards.find((c) => c.id === 'wx_drawer_layers').text.label.font_size, rail: cards.find((c) => c.id === 'wx_rail').layout['grid-template-rows'].split(' ')[0] }; };
+    // (a name on the map 24, 2xl; the card's reading 56; controls 20, xl)
+    assert.deepEqual(sizes({}), { name: 24, reading: 56, control: 20, rail: '48px' });
+    // the scale multiplies the texts and the rows that hold them, between a half and double
+    assert.deepEqual(sizes({ text_scale: 1.25 }), { name: 30, reading: 70, control: 25, rail: '60px' });
+    assert.deepEqual([sizes({ text_scale: 9 }).control, sizes({ text_scale: 'x' }).control, sizes({ text_scale: 0 }).control], [40, 20, 20]);
+    // it is filled in from the HA-LCARS font scale helper, when that is set
+    const helper = (state) => starter.defaults({ hass: { config: {}, states: { 'input_number.lcars_font_scale': { state } } } }).text_scale;
+    assert.deepEqual([helper('1.2'), helper('1'), helper('unknown'), helper('5')], [1.2, undefined, undefined, 2]);
+    assert.deepEqual(issues({ views: [build({ console_id: 'wx', places: PLACES, text_scale: 1.25 }).view] }), []);
 });
 
 test('the transport: NOW over the span, PLAY over what it does while playing', () => {
@@ -741,7 +760,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     const large = flat(build({ console_id: 'wx', places: PLACES, text_size: 'large' }).view.cards);
     assert.equal(large.find((c) => c.id === 'wx_layers').layout['grid-template-rows'].split(' ')[1], '50px');
     assert.deepEqual(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points[0].marker, { shape: 'corners', size: 48 });
-    assert.equal(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.card).card.card.text.value.font_size, 108);
+    assert.equal(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.card).card.card.cards[1].text.value.font_size, 68);
     // with no place there is no deck and no glance, and the console still builds
     const bare = build({ places: [], layers: '' });
     assert.equal(flat(bare.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points, undefined);
@@ -920,7 +939,7 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     // a dot with its name on each level's map (not a place's brackets), while TRACKERS is on; a tap selects it.
     // The name is the one Home Assistant gives it, in capitals; from its entity id while the entity is not there
     const dots = globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id));
-    const onMap = "[[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'ANNA').toUpperCase(); ]]]";
+    const onMap = "[[[ return '▎' + String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'ANNA').toUpperCase(); ]]]";
     assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 17 }, onMap, { entity: 'person.anna' }, { action: 'set-state', values: { tracker: 'anna', 'tracker.point': 'wx_tracker_0_anna' } }]));
     assert.deepEqual(dots[1].visible, { when: [{ key: 'trackers.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }] });
     assert.deepEqual(dots[1].selected, { when: { key: 'tracker', state: 'anna', default: false } });
