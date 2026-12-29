@@ -448,6 +448,13 @@ export function usesMap(config) {
 export const OVERLAY_TYPES = /** @type {const} */ (['geo_locations', 'areas']);
 
 /**
+ * The marks an events object (`geo_locations`) draws for each event: a dot, or a glyph that
+ * says what the source is (a bolt for lightning, rings for an earthquake, a flame for a fire).
+ * Each is worked out per pixel on the graphics card, in the object's colour.
+ */
+export const GEO_SHAPES = /** @type {const} */ (['dot', 'bolt', 'rings', 'flame', 'diamond', 'triangle', 'square']);
+
+/**
  * Whether a config needs the overlays chunk: a `geo_locations` or an `areas` object.
  * @param {any} config
  */

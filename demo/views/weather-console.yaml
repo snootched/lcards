@@ -4674,12 +4674,6 @@ cards:
         text:
           name:
             show: false
-          label:
-            content: ●
-            show: true
-            position: center
-            font_size: 20
-            color: var(--lcars-orange, var(--lcards-orange-medium))
         style:
           card:
             color:
@@ -4689,6 +4683,13 @@ cards:
           key: events.lcards_demo_lightning.on
           toggle: true
           default: true
+        icon: mdi:flash
+        show_icon: true
+        icon_area: none
+        icon_style:
+          color: var(--lcars-orange, var(--lcards-orange-medium))
+          size: 20
+          position: center
       - type: custom:lcards-button
         id: weather_console_mark_events_lcards_demo_lightning
         console: weather_console
@@ -4760,12 +4761,6 @@ cards:
         text:
           name:
             show: false
-          label:
-            content: ●
-            show: true
-            position: center
-            font_size: 20
-            color: var(--lcars-yellow, var(--lcards-yellow-medium))
         style:
           card:
             color:
@@ -4775,6 +4770,13 @@ cards:
           key: events.blitzortung.on
           toggle: true
           default: true
+        icon: mdi:flash
+        show_icon: true
+        icon_area: none
+        icon_style:
+          color: var(--lcars-yellow, var(--lcards-yellow-medium))
+          size: 20
+          position: center
       - type: custom:lcards-button
         id: weather_console_mark_events_blitzortung
         console: weather_console
@@ -9827,6 +9829,7 @@ cards:
         id: weather_console_events_lcards_demo_lightning_earth
         object: weather_console_earth
         source: lcards_demo_lightning
+        shape: bolt
         color: var(--lcars-orange, var(--lcards-orange-medium))
         max: 1000
         opacity:
@@ -9852,6 +9855,7 @@ cards:
         id: weather_console_events_blitzortung_earth
         object: weather_console_earth
         source: blitzortung
+        shape: bolt
         color: var(--lcars-yellow, var(--lcards-yellow-medium))
         max: 1000
         opacity:
@@ -10209,6 +10213,7 @@ cards:
         id: weather_console_events_lcards_demo_lightning_region
         object: weather_console_region
         source: lcards_demo_lightning
+        shape: bolt
         color: var(--lcars-orange, var(--lcards-orange-medium))
         max: 1000
         opacity:
@@ -10234,6 +10239,7 @@ cards:
         id: weather_console_events_blitzortung_region
         object: weather_console_region
         source: blitzortung
+        shape: bolt
         color: var(--lcars-yellow, var(--lcards-yellow-medium))
         max: 1000
         opacity:
@@ -10592,6 +10598,7 @@ cards:
         id: weather_console_events_lcards_demo_lightning_area
         object: weather_console_area
         source: lcards_demo_lightning
+        shape: bolt
         color: var(--lcars-orange, var(--lcards-orange-medium))
         max: 1000
         opacity:
@@ -10617,6 +10624,7 @@ cards:
         id: weather_console_events_blitzortung_area
         object: weather_console_area
         source: blitzortung
+        shape: bolt
         color: var(--lcars-yellow, var(--lcards-yellow-medium))
         max: 1000
         opacity:
@@ -10683,6 +10691,7 @@ cards:
         id: weather_console_events_lcards_demo_lightning_streets
         object: weather_console_streets
         source: lcards_demo_lightning
+        shape: bolt
         color: var(--lcars-orange, var(--lcards-orange-medium))
         max: 1000
         opacity:
@@ -10707,6 +10716,7 @@ cards:
         id: weather_console_events_blitzortung_streets
         object: weather_console_streets
         source: blitzortung
+        shape: bolt
         color: var(--lcars-yellow, var(--lcards-yellow-medium))
         max: 1000
         opacity:

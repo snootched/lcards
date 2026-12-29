@@ -210,20 +210,25 @@ export function consoleRings(typed, unit) {
 const EVENTS_MAX = 1000;
 /** The colours of the sources of events, in the order the sources are given: theme colours, the first the map's orange */
 const EVENT_COLORS = [MARK, 'var(--lcars-yellow, var(--lcards-yellow-medium))', 'var(--lcars-violet, var(--lcards-blue-medium))', 'var(--lcars-green, var(--lcards-blue-light))', 'var(--lcars-peach, var(--lcards-orange-light))'];
-/** What the known sources of events are, and whose they are: [name, short name] */
-const EVENT_SOURCES = /** @type {Record<string, [string, string]>} */ ({
-  blitzortung: ['LIGHTNING', 'BLITZ'], usgs_earthquakes_feed: ['EARTHQUAKES', 'USGS'], gdacs: ['DISASTERS', 'GDACS'], geonetnz_quakes: ['EARTHQUAKES', 'GEONET'],
-  nsw_rural_fire_service_feed: ['FIRES', 'NSW RFS'], qld_bushfire: ['FIRES', 'QLD'], ign_sismologia: ['EARTHQUAKES', 'IGN']
+/** What the known sources of events are, whose they are, and the glyph that marks one: [name, short name, shape] */
+const EVENT_SOURCES = /** @type {Record<string, [string, string, string]>} */ ({
+  blitzortung: ['LIGHTNING', 'BLITZ', 'bolt'], usgs_earthquakes_feed: ['EARTHQUAKES', 'USGS', 'rings'], gdacs: ['DISASTERS', 'GDACS', 'triangle'], geonetnz_quakes: ['EARTHQUAKES', 'GEONET', 'rings'],
+  nsw_rural_fire_service_feed: ['FIRES', 'NSW RFS', 'flame'], qld_bushfire: ['FIRES', 'QLD', 'flame'], ign_sismologia: ['EARTHQUAKES', 'IGN', 'rings']
 });
+/** The icon that stands for a glyph on a source's row of the marks drawer */
+const SHAPE_ICONS = /** @type {Record<string, string>} */ ({ dot: 'mdi:circle', bolt: 'mdi:flash', rings: 'mdi:record-circle-outline', flame: 'mdi:fire', diamond: 'mdi:rhombus', triangle: 'mdi:triangle', square: 'mdi:square' });
 /**
- * A source of events in words: a known one by what it is, another by its id.
+ * A source of events in words and its mark: a known one by what it is; another by its id, with a
+ * glyph when the id says what it is (lightning, a quake, a fire) and a dot when it does not.
  * @param {string} source - the geo_location entities' source
- * @returns {{ name: string, short: string }}
+ * @returns {{ name: string, short: string, shape: string }}
  */
 export function eventLook(source) {
   const known = EVENT_SOURCES[source];
   const words = String(source ?? '').replace(/_/g, ' ').toUpperCase();
-  return known ? { name: known[0], short: known[1] } : { name: words, short: words.split(' ')[0] ?? '' };
+  if (known) return { name: known[0], short: known[1], shape: known[2] };
+  const shape = /lightning|blitz/.test(source) ? 'bolt' : /quake|seism/.test(source) ? 'rings' : /fire/.test(source) ? 'flame' : 'dot';
+  return { name: words, short: words.split(' ')[0] ?? '', shape };
 }
 
 /** A catalogue layer id as written: lowercase, hyphens as underscores @param {any} id @returns {string} */
@@ -847,7 +852,7 @@ export default {
     // count is honest up to there). The phone arrangement has one switch and one colour for them all.
     const dotsOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => (wide
       ? events.map((e) => ({
-        type: 'geo_locations', id: `${id}_events_${e.id}_${host}`, object: `${id}_${host}`, source: e.id, color: e.color, max: EVENTS_MAX, ...shows, ...(host === 'earth' ? { count_key: `events.${e.id}.count` } : {}),
+        type: 'geo_locations', id: `${id}_events_${e.id}_${host}`, object: `${id}_${host}`, source: e.id, shape: e.shape, color: e.color, max: EVENTS_MAX, ...shows, ...(host === 'earth' ? { count_key: `events.${e.id}.count` } : {}),
         visible: { when: allOf(marked(`events.${e.id}.on`)) }
       }))
       : sources.length ? [{
@@ -1223,14 +1228,14 @@ export default {
     // The marks drawer's rows: [the row's cards, its areas, its height]. A row is a block lit while its switch is on
     /** @type {{ cards: any[], areas: string, height: string }[]} */
     const markRows = [];
-    const markRow = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ key, /** @type {{ short?: string, color?: string }} */ more = {}) => {
+    const markRow = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ key, /** @type {{ short?: string, color?: string, shape?: string }} */ more = {}) => {
       const follow = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key, active: lit, inactive: quiet, default: lit } });
       const tap_action = { action: 'set-state', key, toggle: true, default: true };
       const cell = (/** @type {string} */ part, /** @type {Record<string, any>} */ text, /** @type {any} */ background) => ({ type: 'custom:lcards-button', id: `${id}_mark_${name}${part}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `m_${name}${part}` }, text: { name: { show: false }, ...text }, style: { card: { color: { background } } }, tap_action });
       markRows.push({
         cards: [
           // (the mark as the map draws it, in its source's colour)
-          ...(more.color ? [cell('_g', { label: { content: '●', show: true, position: 'center', font_size: T.control, color: more.color } }, DEEP)] : []),
+          ...(more.color ? [{ ...cell('_g', {}, DEEP), icon: SHAPE_ICONS[more.shape ?? 'dot'] ?? SHAPE_ICONS.dot, show_icon: true, icon_area: 'none', icon_style: { color: more.color, size: Math.round(T.control * (more.shape && more.shape !== 'dot' ? 1 : 0.6)), position: 'center' } }] : []),
           cell('', { label: { content: text, show: true, position: 'center-left', font_size: T.control, fit: true } }, follow(ON, OFF)),
           ...(more.short ? [cell('_c', { label: { content: more.short, show: true, position: 'center', font_size: T.fine - 2, color: LIGHT, fit: true } }, follow(LIT_CELL, DARK))] : [])
         ],
@@ -1244,7 +1249,7 @@ export default {
     if (hasMarks) {
       if (feed) { markHead('areas', 'ALERT AREAS'); markRow('areas', 'AREAS · {console:alert.count}', 'alerts.on', { short: sourceShort(feed) }); }
       if (events.length) markHead('events', 'EVENTS');
-      for (const e of events) markRow(`events_${e.id}`, `${e.name} · {console:events.${e.id}.count}`, `events.${e.id}.on`, { short: e.short, color: e.color });
+      for (const e of events) markRow(`events_${e.id}`, `${e.name} · {console:events.${e.id}.count}`, `events.${e.id}.on`, { short: e.short, color: e.color, shape: e.shape });
       if (trackers.length || places.length) markHead('map', 'ON THE MAP');
       if (trackers.length) markRow('trackers', `TRACKERS · ${trackers.length}`, 'trackers.on');
       if (places.length) { markRow('places', `PLACES · ${places.length}`, 'places.on'); markRow('cards', 'PLACE CARDS', 'cards.on'); }

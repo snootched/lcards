@@ -99,3 +99,48 @@ test('the dots are for now: with the scene\'s clock away from now (a timeline mo
     await expect.poll(async () => (await info(page, 'strikes'))?.shown, { timeout: 30_000 }).toBe(60);
     await expect.poll(async () => (await labels(page)).length, { timeout: 10_000 }).toBeGreaterThan(0);
 });
+
+test('shape: a glyph for each event in the object\'s colour with a dark edge; a dot is as it was', async ({ page }) => {
+    await mountCase(page, 'astro-geo');
+    await expect.poll(async () => (await info(page, 'quakes'))?.listed, { timeout: 30_000 }).toBe(8);
+    /** The eight sample earthquakes alone on a plain blue sphere, as `shape`: how many pixels are in the object's colour, and how many are black */
+    const drawn = async (shape) => {
+        await page.evaluate((s) => /** @type {any} */ (window).__reconfigure({
+            type: 'custom:lcards-astrometrics-card', height: 460,
+            camera: { controls: false, view: 'v', views: { v: { target: [0, 0, 0], yaw: 0, tilt: 60, distance: 70 } } },
+            objects: [
+                { type: 'sphere', id: 'earth', radius: 26, rotation: [0, 92, 0], fill: { color: '#0000ff' } },
+                { type: 'geo_locations', id: 'quakes', object: 'earth', source: 'sample_earthquakes', color: '#ff00ff', size: 40, flash: false, ...(s ? { shape: s } : {}) }
+            ]
+        }), shape);
+        await expect.poll(async () => (await info(page, 'quakes'))?.shown, { timeout: 20_000 }).toBeGreaterThan(0);
+        await page.waitForTimeout(700);
+        return page.evaluate(() => {
+            const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
+            const data = /** @type {any} */ (window).__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
+            let colour = 0, black = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                if (data[i + 3] < 250) continue;
+                if (data[i] > 220 && data[i + 1] < 40 && data[i + 2] > 220) colour++;
+                else if (data[i] < 12 && data[i + 1] < 12 && data[i + 2] < 12) black++;
+            }
+            return { colour, black };
+        });
+    };
+    const dot = await drawn(null);
+    expect((await info(page, 'quakes')).shape).toBe('dot');
+    expect(dot.colour).toBeGreaterThan(300);
+    expect(dot.black).toBe(0);
+    for (const shape of ['bolt', 'rings', 'flame', 'diamond', 'triangle', 'square']) {
+        const glyph = await drawn(shape);
+        expect((await info(page, 'quakes')).shape, shape).toBe(shape);
+        // (the glyph is drawn: some of its box in the colour, less than the dot's disc fills, and a dark edge round it)
+        expect(glyph.colour, `${shape}: in the object's colour`).toBeGreaterThan(100);
+        expect(glyph.black, `${shape}: a dark edge`).toBeGreaterThan(60);
+    }
+    // a glyph's size is 14 px unless the config says, a dot's 6
+    await page.evaluate(() => /** @type {any} */ (window).__reconfigure({ type: 'custom:lcards-astrometrics-card', height: 460, objects: [{ type: 'sphere', id: 'earth', radius: 26 }, { type: 'geo_locations', id: 'a', object: 'earth', source: 'sample_earthquakes', shape: 'bolt' }, { type: 'geo_locations', id: 'b', object: 'earth', source: 'sample_earthquakes' }] }));
+    await expect.poll(async () => (await info(page, 'a'))?.size, { timeout: 20_000 }).toBe(14);
+    expect((await info(page, 'b')).size).toBe(6);
+    await expectNoErrors(page);
+});

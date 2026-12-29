@@ -13,6 +13,7 @@ import { Group, Points, BufferGeometry, BufferAttribute, ShaderMaterial, Color, 
 import { built, num } from '../objects/common.js';
 import { latlonToLocal } from '../placements.js';
 import { geoSources, GEO_MOST } from './geo-feed.js';
+import { GEO_SHAPES } from '../names.js';
 import { prefersReducedMotion } from '../../../utils/reduced-motion.js';
 
 /** How long a new dot flashes, seconds */
@@ -44,15 +45,58 @@ void main() {
 const FRAGMENT = /* glsl */`
 uniform vec3 uColor;
 uniform float uOpacity;
+uniform int uShape;
 varying float vAlpha;
 varying float vFlash;
+
+// A glyph's outline as a distance: under 0 inside it. q runs from -1 to 1 across the point, y up.
+float bolt(vec2 q) {
+  // a lightning bolt: seven corners, clockwise from its top (the distance to a polygon, its sign from the crossings)
+  vec2 v[7];
+  v[0] = vec2(0.15, 0.95); v[1] = vec2(-0.55, -0.12); v[2] = vec2(-0.05, -0.12); v[3] = vec2(-0.25, -0.95);
+  v[4] = vec2(0.55, 0.2); v[5] = vec2(0.05, 0.2); v[6] = vec2(0.38, 0.95);
+  float d = dot(q - v[0], q - v[0]);
+  float s = 1.0;
+  for (int i = 0; i < 7; i++) {
+    vec2 a = v[i];
+    vec2 b = i == 0 ? v[6] : v[i - 1];
+    vec2 e = b - a;
+    vec2 w = q - a;
+    vec2 c = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+    d = min(d, dot(c, c));
+    bvec3 cond = bvec3(q.y >= a.y, q.y < b.y, e.x * w.y > e.y * w.x);
+    if (all(cond) || all(not(cond))) s = -s;
+  }
+  return s * sqrt(d);
+}
+float glyph(vec2 q) {
+  if (uShape == 1) return bolt(q);
+  // rings round a middle: an earthquake
+  if (uShape == 2) return min(abs(length(q) - 0.7) - 0.12, length(q) - 0.26);
+  // a flame: a round foot under a point
+  if (uShape == 3) return min(length(q - vec2(0.0, -0.3)) - 0.56, max(-0.12 - q.y, abs(q.x) - (0.92 - q.y) * 0.47));
+  if (uShape == 4) return abs(q.x) * 1.3 + abs(q.y) - 0.9;
+  if (uShape == 5) return max(-0.68 - q.y, abs(q.x) - (0.88 - q.y) * 0.56);
+  return max(abs(q.x), abs(q.y)) - 0.68;
+}
 void main() {
-  float d = length(gl_PointCoord - 0.5) * 2.0;
-  // a disc; while it flashes, a bright middle inside a soft halo
-  float disc = 1.0 - smoothstep(0.75, 1.0, d);
-  float a = mix(disc, (1.0 - d) * (1.0 - d) + step(d, 0.35), vFlash) * vAlpha * uOpacity;
-  if (a < 0.01) discard;
-  gl_FragColor = vec4(mix(uColor, vec3(1.0), vFlash * 0.6), min(1.0, a));
+  if (uShape == 0) {
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    // a disc; while it flashes, a bright middle inside a soft halo
+    float disc = 1.0 - smoothstep(0.75, 1.0, d);
+    float a = mix(disc, (1.0 - d) * (1.0 - d) + step(d, 0.35), vFlash) * vAlpha * uOpacity;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(mix(uColor, vec3(1.0), vFlash * 0.6), min(1.0, a));
+  } else {
+    // a glyph in the object's colour with a dark edge round it, so it reads on a bright map as on a dark one
+    vec2 q = (gl_PointCoord - 0.5) * vec2(2.2, -2.2);
+    float d = glyph(q);
+    float fill = 1.0 - smoothstep(-0.06, 0.02, d);
+    float edge = 1.0 - smoothstep(0.1, 0.2, d);
+    float a = edge * vAlpha * uOpacity;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(mix(uColor, vec3(1.0), vFlash * 0.6) * fill, min(1.0, a));
+  }
   #include <colorspace_fragment>
 }`;
 
@@ -80,7 +124,9 @@ export function buildGeoLocations(cfg, ctx) {
   const max = Math.min(GEO_MOST, Math.max(1, Math.round(num(cfg.max, 200))));
   const maxAge = Math.max(0, num(cfg.max_age, 0)) * 60;
   const labels = cfg.label === true ? Math.min(max, Math.max(0, Math.round(num(cfg.labels, 12)))) : 0;
-  const size = Math.max(1, num(cfg.size, 6));
+  // (a glyph needs more room than a dot to be told from another: 14 px unless the config says)
+  const shape = Math.max(0, /** @type {readonly string[]} */ (GEO_SHAPES).indexOf(String(cfg.shape ?? 'dot')));
+  const size = Math.max(1, num(cfg.size, shape ? 14 : 6));
   const still = prefersReducedMotion();
 
   const positions = new Float32Array(max * 3), born = new Float32Array(max);
@@ -93,7 +139,7 @@ export function buildGeoLocations(cfg, ctx) {
     vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
     blending: cfg.blend === 'add' ? AdditiveBlending : NormalBlending,
     uniforms: {
-      uNow: { value: 0 }, uMaxAge: { value: maxAge }, uSize: { value: size }, uFlash: { value: cfg.flash === false || still ? 0 : 1 },
+      uNow: { value: 0 }, uMaxAge: { value: maxAge }, uSize: { value: size }, uShape: { value: shape }, uFlash: { value: cfg.flash === false || still ? 0 : 1 },
       uColor: { value: new Color().setRGB(c[0], c[1], c[2], SRGBColorSpace) }, uOpacity: { value: num(cfg.opacity, 1) * (c[3] ?? 1) }
     }
   });
@@ -206,7 +252,7 @@ export function buildGeoLocations(cfg, ctx) {
   };
   /** What a scene that stands still is woken for: a dot that goes, and the fade of the others */
   out.nextChange = () => (expires === Infinity ? null : { at: Math.min(expires * 1000 + 1, Date.now() + (maxAge / FADE_STEPS) * 1000) });
-  /** @type {any} */ (out).geoInfo = () => ({ listed: list.length, away, shown, labels: named ? named.split('|').length : 0, on: placedOn?.id ?? null, flashing: Date.now() / 1000 < flashUntil });
+  /** @type {any} */ (out).geoInfo = () => ({ listed: list.length, away, shown, shape: GEO_SHAPES[shape], size, labels: named ? named.split('|').length : 0, on: placedOn?.id ?? null, flashing: Date.now() / 1000 < flashUntil });
   out.dispose = () => { stop?.(); geometry.dispose(); material.dispose(); };
   return out;
 }

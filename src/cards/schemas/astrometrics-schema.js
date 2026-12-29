@@ -28,7 +28,7 @@ import {
     SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, AREA_KINDS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, FILL_PRESET_TYPES, MODEL_MATERIALS,
     WELL_SHAPE_NAMES, DEFORM_TYPES, BEND_MOTIONS, DEFORM_ANCHORS, UNIT_NAMES, FILE_UNIT_NAMES, COMET_ACTIVITY, CUBE_SHAPES,
     LAYER_BLENDS,
-    SPHERE_LIGHTING
+    SPHERE_LIGHTING, GEO_SHAPES
 } from '../../core/astrometrics/names.js';
 import { LABEL_POSITION_NAMES, LABEL_OMITTED_KEYS } from '../../core/astrometrics/label-text.js';
 import { scoped } from './scoped.js';
@@ -1807,7 +1807,8 @@ const geoLocationsObject = {
         },
         max: { type: 'integer', minimum: 1, maximum: 1000, default: 200, description: 'The most dots drawn: the newest ones. Default 200.' },
         max_age: { type: 'number', minimum: 0, description: 'Minutes a dot is drawn for, counted from the time its entity gives (when the strike or quake happened). It fades as it ages and goes at this age. Left out or 0: every dot stays, as bright as new, until its integration removes the entity.' },
-        size: { type: 'number', minimum: 1, maximum: 64, default: 6, description: 'Diameter of a dot, px. Default 6.' },
+        shape: { type: 'string', enum: [...GEO_SHAPES], default: 'dot', description: 'What marks each event: dot, or a glyph that says what the source is: bolt (lightning), rings (an earthquake), flame (a fire), diamond, triangle, square. A glyph is drawn in color with a dark edge, so it reads on a bright map. Default dot.', enumDescriptions: { dot: 'A dot', bolt: 'A lightning bolt', rings: 'Rings round a middle (an earthquake)', flame: 'A flame (a fire)', diamond: 'A diamond', triangle: 'A triangle', square: 'A square' } },
+        size: { type: 'number', minimum: 1, maximum: 64, description: 'How large a mark is, px: a dot\'s diameter, a glyph\'s box. Default 6 for a dot, 14 for a glyph.' },
         color: color('The dots\' colour, and their labels\'. Default the theme\'s orange.'),
         blend: blendAdd,
         flash: { type: 'boolean', default: true, description: 'A dot that arrives flashes: larger and brighter for a moment. false: it simply appears. Off under reduced motion.' },

@@ -804,20 +804,25 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const marks = cards.find((c) => c.id === 'wx_marks');
     assert.equal(marks.view_layout['grid-area'], 'marks');
     const toggles = (key) => ({ action: 'set-state', key, toggle: true, default: true });
-    const markRows = marks.cards.filter((c) => /^wx_mark_/.test(c.id)).map((c) => [c.id, c.text.label.content, c.tap_action.key]);
+    const markRows = marks.cards.filter((c) => /^wx_mark_/.test(c.id)).map((c) => [c.id, c.text.label?.content, c.tap_action.key]);
     assert.deepEqual(markRows, [
         ['wx_mark_areas', 'AREAS · {console:alert.count}', 'alerts.on'], ['wx_mark_areas_c', 'ECCC', 'alerts.on'],
-        ['wx_mark_events_blitzortung_g', '●', 'events.blitzortung.on'], ['wx_mark_events_blitzortung', 'LIGHTNING · {console:events.blitzortung.count}', 'events.blitzortung.on'], ['wx_mark_events_blitzortung_c', 'BLITZ', 'events.blitzortung.on'],
-        ['wx_mark_events_usgs_earthquakes_feed_g', '●', 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed', 'EARTHQUAKES · {console:events.usgs_earthquakes_feed.count}', 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed_c', 'USGS', 'events.usgs_earthquakes_feed.on'],
+        ['wx_mark_events_blitzortung_g', undefined, 'events.blitzortung.on'], ['wx_mark_events_blitzortung', 'LIGHTNING · {console:events.blitzortung.count}', 'events.blitzortung.on'], ['wx_mark_events_blitzortung_c', 'BLITZ', 'events.blitzortung.on'],
+        ['wx_mark_events_usgs_earthquakes_feed_g', undefined, 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed', 'EARTHQUAKES · {console:events.usgs_earthquakes_feed.count}', 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed_c', 'USGS', 'events.usgs_earthquakes_feed.on'],
         ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
     ]);
     assert.deepEqual(marks.cards.find((c) => c.id === 'wx_mark_areas').tap_action, toggles('alerts.on'));
     assert.deepEqual(marks.cards.filter((c) => /^wx_marks_/.test(c.id)).map((c) => c.text.label.content), ['ALERT AREAS', 'EVENTS', 'ON THE MAP']);
     // (a source's mark is in the colour its dots have on the map: theme colours, the first the map's orange)
-    const dotColour = (source) => marks.cards.find((c) => c.id === `wx_mark_events_${source}_g`).text.label.color;
+    // (and it is the glyph the map draws for the source: a bolt for lightning, rings for an earthquake)
+    const mark = (source) => marks.cards.find((c) => c.id === `wx_mark_events_${source}_g`);
+    assert.deepEqual([mark('blitzortung').icon, mark('usgs_earthquakes_feed').icon, mark('blitzortung').show_icon, mark('blitzortung').icon_area], ['mdi:flash', 'mdi:record-circle-outline', true, 'none']);
+    const dotColour = (source) => mark(source).icon_style.color;
     assert.deepEqual([dotColour('blitzortung'), dotColour('usgs_earthquakes_feed')], ['var(--lcars-orange, var(--lcards-orange-medium))', 'var(--lcars-yellow, var(--lcards-yellow-medium))']);
     // (a source the starter does not know is named by its id)
-    assert.deepEqual([eventLook('gdacs'), eventLook('my_own_feed')], [{ name: 'DISASTERS', short: 'GDACS' }, { name: 'MY OWN FEED', short: 'MY' }]);
+    assert.deepEqual([eventLook('gdacs'), eventLook('my_own_feed')], [{ name: 'DISASTERS', short: 'GDACS', shape: 'triangle' }, { name: 'MY OWN FEED', short: 'MY', shape: 'dot' }]);
+    // (...with a glyph when its id says what it is)
+    assert.deepEqual(['demo_lightning', 'some_quakes', 'bushfire_feed'].map((i) => eventLook(i).shape), ['bolt', 'rings', 'flame']);
     // (the rail has no switch of its own for them any more, and the layers drawer no row for the alert areas)
     assert.deepEqual(['wx_events', 'wx_lightning', 'wx_alerts', 'wx_areas', 'wx_trackers'].map((i) => cards.find((c) => c.id === i)), Array(5).fill(undefined));
     // the alert drawer: a column of the layout at the map's right, on its own key and button; the band over the map
@@ -860,7 +865,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // events: a set of dots a source on each map, from the sources named (once each, lowercase), each in its colour
     const dots = globe.objects.filter((o) => o.type === 'geo_locations');
     assert.deepEqual(dots.map((o) => [o.id, o.object, o.source]), ['earth', 'region', 'streets'].flatMap((host) => ['blitzortung', 'usgs_earthquakes_feed'].map((source) => [`wx_events_${source}_${host}`, `wx_${host}`, source])));
-    assert.deepEqual(dots.slice(0, 2).map((o) => o.color), [dotColour('blitzortung'), dotColour('usgs_earthquakes_feed')]);
+    assert.deepEqual(dots.slice(0, 2).map((o) => [o.color, o.shape]), [[dotColour('blitzortung'), 'bolt'], [dotColour('usgs_earthquakes_feed'), 'rings']]);
     // (the globe's dots count the events of each source, for its row in the marks drawer)
     assert.deepEqual(dots.map((o) => o.count_key), ['events.blitzortung.count', 'events.usgs_earthquakes_feed.count', undefined, undefined, undefined, undefined]);
     for (const o of dots) assert.deepEqual(o.visible, { when: [{ key: `events.${o.source}.on`, state: true, default: true }, { key: 'marks.on', state: true, default: true }] });

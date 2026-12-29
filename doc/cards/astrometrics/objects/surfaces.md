@@ -1072,6 +1072,7 @@ objects:
 
 - **Nothing to set up per event:** the dots come and go with the entities. An integration such as Blitzortung makes an entity for each strike and removes it later; the dot follows.
 - **Which entities:** `source` is the `source` attribute of the entities, the same name Home Assistant's map card takes in `geo_location_sources` (`blitzortung`, `usgs_earthquakes_feed`, `gdacs` ...). Without it every geo_location entity is drawn.
+- **A glyph for what it is:** `shape` draws each event as a glyph in place of a dot: `bolt` for lightning, `rings` for an earthquake, `flame` for a fire, or `diamond`, `triangle`, `square`. It is in the object's `color` with a dark edge, so it reads on a bright map. Give each source an object of its own, with its own shape and colour.
 - **New and old:** a dot that arrives flashes. With `max_age` a dot fades as it ages and goes at that age, counted from the time the event happened.
 - **Names for the newest:** `label: true` gives the newest few a label with the entity's name (an earthquake's magnitude and place). A tap on a label opens the entity.
 - **On a map** a dot outside the map's edge is not drawn. On a sphere with `body: earth` the dots sit over the real places.
@@ -1093,21 +1094,23 @@ objects:
     id: earth
     radius: 30
     image: builtin:earth_blue_marble
-  # lightning: many small dots that fade over half an hour
+  # lightning: bolts that fade over half an hour
   - type: geo_locations
     id: strikes
     object: earth
     source: sample_lightning
+    shape: bolt
     color: var(--lcars-yellow)
-    size: 5
+    size: 12
     max_age: 30
-  # earthquakes: larger dots, the newest three named
+  # earthquakes: rings, the newest three named
   - type: geo_locations
     id: quakes
     object: earth
     source: sample_earthquakes
+    shape: rings
     color: var(--lcars-orange)
-    size: 9
+    size: 16
     label: true
     labels: 3
 ```
@@ -1128,8 +1131,9 @@ objects:
 | `source` | string / list | every source | The `source` attribute of the geo_location entities to draw: one name or a list |
 | `max` | number | `200` | The most dots drawn: the newest ones (`1` to `1000`) |
 | `max_age` | number | - | Minutes a dot is drawn for. It fades as it ages. Left out or `0`: it stays until its entity is removed |
-| `size` | number | `6` | Diameter of a dot, px |
-| `color` | colour | the theme's orange | The dots' colour, and their labels' |
+| `shape` | string | `dot` | What marks each event: `dot`, `bolt`, `rings`, `flame`, `diamond`, `triangle` or `square` |
+| `size` | number | `6`, a glyph `14` | How large a mark is, px: a dot's diameter, a glyph's box (`1` to `64`) |
+| `color` | colour | the theme's orange | The marks' colour, and their labels' |
 | `blend` | string | `normal` | `add`: light adds up where dots overlap |
 | `flash` | boolean | `true` | A dot that arrives flashes. Off under reduced motion |
 | `alt` | number | `0` | Height above the surface, scene units |
