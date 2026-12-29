@@ -40,6 +40,8 @@ import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
+import { renderInfoGuide } from '../../editor/components/shared/info-guide.js';
+import { infoGuideStyles } from '../../editor/components/shared/info-guide-styles.js';
 import { hostTiles, useTiles, useTotals, limitLines, sizeText, USE_SORTS } from './weather-use-view.js';
 import { requestChart, downloadChart, cacheChart, layerChart, feedChart, SPANS } from './weather-use-charts.js';
 import { layerTiles, layerFacts, layerLine, feedOf, durationText, areaPicture, LAYER_FILTERS, SAMPLE_PICTURES } from './weather-layer-gallery.js';
@@ -566,6 +568,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 <lcards-message type="warning" data-disclaimer message="For display only. Weather data is shown as received and can be late, incomplete or wrong. LCARdS is for interest and entertainment, not a safety device: follow your official weather service."></lcards-message>
                 ${admin ? nothing : html`<lcards-message type="info" message="Only an administrator can change weather sources."></lcards-message>`}
                 ${this._error ? html`<lcards-message type="error" .message=${this._error}></lcards-message>` : nothing}
+                ${this._renderOverview(tabs)}
                 <ha-tab-group @wa-tab-show=${this._onSubTab}>
                     ${tabs.map((t) => html`
                         <ha-tab-group-tab value=${t.id} data-sub-tab=${t.id} ?active=${tab === t.id}>
@@ -574,6 +577,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                         </ha-tab-group-tab>`)}
                 </ha-tab-group>
                 <div class="tab-panel" data-panel=${tab}>
+                    ${this._renderGuide(tab)}
                     ${tab === 'areas' ? this._renderAreaFeeds(admin)
                         : tab === 'sources' ? this._renderSourcesTab(layers, admin)
                         : tab === 'usage' ? this._renderUse(admin)
@@ -581,6 +585,92 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 </div>
             </div></div>
         `;
+    }
+
+    /**
+     * The guide above the sub-tabs, closed until it is opened: how a source becomes a layer or an area feed,
+     * how the integration fetches and keeps it, and how a display uses it. Four boxes, each naming the
+     * sub-tab that deals with it.
+     * @param {{ id: string }[]} tabs - the sub-tabs there are (a box links only to one that is there)
+     */
+    _renderOverview(tabs) {
+        const to = (/** @type {string} */ id, /** @type {string} */ text) => (tabs.some((t) => t.id === id)
+            ? html`<a href="#" data-guide-tab=${id} @click=${(/** @type {Event} */ e) => { e.preventDefault(); this._subTab = id; }}>${text}</a>`
+            : text);
+        const box = (/** @type {string} */ title, /** @type {any} */ body) => html`<div class="flow-box"><div class="flow-title">${title}</div><div>${body}</div></div>`;
+        const arrow = html`<ha-icon class="flow-arrow" icon="mdi:arrow-right" aria-hidden="true"></ha-icon>`;
+        return renderInfoGuide({
+            id: 'weather-overview',
+            header: 'How weather sources work',
+            body: html`
+                <div class="flow" role="list">
+                    ${box('1 · Sources', html`Who publishes the data: weather services, and addresses of your own. ${to('sources', 'Sources')} lists them with their terms and credits.`)}
+                    ${arrow}
+                    ${box('2 · Layers and area feeds', html`What a source gives: a picture of the weather over the globe (a ${to('layers', 'layer')}), or outlined areas with a text (an ${to('areas', 'area feed')}). Each is off until you switch it on.`)}
+                    ${arrow}
+                    ${box('3 · The integration', html`The LCARdS integration fetches what is switched on, on each one's own schedule, and keeps it in a cache. ${to('usage', 'Usage')} shows the traffic and the disk.`)}
+                    ${arrow}
+                    ${box('4 · Your displays', 'A weather console or an Astrometrics card asks the integration for what it shows. A display never contacts a source itself.')}
+                </div>
+                <p>Not here: lightning, earthquakes and trackers are entities your Home Assistant already has. A console draws them directly, with nothing to switch on in this tab.</p>`
+        });
+    }
+
+    /**
+     * A sub-tab's own guide, at its top, closed until it is opened.
+     * @param {string} tab
+     */
+    _renderGuide(tab) {
+        if (tab === 'areas') {
+            return renderInfoGuide({
+                id: 'weather-areas',
+                header: 'How area feeds work',
+                body: html`
+                    <ul>
+                        <li><strong>What a feed is:</strong> a list of outlined areas, each with a text: weather alerts. A console draws each outline in the colour of its severity, lists the alerts, and says which lie over a place.</li>
+                        <li><strong>On and off:</strong> a feed is off until you switch it on. The integration then reads it as often as <em>Check for changes</em> says.</li>
+                        <li><strong>A feed of your own:</strong> a link that answers with GeoJSON whose features are polygons (Polygon or MultiPolygon). An alert's title is read from the property <code>headline</code> or <code>title</code>, its level from <code>severity</code>, and its times from <code>onset</code> and <code>expires</code>, written in lower case. A feature with no polygon is left out.</li>
+                        <li><strong>Points are not areas:</strong> a service that gives a place and no outline (earthquakes, lightning strikes) is an event source of Home Assistant, not an area feed.</li>
+                    </ul>`
+            });
+        }
+        if (tab === 'sources') {
+            return renderInfoGuide({
+                id: 'weather-sources',
+                header: 'How sources work',
+                body: html`
+                    <ul>
+                        <li><strong>What a source is:</strong> who publishes the data, with its terms and its credit. Each source lists the layers and feeds it gives, and whether one of them is in use.</li>
+                        <li><strong>A key:</strong> a source that needs a key of your own has a field for it. The key is stored by Home Assistant and is never sent back to a browser.</li>
+                        <li><strong>A source of your own:</strong> allow your own layers first, then add one: its name, its address, what to ask it for and how often, and the credit it asks for. The integration fetches it as it does a built-in one, under more guards.</li>
+                        <li><strong>Standing in for a built-in layer:</strong> where your source gives a layer the catalogue already has, you are asked whether to use it now. The layer's own page says which source is in use, and lets you pick.</li>
+                    </ul>`
+            });
+        }
+        if (tab === 'usage') {
+            return renderInfoGuide({
+                id: 'weather-usage',
+                header: 'How to read usage',
+                body: html`
+                    <ul>
+                        <li><strong>What is counted:</strong> every request the integration made to a source, what came back, and what the cache holds on disk, by source and by layer.</li>
+                        <li><strong>In use:</strong> a display is showing the layer or the feed now. Only what is switched on is ever fetched.</li>
+                        <li><strong>Limits:</strong> LCARdS holds itself to limits towards each provider (requests in a day and in a minute, and how many at a time). They are listed on this page.</li>
+                    </ul>`
+            });
+        }
+        return renderInfoGuide({
+            id: 'weather-layers',
+            header: 'How layers work',
+            body: html`
+                <ul>
+                    <li><strong>Fields and overlays:</strong> a field covers the ground (air temperature, pressure); an overlay is drawn over it with the ground showing through (clouds, radar). A console can show several, each at its own level.</li>
+                    <li><strong>On and off:</strong> every layer is off on a new installation, and nothing is fetched for a layer that is off. Switch on the ones you want; a console then lists them.</li>
+                    <li><strong>A layer's source:</strong> where a layer has more than one source, its page has a picker, and the layer is drawn from the one you pick.</li>
+                    <li><strong>On the timeline:</strong> how far back a console's timeline can go for the layer. <em>Keep</em> changes how much history is kept: more history is more disk.</li>
+                    <li><strong>Refresh and Clear:</strong> Refresh fetches the layer now. Clear deletes its cached pictures; they are fetched again while a display shows the layer.</li>
+                </ul>`
+        });
     }
 
     /**
@@ -1645,7 +1735,19 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         `;
     }
 
-    static styles = [surfaceStyles, css`
+    static styles = [surfaceStyles, infoGuideStyles, css`
+        /* the overview guide's picture: four boxes in a row, an arrow between two; they wrap on a narrow page */
+        .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--ha-space-2); }
+        .flow-box {
+            flex: 1 1 180px;
+            padding: var(--ha-space-3);
+            border: var(--ha-border-width-sm) solid var(--outline-color, var(--divider-color));
+            border-radius: var(--ha-border-radius-md);
+        }
+        .flow-title { font-weight: var(--ha-font-weight-medium); margin-bottom: var(--ha-space-1); }
+        .flow-arrow { align-self: center; flex: none; color: var(--secondary-text-color); --mdc-icon-size: 20px; }
+        .info-guide { margin-bottom: var(--ha-space-3); }
+
         :host {
             flex: 1;
             display: flex;
