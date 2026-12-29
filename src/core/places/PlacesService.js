@@ -15,7 +15,7 @@ import { BaseService } from '../BaseService.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { registryKey, sameRegistries } from '../../utils/ha-targets.js';
 import { PLACES_KEY, PLACES_VERSION, readPlaces, resolvePlace, placePosition, placeMoves, nearestPlace, KM_PER_MILE } from './place-record.js';
-import { NOW_MARGIN, weatherNow, weatherAhead, weatherRecorded, forecastSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
+import { NOW_MARGIN, weatherNow, withThisHour, weatherAhead, weatherRecorded, forecastSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
 
 /** @typedef {import('./place-record.js').Place} Place */
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
@@ -193,9 +193,13 @@ export class PlacesService extends BaseService {
     weatherAt(id, time = Date.now(), now = Date.now()) {
         const resolved = this._answering(id);
         if (!resolved) return null;
-        const weather = Math.abs(time - now) <= NOW_MARGIN ? weatherNow(resolved, this._hass)
-            : time > now ? weatherAhead(resolved, this._hass, time, (entity, type) => this._forecasts()?.get(entity, type) ?? null)
+        const lists = (/** @type {string} */ entity, /** @type {string} */ type) => this._forecasts()?.get(entity, type) ?? null;
+        const weather = Math.abs(time - now) <= NOW_MARGIN ? withThisHour(weatherNow(resolved, this._hass), resolved, this._hass, now, lists)
+            : time > now ? weatherAhead(resolved, this._hass, time, lists)
                 : weatherRecorded(resolved, this._hass, time, (entity) => this._records.get(entity)?.rows ?? null);
+        // (where it is, as a person or a zone says it: a point of a map can stand there)
+        const at = this.resolve(id)?.position;
+        if (at) Object.assign(weather.state.attributes, { latitude: at.latitude, longitude: at.longitude });
         const near = this.near(id);
         if (near) {
             const unit = this._hass?.config?.unit_system?.length === 'mi' ? 'mi' : 'km';

@@ -78,17 +78,23 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await tile.click();
     // (it opens at its top, not where the gallery was scrolled to)
     await expect(studio.locator('.starter-detail-title')).toBeInViewport();
+    // the places of LCARdS Config are a tick list, those with something linked ticked; without any, one row by hand
+    const listed = (await admin.call({ type: 'lcards/storage/get', key: 'places' }))?.value?.places ?? [];
+    await expect(studio.locator('[data-tick-place]')).toHaveCount(listed.length);
+    const ticked = await studio.locator('[data-tick-place] input:checked').count();
+    const byHand = await studio.locator('[data-place]').count(), first = ticked + byHand;
+    expect(first).toBeGreaterThan(0);
     // (an added place comes into view; it is taken away again)
     await clickOn(page, `${STUDIO} ha-button[data-action="add-place"]`);
-    await expect(studio.locator('[data-place="1"] ha-selector[data-place-field="1.entity"]')).toBeInViewport();
-    await clickOn(page, `${STUDIO} [data-place="1"] ha-button[data-action="remove-place"]`);
-    await expect(studio.locator('[data-place]')).toHaveCount(1);
+    await expect(studio.locator(`[data-place="${first}"] ha-selector[data-place-field="${first}.entity"]`)).toBeInViewport();
+    await clickOn(page, `${STUDIO} [data-place="${first}"] ha-button[data-action="remove-place"]`);
+    await expect(studio.locator('[data-place]')).toHaveCount(byHand);
     // the questions are in sections that say their answers; the places are open, the rest are closed
     await expect(studio.locator('[data-starter-detail="weather_console"] [data-question-group="places"]')).toHaveAttribute('expanded', '');
     expect(await studio.locator('[data-question-group="advanced"]').evaluate((el) => /** @type {any} */ (el).secondary)).toMatch(/^id weather(_\d+)? · per device · wide · standard text$/);
     await openSection(page, 'advanced');
     // (one at a time: the places closed, and say how many there are)
-    expect(await studio.locator('[data-question-group="places"]').evaluate((el) => [/** @type {any} */ (el).expanded === true, /** @type {any} */ (el).secondary])).toEqual([false, '1 place']);
+    expect(await studio.locator('[data-question-group="places"]').evaluate((el) => [/** @type {any} */ (el).expanded === true, /** @type {any} */ (el).secondary])).toEqual([false, `${first} place${first === 1 ? '' : 's'}`]);
     await expect(studio.locator('[data-starter-detail="weather_console"] ha-selector[data-param="console_id"]')).toBeVisible();
 
     // the questions, answered with the keyboard and the mouse; the layer question offers the enabled layers
@@ -149,9 +155,11 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     for (const c of cards) expect(String(c.id).startsWith(`${CONSOLE}_`)).toBe(true);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     expect(globe.console).toBe(CONSOLE);
+    // (a place of LCARdS Config is in the card by its id alone)
+    expect(globe.points.filter((p) => p.place && String(p.object).endsWith('_earth'))).toHaveLength(ticked);
     expect(globe.camera.views.orbit.yaw).toBe(-79.4);
     expect(globe.camera.views.orbit.tilt).toBe(40);
-    // (the console follows Weather sources unless a list is chosen: the globe has every layer of the catalogue,
+    // (the console follows the Weather page unless a list is chosen: the globe has every layer of the catalogue,
     // and a layer's row shows while the layer is switched on there)
     const every = Object.keys((await admin.call({ type: 'lcards/weather/catalogue' })).layers);
     expect([...globe.objects[0].layers.map((l) => l.layer)].sort()).toEqual([...every].sort());
@@ -311,7 +319,16 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     await clickOn(page, 'ha-button[data-action="studio"]');
     const studio = page.locator(STUDIO);
     await clickOn(page, `${STUDIO} button[data-starter="weather_console"]`);
-    // the installation's answer: home, as one place
+    // (the places of LCARdS Config, where this installation has some, are unticked: the console's own are what is tested)
+    const listed = (await admin.call({ type: 'lcards/storage/get', key: 'places' }))?.value?.places ?? [];
+    await expect(studio.locator('[data-tick-place]')).toHaveCount(listed.length);
+    for (const box of await studio.locator('[data-tick-place] input:checked').all().then((all) => all.reverse())) await box.click();
+    await expect(studio.locator('[data-tick-place] input:checked')).toHaveCount(0);
+    if (!await studio.locator('[data-param="places"] [data-place]').count()) {
+        await clickOn(page, `${STUDIO} ha-button[data-action="add-place"]`);
+        for (const [key, value] of [['entity', 'zone.home'], ['name', 'Home']]) await studio.locator(`ha-selector[data-place-field="0.${key}"]`).evaluate((el, v) => el.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true })), value);
+    }
+    // home, as one place
     await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(1);
     await expect(studio.locator('[data-place="0"] ha-button[data-value="entity"]')).toBeVisible();
     // (a place has its own instruments: a picker for several entities in its row)

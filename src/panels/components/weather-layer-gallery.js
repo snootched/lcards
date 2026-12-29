@@ -1,5 +1,5 @@
 /**
- * @fileoverview The Layers sub-tab of the Weather sources page, worked out from the
+ * @fileoverview The Layers sub-tab of the Weather page, worked out from the
  * integration's answers: which tiles show (search, filter), in which group (on first),
  * a tile's status word, and the labelled facts of the layer picked. Pure, so it is
  * tested without a browser (tests/editor/weather-layer-gallery.test.js).

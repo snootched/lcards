@@ -1,5 +1,5 @@
 /**
- * The Layers sub-tab of the Weather sources page (src/panels/components/weather-layer-gallery.js):
+ * The Layers sub-tab of the Weather page (src/panels/components/weather-layer-gallery.js):
  * which tiles show, in which group, what each says, and the picked layer's facts.
  */
 import { test } from 'node:test';

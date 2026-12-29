@@ -46,6 +46,7 @@ const FORMS = {
   sky: { label: 'Sun or moon (a dome)', host: 'dome', value: 'sun' },
   body: { label: 'A real Solar System body (scene date)', value: 'earth' },
   satellite: { label: 'A real Earth satellite (an Earth sphere)', host: 'sphere', value: 'iss' },
+  place: { label: 'A place of LCARdS Config (a sphere or a map)', host: 'sphere', value: '' },
   at: { label: 'At another point', value: '' },
   cell: { label: 'Sector map cell (a plane grid)', host: 'plane', pick: true, value: '' },
   part: { label: 'A part of a model', host: 'model', value: '' }
@@ -61,7 +62,7 @@ const CARD_SHOW = [
 const bodyLabel = (/** @type {string} */ b) => (b === 'moon' ? 'Moon (Luna)' : b.charAt(0).toUpperCase() + b.slice(1));
 
 /** Forms that take `alt` */
-const ALT_FORMS = ['polar', 'latlon', 'altaz', 'sky'];
+const ALT_FORMS = ['polar', 'latlon', 'altaz', 'sky', 'place'];
 
 /** Remove keys whose value is empty, so YAML stays clean. */
 /**
@@ -77,7 +78,7 @@ const prune = (/** @type {Record<string, any>} */ obj) => Object.fromEntries(Obj
  * The placement form a point uses (the first present), or null.
  * @param {any} point
  */
-export const formOf = (point) => (point?.part !== undefined ? 'part' : PLACEMENT_FORMS.find((f) => point?.[f] !== undefined) ?? null);
+export const formOf = (point) => (point?.part !== undefined ? 'part' : PLACEMENT_FORMS.find((f) => point?.[f] !== undefined) ?? (point?.place !== undefined ? 'place' : null));
 
 /**
  * What an object can carry: sphere (latlon), dome (altaz, sky), plane (cell),
@@ -102,6 +103,7 @@ export const withForm = (point, form) => {
   const next = { ...point };
   for (const f of PLACEMENT_FORMS) delete next[f];
   delete next.part;
+  delete next.place;
   // center goes with body, heights with satellite
   delete next.center;
   delete next.heights;
@@ -394,7 +396,18 @@ export class LCARdSAstroPointsEditor extends LitElement {
       next.object = model;
       next.part = (model && this._partsFor(model)?.[0]) || 'part';
     }
+    if (form === 'place') next.place = window.lcards?.core?.placesService?.service?.places[0]?.id ?? 'home';
     this._replace(index, next);
+  }
+
+  /** The places of LCARdS Config, for a dropdown; read once, on the first ask @returns {{ value: string, label: string }[]} */
+  _placeOptions() {
+    const loader = window.lcards?.core?.placesService;
+    if (!this._placesAsked && loader) {
+      this._placesAsked = true;
+      loader.load().then((/** @type {any} */ s) => s.load()).then(() => this.requestUpdate(), () => {});
+    }
+    return (loader?.service?.places ?? []).map((/** @type {any} */ p) => ({ value: p.id, label: p.name }));
   }
 
   // ── Fields ─────────────────────────────────────────────────────────────────
@@ -477,6 +490,9 @@ export class LCARdSAstroPointsEditor extends LitElement {
               this._patch(index, { [/** @type {string} */ (form)]: next });
             }))}
           </div>` : nothing}
+        ${form === 'place' ? html`
+          ${this._select('Place', value, this._placeOptions(), (v) => v && this._patch(index, { place: v }), { custom_value: true })}
+          <div class="full hint">Places are set up in LCARdS Config, on the Weather tab. The point follows the place, and its label can read the place's name and weather.</div>` : nothing}
         ${form === 'sky' ? this._select('Body', value, SKY_BODIES.map((b) => ({ value: b, label: b })), (v) => this._patch(index, { sky: v })) : nothing}
         ${form === 'body' ? html`
           ${this._select('Body', value, BODY_NAMES.map((b) => ({ value: b, label: bodyLabel(b) })), (v) => this._patch(index, { body: v }))}

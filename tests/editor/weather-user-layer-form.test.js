@@ -1,5 +1,5 @@
 /**
- * A user's own weather layer as the Weather sources page edits it
+ * A user's own weather layer as the Weather page edits it
  * (src/panels/components/weather-user-layer-form.js): the form's draft, what it
  * lacks, and the catalogue entry it becomes. The integration's own checker
  * (policy.py read_user_layer) is then run on every entry the form builds, so the

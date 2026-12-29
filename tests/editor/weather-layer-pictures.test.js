@@ -1,5 +1,5 @@
 /**
- * The sample pictures of the Weather sources page's tiles (scripts/weather-layer-pictures.mjs):
+ * The sample pictures of the Weather page's tiles (scripts/weather-layer-pictures.mjs):
  * one for every layer of the catalogue, and none that belongs to no layer.
  */
 import { test } from 'node:test';

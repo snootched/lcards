@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readingOf, convertUnit, readingValue } from '../../src/core/places/readings.js';
 import { readPlaces, resolvePlace, placesFromZones, placeId } from '../../src/core/places/place-record.js';
-import { weatherNow, weatherAhead, weatherRecorded, recordedAt, forecastSources, recordedSeries, forecastEntries, readingUnit } from '../../src/core/places/place-weather.js';
+import { weatherNow, withThisHour, weatherAhead, weatherRecorded, recordedAt, forecastSources, recordedSeries, forecastEntries, readingUnit } from '../../src/core/places/place-weather.js';
 import { PlacesService } from '../../src/core/places/PlacesService.js';
 import { PlacesLoader } from '../../src/core/places/PlacesLoader.js';
 
@@ -106,6 +106,12 @@ test('now: the first source that has a value gives it, gaps are filled, units ar
     assert.deepEqual([a.dew_point, w.from.dew_point], [-6.9, 'ec']);
     assert.deepEqual([a.wind_gust_speed, a.cloud_coverage, w.from.cloud_coverage], [37, 0, 'owm']);
     assert.equal(a.uv_index, undefined);
+    // who says so, for a status line: the temperature's source; the station that observed it, where one is named
+    assert.deepEqual([a.source, a.station], ['Garden station', undefined]);
+    hass.states['sensor.ec_observed'] = { entity_id: 'sensor.ec_observed', state: '2026-12-29T15:00:00+00:00', attributes: { station: 'Toronto City Centre' }, last_updated: '' };
+    hass.entities['sensor.ec_observed'] = { entity_id: 'sensor.ec_observed', labels: [], device_id: 'ec', platform: 'environment_canada', translation_key: 'timestamp' };
+    const seen = weatherNow(resolvePlace(place(), hass), hass).state.attributes;
+    assert.deepEqual([seen.source, seen.station], ['Toronto Island', 'Toronto City Centre']);
     // one reading can have its own first source, and the wind's direction goes with its speed
     const own = weatherNow(resolvePlace(place({ readings: { wind_speed: 'owm', temperature: 'owm' } }), hass), hass);
     assert.deepEqual([own.state.attributes.wind_speed, own.state.attributes.wind_bearing, own.state.attributes.temperature, own.state.attributes.humidity], [22.2, 100, 0.8, 56]);
@@ -118,6 +124,20 @@ test('now: the first source that has a value gives it, gaps are filled, units ar
     const down = weatherNow(resolvePlace(place({ entities: ['weather.island'] }), hass), hass);
     assert.deepEqual([down.state.state, down.state.attributes.pressure], ['unknown', 1013]);
     assert.equal(weatherNow(resolvePlace(place({ entities: [] }), hass), hass).kind, 'none');
+});
+
+test('now: the chance and amount of precipitation are the forecast\'s for this hour, since no station reports them', () => {
+    const hass = house(), r = resolvePlace(place(), hass);
+    const at = (/** @type {number} */ h) => new Date(NOW + h * H).toISOString();
+    const now = (/** @type {Record<string, any[]>} */ lists, resolved = r) => withThisHour(weatherNow(resolved, hass), resolved, hass, NOW, (e, t) => lists[`${e}|${t}`] ?? null);
+    const seen = now({ 'weather.toronto|hourly': [{ datetime: at(-0.5), precipitation_probability: 40, precipitation: 1.2, temperature: 9 }] });
+    assert.deepEqual([seen.kind, seen.state.attributes.precipitation_probability, seen.from.precipitation_probability, seen.state.attributes.precipitation, seen.state.attributes.temperature], ['now', 40, 'owm', 1.2, 0.9]);
+    // a list that starts with the next hour gives that one; a day has a chance, and its total is not what falls now
+    assert.equal(now({ 'weather.island|hourly': [{ datetime: at(0.5), precipitation_probability: 0 }] }).state.attributes.precipitation_probability, 0);
+    const day = now({ 'weather.island|daily': [{ datetime: at(3), precipitation_probability: 70, precipitation: 12 }] }).state.attributes;
+    assert.deepEqual([day.precipitation_probability, day.precipitation], [70, undefined]);
+    // nothing now: a forecast does not make it something
+    assert.equal(now({}, resolvePlace(place({ entities: [] }), hass)).kind, 'none');
 });
 
 test('ahead: an hour of the second source comes before the first one\'s whole day', () => {

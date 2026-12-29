@@ -249,7 +249,7 @@ test('source tags: the credit line, the name and the data time of each visible l
     await write(page, { 'sea.on': true });
     await expect.poll(async () => tags(page), { timeout: 5000 }).toContainEqual('SAMPLE SATELLITE · SEA TEMPERATURE · NOT ENABLED');
     expect((await calls(page)).some((c) => c.layer === 'sea_temperature')).toBe(false);
-    // enabled on the Weather sources page: it loads without a reload
+    // enabled on the Weather page: it loads without a reload
     await page.evaluate(() => /** @type {any} */ (window).__weather.setEnabled('sea_temperature', true));
     await expect.poll(async () => (await layers(page)).layers.sea.state, { timeout: 10_000 }).toBe('ok');
     await write(page, { 'sea.on': false });

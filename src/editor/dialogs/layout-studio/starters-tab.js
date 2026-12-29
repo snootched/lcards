@@ -12,7 +12,7 @@
  * @module editor/dialogs/layout-studio/starters-tab
  */
 import { html, nothing } from 'lit';
-import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterParams, applyLayoutStarter } from '../../../core/layout-starters/index.js';
+import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterParams, applyLayoutStarter, knownPlaces } from '../../../core/layout-starters/index.js';
 import { bundleUrl } from '../../../utils/bundle-url.js';
 import { configToYaml } from '../../utils/yaml-utils.js';
 import { renderInfoGuide } from '../../components/shared/info-guide.js';
@@ -37,7 +37,7 @@ const enabledLayers = (catalogue) => (catalogue?.layers
     : null);
 
 /** What a starter reads of the installation for its answers @param {any} studio */
-const starterContext = (studio) => ({ hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds, consoleId: studio._ownConsole || studio._freeConsole });
+const starterContext = (studio) => ({ hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds, places: knownPlaces(studio._placesService), consoleId: studio._ownConsole || studio._freeConsole });
 
 /**
  * A starter built with the answers so far, as the config of what the Studio edits.
@@ -113,7 +113,8 @@ function showTop(studio, selector, block = 'start') {
 function renderField(studio, starter, p, values) {
     // (a question that only applies with another one's answer: the list of layers, when the console keeps to a list)
     // (a question that hangs on another's answer: `not`, `in` a list, or `equals`)
-    if (p.when && (p.when.not !== undefined ? values[p.when.key] === p.when.not : Array.isArray(p.when.in) ? !p.when.in.includes(values[p.when.key]) : values[p.when.key] !== p.when.equals)) return nothing;
+    // (or on what several answers say: a function of them)
+    if (typeof p.when === 'function' ? !p.when(values) : p.when && (p.when.not !== undefined ? values[p.when.key] === p.when.not : Array.isArray(p.when.in) ? !p.when.in.includes(values[p.when.key]) : values[p.when.key] !== p.when.equals)) return nothing;
     if (p.type === 'places') return renderPlaces(studio, starter, p, values);
     if (p.type === 'sources') return renderSources(studio, starter, p, values);
     const enabled = enabledLayers(studio._catalogue);
@@ -123,7 +124,7 @@ function renderField(studio, starter, p, values) {
     if (p.choicesOf) {
         // one of what another answer lists (the resting place, of the places): nothing to ask with fewer than two;
         // an answer that names none of them (a place renamed since) shows the first, which is what is built
-        const options = p.choicesOf(values);
+        const options = p.choicesOf(values, starterContext(studio));
         if (options.length < 2) return nothing;
         selector = { select: { mode: 'dropdown', options } };
         const asked = String(value ?? '').trim().toLowerCase();
@@ -144,7 +145,7 @@ function renderField(studio, starter, p, values) {
     else if (p.type === 'area_feed') {
         // the area feeds the integration lists (an id of your own can be typed); none: no alert areas
         const feeds = Object.entries(studio._areaFeeds ?? {});
-        selector = { select: { mode: 'dropdown', custom_value: true, options: [{ value: 'enabled', label: 'Follow Weather sources' }, { value: 'none', label: '(None)' }, ...feeds.map(([id, feed]) => ({ value: id, label: `${/** @type {any} */ (feed).name ?? id}${/** @type {any} */ (feed).enabled ? '' : ' (not enabled yet)'}` }))] } };
+        selector = { select: { mode: 'dropdown', custom_value: true, options: [{ value: 'enabled', label: 'Follow LCARdS Config' }, { value: 'none', label: '(None)' }, ...feeds.map(([id, feed]) => ({ value: id, label: `${/** @type {any} */ (feed).name ?? id}${/** @type {any} */ (feed).enabled ? '' : ' (not enabled yet)'}` }))] } };
         value = value || 'none';
     }
     else if (p.type === 'layers' && enabled) {
@@ -210,8 +211,9 @@ function renderSources(studio, starter, p, values) {
 }
 
 /**
- * A list of places: each a row with where it is (an entity that has a latitude and
- * longitude, or typed coordinates), its name and, when it has one, its weather entity.
+ * The places of a console: the ones of LCARdS Config to tick, each with what it links, and under
+ * them the ones made only for this console, each a form: where it is (an entity that has a latitude
+ * and longitude, or typed coordinates), its name and, when it has one, its weather entity.
  * @param {any} studio
  * @param {any} starter
  * @param {any} p - the param
@@ -221,6 +223,13 @@ function renderPlaces(studio, starter, p, values) {
     /** @type {any[]} */
     const rows = Array.isArray(values[p.key]) ? values[p.key] : [];
     const write = (/** @type {any[]} */ next) => setAnswer(studio, starter, p.key, next);
+    const known = starterContext(studio).places;
+    const ticked = new Set(rows.map((row) => row.place).filter(Boolean));
+    // (in the order of LCARdS Config, the console's own after them)
+    const tick = (/** @type {string} */ id, /** @type {boolean} */ on) => {
+        if (on) ticked.add(id); else ticked.delete(id);
+        write([...known.filter((k) => ticked.has(k.id)).map((k) => ({ place: k.id })), ...rows.filter((row) => !row.place)]);
+    };
     const put = (/** @type {number} */ i, /** @type {Record<string, any>} */ change) => write(rows.map((row, n) => (n === i ? { ...row, ...change } : row)));
     const typed = (/** @type {any} */ row) => !row.entity && (row.latitude !== undefined || row.longitude !== undefined);
     const field = (/** @type {number} */ i, /** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {any} */ value, /** @type {string} */ helper = '') => html`
@@ -231,7 +240,15 @@ function renderPlaces(studio, starter, p, values) {
     return html`
         <div class="starter-places" data-param=${p.key}>
             <p class="hint">${p.helper ?? ''}</p>
-            ${rows.map((row, i) => html`
+            ${known.length ? html`
+                <div class="starter-ticks">${known.map((k) => html`
+                    <label class="starter-tick" data-tick-place=${k.id}>
+                        <input type="checkbox" .checked=${ticked.has(k.id)} @change=${(/** @type {any} */ e) => tick(k.id, e.target.checked)}>
+                        <span>${k.name}</span>
+                        <span class="what">${k.sources ? `${k.sources} ${k.sources === 1 ? 'source' : 'sources'}` : 'nothing linked'}</span>
+                    </label>`)}
+                </div>` : nothing}
+            ${rows.map((row, i) => row.place ? nothing : html`
                 <lcards-form-section nested outlined expanded icon="mdi:map-marker-outline" data-place=${i}
                     header=${row.name || (row.entity ? row.entity : `Place ${i + 1}`)}>
                     <div class="starter-fields">
@@ -260,9 +277,11 @@ function renderPlaces(studio, starter, p, values) {
             <div class="starter-actions">
                 <ha-button appearance="outlined" size="s" data-action="add-place" @click=${() => { write([...rows, { entity: '', name: '', weather: '' }]); showTop(studio, `[data-place="${rows.length}"]`); }}>
                     <ha-icon icon="mdi:map-marker-plus-outline" slot="start"></ha-icon>
-                    Add place
+                    Only for this console
                 </ha-button>
             </div>
+            <p class="hint starter-places-note">${known.length ? 'Places are set up once in LCARdS Config > Weather > Places, and every console follows them.' : 'Set your places up once in LCARdS Config > Weather > Places: every console can then show them, with everything your weather integrations know.'}
+                <a href="/lcards-config?tab=weather" target="_blank">Open</a></p>
         </div>`;
 }
 
@@ -319,9 +338,9 @@ function renderDetail(studio, starter) {
             <p class="starter-description">${starter.description}</p>
             <p class="hint starter-adds">Replaces the grid and the cards of this ${what}.</p>
             ${asksLayers && enabled && !enabled.length ? html`
-                <lcards-message type="info" message="No weather layer is enabled yet, so the console is built without layers. An administrator enables them in LCARdS Config, on the Weather sources tab."></lcards-message>
+                <lcards-message type="info" message="No weather layer is enabled yet, so the console is built without layers. An administrator enables them in LCARdS Config, on the Weather tab."></lcards-message>
                 <div class="starter-actions starter-link"><ha-button appearance="plain" href="/lcards-config?tab=weather" target="_blank">
-                    Open Weather sources<ha-icon icon="mdi:open-in-new" slot="end"></ha-icon></ha-button></div>` : nothing}
+                    Open the Weather tab<ha-icon icon="mdi:open-in-new" slot="end"></ha-icon></ha-button></div>` : nothing}
             ${starter.params.length ? html`
                 <lcards-form-section header="Settings" icon="mdi:tune-variant" outlined expanded>
                     ${Array.isArray(starter.groups) && starter.groups.length

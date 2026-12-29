@@ -186,7 +186,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 - Where it is fetched from is not in the catalogue a consumer reads: a user feed there has no `fetch` and no `time.sidecar`, its layer's `legend.image` is `true` (the picture is at the legend route) and no source has `auth`. Everything else a consumer uses is there (`time`, `refresh`, `size`, `coverage`, `extent`, `history`). Only an administrator reads the addresses, in the settings.
 - An address a user writes may not hold a key: a query parameter named `key`, `apikey`, `appid`, `token`, `secret`, `password`, `signature` or the like is refused, in `fetch.url`, `fetch.params`, `time.sidecar.url` and `legend.image`. The key goes in the settings, placed by the source's `auth`.
 - It exists only while the administrator allows user layers; switched off, the layer is not in the catalogue and its address is never asked for.
-- With `replaces` set to a built-in id it becomes one more source of that layer, so an existing console keeps working once it is chosen. It is used only when chosen (`layers.<id>.source`, which the same change may carry): adding it never switches a display's pictures by itself, and the Weather sources page asks on Save. While it is paused the built-in source steps in. Removing it restores the previous source.
+- With `replaces` set to a built-in id it becomes one more source of that layer, so an existing console keeps working once it is chosen. It is used only when chosen (`layers.<id>.source`, which the same change may carry): adding it never switches a display's pictures by itself, and the Weather page asks on Save. While it is paused the built-in source steps in. Removing it restores the previous source.
 
 ### The Four Layers In The File Today
 
@@ -212,7 +212,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 | `GET /api/lcards/weather/{layer}/{time}` | The frame at `time` (ISO 8601, UTC, for example `2026-12-23T12:00Z`), or the nearest earlier one within the layer's `max_gap` |
 
 - **Query.** `size` returns the frame scaled to that width: 256, 512, 1024, 2048 or the native width. The picture keeps its shape.
-- **A look only.** `peek=1` (capability `weather_peek`) answers with the picture the cache holds for now, or 404 when it holds none, whatever time the address names. The layer is not marked as used and nothing is fetched: for a page that lists layers (the Weather sources page's tiles). A server without the capability ignores the parameter and would count the request as use, so check the capability first (`WeatherLayerService.canPeek`, `peekFrame()`). The areas endpoint has the same look under its own capability, `weather_areas_peek` (`canPeekAreas`, `peekAreas()`): the areas held, and the feed does not come into use.
+- **A look only.** `peek=1` (capability `weather_peek`) answers with the picture the cache holds for now, or 404 when it holds none, whatever time the address names. The layer is not marked as used and nothing is fetched: for a page that lists layers (the Weather page's tiles). A server without the capability ignores the parameter and would count the request as use, so check the capability first (`WeatherLayerService.canPeek`, `peekFrame()`). The areas endpoint has the same look under its own capability, `weather_areas_peek` (`canPeekAreas`, `peekAreas()`): the areas held, and the feed does not come into use.
 - **Response headers.** `Content-Type` of the stored picture; `X-LCARdS-Data-Time` (the frame's own time); `X-LCARdS-Time-Basis`; `X-LCARdS-Run` (forecast layers); `X-LCARdS-Source` (the source id); `X-LCARdS-Fetched` (when the integration received this picture: a frame received again keeps its time, so a client that shows it compares this with `fetched` in the frame list and loads it again); `X-LCARdS-Extent` (`west,south,east,north` in degrees, sent only when the picture covers a box and not the globe: place the picture on that box); `ETag` (it includes the run); `Cache-Control: private, max-age=<refresh>`.
 - **A time the cache lacks.** If the source offers that time, the request starts a fetch and answers 503 with `Retry-After`. Future forecast frames and older past frames arrive this way, only when a display asks for them.
 - **Errors.** 404 for an unknown layer, and for a time with no frame within `max_gap` that the source does not offer; `X-LCARdS-Nearest` then names the nearest available time. 409 when the layer is disabled or missing its key. A wrong frame is never served silently.
@@ -314,7 +314,7 @@ CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10
 | `· NO DATA` | The layer has no frame within `max_gap` of the scene time |
 | `· UPDATE FAILED` | A layer or an alert feed whose last fetch failed: what is drawn is from the time in the tag. A layer's frame list carries `"failing": true` while that is so |
 | `· NO SERVICE` | The integration lacks `weather_layers` |
-| `· NOT ENABLED` | The layer is not enabled on the Weather sources page, or its source needs a key |
+| `· NOT ENABLED` | The layer is not enabled on the Weather page, or its source needs a key |
 
 The providers and their credit lines are also listed on the [About page](../credits#data-feeds).
 

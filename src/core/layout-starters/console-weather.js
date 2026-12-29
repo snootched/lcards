@@ -49,6 +49,8 @@ const bySeverity = (key, none = AREA_COLORS[0]) => ({ map_range: { key, 'above:2
 const ALERT_BAR = 6;
 /** A tile inside the content area (a reading, a place, a switch that is off): nearly the page's own background */
 const DEEP = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))';
+/** A tile with nothing to say: between a tile and the page */
+const DIM = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 16%, var(--primary-background-color, black))';
 /** A selected tile inside the content area: a tint of the lit colour */
 const TINT = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))';
 /** Text on a dark block or tile */
@@ -87,10 +89,12 @@ export const SPAN = '3d';
  * in its own order): the weather entity's attribute, whether its chart is on to begin with, and how
  * it is drawn. Each is a switch that shows its value at the timeline's time and puts its chart on
  * the timeline's axis. `recorded: false`: Home Assistant keeps no record of it, only a forecast.
+ * `chart`: its name over its chart, where the tile's is short. `scale`: its lowest and highest value.
  */
 export const READINGS = /** @type {const} */ ({
   temperature: { label: 'Temperature', attribute: 'temperature', on: true },
-  precipitation: { label: 'Precipitation', attribute: 'precipitation', on: true, type: 'column', recorded: false },
+  precipitation_chance: { label: 'Precip chance', chart: 'Chance of precipitation', attribute: 'precipitation_probability', on: true, type: 'column', recorded: false, scale: [0, 100] },
+  precipitation: { label: 'Precipitation', attribute: 'precipitation', type: 'column', recorded: false },
   wind: { label: 'Wind', attribute: 'wind_speed', on: true },
   humidity: { label: 'Humidity', attribute: 'humidity' },
   pressure: { label: 'Pressure', attribute: 'pressure' },
@@ -98,18 +102,25 @@ export const READINGS = /** @type {const} */ ({
   feels_like: { label: 'Feels like', attribute: 'apparent_temperature' },
   uv: { label: 'UV index', attribute: 'uv_index' },
   dew_point: { label: 'Dew point', attribute: 'dew_point' },
-  gusts: { label: 'Gusts', attribute: 'wind_gust_speed' }
+  gusts: { label: 'Gusts', attribute: 'wind_gust_speed' },
+  visibility: { label: 'Visibility', attribute: 'visibility' },
+  air_quality: { label: 'Air quality', attribute: 'air_quality' },
+  rain_rate: { label: 'Rain rate', attribute: 'rain_rate' },
+  snow_rate: { label: 'Snow rate', attribute: 'snow_rate' }
 });
 /** How a reading is written: the places after the point, and its unit (one of the weather entity's unit attributes, or the unit itself) */
 const READING_FORMAT = /** @type {Record<string, [number, string]>} */ ({
   temperature: [1, 'temperature_unit'], apparent_temperature: [1, 'temperature_unit'], dew_point: [1, 'temperature_unit'],
   wind_speed: [0, 'wind_speed_unit'], wind_gust_speed: [0, 'wind_speed_unit'], pressure: [0, 'pressure_unit'],
-  precipitation: [1, 'precipitation_unit'], humidity: [0, '%'], cloud_coverage: [0, '%'], uv_index: [0, '']
+  precipitation: [1, 'precipitation_unit'], humidity: [0, '%'], cloud_coverage: [0, '%'], uv_index: [0, ''], precipitation_probability: [0, '%'],
+  visibility: [0, 'visibility_unit'], air_quality: [1, ''], rain_rate: [1, 'precipitation_rate_unit'], snow_rate: [1, 'precipitation_rate_unit']
 });
 /** The way the wind blows from, as a compass point (nothing where the entity does not say) */
 const WIND_FROM = "[[[ const b = entity && entity.attributes ? entity.attributes.wind_bearing : null; if (b === undefined || b === null || b === '') return ''; return Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b); ]]]";
 /** The readings a deck has unless the starter is told otherwise */
-const READINGS_DEFAULT = 'temperature, precipitation, wind, humidity, pressure, cloud';
+const READINGS_DEFAULT = 'temperature, feels_like, precipitation_chance, precipitation, wind, humidity, pressure, cloud';
+/** Which way the pressure goes, where the place says (falling, rising, steady) */
+const TENDENCY = "[[[ const t = String(entity && entity.attributes ? entity.attributes.pressure_tendency || '' : '').toLowerCase(); return t.startsWith('fall') ? '▼' : t.startsWith('ris') ? '▲' : t.startsWith('stead') ? '▸' : ''; ]]]";
 
 /**
  * The readings asked for, in their order: names of READINGS from a list or a comma list
@@ -286,18 +297,32 @@ export function consoleLayers(ids, catalogue) {
  * declared default (the first place's weather).
  */
 export const NO_WEATHER = 'none';
+/** What `place.weather` holds for a place of LCARdS Config without a weather entity: its cards read the place, not this */
+export const PLACE_WEATHER = 'place';
+/** What `place.weather` holds for a place @param {{ central?: boolean, weather: string }} p @returns {string} */
+const weatherKey = (p) => p.weather || (p.central ? PLACE_WEATHER : NO_WEATHER);
+/** A name in a JavaScript template of a card or a point of a place: as LCARdS Config has it now, else as it was @param {{ id: string, name: string, central?: boolean }} p @param {string} [before] */
+const placeName = (p, before = '') => (p.central
+  ? `[[[ return ${JSON.stringify(before)} + (entity && entity.entity_id === 'weather.place_${p.id}' ? String(entity.attributes.friendly_name) : ${JSON.stringify(p.name)}).toUpperCase(); ]]]`
+  : `${before}${p.name.toUpperCase()}`);
+/** The selected place's name, on a card that follows the place's key: a place of LCARdS Config as it is called now, another one as its reticle wrote it */
+const SELECTED_NAME = "(entity && String(entity.entity_id).startsWith('weather.place_') ? String(entity.attributes.friendly_name).toUpperCase() : '{console:place.name}')";
+/** The sky at a place of LCARdS Config, and whose weather it is when the place borrows it from the nearest one */
+const PLACE_SKY = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const near = a.nearest_place ? String(a.nearest_place).toUpperCase() + ', ' + a.nearest_distance + ' ' + a.distance_unit : ''; const sky = entity.state === 'unavailable' ? (near || a.source || (config.forecast && config.forecast.offset) ? 'NO VALUE FOR THIS TIME' : 'NOTHING LINKED') : entity.state === 'unknown' ? '' : hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); return [sky, near].filter(Boolean).join(' · '); ]]]";
+/** What the readings are: observed when and by whom, recorded, or forecast by whom; and whose weather a place that moves shows */
+const PLACE_STATUS = "[[[ if (!entity || !String(entity.entity_id).startsWith('weather.place_')) return ''; const a = entity.attributes || {}; const offset = config.forecast ? Number(config.forecast.offset) || 0 : 0; const near = a.nearest_place ? a.nearest_place + ', ' + a.nearest_distance + ' ' + a.distance_unit : ''; if (entity.state === 'unavailable') return offset > 0 ? 'NO FORECAST FOR THIS TIME' : offset < 0 ? 'NOTHING RECORDED AT THIS TIME' : 'NOTHING LINKED TO THIS PLACE'; const at = a.observed && !Number.isNaN(Date.parse(a.observed)) ? new Date(a.observed).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''; const by = near || (offset === 0 && a.station) || a.source || ''; return [(offset > 0 ? 'FORECAST' : offset < 0 ? 'RECORDED' : at ? 'OBSERVED ' + at : 'NOW'), by].filter(Boolean).join(' · ').toUpperCase(); ]]]";
 
 /**
  * A reading as a card writes it: the weather entity's attribute, rounded as a display reads it
  * (a temperature to a tenth, a wind or a pressure to a whole number) with its unit, the wind with
  * the way it blows from (9 km/h NW); or `-` where there is none: no weather entity for the place,
  * no forecast for the timeline's time, or an attribute the entity does not report.
- * @param {string} attribute @param {boolean} [from] - with the way the wind blows from @returns {string} a JavaScript template
+ * @param {string} attribute @param {boolean} [from] - with the way the wind blows from @param {string} [none] - what it says without a value @returns {string} a JavaScript template
  */
-export const readingText = (attribute, from = true) => {
+export const readingText = (attribute, from = true, none = '-') => {
   const [digits, unit] = READING_FORMAT[attribute] ?? [1, ''];
   // (a unit is one of the entity's own unit attributes, or written here; inches of mercury keep two places)
-  return `[[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['${attribute}'] : undefined; if (a === undefined || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = ${unit.endsWith('_unit') ? `at['${unit}'] || ''` : `'${unit}'`}; const places = unit === 'inHg' ? 2 : ${digits}; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : '');${attribute === 'wind_speed' && from ? " const b = at.wind_bearing; if (b !== undefined && b !== null && b !== '') text += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b));" : ''} return text; ]]]`;
+  return `[[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['${attribute}'] : undefined; if (a === undefined || a === null || a === '') return '${none}'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = ${unit.endsWith('_unit') ? `at['${unit}'] || ''` : `'${unit}'`}; const places = unit === 'inHg' ? 2 : ${digits}; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : '');${attribute === 'wind_speed' && from ? " const b = at.wind_bearing; if (b !== undefined && b !== null && b !== '') text += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b));" : ''} return text; ]]]`;
 };
 
 /** An entity id @param {any} v @returns {string} */
@@ -308,19 +333,34 @@ const entityId = (v) => (typeof v === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.tes
  * or typed coordinates, with a name and, when it has one, a weather entity. A row
  * with neither an entity nor coordinates is left out. Ids come from the names and
  * are unique.
- * @param {any} list - a list of `{ entity?, latitude?, longitude?, name?, weather?, instruments? }`, or the same as JSON text
- * @returns {{ id: string, name: string, entity: string, latitude: number | null, longitude: number | null, weather: string, instruments: ReturnType<typeof consoleInstruments> }[]}
+ * A row that is `{ place: <id> }` is a place of LCARdS Config (`central`): the cards read it by its id, so they
+ * follow whatever is changed there. `known` says its name and first weather entity now; without it (a tool that
+ * has no Home Assistant) the id stands in for the name.
+ * @param {any} list - a list of `{ entity?, latitude?, longitude?, name?, weather?, instruments? }` or `{ place }`, or the same as JSON text
+ * @param {import('./index.js').KnownPlace[]} [known] - the places of LCARdS Config
+ * @returns {{ id: string, name: string, central?: boolean, entity: string, latitude: number | null, longitude: number | null, weather: string, instruments: ReturnType<typeof consoleInstruments> }[]}
  */
-export function consolePlaces(list) {
+export function consolePlaces(list, known = []) {
   let rows = list;
   if (typeof rows === 'string') {
     try { rows = JSON.parse(rows); } catch { rows = []; }
   }
   if (!Array.isArray(rows)) return [];
   const out = [];
-  const used = new Set();
+  const central = (/** @type {any} */ row) => (typeof row?.place === 'string' && /^[a-z0-9_]{1,64}$/.test(row.place.trim()) ? row.place.trim() : '');
+  // (the places of LCARdS Config keep their own ids; beside them the others' begin with own_, so that a place
+  // made there later never answers for one of these)
+  const used = new Set(rows.map(central).filter(Boolean));
+  const own = used.size ? 'own_' : '';
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue;
+    const at = central(row);
+    if (at) {
+      if (out.some((p) => p.central && p.id === at)) continue;
+      const now = known.find((p) => p.id === at);
+      out.push({ id: at, name: now?.name ?? at.replace(/_/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase()), central: true, entity: '', latitude: null, longitude: null, weather: now?.weather ?? '', instruments: [] });
+      continue;
+    }
     const entity = entityId(row.entity);
     const num = (/** @type {any} */ v) => (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : null);
     const lat = num(row.latitude), lon = num(row.longitude);
@@ -328,7 +368,7 @@ export function consolePlaces(list) {
     if (!entity && !typed) continue;
     const given = typeof row.name === 'string' ? row.name.trim() : '';
     const name = (given || (entity ? entity.split('.')[1].replace(/_/g, ' ') : `Place ${out.length + 1}`)).slice(0, 40);
-    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || `place_${out.length + 1}`;
+    const base = own + (name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || `place_${out.length + 1}`);
     let id = base;
     for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
     used.add(id);
@@ -422,7 +462,7 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   if (places.length && point) keys['place.point'] = { type: 'string', default: point(home) };
   if (places.length) {
     keys.place = { type: 'string', default: home.id };
-    keys['place.weather'] = { type: 'string', default: home.weather || NO_WEATHER };
+    keys['place.weather'] = { type: 'string', default: weatherKey(home) };
     keys['place.name'] = { type: 'string', default: home.name.toUpperCase() };
   }
   for (const l of layers) {
@@ -544,7 +584,7 @@ const PANE_MIN = 72;
 /** A text that shrinks to its room and never breaks into a second line */
 const ONE_LINE = { max_lines: 1 };
 /** Readings that share a unit: one pane of several lines, or split, a pane each */
-const UNIT_GROUPS = [['temperature', 'feels_like', 'dew_point'], ['wind', 'gusts'], ['humidity', 'cloud']];
+const UNIT_GROUPS = [['temperature', 'feels_like', 'dew_point'], ['wind', 'gusts'], ['humidity', 'cloud'], ['rain_rate', 'snow_rate']];
 /** The colours of a group's lines, in the readings' order: the lit colour, the light text, the structure's grey */
 const GROUP_COLORS = [ON, LIGHT, OFF];
 
@@ -560,14 +600,14 @@ export default {
   kind: 'console',
   title: 'Weather console',
   summary: 'A globe with live weather layers, drawers for the layers, the place and an alert, and a timeline',
-  description: 'A whole weather console as one layout of ordinary cards: the Earth with real day and night and the weather layers you choose as the main viewer, with the selected place\'s name and temperature over it in large text. Buttons beside the map open drawers that make room for themselves: the layers (a button each, an opacity slider while it is on), the selected place (its readings and a chart on the timeline\'s own hours) and the alert you tapped. A slider takes the view from orbit down to a regional map and a street map of the place, and a timeline moves everything in time. The cards are yours to edit afterwards. Enable the layers in LCARdS Config > Weather sources first.',
+  description: 'A whole weather console as one layout of ordinary cards: the Earth with real day and night and the weather layers you choose as the main viewer, with the selected place\'s name and temperature over it in large text. Buttons beside the map open drawers that make room for themselves: the layers (a button each, an opacity slider while it is on), the selected place (its readings and a chart on the timeline\'s own hours) and the alert you tapped. A slider takes the view from orbit down to a regional map and a street map of the place, and a timeline moves everything in time. The cards are yours to edit afterwards. Set up your places and switch the layers on in LCARdS Config > Weather first.',
   icon: 'mdi:weather-partly-cloudy',
   // The questions come in groups (the Studio draws a section for each, in this order)
   // The questions in sections. One is open at a time, and a closed one says what was answered (`summary`), so the
   // whole console is read in a few lines. The places are open first: every other answer starts at what the
   // installation suggests, so the console can be tried after that one section.
   groups: [
-    { id: 'places', title: 'Places', icon: 'mdi:map-marker-outline', expanded: true, summary: (/** @type {Record<string, any>} */ v) => { const n = consolePlaces(v.places).length; return `${n} ${n === 1 ? 'place' : 'places'}`; } },
+    { id: 'places', title: 'Places', icon: 'mdi:map-marker-outline', expanded: true, summary: (/** @type {Record<string, any>} */ v, /** @type {any} */ context) => { const n = consolePlaces(v.places, context?.places).length; return `${n} ${n === 1 ? 'place' : 'places'}`; } },
     {
       id: 'map', title: 'The map', icon: 'mdi:earth',
       summary: (/** @type {Record<string, any>} */ v) => [({ none: 'orbit', region: 'orbit, region', local: 'orbit, region, local', area: 'orbit, region, area, local' })[String(v.zoom)] ?? 'orbit, region, area, local', ...(v.zoom === 'none' ? [] : [`${v.region_width} km`])].join(' · ')
@@ -576,14 +616,14 @@ export default {
       id: 'layers', title: 'Weather layers', icon: 'mdi:layers-outline',
       summary: (/** @type {Record<string, any>} */ v, /** @type {any} */ context) => {
         const on = Object.values(context?.catalogue?.layers ?? {}).filter((/** @type {any} */ l) => l?.enabled).length;
-        return v.layer_set === 'chosen' ? `${consoleLayers(v.layers, context?.catalogue ?? null).length} chosen` : `follows Weather sources${context?.catalogue ? ` · ${on} on` : ''}`;
+        return v.layer_set === 'chosen' ? `${consoleLayers(v.layers, context?.catalogue ?? null).length} chosen` : `follows LCARdS Config${context?.catalogue ? ` · ${on} on` : ''}`;
       }
     },
     {
       id: 'marks', title: 'Alerts, events and trackers', icon: 'mdi:map-marker-alert-outline',
       summary: (/** @type {Record<string, any>} */ v) => {
         const feed = consoleFeed(v.alerts), sources = consoleSources(v.lightning).length, trackers = consoleTrackers(v.trackers).length;
-        return [feed === 'enabled' ? 'alerts follow Weather sources' : feed ? 'alert areas' : 'no alert areas', `${sources} event ${sources === 1 ? 'source' : 'sources'}`, `${trackers} ${trackers === 1 ? 'tracker' : 'trackers'}`].join(' · ');
+        return [feed === 'enabled' ? 'alerts follow LCARdS Config' : feed ? 'alert areas' : 'no alert areas', `${sources} event ${sources === 1 ? 'source' : 'sources'}`, `${trackers} ${trackers === 1 ? 'tracker' : 'trackers'}`].join(' · ');
       }
     },
     { id: 'deck', title: 'The place deck', icon: 'mdi:chart-line', summary: (/** @type {Record<string, any>} */ v) => { const n = consoleReadings(v.readings).length; return `${n} ${n === 1 ? 'reading' : 'readings'}`; } },
@@ -601,7 +641,7 @@ export default {
     { key: 'scope', group: 'advanced', label: 'Where control values are kept', type: 'text', default: 'device', options: [{ value: 'device', label: 'Per device' }, { value: 'user', label: 'Per user' }, { value: 'shared', label: 'Shared' }], helper: 'Per device: each display has its own. Per user: they follow you. Shared: every display shows the same' },
     { key: 'arrangement', group: 'advanced', label: 'Arrangement', type: 'text', default: 'wide', options: [{ value: 'wide', label: 'Wide' }, { value: 'phone', label: 'Phone' }], helper: 'Wide: the map with drawers for the layers, the place and the alerts (tablets and desktops). Phone: one column, everything open' },
     { key: 'rest_level', group: 'rest', label: 'Resting level', type: 'text', default: 'orbit', options: [{ value: 'orbit', label: 'Orbit' }, { value: 'region', label: 'Region' }, { value: 'area', label: 'Area' }, { value: 'local', label: 'Local' }], helper: 'The level a display opens on, and returns to when it is left alone (if you ask for that below). A level the console does not have is the globe' },
-    { key: 'rest_place', group: 'rest', when: { key: 'rest_level', not: 'orbit' }, label: 'Resting place', type: 'text', default: '', choicesOf: (/** @type {Record<string, any>} */ values) => consolePlaces(values.places).map((p) => ({ value: p.id, label: p.name })), helper: 'The place the resting level shows: the one selected on a fresh display, and the one the map returns to when it is left alone (if you ask for that below). One of the names under Places. Empty: the first place' },
+    { key: 'rest_place', group: 'rest', when: { key: 'rest_level', not: 'orbit' }, label: 'Resting place', type: 'text', default: '', choicesOf: (/** @type {Record<string, any>} */ values, /** @type {any} */ context) => consolePlaces(values.places, context?.places).map((p) => ({ value: p.id, label: p.name })), helper: 'The place the resting level shows: the one selected on a fresh display, and the one the map returns to when it is left alone (if you ask for that below). One of the names under Places. Empty: the first place' },
     { key: 'rest', group: 'rest', label: 'When it is left alone', type: 'text', default: 'drawers', options: [{ value: 'none', label: 'Nothing returns' }, { value: 'drawers', label: 'The drawers close' }, { value: 'view', label: 'The drawers close and the map returns' }], helper: 'What happens once nobody has touched the console for a while. The drawers close: and the timeline goes back to now. The map returns: also the resting level with its resting place (from orbit, the first place), and no tracker or alert selected' },
     { key: 'rest_after', group: 'rest', when: { key: 'rest', not: 'none' }, label: 'After how many minutes', type: 'number', default: 5, helper: 'Minutes without a touch before it returns' },
     { key: 'title', group: 'advanced', label: 'Name on the header', type: 'text', default: 'Weather', helper: 'The word the console is headed with, as a small chip on its header (the phone arrangement: its title bar)' },
@@ -612,23 +652,23 @@ export default {
     { key: 'detail', group: 'map', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], helper: 'Low: coast, large lakes, borders, a few names. Medium: also rivers, state borders, motorways. High: smaller lakes, finer lines, trunk roads, more names' },
     { key: 'longitude', group: 'map', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', group: 'map', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
-    { key: 'zones', group: 'map', label: 'Zones on the street map', type: 'entities', domain: ['zone'], default: '', helper: 'Zones to mark at the local level, each with its radius and its name (work, school). A place that is a zone is marked already. Empty: none' },
+    { key: 'zones', group: 'map', when: (/** @type {Record<string, any>} */ values) => { const list = consolePlaces(values.places); return !list.length || list.some((p) => !p.central); }, label: 'Zones on the street map', type: 'entities', domain: ['zone'], default: '', helper: 'Zones to mark at the local level, each with its radius and its name (work, school). A place that is a zone is marked already, and a place of LCARdS Config brings its own zones. Empty: none' },
     { key: 'rings', group: 'map', when: { key: 'zoom', in: ['area', 'local'] }, label: 'Ring distances', type: 'text', default: '1, 3', helper: 'Two distances for the range rings round the selected place at the local level, in the unit below. The street map is 8 km across, so a ring past 3.6 km (2.2 miles) is drawn there' },
     { key: 'ring_unit', group: 'map', when: { key: 'zoom', in: ['area', 'local'] }, label: 'Ring unit', type: 'text', default: 'km', options: [{ value: 'km', label: 'Kilometres' }, { value: 'mi', label: 'Miles' }], helper: 'Filled in from the unit system of your Home Assistant' },
-    { key: 'places', group: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with, unless a resting level below orbit names another. A place can have instruments of its own (an outdoor sensor, a rain gauge): they are listed beside its street map at the local level, in the wide arrangement' },
-    { key: 'layer_set', group: 'layers', label: 'Which weather layers', type: 'text', default: 'enabled', options: [{ value: 'enabled', label: 'Follow Weather sources' }, { value: 'chosen', label: 'Only the layers below' }], helper: 'Follow Weather sources: every layer has a row while it is switched on in LCARdS Config > Weather sources, with no change to the dashboard (switch a layer on there and it is on the console). Only the layers below: the console keeps to your list, whatever is switched on later' },
+    { key: 'places', group: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'The places this console shows. Each gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with, unless a resting level below orbit names another. ' },
+    { key: 'layer_set', group: 'layers', label: 'Which weather layers', type: 'text', default: 'enabled', options: [{ value: 'enabled', label: 'Follow LCARdS Config' }, { value: 'chosen', label: 'Only the layers below' }], helper: 'Follow LCARdS Config: every layer has a row while it is switched on in LCARdS Config > Weather, with no change to the dashboard (switch a layer on there and it is on the console). Only the layers below: the console keeps to your list, whatever is switched on later' },
     { key: 'layers', group: 'layers', when: { key: 'layer_set', equals: 'chosen' }, label: 'Layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are switched on show a picture' },
-    { key: 'alerts', group: 'marks', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the maps, with an ALERTS button and one list of them all. Follow Weather sources: every area feed that is switched on in LCARdS Config > Weather sources, each with its own switch in the MARKS drawer. Or one feed' },
+    { key: 'alerts', group: 'marks', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the maps, with an ALERTS button and one list of them all. Follow LCARdS Config: every area feed that is switched on in LCARdS Config > Weather, each with its own switch in the MARKS drawer. Or one feed' },
     { key: 'lightning', group: 'marks', label: 'Lightning and other events', type: 'sources', default: '', helper: 'A mark for every geo_location entity of these sources, each source in its own colour with its own switch: blitzortung (lightning), usgs_earthquakes_feed and others. Tick the sources your Home Assistant has now, or type their names, comma separated (a source that has no event at the moment is not listed). Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'trackers', group: 'marks', label: 'People and devices', type: 'entities', domain: ['person', 'device_tracker'], default: '', helper: 'People and device trackers to mark on the maps. Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them. Wide arrangement only' },
     { key: 'readings', group: 'deck', label: 'Readings', type: 'choices', choices: Object.entries(READINGS).map(([value, r]) => ({ value, label: r.label })), default: READINGS_DEFAULT, helper: 'The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. A reading the place\'s weather entity does not report stays empty' }
   ],
   /**
    * Answers the installation gives: the home's longitude, home with the first weather entity as the one place, the enabled layers.
-   * @param {{ hass?: any, catalogue?: any, areas?: Record<string, any> | null, consoleId?: string }} context - `areas`: the area feeds the integration lists; `consoleId`: a console id no other view uses
+   * @param {{ hass?: any, catalogue?: any, areas?: Record<string, any> | null, consoleId?: string, places?: import('./index.js').KnownPlace[] }} context - `places`: the places of LCARdS Config (those with something linked are ticked, else home as before); `areas`: the area feeds the integration lists; `consoleId`: a console id no other view uses
    * @returns {Record<string, any>}
    */
-  defaults({ hass, catalogue, areas, consoleId } = {}) {
+  defaults({ hass, catalogue, areas, consoleId, places } = {}) {
     /** @type {Record<string, any>} */
     const out = {};
     // (the layout's own console, or the next id no console has yet: two consoles of one id share their values)
@@ -643,10 +683,12 @@ export default {
     const weather = Object.keys(hass?.states ?? {}).find((id) => id.startsWith('weather.'));
     const home = hass?.states?.['zone.home'];
     if (home || weather) out.places = [{ entity: home ? 'zone.home' : '', ...(home ? {} : { latitude: Number(hass?.config?.latitude) || 0, longitude: Number(hass?.config?.longitude) || 0 }), name: home?.attributes?.friendly_name || 'Home', weather: weather ?? '' }];
+    const linked = (places ?? []).filter((p) => p.sources > 0);
+    if (linked.length) out.places = linked.map((p) => ({ place: p.id }));
     // the maps come from Home Assistant's map tiles: without the integration, the globe alone
     if (Array.isArray(hass?.config?.components) && !hass.config.components.includes('map_tiles')) out.zoom = 'none';
     if (catalogue?.layers) out.layers = Object.entries(catalogue.layers).filter(([, l]) => /** @type {any} */ (l).enabled).map(([id]) => id);
-    // alert areas: on where a feed covers home, or one is switched on; the console follows Weather sources
+    // alert areas: on where a feed covers home, or one is switched on; the console follows LCARdS Config
     const covering = feedCovering(areas, home?.attributes?.latitude ?? hass?.config?.latitude, home?.attributes?.longitude ?? hass?.config?.longitude);
     if (covering || Object.values(areas ?? {}).some((f) => /** @type {any} */ (f)?.enabled)) out.alerts = 'enabled';
     // lightning: the sources of the geo_location entities this Home Assistant has that are lightning (an editor's look, once)
@@ -656,7 +698,7 @@ export default {
   },
   /**
    * @param {Record<string, any>} params
-   * @param {{ catalogue?: any, areas?: Record<string, any> | null }} [context] - the weather catalogue, for each layer's kind, name, opacity and reach; and the area feeds the integration lists
+   * @param {{ catalogue?: any, areas?: Record<string, any> | null, places?: import('./index.js').KnownPlace[] }} [context] - the weather catalogue, for each layer's kind, name, opacity and reach; the places of LCARdS Config; and the area feeds the integration lists
    * @returns {{ view: Record<string, any>, card: Record<string, any>, console: string, declaration: ReturnType<typeof consoleDeclaration>, layers: ReturnType<typeof consoleLayers>, places: ReturnType<typeof consolePlaces> }}
    */
   build(params, context = {}) {
@@ -665,15 +707,21 @@ export default {
     // on (the globe says which: `layer.<id>.enabled`), or the chosen ones. Without a catalogue, the chosen ones.
     const follows = params.layer_set !== 'chosen' && !!context.catalogue?.layers && Object.keys(context.catalogue.layers).length > 0;
     const layers = consoleLayers(follows ? Object.keys(context.catalogue.layers) : params.layers, context.catalogue ?? null);
-    /** Shown while its layer is on; following Weather sources, also only while the layer is switched on there */
+    /** Shown while its layer is on; following LCARdS Config, also only while the layer is switched on there */
     const whileOn = (/** @type {typeof layers[number]} */ l) => {
       const on = { key: `layer.${l.id}.on`, state: true, default: l.id === 'clouds' };
       return follows ? [{ key: `layer.${l.id}.enabled`, state: true, default: l.enabled }, on] : on;
     };
-    /** A layer's own row: always there, or (following Weather sources) while the layer is switched on there */
+    /** A layer's own row: always there, or (following LCARdS Config) while the layer is switched on there */
     const whileEnabled = (/** @type {typeof layers[number]} */ l) => (follows ? { visible: { when: { key: `layer.${l.id}.enabled`, state: true, default: l.enabled } } } : null);
     const byId = (/** @type {string} */ lid) => /** @type {typeof layers[number]} */ (layers.find((l) => l.id === lid));
-    const places = consolePlaces(params.places);
+    const places = consolePlaces(params.places, context.places);
+    /** Whether any is a place of LCARdS Config: then the cards also follow the key that names the place */
+    const anyCentral = places.some((p) => p.central);
+    /** What a card that shows one place's weather reads: the place, or its weather entity (which the place's cards keep for their actions); nothing without either */
+    const readsOf = (/** @type {any} */ p) => ({ ...(p?.central ? { place: p.id } : {}), ...(p?.weather ? { entity: p.weather } : {}) });
+    /** Whether a place can have weather to show */
+    const hasOwn = (/** @type {any} */ p) => !!(p?.central || p?.weather);
     const maps = ZOOMS[Object.prototype.hasOwnProperty.call(ZOOMS, params.zoom) ? params.zoom : 'area'];
     /** How many levels there are under the globe */
     const levels = maps.length;
@@ -710,7 +758,7 @@ export default {
     const pointOf = (/** @type {any} */ p) => `${id}_place_${p.id}`;
     /** The feeds of alert areas: every one the integration lists, a row each only while it is switched on there, or the one chosen */
     const feeds = consoleFeeds(params.alerts, context.areas);
-    // (following Weather sources, a feed added there after this console was made draws, counts and lists
+    // (following LCARdS Config, a feed added there after this console was made draws, counts and lists
     // too: one object for every feed that is on and has none of its own, with one row in the marks drawer)
     if (consoleFeed(params.alerts) === 'enabled') feeds.push({ id: 'enabled', name: 'OTHER FEEDS', short: 'MORE', enabled: false, exclude: feeds.map((f) => f.id) });
     const feed = feeds.length > 0;
@@ -920,7 +968,7 @@ export default {
     // on a place lets go of the other two, a tap on a tracker lets go of the alert, and closing a
     // tracker's card or the alert returns the camera to the selected place.
     const letGoOfAlert = feed ? { 'alert.point': null } : {};
-    const selectPlace = (/** @type {any} */ p) => ({ action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p), ...(trackers.length ? { tracker: null, 'tracker.point': null } : {}), ...letGoOfAlert } });
+    const selectPlace = (/** @type {any} */ p) => ({ action: 'set-state', values: { place: p.id, 'place.weather': weatherKey(p), 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p), ...(trackers.length ? { tracker: null, 'tracker.point': null } : {}), ...letGoOfAlert } });
     const selectTracker = (/** @type {any} */ t) => ({ action: 'set-state', values: { tracker: t.id, 'tracker.point': `${id}_tracker_0_${t.id}`, ...letGoOfAlert } });
     // Alert areas: every feed on the globe and on the maps, one list and one selection (the objects share
     // `alert`: a tap on any of them writes `alert.*`, on this display only), each feed shown while its switch is on
@@ -1011,6 +1059,8 @@ export default {
     const trackersShown = marked('trackers.on');
     /** A place's conditions in a line: the sky, the wind rounded with the way it blows from, the humidity */
     const CONDITIONS = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]";
+    /** The same for a place of LCARdS Config: words where nothing is known, and whose weather a place that moves shows */
+    const PLACE_CONDITIONS = CONDITIONS.replace("const parts = [", "if (entity.state === 'unavailable') return config.forecast && config.forecast.offset ? 'NO VALUE FOR THIS TIME' : 'NOTHING LINKED TO THIS PLACE'; const parts = entity.state === 'unknown' ? [] : [").replace("return parts.join", "if (a.nearest_place) parts.push('AT ' + String(a.nearest_place).toUpperCase() + ', ' + a.nearest_distance + ' ' + a.distance_unit); return parts.join");
     /** How far from home and how old the position is, in words (the zone home; nothing while either place is unknown) */
     const FAR = "[[[ const home = hass && hass.states && hass.states['zone.home']; const a = entity && entity.attributes; if (!entity) return ''; const mins = Math.max(0, Math.round((Date.now() - new Date(entity.last_updated).getTime()) / 60000)); const age = mins < 60 ? mins + ' MIN AGO' : mins < 2880 ? Math.round(mins / 60) + ' H AGO' : Math.round(mins / 1440) + ' D AGO'; if (!home || !a || typeof a.latitude !== 'number' || typeof a.longitude !== 'number') return age; const rad = Math.PI / 180, dLat = (a.latitude - home.attributes.latitude) * rad, dLon = (a.longitude - home.attributes.longitude) * rad; const x = Math.sin(dLat / 2) ** 2 + Math.cos(home.attributes.latitude * rad) * Math.cos(a.latitude * rad) * Math.sin(dLon / 2) ** 2; const km = 12742 * Math.asin(Math.sqrt(x)); return (km < 10 ? km.toFixed(1) : Math.round(km)) + ' KM FROM HOME · ' + age; ]]]";
     /** A hold on a tile or a card that has an entity opens Home Assistant's own dialog for it (the card's entity, the key's while it follows one) */
@@ -1117,7 +1167,7 @@ export default {
       // write) and a hold goes one level down (back to orbit from the last)
       ...(places.length || trackerPoints.length ? {
         points: [...places.flatMap((p) => {
-          const at = p.entity ? { entity: p.entity, latlon: { entity: p.entity } } : { latlon: [p.latitude, p.longitude] };
+          const at = p.central ? { place: p.id } : p.entity ? { entity: p.entity, latlon: { entity: p.entity } } : { latlon: [p.latitude, p.longitude] };
           const select = places.length > 1 ? {
             // the place the key names is the selected one, on every level and every display that shares the console
             selected: { when: { key: 'place', state: p.id, default: p === resting } },
@@ -1128,7 +1178,7 @@ export default {
           const colours = { color: { default: 'theme:colors.ui.secondary', selected: MARK } };
           // corner brackets with the name up and to the right on a line
           // (its name on a plate against the brackets: no thin line between them)
-          const reticle = { marker: { shape: 'corners', size: T.reticle }, label: `${BAR}${p.name.toUpperCase()}`, style: 'place', text: plate('top-right'), overlap: true, ...colours };
+          const reticle = { marker: { shape: 'corners', size: T.reticle }, label: placeName(p, BAR), style: 'place', text: plate('top-right'), overlap: true, ...colours };
           // (a hold goes one level closer, at this place: it selects it too, so the map never goes to what was tapped before)
           const hold = (/** @type {number} */ level) => (levels ? { hold_action: { action: 'set-state', ...(places.length > 1 ? { values: { ...selectPlace(p).values, 'view.level': level < levels ? level + 1 : 0 } } : { key: 'view.level', value: level < levels ? level + 1 : 0 }) } } : {});
           // The place's card (a wide console): the selected place's name, its reading in large text and a
@@ -1155,24 +1205,24 @@ export default {
               card: {
                 type: 'custom:lcards-layout-card', id: `${id}_pcard_${level}_${p.id}`, console: id,
                 layout: {
-                  height: `${HEAD_ROW + (p.weather ? Math.round(T.card * 1.05 + T.fine * 1.9) : Math.round(T.fine * 2.4))}px`,
+                  height: `${HEAD_ROW + (hasOwn(p) ? Math.round(T.card * 1.05 + T.fine * 1.9) : Math.round(T.fine * 2.4))}px`,
                   'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `${HEAD_ROW}px minmax(0, 1fr)`
                 },
                 cards: [
                   {
-                    type: 'custom:lcards-button', id: `${id}_pcard_head_${level}_${p.id}`, console: id, preset: 'filled', min_height: 0,
-                    text: { name: { show: false }, label: { content: p.name.toUpperCase(), show: true, position: 'center-left', font_size: T.control, fit: true }, open: { content: 'PLACE ▸', show: true, position: 'center-right', font_size: T.fine - 1 } },
+                    type: 'custom:lcards-button', id: `${id}_pcard_head_${level}_${p.id}`, console: id, ...(p.central ? { place: p.id } : {}), preset: 'filled', min_height: 0,
+                    text: { name: { show: false }, label: { content: placeName(p), show: true, position: 'center-left', font_size: T.control, fit: true }, open: { content: 'PLACE ▸', show: true, position: 'center-right', font_size: T.fine - 1 } },
                     style: { card: { color: { background: ON } }, border: { radius: 0 } },
                     tap_action: openDeck, ...(p.weather ? { hold_action: { action: 'more-info', entity: p.weather } } : {})
                   },
                   {
-                    type: 'custom:lcards-button', id: `${id}_pcard_body_${level}_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
+                    type: 'custom:lcards-button', id: `${id}_pcard_body_${level}_${p.id}`, console: id, ...(hasOwn(p) ? { ...readsOf(p), forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } } : {}),
                     preset: 'outline', min_height: 0,
                     text: {
                       name: { show: false },
-                      ...(p.weather ? {
+                      ...(hasOwn(p) ? {
                         value: { content: readingText('temperature'), show: true, position: 'center-left', font_size: T.card, color: LIGHT },
-                        more: { content: CONDITIONS, show: true, position: 'bottom-left', font_size: T.fine, color: OFF, fit: { min_font_size: 11 } }
+                        more: { content: p.central ? PLACE_CONDITIONS : CONDITIONS, show: true, position: 'bottom-left', font_size: T.fine, color: OFF, fit: { min_font_size: 11 } }
                       } : {
                         // (a place with no weather entity says so)
                         none: { content: 'NO WEATHER ENTITY', show: true, position: 'center-left', font_size: T.fine, color: OFF }
@@ -1197,7 +1247,7 @@ export default {
             ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: allOf(atLevel(1), placesShown) } }] : []),
             // (the area's map: a reticle as on the regional map)
             ...(hasArea ? [{ id: `${id}_area_${p.id}`, ...at, object: `${id}_area`, ...reticle, ...select, ...hold(LV.area), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: allOf(atLevel(LV.area), placesShown) } }] : []),
-            ...(hasLocal ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(LV.local), ...(places.length > 1 ? { pointer: { label: p.name.toUpperCase() } } : {}), ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: allOf(atLevel(LV.local), placesShown) } }] : []),
+            ...(hasLocal ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(LV.local), ...(places.length > 1 ? { pointer: p.central ? true : { label: p.name.toUpperCase() } } : {}), ...(p.central || p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: allOf(atLevel(LV.local), placesShown) } }] : []),
             // (the place's card, on each level's own map)
             ...cardOn(0, `${id}_earth`, { alt: 0.3 }),
             ...(levels ? cardOn(1, `${id}_region`) : []),
@@ -1333,7 +1383,7 @@ export default {
     const markHead = (/** @type {string} */ name, /** @type {string} */ text) => markHeads.push({ name, text, at: markRows.length });
     if (hasMarks) {
       if (feed) markHead('areas', 'ALERT AREAS');
-      // (a row for each feed, with how many of its alerts are in force; following Weather sources, while the feed is switched on there)
+      // (a row for each feed, with how many of its alerts are in force; following LCARdS Config, while the feed is switched on there)
       for (const f of feeds) markRow(`areas_${f.id}`, `${f.name} · {console:alert.feeds.${f.id}.count}`, feedOn(f), { short: f.short, ...(followsFeeds ? { when: { key: `alert.feeds.${f.id}.enabled`, state: true, default: f.enabled } } : {}) });
       if (events.length) markHead('events', 'EVENTS');
       for (const e of events) markRow(`events_${e.id}`, `${e.name} · {console:events.${e.id}.count}`, `events.${e.id}.on`, { short: e.short, color: e.color, shape: e.shape });
@@ -1487,7 +1537,10 @@ export default {
     // ── Header: the title, and what the map shows now (the place, the level, the time) ──
     // (the moment the timeline is at: NOW, or its day and hour)
     const shown = { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-right', font_size: T.control };
-    const firstName = (/** @type {string} */ position, /** @type {number} */ size) => (resting ? { first: { content: resting.name.toUpperCase(), position, font_size: size, show: { when: { key: 'place', state: '', default: true } } } } : {});
+    /** The selected place's name: a card that says it follows the place, so a place renamed in LCARdS Config is renamed here */
+    const named = anyCentral ? { place_key: 'place', ...(resting?.central ? { place: resting.id } : {}) } : {};
+    const nameNow = anyCentral ? `[[[ return ${SELECTED_NAME}; ]]]` : '{console:place.name}';
+    const firstName = (/** @type {string} */ position, /** @type {number} */ size) => (resting && !resting.central ? { first: { content: resting.name.toUpperCase(), position, font_size: size, show: { when: { key: 'place', state: '', default: true } } } } : {});
     // ── The list of places (a wide console with more than one): it drops over the map's corner under the header's
     // place while `list.places` is on. Each place with its reading now, the selected one outlined; a tap selects
     // it and closes the list. A last row opens the place deck. Every row is an area that closes with the key, so
@@ -1517,11 +1570,11 @@ export default {
           const bySelected = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? lit : quiet])), default: p === resting ? lit : quiet } });
           const picks = selectPlace(p);
           return {
-            type: 'custom:lcards-button', id: `${id}_list_${p.id}`, console: id, ...(p.weather ? { entity: p.weather } : {}), preset: 'outline', min_height: 0, view_layout: { 'grid-area': `pl_${p.id}` },
+            type: 'custom:lcards-button', id: `${id}_list_${p.id}`, console: id, ...readsOf(p), preset: 'outline', min_height: 0, view_layout: { 'grid-area': `pl_${p.id}` },
             text: {
               name: { show: false },
-              label: { content: p.name.toUpperCase(), show: true, position: 'center-left', font_size: T.control + 4, color: bySelected(ON, LIGHT), fit: true },
-              ...(p.weather ? { value: { content: readingText('temperature'), show: true, position: 'center-right', font_size: T.control + 4, color: bySelected(ON, LIGHT) } } : {})
+              label: { content: placeName(p), show: true, position: 'center-left', font_size: T.control + 4, color: bySelected(ON, LIGHT), fit: true },
+              ...(hasOwn(p) ? { value: { content: readingText('temperature'), show: true, position: 'center-right', font_size: T.control + 4, color: bySelected(ON, LIGHT) } } : {})
             },
             style: { card: { color: { background: bySelected('var(--primary-background-color)', DEEP) } }, border: { radius: 0, color: bySelected(ON, DEEP) } },
             tap_action: { ...picks, values: { ...picks.values, 'list.places': false } },
@@ -1587,8 +1640,8 @@ export default {
           ]
         },
         ...(places.length ? [{
-          type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'showing' },
-          text: { place: { content: '{console:place.name}', show: true, position: 'center-right', font_size: T.place, fit: ONE_LINE }, ...firstName('center-right', T.place) }, ...bare,
+          type: 'custom:lcards-button', id: `${id}_showing`, console: id, ...named, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'showing' },
+          text: { place: { content: nameNow, show: true, position: 'center-right', font_size: T.place, fit: ONE_LINE }, ...firstName('center-right', T.place) }, ...bare,
           tap_action: hasList ? { action: 'set-state', key: 'list.places', toggle: true, default: false } : { action: 'set-state', values: { 'drawer.place': true, ...sideDrawersShut } }
         }] : []),
         // (a word for each level, of which the level shows its own: a tap goes to the next, and from the last to the first)
@@ -1605,9 +1658,9 @@ export default {
       cards: [
         { type: 'custom:lcards-button', id: `${id}_title`, preset: 'bar-label-left', text: { label: { content: title, show: true } } },
         {
-          type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0,
+          type: 'custom:lcards-button', id: `${id}_showing`, console: id, ...named, preset: 'text-only', min_height: 0,
           text: {
-            place: { content: '{console:place.name}', show: true, position: 'center-left', font_size: T.control },
+            place: { content: nameNow, show: true, position: 'center-left', font_size: T.control },
             ...firstName('center-left', T.control),
             ...Object.fromEntries(levelNames.map((name, n) => [`level_${n}`, { content: name.toUpperCase(), position: 'center', font_size: T.control, show: { when: { key: 'view.level', above: n - 0.5, below: n + 0.5, default: n === rest } } }]))
           }
@@ -1617,7 +1670,7 @@ export default {
     };
 
     // ── What the readouts read ──
-    const anyWeather = places.some((p) => p.weather);
+    const anyWeather = places.some(hasOwn);
     // The readouts show the selected place: their cards take their entity from the key the
     // reticles write (entity_key) and have none of their own, so a place without a weather
     // entity leaves the readouts empty. The resting place is the key's declared default.
@@ -1629,9 +1682,10 @@ export default {
     // first time, the Studio's preview) a card stays on its own entity: the resting place's weather, which is
     // also the key's declared default. A place with no weather entity writes NO_WEATHER, which is not an
     // entity id: the cards then have no entity, and that place's readouts are empty, not the resting place's.
-    const own = resting?.weather ? { entity: resting.weather } : {};
+    // (a place of LCARdS Config is read by its id: `place_key`, over the entity, which its actions still use)
+    const own = { ...readsOf(resting), entity_key: 'place.weather', ...(anyCentral ? { place_key: 'place' } : {}) };
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
-      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
+      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, forecast, preset: 'text-only', min_height: 0,
       // (only read: with no action of its own a button toggles its entity, and a weather entity cannot be switched)
       tap_action: { action: 'none' }, ...MORE,
       text: { label: { content: text, show: true, position: 'top-left', font_size: T.fine }, value: { content: template, show: true, position: 'bottom-right', font_size: T.value } }
@@ -1641,13 +1695,14 @@ export default {
     // timeline's own hours, so the timeline's cursor runs through both ──
     // what the readouts are (a forecast, or nothing: no weather entity, or no forecast for the timeline's time)
     const status = {
-      type: 'custom:lcards-button', id: `${id}_place_status`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
+      type: 'custom:lcards-button', id: `${id}_place_status`, console: id, ...own, forecast, preset: 'text-only', min_height: 0,
       // only read: with no action of its own a button toggles its entity (weather.turn_off, which no one has)
       tap_action: { action: 'none' },
       text: {
-        none: { content: 'NO WEATHER ENTITY FOR THIS PLACE', position: 'center-left', font_size: T.fine, show: { when: { key: 'place.weather', state: NO_WEATHER, default: !resting?.weather } } },
+        none: { content: 'NO WEATHER ENTITY FOR THIS PLACE', position: 'center-left', font_size: T.fine, show: { when: { key: 'place.weather', state: NO_WEATHER, default: !hasOwn(resting) } } },
         // (the card's entity is the forecast while the timeline is away from now)
-        forecast: { content: "[[[ if (!entity || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]", position: 'center-left', font_size: T.fine, show: true }
+        ...(anyCentral ? { place: { content: PLACE_STATUS, position: 'center-left', font_size: T.fine, show: true, fit: true } } : {}),
+        forecast: { content: "[[[ if (!entity || String(entity.entity_id).startsWith('weather.place_') || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]", position: 'center-left', font_size: T.fine, show: true }
       }
     };
     // the timeline's span: a day back and, where a layer has a forecast, two days ahead (the same hours as the chart)
@@ -1672,8 +1727,8 @@ export default {
       cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
       style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } } },
       sources: [
-        { ...own, entity_key: 'place.weather', attribute: 'temperature', name: 'Recorded' },
-        { ...own, entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Forecast' }
+        { ...own, attribute: 'temperature', name: 'Recorded' },
+        { ...own, forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Forecast' }
       ]
     };
     const readings = anyWeather ? [
@@ -1699,15 +1754,15 @@ export default {
         const cell = { 'grid-column': String(n + 1), 'grid-row': '1' };
         return [{
           // an outlined tile on the page's background: lit, with a tint, while it is the selected place
-          type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'outline', min_height: 0,
+          type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(hasOwn(p) ? { ...readsOf(p), forecast } : {}), preset: 'outline', min_height: 0,
           // (selected on the map: the strip moves to its tile)
           view_layout: { ...cell, scroll_into_view: { when: { key: 'place', state: p.id, default: p === resting } } },
           text: {
             // (the preset's own name field would write the weather entity's name)
             name: { show: false },
-            label: { content: p.name.toUpperCase(), show: true, position: 'top-left', font_size: T.control, color: bySelected(ON, LIGHT) },
-            ...(p.weather ? {
-              sky: { content: '{entity.state}', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF },
+            label: { content: placeName(p), show: true, position: 'top-left', font_size: T.control, color: bySelected(ON, LIGHT) },
+            ...(hasOwn(p) ? {
+              sky: { content: p.central ? PLACE_SKY : '{entity.state}', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF },
               value: { content: readingText('temperature'), show: true, position: 'center-right', font_size: T.control, color: LIGHT }
             } : {
               // (a place with no weather entity says so)
@@ -1761,20 +1816,27 @@ export default {
     };
     /** A tile's value: beside three rows of tiles there is room for the size read across the room, more rows are lower */
     const tileValue = picked.length > 6 ? Math.round(T.value * 0.75) : T.value;
+    /** (JavaScript) whether the card's entity has no value for a reading */
+    const missing = (/** @type {string} */ attribute) => `[undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['${attribute}'] : null)`;
+    /** By whether a reading's chart is drawn: its switch is on and the place has data for it (its chart counts its lines) */
+    const drawn = (/** @type {keyof typeof READINGS} */ name, /** @type {string} */ yes, /** @type {string} */ no) => ({ map_range: { key: `deck.data.${name}`, 'above:0': yes, zero: no, default: /** @type {any} */ (READINGS[name]).on ? yes : no } });
     const readingSwitch = (/** @type {keyof typeof READINGS} */ name) => {
       const r = /** @type {any} */ (READINGS[name]);
       return {
-        type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': `r_${name}` },
+        type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, forecast, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': `r_${name}` },
         text: {
           name: { show: false },
-          label: { content: r.label.toUpperCase(), show: true, position: 'top-left', font_size: T.fine, color: { map_range: { key: `deck.${name}`, active: ON, inactive: OFF, default: r.on ? ON : OFF } } },
+          label: { content: r.label.toUpperCase(), show: true, position: 'top-left', font_size: T.fine, color: drawn(name, ON, OFF) },
           // (a long value, a pressure with its unit, shrinks to the tile)
-          value: { content: readingText(r.attribute, false), show: true, position: 'bottom-right', font_size: tileValue, padding: { bottom: 5 }, fit: ONE_LINE, color: LIGHT },
+          value: { content: readingText(r.attribute, false, ''), show: true, position: 'bottom-right', font_size: tileValue, padding: { bottom: 5 }, fit: ONE_LINE, color: LIGHT },
+          // (a reading the place has no value for says so, on a dimmer tile)
+          none: { content: `[[[ return ${missing(r.attribute)} ? ({ '-1': 'NOT RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]`, show: true, position: 'bottom-right', font_size: T.fine - 2, padding: { bottom: 5 }, fit: ONE_LINE, color: OFF },
+          ...(name === 'pressure' ? { from: { content: TENDENCY, show: true, position: 'top-right', font_size: T.fine, color: LIGHT } } : {}),
           // (the way the wind blows from, across from the name: beside the number it took the name's room)
           ...(name === 'wind' ? { from: { content: WIND_FROM, show: true, position: 'top-right', font_size: T.fine, color: LIGHT } } : {})
         },
         // (a deep tile; the line on top says whether its chart is on)
-        style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: `deck.${name}`, active: ON, inactive: DARK, default: r.on ? ON : DARK } } } },
+        style: { card: { color: { background: `[[[ return ${missing(r.attribute)} ? '${DIM}' : '${DEEP}'; ]]]` } }, border: { color: drawn(name, ON, DARK) } },
         tap_action: { action: 'set-state', key: `deck.${name}`, toggle: true, default: r.on === true },
         ...MORE
       };
@@ -1794,7 +1856,7 @@ export default {
       cards: [{ ...status, view_layout: { 'grid-area': 'status' } }, ...picked.map(readingSwitch)]
     };
     /** While the selected place has a weather entity */
-    const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: !!resting?.weather };
+    const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: hasOwn(resting) };
     const window = { graph_span: bySpan((sp) => `${sp.to - sp.from}h`, `${to - from}h`), span: { offset: bySpan((sp) => `+${sp.to}h`, `+${to}h`) } };
     // A pane of the deck: a chart on the timeline's own hours, with nothing but its lines. Its name stands
     // over the plot in its line's colour (no mark beside it), the scale's range at the other end, and
@@ -1804,7 +1866,7 @@ export default {
     /** A reading's lines: what was recorded and what is forecast, as one name */
     const readingSources = (/** @type {keyof typeof READINGS} */ name, /** @type {string} */ colour, /** @type {Record<string, any>} */ more = {}) => {
       const r = /** @type {any} */ (READINGS[name]);
-      const source = { ...own, entity_key: 'place.weather', attribute: r.attribute, name: r.label.toUpperCase(), ...more };
+      const source = { ...own, attribute: r.attribute, name: (r.chart ?? r.label).toUpperCase(), ...more };
       return [...(r.recorded === false ? [] : [{ ...source, color: colour === ON ? OFF : colour }]), { ...source, forecast: { type: 'hourly' }, color: colour }];
     };
     const paneChart = (/** @type {string} */ name, /** @type {string} */ area, /** @type {Record<string, any>} */ more) => ({
@@ -1813,12 +1875,17 @@ export default {
       ...window, cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } }, style: paneStyle, ...more
     });
     // (what was recorded in the resting grey, the forecast in the lit colour, as the timeline's lanes)
-    const readingChart = (/** @type {keyof typeof READINGS} */ name) => paneChart(name, `p_${name}`, { chart_type: /** @type {any} */ (READINGS[name]).type ?? 'line', sources: readingSources(name, ON) });
+    const readingChart = (/** @type {keyof typeof READINGS} */ name) => paneChart(name, `p_${name}`, {
+      chart_type: /** @type {any} */ (READINGS[name]).type ?? 'line',
+      ...(/** @type {any} */ (READINGS[name]).scale ? { yaxis: [{ id: name, min: /** @type {any} */ (READINGS[name]).scale[0], max: /** @type {any} */ (READINGS[name]).scale[1] }] } : {}),
+      count_key: `deck.data.${name}`, sources: readingSources(name, ON, { visible: { when: isOn(name) } }) });
     // Readings of one unit are a group: one pane of several lines on one scale (each reading in a colour of its
     // own, there while its tile is on), or, split, a pane each inside one bracket.
     const groups = UNIT_GROUPS.map((unit) => unit.filter((name) => picked.includes(/** @type {any} */ (name)))).filter((members) => members.length > 1).map((members) => ({ id: members[0], members: /** @type {(keyof typeof READINGS)[]} */ (members) }));
     const groupOf = (/** @type {string} */ name) => groups.find((g) => g.members.includes(/** @type {any} */ (name)));
     const isOn = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true });
+    /** While the place has data for a reading: with none its pane stays closed */
+    const hasData = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.data.${name}`, above: 0, default: true });
     const groupChart = (/** @type {typeof groups[number]} */ g) => paneChart(`join_${g.id}`, `j_${g.id}`, {
       chart_type: 'line',
       // (how many of its lines are drawn: the pane's row closes while there are none)
@@ -1835,7 +1902,7 @@ export default {
       // (no name at its side: each cell names its day)
       // (and no popup: a cell says all a popup would, and one hanging from this low lane lay under the pane's below)
       style: { typography: { font_size: T.fine }, yaxis: { labels: { show: false, width: CHART_AXIS } }, xaxis: { labels: { show: false } }, display: { tooltip: { show: false } } },
-      sources: [{ ...own, entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: DARK }]
+      sources: [{ ...own, forecast: { type: 'daily' }, name: 'DAYS', color: DARK }]
     };
     // The panes, in the order of the readings: a group where its first reading stands, then a row for each of
     // its readings (open while the group is split), and a row for each reading that has a unit to itself
@@ -1846,7 +1913,7 @@ export default {
     const placed = new Set();
     for (const name of picked) {
       const g = groupOf(name);
-      if (!g) { paneRows.push({ areas: `. p_${name}`, on: [isOn(name), hasWeather] }); paneCards.push(readingChart(name)); continue; }
+      if (!g) { paneRows.push({ areas: `. p_${name}`, on: [isOn(name), hasData(name), hasWeather] }); paneCards.push(readingChart(name)); continue; }
       if (placed.has(g.id)) continue;
       placed.add(g.id);
       const split = (/** @type {boolean} */ yes) => ({ key: `deck.split.${g.id}`, state: yes, default: !yes });
@@ -1859,7 +1926,7 @@ export default {
         tap_action: { action: 'set-state', key: `deck.split.${g.id}`, value: true }
       });
       // split: a pane a reading, and a lit bracket down their left side that joins them again
-      for (const m of g.members) { paneRows.push({ areas: `b_${g.id} p_${m}`, on: [split(true), isOn(m), hasWeather] }); paneCards.push(readingChart(m)); }
+      for (const m of g.members) { paneRows.push({ areas: `b_${g.id} p_${m}`, on: [split(true), isOn(m), hasData(m), hasWeather] }); paneCards.push(readingChart(m)); }
       paneCards.push({
         // (it spans the group's rows: as high as the panes that are open. A named area with no condition of its own, so
         // its column stays open when every group is split. A layout of its own, whose one
@@ -2256,7 +2323,7 @@ export default {
     // are kept, hatched as far ahead as its forecast reaches, on the timeline's own hours and with its
     // cursor. Each lane is a row that is open while its layer is on ──
     const laneRow = LANE + 6;
-    /** How many lanes the block has room for: with more layers on than this it scrolls (a console that follows Weather sources has a lane for every layer of the catalogue, of which a few are on) */
+    /** How many lanes the block has room for: with more layers on than this it scrolls (a console that follows LCARdS Config has a lane for every layer of the catalogue, of which a few are on) */
     const LANES_SHOWN = 5;
     const lanesBlock = wide && layers.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_lanes`, console: id, view_layout: { 'grid-area': 'lanes', 'overflow-y': 'auto' },
@@ -2289,11 +2356,11 @@ export default {
     // ── The alert band: the most severe alert in force over the selected place, across the top of the
     // map, which it pushes down. A tap opens the alert drawer ──
     const band = wide && feed ? {
-      type: 'custom:lcards-button', id: `${id}_band`, console: id, preset: 'filled', min_height: 0, ...place('band'),
+      type: 'custom:lcards-button', id: `${id}_band`, console: id, ...named, preset: 'filled', min_height: 0, ...place('band'),
       text: {
         label: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.value, fit: true },
         // (how many cover the place, and when the most severe one ends)
-        more: { content: '{console:alert.place.count} OVER {console:place.name} · UNTIL {console:alert.place.until} ▸', show: true, position: 'center-right', font_size: T.fine }
+        more: { content: anyCentral ? `[[[ return '{console:alert.place.count} OVER ' + ${SELECTED_NAME} + ' · UNTIL {console:alert.place.until} ▸'; ]]]` : '{console:alert.place.count} OVER {console:place.name} · UNTIL {console:alert.place.until} ▸', show: true, position: 'center-right', font_size: T.fine }
       },
       style: { card: { color: { background: bySeverity('alert.place.severity') } } },
       tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.index': 1 } }

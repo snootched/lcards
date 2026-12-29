@@ -1,5 +1,5 @@
 /**
- * @fileoverview LCARdS Weather sources tab (LCARdS Config > Weather sources).
+ * @fileoverview LCARdS Weather tab (LCARdS Config > Weather).
  *
  * Where an administrator decides which weather layers the household uses. Every
  * layer is off on a new installation, and nothing is ever fetched for a layer

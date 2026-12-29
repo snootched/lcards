@@ -118,6 +118,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             _trying:        { state: true },
             _catalogue:     { state: true },
             _areaFeeds:     { state: true },
+            _placesService: { state: true },
         };
     }
 
@@ -158,6 +159,10 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._catalogue = null;
         /** The area feeds the integration lists (`lcards/weather/areas`), or null @type {Record<string, any> | null} */
         this._areaFeeds = null;
+        /** The places service with its list read (the places a console starter offers) @type {any} */
+        this._placesService = null;
+        /** @type {(() => void) | null} */
+        this._placesOff = null;
         /** @type {Map<string, any>} declarations of the consoles the starters built, sent on Save */
         this._declarations = new Map();
         /** @type {any} */
@@ -176,10 +181,25 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             if (catalogue?.layers) this._catalogue = catalogue;
         }, () => { /* no integration: the starter takes the ids as written */ });
         this._findFreeConsole();
+        // the places of LCARdS Config; one made or changed there in another tab shows here
+        this._readPlaces();
         // the area feeds (weather alert areas): what a console starter's alert question offers
         Promise.resolve(this.hass?.connection?.sendMessagePromise?.({ type: 'lcards/weather/areas' })).then((/** @type {any} */ reply) => {
             if (reply?.feeds) this._areaFeeds = reply.feeds;
         }, () => { /* no integration, or one from before area feeds: the feed's id is typed */ });
+    }
+
+    /** @private */
+    async _readPlaces() {
+        try {
+            const service = await window.lcards?.core?.placesService?.load();
+            await service?.load();
+            if (!service || !this.isConnected) return;
+            this._placesService = service;
+            this._placesOff ??= service.onChange(() => this.requestUpdate());
+        } catch (error) {
+            lcardsLog.warn('[LayoutStudio] the places could not be read', error);
+        }
     }
 
     /** The console the edited layout already is ('' for none): a starter keeps its id */
@@ -239,6 +259,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         super.disconnectedCallback();
         clearTimeout(this._tryTimer);
         clearTimeout(this._clashTimer);
+        this._placesOff?.();
+        this._placesOff = null;
         this._dockWidthUnsub?.();
         this._dockWidthUnsub = this._dockWidthCanvas = null;
         this._realGridObserver?.disconnect();
@@ -1193,6 +1215,11 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 .tab-header { display: flex; margin-bottom: var(--ha-space-2); }
                 .starter-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-3); }
                 .starter-link { margin-bottom: var(--ha-space-3); }
+                .starter-ticks { margin-bottom: var(--ha-space-3); }
+                .starter-tick { display: flex; align-items: center; gap: var(--ha-space-3); padding: var(--ha-space-2) 0; border-bottom: var(--ha-border-width-sm) solid var(--divider-color); cursor: pointer; }
+                .starter-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary-color); }
+                .starter-tick .what { margin-inline-start: auto; color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
+                .starter-places-note a { color: var(--primary-color); }
                 .starter-sources { display: grid; gap: var(--ha-space-2); }
                 .starter-chips { display: flex; flex-wrap: wrap; gap: var(--ha-space-2); }
                 .starter-detail lcards-message { display: block; margin-bottom: var(--ha-space-3); }

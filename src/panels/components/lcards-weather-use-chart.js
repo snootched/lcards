@@ -1,5 +1,5 @@
 /**
- * @fileoverview One chart of the Weather sources page's Use section: an element that holds a
+ * @fileoverview One chart of the Weather page's Use section: an element that holds a
  * chart host and draws the option it is given, again whenever the option changes (the
  * counters are live) or its box does. The chart library loads when the element first has a
  * size, so a closed section costs nothing.

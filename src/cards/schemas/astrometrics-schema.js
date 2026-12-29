@@ -664,10 +664,11 @@ const pointCardSchema = {
 const pointSchema = {
     type: 'object',
     required: ['id'],
-    description: 'A named point: placed once (one of xyz, polar, latlon, altaz, sky, at, cell, or part on a model), referenced by id from paths, rings, beams, objects and views. With a label or marker it shows on the scene.',
+    description: 'A named point: placed once (one of xyz, polar, latlon, altaz, sky, at, cell, place, or part on a model), referenced by id from paths, rings, beams, objects and views. With a label or marker it shows on the scene.',
     properties: {
         id: { type: 'string', description: 'Unique name of the point (referenced by at, target, from, to, around, points).' },
         // placement forms
+        place: { type: 'string', pattern: '^[a-z0-9_]{1,64}$', examples: ['toronto', 'home'], description: 'The id of a place set up in LCARdS Config > Weather > Places. The point stands where the place is, on the sphere or map named in object (unless another key places it), and the weather there is its entity: its templates read the place\'s name and readings. A place that is moved or renamed there moves and is renamed here. Actions use entity where it is given; entity also stands in while the place is not in the list.' },
         xyz: bindable(3, 'Position [x, y, z], scene units (y is up). With object: local to that object. Or { entity, attributes: [x, y, z] } to read it from an entity.', {
             attributes: attributeList(3, 'The attributes holding x, y and z. Default [x, y, z].')
         }),
@@ -698,9 +699,9 @@ const pointSchema = {
         }),
         at: { type: 'string', description: 'Place it at another point (by id); add offset to move it from there.' },
         cell: { type: 'string', description: 'The centre of a sector map cell, such as AF3, on the grid named in object (a plane grid; its axis_labels say how cells are named).' },
-        object: { type: 'string', description: 'The object the point stands on (an object id). Needed by latlon (a sphere or a map), altaz and sky (a dome grid), cell (a plane grid) and part (a model); with xyz or polar the point moves and spins with the object (on a model: in the file\'s coordinates).' },
+        object: { type: 'string', description: 'The object the point stands on (an object id). Needed by latlon and place (a sphere or a map), altaz and sky (a dome grid), cell (a plane grid) and part (a model); with xyz or polar the point moves and spins with the object (on a model: in the file\'s coordinates).' },
         part: { type: 'string', description: 'A named part (node) of the model in object: the point sits on it and follows it; xyz is an offset in the part\'s coordinates.' },
-        zone_radius: { type: 'boolean', default: false, description: 'On a map: draw the radius of the point\'s zone as a ring on the ground (the radius attribute of its entity, metres). Nothing is drawn for an entity without one.' },
+        zone_radius: { type: 'boolean', default: false, description: 'On a map: draw the radius of the point\'s zone as a ring on the ground (the radius attribute of its entity, metres). Nothing is drawn for an entity without one. On a point with place: every zone of the place is drawn, the others each with a mark and their name.' },
         alt: setting('Height above the surface of the object in object (latlon, altaz, sky), or above the plane (polar), scene units.', { default: 0 }),
         offset: tuple(3, 'Moves the point by [x, y, z] scene units from where its form puts it.'),
         // label and marker
@@ -1105,7 +1106,7 @@ const sphereObject = {
                 description: 'One layer: a weather layer from the catalogue (layer), a picture of your own (src), or several played as a loop (frames).',
                 properties: {
                     id: { type: 'string', description: 'The layer\'s name on this sphere, unique among its layers. A rule targets it as <sphere id>.<layer id>. Default: the layer it shows (layer), else layer#N by its place in the list.' },
-                    layer: { type: 'string', pattern: '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$', description: 'A weather layer from the LCARdS catalogue, by its id: clouds, precipitation, radar_north_america, air_temperature. The integration fetches its pictures and every display shows them from there; an administrator enables layers on the Weather sources page of LCARdS Config. Give layer, src or frames.', examples: ['clouds'] },
+                    layer: { type: 'string', pattern: '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$', description: 'A weather layer from the LCARdS catalogue, by its id: clouds, precipitation, radar_north_america, air_temperature. The integration fetches its pictures and every display shows them from there; an administrator enables layers on the Weather page of LCARdS Config. Give layer, src or frames.', examples: ['clouds'] },
                     time: scoped({ key: 'layer', set: true }, { type: 'string', default: 'clock', description: 'With layer: which of its pictures to show. clock (default): the one for the scene clock\'s date, so the layer follows the timeline. latest: always the newest. Or a fixed time, ISO 8601 in UTC (2026-12-23T12:00Z).', examples: ['latest'] }),
                     src: { type: 'string', assetSource: 'image', description: 'The picture: an equirectangular image, longitude 0 in the middle, see-through where the body should show. A built-in one (builtin:<name>), a path or URL (/local/clouds.png), or a Home Assistant media item (media-source://...). Give src or frames.', examples: ['/local/clouds.png'] },
                     frames: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'Several pictures played as a loop, in order, each like src (frames wins over src). The loop starts once every picture is loaded, and holds still under reduced motion.' },
@@ -1826,7 +1827,7 @@ const areasObject = {
     title: 'areas',
     required: ['type', 'object', 'feed'],
     allOf: [objectCommonSchema],
-    description: 'Outlined areas from a feed on a map or a globe, such as weather alert areas: the LCARdS integration fetches the feed (LCARdS Config > Weather sources switches it on) and the card draws each area\'s outline, and on a map its inside, in theme colours by severity. Areas come and go with the feed and with the scene clock (an area shows while it is in force). For display only: follow your official weather service. at, rotation, spin and face do not apply.',
+    description: 'Outlined areas from a feed on a map or a globe, such as weather alert areas: the LCARdS integration fetches the feed (LCARdS Config > Weather switches it on) and the card draws each area\'s outline, and on a map its inside, in theme colours by severity. Areas come and go with the feed and with the scene clock (an area shows while it is in force). For display only: follow your official weather service. at, rotation, spin and face do not apply.',
     properties: {
         // they stand on their object: the object keys that place or turn it do not apply
         at: scoped({ key: 'type', not_in: ['areas'] }, objectCommon.at),
@@ -1835,7 +1836,7 @@ const areasObject = {
         face: scoped({ key: 'type', not_in: ['areas'] }, objectCommon.face),
         type: { type: 'string', const: 'areas', description: 'areas: the outlines of an alert feed.' },
         object: { type: 'string', description: 'The map or sphere the areas are drawn on (an object id). On a map they are cut to its edge and can have a filled inside; on a sphere the outlines only.' },
-        feed: { type: 'string', pattern: '^[a-z0-9]+(_[a-z0-9]+)*$', examples: ['alerts_canada'], description: 'The alert feed to draw, by its id on LCARdS Config > Weather sources: alerts_canada, alerts_germany, alerts_norway or alerts_united_states (weather alerts), a feed of your own (user_...) or the alerts of an entity (entity_...), which have no outline and are drawn as a dashed ring round their place. The feed must be switched on there. enabled draws every feed that is switched on, and follows them as they are added and switched.' },
+        feed: { type: 'string', pattern: '^[a-z0-9]+(_[a-z0-9]+)*$', examples: ['alerts_canada'], description: 'The alert feed to draw, by its id on LCARdS Config > Weather: alerts_canada, alerts_germany, alerts_norway or alerts_united_states (weather alerts), a feed of your own (user_...) or the alerts of an entity (entity_...), which have no outline and are drawn as a dashed ring round their place. The feed must be switched on there. enabled draws every feed that is switched on, and follows them as they are added and switched.' },
         exclude: scoped({ key: 'feed', equals: 'enabled' }, { type: 'array', uniqueItems: true, items: { type: 'string', pattern: '^[a-z0-9]+(_[a-z0-9]+)*$', description: 'The id of a feed.' }, description: 'With feed: enabled: the feeds not to draw, by id, such as those with an areas object of their own.' }),
         kinds: {
             type: 'array', items: { type: 'string', enum: [...AREA_KINDS] }, uniqueItems: true, default: ['warning', 'watch', 'advisory'],
@@ -2106,7 +2107,7 @@ export const astrometricsSchema = {
                                 }
                             ]
                         },
-                        state_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['layer'], description: 'Writes what each tag says to the card\'s console, so other cards can show it: <key>.<layer id>.state (ok, loading, held, nodata, stale, failing, noservice, off) and <key>.<layer id>.status (the words of the tag: the time of the data, and its state). On this display only; a layer that stops showing loses its keys. Also <key>.count: how many of the scene\'s layers show, and for every catalogue layer of the scene, shown or not, <key>.<layer id>.enabled: whether the layer is switched on in LCARdS Config > Weather sources.' }
+                        state_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['layer'], description: 'Writes what each tag says to the card\'s console, so other cards can show it: <key>.<layer id>.state (ok, loading, held, nodata, stale, failing, noservice, off) and <key>.<layer id>.status (the words of the tag: the time of the data, and its state). On this display only; a layer that stops showing loses its keys. Also <key>.count: how many of the scene\'s layers show, and for every catalogue layer of the scene, shown or not, <key>.<layer id>.enabled: whether the layer is switched on in LCARdS Config > Weather.' }
                     }
                 }
             ]

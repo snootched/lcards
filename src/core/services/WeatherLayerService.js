@@ -116,7 +116,7 @@ export class WeatherLayerService extends BaseService {
         this._frames = new Map();
         /** @type {Map<string, Set<() => void>>} watchers by layer id as written */
         this._watchers = new Map();
-        /** @type {Set<() => void>} told of any change (the Weather sources page) */
+        /** @type {Set<() => void>} told of any change (the Weather page) */
         this._listeners = new Set();
         /** @type {(() => void) | null} */
         this._unsubscribe = null;
@@ -350,7 +350,7 @@ export class WeatherLayerService extends BaseService {
         /** @type {WeatherAreas} */
         let next;
         // (a feed that is switched off is not asked for: every such answer is an error line in the browser's console,
-        // and a console that follows Weather sources watches feeds that are off)
+        // and a console that follows the Weather page watches feeds that are off)
         const listed = (await this._feedList())[feed];
         if (!this._areaWatchers.has(feed)) return;
         if (listed?.enabled === false) {

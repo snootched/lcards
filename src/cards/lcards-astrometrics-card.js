@@ -47,6 +47,7 @@ import { consoleEntity } from '../core/bindings/follow-value.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
 import { flattenSystems, objectById, layerIds, layerLiveKey } from '../core/astrometrics/names.js';
+import { resolvePlacePoints, placeEntity, placeOfEntity, placesOf } from '../core/astrometrics/place-points.js';
 import { registerAstrometricsCard, unregisterAstrometricsCard } from './astrometrics-registry.js';
 import { cameraButtonLayout, timeMode, BUTTONS_IDLE_MS, TIME_STOPS, timeStop, PAD_AREAS, dpadPaths, padTokenStyle } from './astrometrics-buttons.js';
 import { DATE_STOPS, dateStop, formatSceneDate, LIVE_RATE } from '../core/astrometrics/clock.js';
@@ -764,6 +765,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._layerRuleValues = new Map();
         /** @type {any} the config _flat was made from */
         this._flatFor = undefined;
+        /** The places the points stand at, of those in the list @type {string[]} */
+        this._pointPlaces = [];
         /** @type {any} the config with systems flattened (_flatConfig) */
         this._flat = undefined;
         /** @type {Record<string, any>} the merged rule patch per point or object id */
@@ -890,7 +893,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     _flatConfig() {
         if (this._flatFor !== this.config) {
             this._flatFor = this.config;
-            this._flat = flattenSystems(this.config ?? {});
+            this._flat = resolvePlacePoints(flattenSystems(this.config ?? {}), this._places);
         }
         return this._flat;
     }
@@ -935,6 +938,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             if (generation === this._sceneGeneration) this._failure = 'load failed';
             return;
         }
+        // (points at a place of LCARdS Config: the list first)
+        await this._loadPointPlaces();
         await this.updateComplete;
         const host = /** @type {HTMLElement | null} */ (this.renderRoot.querySelector('.astro-host'));
         if (generation !== this._sceneGeneration || !this.isConnected || !host || this._scene) return;
@@ -1086,6 +1091,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * @private
      */
     _syncConfig() {
+        // (the first point at a place of LCARdS Config, in an edited config: the list, then the scene again)
+        if (this._scene && !this._places && placesOf(flattenSystems(this.config ?? {})?.points).length) this._loadPointPlaces().then(() => { if (this._places) this._placesChanged(); });
         if (this._scene) {
             const config = this._sceneConfig();
             const key = JSON.stringify(config);
@@ -1167,7 +1174,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         }
         this._zonePoints = [];
         for (const point of points) {
-            const entityId = point?.zone_radius === true ? (runtime.bindingEntity(point) ?? (typeof point.entity === 'string' ? point.entity : null)) : null;
+            const entityId = point?.zone_radius === true ? (point._zone ?? runtime.bindingEntity(point) ?? (typeof point.entity === 'string' ? point.entity : null)) : null;
             if (entityId) this._zonePoints.push({ id: String(point.id), entityId });
         }
         this._bindingWarned.clear();
@@ -1509,6 +1516,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         for (const p of Array.isArray(this._flatConfig()?.points) ? this._flatConfig().points : []) {
             if (typeof p?.entity === 'string' && p.entity) tracked.add(p.entity);
         }
+        this._pointPlaces = this._places ? placesOf(this._flatConfig()?.points).filter((id) => this._places.get(id)) : [];
         for (const b of this._bindings) tracked.add(b.entityId);
         // a setting that follows a console key reads the console state service, not an entity
         /** @type {Set<string>} */
@@ -1547,8 +1555,32 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (this._warpEntity) tracked.add(this._warpEntity.entity);
         if (this._flightWarpEntity) tracked.add(this._flightWarpEntity.entity);
         for (const src of this._labelSources) for (const f of src.fields) f.deps.entities.forEach((e) => tracked.add(e));
-        this._trackedEntities = [...tracked];
+        // (a place is no entity of Home Assistant: the places service says when it changes)
+        this._trackedEntities = [...tracked].filter((id) => !placeOfEntity(id));
         this._subscribeEntities();
+    }
+
+    /**
+     * The places service with its list, when a point stands at a place of it; the points are
+     * worked out again whenever the list, or what a place links, changes.
+     * @private
+     */
+    async _loadPointPlaces() {
+        if (this._places || !placesOf(flattenSystems(this.config ?? {})?.points).length) return;
+        await this._loadPlaces().catch((/** @type {any} */ err) => lcardsLog.warn('[LCARdSAstrometricsCard] the places could not be read', err));
+        this._flatFor = null;
+    }
+
+    /** What the places hold changed: the points at them, built again only where they differ @private */
+    _placesChanged() {
+        this._flatFor = null;
+        this._syncConfig();
+        this._subscribeEntities();
+    }
+
+    /** @returns {string[]} the places its points stand at @protected @override */
+    _placesRead() {
+        return this._pointPlaces ?? [];
     }
 
     /**
@@ -1561,6 +1593,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     _entityState(entityId) {
         // a console key, in an entity state's shape (true and false as on and off)
         const source = entityId ? this._runtime?.consoleSource(entityId) : null;
+        const place = placeOfEntity(entityId);
+        if (place && this._places?.get(place)) return this._places.weatherAt(place)?.state ?? null;
         if (source) return consoleEntity(window.lcards?.core?.consoleStateService?.get(source.console, source.key)) ?? null;
         return entityId ? this.getEntityState(entityId) : null;
     }
@@ -1578,7 +1612,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (!this._singletons?.systemsManager || !this.isConnected) return;
         const ids = [...new Set(this._trackedEntities ?? [])].filter((id) => typeof id === 'string' && id);
         const sources = this._consoleSources ?? [];
-        const key = [...ids, ...sources].join('|');
+        const places = this._pointPlaces ?? [];
+        const key = [...ids, ...sources, ...places.map(placeEntity), this._places ? 'places' : ''].join('|');
         if (key === this._subscribedKey) return;
         this._entityUnsubs.forEach((off) => off());
         this._subscribedKey = key;
@@ -1588,6 +1623,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         for (const id of sources) {
             const source = this._runtime?.consoleSource(id);
             if (consoles && source) this._entityUnsubs.push(consoles.subscribe(source.console, [source.key], () => this._onEntityChange(id)));
+        }
+        if (this._places && placesOf(this._flatConfig()?.points).length) this._entityUnsubs.push(this._places.onChange(() => this._placesChanged()));
+        for (const id of places) {
+            this._places.offer(id, this.hass);
+            this._entityUnsubs.push(this._places.follow(id, () => this._onEntityChange(placeEntity(id))));
         }
     }
 
@@ -2034,7 +2074,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (action.action === 'none') return true;
         this._playSound(key === 'tap_action' ? 'card_tap' : 'card_hold');
         // A point's own entity, else the card's, for more-info and toggle
-        this._actionHandler.runAction(action, this.hass, this, hit.config?.entity ?? this.config?.entity ?? null);
+        // (a point at a place: the entity written beside it, else the place's first weather entity)
+        const place = placeOfEntity(hit.config?.entity);
+        const own = place ? hit.config._entity ?? this._places?.resolve(place)?.sources.find((/** @type {any} */ s) => s.weather)?.weather : hit.config?.entity;
+        this._actionHandler.runAction(action, this.hass, this, own ?? this.config?.entity ?? null);
         return true;
     }
 
@@ -2264,7 +2307,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             .flatMap((/** @type {any} */ o) => (Array.isArray(o?.layers) ? o.layers : []).map((/** @type {any} */ l) => l?.id ?? l?.layer)).filter((/** @type {any} */ id) => typeof id === 'string' && id));
         next[`${key}.count`] = new Set(tags.filter((t) => t.id && own.has(t.id) && t.state !== 'off').map((t) => t.id)).size;
         // whether the integration has each of the scene's catalogue layers switched on, shown here or not
-        // (a console's list of layers follows it: a row for a layer that is switched on in Weather sources)
+        // (a console's list of layers follows it: a row for a layer that is switched on on the Weather page)
         const weather = window.lcards?.core?.weatherLayerService;
         const cfgLayers = (Array.isArray(this.config?.objects) ? this.config.objects : []).flatMap((/** @type {any} */ o) => (Array.isArray(o?.layers) ? o.layers : []));
         if (this._scene && weather?.catalogueNow) {

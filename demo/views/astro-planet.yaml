@@ -51,7 +51,7 @@ sections:
               intensity:
                 map_range: { key: air, input: [0, 100], output: [0, 1], clamp: false, default: 1 }
             layers:
-              # clouds darken with the planet; they show once Clouds is enabled in Weather sources
+              # clouds darken with the planet; they show once Clouds is enabled on the Weather page
               - layer: clouds
                 blend: screen
                 lit: true

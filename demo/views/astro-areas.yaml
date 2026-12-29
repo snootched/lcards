@@ -1,7 +1,7 @@
 # areas (alert areas): the outlines of an area feed on a regional map and on a globe,
 # coloured by severity, with a panel that shows the alert you tap. The feed is the weather
 # alerts of Environment and Climate Change Canada: switch it on under LCARdS Config >
-# Weather sources > Area feeds, or the map stays empty. For display only.
+# Weather > Alert Feeds, or the map stays empty. For display only.
 title: Alert areas
 path: astro-areas
 type: sections

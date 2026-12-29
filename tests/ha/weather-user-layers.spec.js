@@ -3,7 +3,7 @@
  * allows them, the guards on where an address may point, a map tile source fetched,
  * stitched and moved from Web Mercator to the equirectangular picture the cache keeps, a
  * layer of a box served as its box, a layer used in place of a built-in one, and the
- * Weather sources page's own form used the way a person uses it.
+ * Weather page's own form used the way a person uses it.
  *
  * No test here contacts a real provider: the layers point at the fixture provider this
  * spec starts on the laptop (tests/ha/weather-fixture.mjs), which the Home Assistant
@@ -217,7 +217,7 @@ test('switched off, a user layer is not in the catalogue and is refused', async 
     await settings({ user_layers: { user_test_tiles: null } });
 });
 
-test('the Weather sources page: allow your own layers, fill in the form, and the layer is stored and listed', async ({ page }) => {
+test('the Weather page: allow your own layers, fill in the form, and the layer is stored and listed', async ({ page }) => {
     await page.addInitScript(({ token, hassUrl }) => {
         localStorage.setItem('hassTokens', JSON.stringify({
             access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,

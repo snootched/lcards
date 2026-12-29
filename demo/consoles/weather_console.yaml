@@ -234,9 +234,12 @@ keys:
   deck.dew_point:
     type: boolean
     default: false
-  deck.precipitation:
+  deck.precipitation_chance:
     type: boolean
     default: true
+  deck.precipitation:
+    type: boolean
+    default: false
   deck.wind:
     type: boolean
     default: true

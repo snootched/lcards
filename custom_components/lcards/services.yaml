@@ -1778,7 +1778,7 @@ weather_refresh:
   name: Refresh weather layers
   description: >
     Fetch LCARdS weather layers now, without waiting for their schedule. Only
-    layers that are enabled on the Weather sources page can be fetched.
+    layers that are enabled on the Weather page can be fetched.
   fields:
     layer:
       name: Layer

@@ -12,7 +12,7 @@
  * - `params`: the questions, each `{ key, label, type, default, helper?, options?, domain? }`.
  *   `type` is `text`, `number`, `entity` (with `domain`) or `layers` (weather
  *   catalogue layer ids: a list, or a comma list as text); `options` makes a dropdown.
- * - `defaults({ hass, catalogue, areas, consoleId })`: answers read from the installation (the
+ * - `defaults({ hass, catalogue, areas, consoleId, places })`: answers read from the installation (the
  *   home's longitude, the enabled layers, a console id nobody uses), over each param's `default`.
  * - `build` returns `{ view, card, console?, declaration? }`: a complete
  *   `custom:lcards-layout-view` entry, the same composition as one
@@ -24,10 +24,25 @@
  *
  * @module core/layout-starters
  */
+/**
+ * A place of LCARdS Config as a starter's questions read it: its name, its first weather entity ('' for none)
+ * and how many sources it links.
+ * @typedef {{ id: string, name: string, weather: string, sources: number }} KnownPlace
+ */
 import weatherConsole from './console-weather.js';
 import { FRAME_STARTERS } from './frames.js';
 
 export const LAYOUT_STARTERS = [...FRAME_STARTERS, weatherConsole];
+
+/**
+ * The places of LCARdS Config, as a starter reads them.
+ * @param {{ places: { id: string, name: string }[], resolve: (id: string) => any } | null | undefined} service - the places service
+ * @returns {KnownPlace[]}
+ */
+export const knownPlaces = (service) => (service?.places ?? []).map((p) => {
+  const sources = service?.resolve(p.id)?.sources ?? [];
+  return { id: p.id, name: p.name, weather: sources.find((/** @type {any} */ s) => s.weather)?.weather ?? '', sources: sources.length };
+});
 
 /** @param {string} id */
 export const layoutStarterById = (id) => LAYOUT_STARTERS.find((s) => s.id === id) ?? null;
@@ -43,7 +58,7 @@ export const LAYOUT_STARTER_KINDS = /** @type {const} */ ([
  * what the installation says (`context`), then what was typed.
  * @param {{ params: { key: string, default: any }[], defaults?: (context: any) => Record<string, any> }} starter
  * @param {Record<string, any>} [typed]
- * @param {{ hass?: any, catalogue?: any }} [context]
+ * @param {{ hass?: any, catalogue?: any, places?: KnownPlace[] }} [context]
  * @returns {Record<string, any>}
  */
 export function layoutStarterParams(starter, typed = {}, context) {

@@ -268,6 +268,12 @@ test('a pane of several lines: a series is drawn while its switch is on, the cha
     await set({ 'show.0': true, 'show.1': true });
     await expect.poll(async () => (await state()).lines, { timeout: 5000 }).toBe(2);
     expect((await state()).count).toBe(2);
+    // a line with nothing in the window is not counted, once that has settled; its value counts at once
+    const kept = await page.evaluate(() => { const c = /** @type {any} */ (window).__card; const p = c._seriesPoints[1]; c._onSeriesUpdate(1, []); return p; });
+    expect((await state()).count).toBe(2);
+    await expect.poll(async () => (await state()).count, { timeout: 5000 }).toBe(1);
+    await page.evaluate((p) => /** @type {any} */ (window).__card._onSeriesUpdate(1, p), kept);
+    await expect.poll(async () => (await state()).count, { timeout: 1000 }).toBe(2);
     // the cursor past the last point: the plot says where its data ends; back inside it says nothing
     await set({ 'time.offset_h': 2 });
     await expect.poll(async () => (await state()).notes['lcards-note-no-data'] ?? '', { timeout: 5000 }).toMatch(/^NO DATA PAST [A-Z]{3} \d+ \d\d:\d\d$/);

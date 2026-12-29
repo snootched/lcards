@@ -125,3 +125,27 @@ test('a chart source plots the place: its record, its forecast, its unit; the ke
     await expect.poll(() => card(page, (c) => c._displaySeries().map((s) => s.name))).toEqual(['Home', 'Home']);
     await expectNoErrors(page);
 });
+
+test('a point of an astrometrics card stands at a place, says its name, and follows the list', async ({ page }) => {
+    await mountCase(page, 'astro-close');
+    await page.evaluate((u) => window.__setState('weather.coast', { state: 'fog', attributes: { ...u, temperature: 9 } }), units);
+    const at = (/** @type {number} */ latitude, name = 'Coast') => [{ id: 'coast', name, position: { latitude, longitude: 10 }, entities: ['weather.coast'] }];
+    await setPlaces(page, at(20));
+    await reconfigure(page, {
+        type: 'custom:lcards-astrometrics-card', height: 300, camera: { views: { v: { target: [0, 0, 0], yaw: 0, tilt: 0, distance: 60 } } },
+        points: [{ id: 'coast', place: 'coast', object: 'globe', marker: 'dot', overlap: true, label: '[[[ return entity ? entity.attributes.friendly_name + " " + entity.attributes.temperature : "NONE" ]]]' }],
+        objects: [{ type: 'sphere', id: 'globe', radius: 15 }],
+    });
+    const label = page.locator('.astro-label', { hasText: /\d/ }).first();
+    await expect(label).toHaveText(/Coast 9/, { timeout: 20_000 });
+    const y = async () => (await label.boundingBox())?.y ?? 0;
+    const before = await y();
+    // (a new reading, a new name, another position: each arrives by itself)
+    await page.evaluate((u) => window.__setState('weather.coast', { state: 'fog', attributes: { ...u, temperature: 12 } }), units);
+    await expect(label).toHaveText(/Coast 12/);
+    await setPlaces(page, at(20, 'Harbour'));
+    await expect(label).toHaveText(/Harbour 12/);
+    await setPlaces(page, at(-30, 'Harbour'));
+    await expect.poll(async () => await y() - before, { timeout: 8000 }).toBeGreaterThan(30);
+    await expectNoErrors(page);
+});

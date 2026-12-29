@@ -50,12 +50,13 @@ objects:
 
 ## Placement forms
 
-**Each point takes exactly one placement form: scene coordinates, a bearing on the plane, a place on a globe or a dome, the sun or moon, a real planet, an Earth satellite, a sector map cell, another point, or a part of a model.** `offset: [x, y, z]` then moves any of them by scene units.
+**Each point takes exactly one placement form: scene coordinates, a bearing on the plane, a place on a globe or a dome, the sun or moon, a real planet, an Earth satellite, a sector map cell, another point, a place of LCARdS Config, or a part of a model.** `offset: [x, y, z]` then moves any of them by scene units.
 
 - `object` names the object the point stands on. `latlon`, `altaz`, `sky`, `satellite`, `cell` and `part` need it; with `xyz` or `polar` it is optional, and the point then moves and spins with that object.
 - A point can sit on a point that sits on an object that sits on a point: the planet orbits the star, the away team stands on the planet. A reference that loops back on itself is refused (and logged).
 - `xyz`, `polar`, `latlon` and `altaz` can also read their numbers from an entity: see [Positions from entities](./data#positions-from-entities).
 - `latlon` can also name another point to stand where that one stands: see [Standing where another point stands](#standing-where-another-point-stands).
+- `place` stands the point at a place you set up in LCARdS Config: see [Standing at a place of LCARdS Config](#standing-at-a-place-of-lcards-config).
 
 ```yaml live
 type: custom:lcards-astrometrics-card
@@ -127,10 +128,11 @@ objects:
 | `heights` | string | `real` | With `satellite`: `real` to scale, or `diagram` (low orbits lifted, high ones brought in) |
 | `cell` | string | - | The centre of a sector map cell (`AF3`) on the plane grid in `object`, which needs `axis_labels` |
 | `at` | string | - | At another point, by id |
+| `place` | string | - | At a [place of LCARdS Config](#standing-at-a-place-of-lcards-config), by its id, on the sphere or map in `object`; the weather there is the point's entity |
 | `part` | string | - | On a named part of the [model](./objects/ships#model) in `object`; it follows the part |
 | `object` | string | - | The object the point stands on, by id |
 | `alt` | number | `0` | Height above the surface (`latlon`, `altaz`, `sky`) or the plane (`polar`), scene units |
-| `zone_radius` | boolean | `false` | On a [map](./objects/surfaces#map): draw the radius of the point's zone as a ring on the ground (the `radius` attribute of its entity, metres) |
+| `zone_radius` | boolean | `false` | On a [map](./objects/surfaces#map): draw the radius of the point's zone as a ring on the ground (the `radius` attribute of its entity, metres). With `place`: every zone of the place |
 | `offset` | `[x, y, z]` | - | Moves the point by these scene units from where its form puts it |
 
 ### Standing where another point stands
@@ -201,6 +203,46 @@ objects:
 | `latlon.point` | string | - | The id of the point to stand in for (it needs a `latlon` of its own, typed, from its entity or from a point it stands in for). With `point_key`: the point used while the key has no value or names a point without a place |
 | `latlon.point_key` | string | - | A console key whose value is the id of the point to stand in for |
 | `latlon.console` | string | the card's `console` | The console the key belongs to |
+
+### Standing at a place of LCARdS Config
+
+**A point with `place: toronto` stands at a place you set up in LCARdS Config (Weather > Places), and follows it.** Move or rename the place there, and every card that shows it changes with it.
+
+- The point stands on the sphere or map in `object`. With a position of its own (`xyz`, for a diagram that is no map) it stays there and only reads the place.
+- The weather at the place is the point's entity, put together from everything the place links: a label can read the name (`entity.attributes.friendly_name`) and the readings (`entity.attributes.temperature`).
+- Actions use `entity` where you give one, else the place's first weather entity.
+- `zone_radius: true` on a map draws every zone the place links: a ring round the point for its own zone, and the others each with the point's marker and their name.
+- `entity` also stands in while the place is not in the list, so a card you share works without your places.
+
+This site has no places, so the example is YAML only.
+
+```yaml
+type: custom:lcards-astrometrics-card
+height: 420
+camera:
+  views:
+    region:
+      target: toronto
+      yaw: 0
+      tilt: 60
+      distance: 80
+points:
+  - id: toronto
+    # the place's id, from LCARdS Config
+    place: toronto
+    object: region
+    marker: reticle
+    # its name, as it is called there now
+    label: '{entity.attributes.friendly_name}'
+objects:
+  - type: map
+    id: region
+    # the map is centred on the place too
+    latlon:
+      point: toronto
+    span: 300
+    size: 60
+```
 
 ## Labels
 

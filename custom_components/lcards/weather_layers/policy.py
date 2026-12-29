@@ -737,7 +737,7 @@ def wanted_times(feed: dict, entry: dict | None, caps: dict | None, now: float) 
 def frames_needed(feed: dict, entry: dict | None, ahead: int | None = None) -> int:
     """How many pictures a feed holds once its history (and a forecast's time ahead) is full.
 
-    For the Weather sources page's estimate. ``ahead`` is how many times ahead
+    For the Weather page's estimate. ``ahead`` is how many times ahead
     of now the source lists, when that is known (a model is often hourly for a
     few days and coarser after); without it a forecast counts its ``future``
     by its step. A forecast's pictures ahead are only fetched as displays ask

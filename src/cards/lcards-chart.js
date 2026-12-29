@@ -294,6 +294,8 @@ export class LCARdSChart extends LCARdSCard {
     /** @type {Array<Array<{t: number, v: any}>|undefined>} Latest points per series */
     this._seriesPoints = [];
     this._dataArrived = false;
+    /** Whether each series has nothing in the window, as last settled (_noteEmpty) @type {boolean[]} */
+    this._bare = [];
     /** Data is in and nothing has a value in the window: the chart says so (_noteEmpty) */
     this._noData = false;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
@@ -538,6 +540,8 @@ export class LCARdSChart extends LCARdSCard {
       this._seriesPoints[i] = [];
       this._fetcher?.replaceSeries(i, series);
     });
+    clearTimeout(this._emptyTimer);
+    this._emptyTimer = undefined;
     // (a problem named for the series before, a timeline of a source with no entity, is judged again;
     // and a series that brings nothing for its new entity leaves the chart saying so)
     this._noteEmpty();
@@ -583,8 +587,9 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
-   * `count_key`: how many of the chart's series are drawn now (those whose `visible` holds), written to
-   * the card's console on this page only, so a layout can close the chart's row while it has none.
+   * `count_key`: how many of the chart's series are drawn now (their `visible` holds and they have a value
+   * in the window), written to the card's console on this page only, so a layout can close the chart's row
+   * while it has none.
    * @private
    */
   _writeShownCount() {
@@ -592,7 +597,7 @@ export class LCARdSChart extends LCARdSCard {
     const consoleId = this.config?.console;
     const service = window.lcards?.core?.consoleStateService;
     if (typeof key !== 'string' || !key || typeof consoleId !== 'string' || !consoleId || !service) return;
-    const count = this._normalizedSeries().filter((s) => this._sourceShown(s)).length;
+    const count = this._normalizedSeries().filter((s, i) => !this._bare[i] && this._sourceShown(s)).length;
     if (count === this._shownCount) return;
     this._shownCount = count;
     service.set(consoleId, { [key]: count }, { local: true });
@@ -609,26 +614,36 @@ export class LCARdSChart extends LCARdSCard {
     this._fetcher = null;
     clearTimeout(this._firstDataTimer);
     clearTimeout(this._emptyTimer);
+    this._emptyTimer = undefined;
     this._noData = false;
+    this._bare = [];
   }
 
   /**
-   * Whether the chart has nothing to draw: data is in and no series (and no band) has a value in
-   * the window. Said after a moment (a series that loads again is empty until its data is in),
-   * unsaid at once.
+   * Which series have nothing to draw, and whether the whole chart has nothing: data is in and no
+   * series (and no band) has a value in the window. Said after a moment (a series that loads again
+   * is empty until its data is in), unsaid at once.
    * @private
    */
   _noteEmpty() {
-    const empty = this._series.length > 0 && this._series.every((_, i) => !this._seriesPoints[i]?.length)
-      && !this._bandPoints.some((points) => points?.length);
-    clearTimeout(this._emptyTimer);
-    if (!empty) {
-      if (this._noData) { this._noData = false; this.requestUpdate(); }
+    const bare = this._series.map((_, i) => !this._seriesPoints[i]?.length);
+    const empty = bare.length > 0 && bare.every(Boolean) && !this._bandPoints.some((points) => points?.length);
+    if (this._bare.some((was, i) => was && !bare[i])) {
+      this._bare = this._bare.map((was, i) => was && bare[i]);
+      this._writeShownCount();
+    }
+    if (!empty && this._noData) { this._noData = false; this.requestUpdate(); }
+    if (empty === this._noData && bare.every((b, i) => b === !!this._bare[i])) {
+      clearTimeout(this._emptyTimer);
+      this._emptyTimer = undefined;
       return;
     }
-    if (this._noData) return;
-    this._emptyTimer = setTimeout(() => {
+    this._emptyTimer ??= setTimeout(() => {
+      this._emptyTimer = undefined;
       if (!this.isConnected || !this._dataArrived) return;
+      this._bare = this._series.map((_, i) => !this._seriesPoints[i]?.length);
+      this._writeShownCount();
+      if (!this._bare.every(Boolean) || this._bandPoints.some((points) => points?.length) || this._noData) return;
       this._noData = true;
       this.requestUpdate();
     }, NO_DATA_WAIT_MS);

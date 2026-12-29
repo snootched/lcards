@@ -1,6 +1,6 @@
 # Weather layers (weather console, phase 3): live layers from the LCARdS catalogue on a globe.
 # The integration fetches each layer once on the server; this card only asks Home Assistant.
-# Before it shows anything, enable the layers in LCARdS Config > Weather sources.
+# Before it shows anything, enable the layers in LCARdS Config > Weather.
 # The buttons write keys of the console "weather_demo"; each layer's visible follows one.
 title: Weather layers
 path: astro-weather

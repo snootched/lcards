@@ -1,5 +1,5 @@
 /**
- * The Weather sources tab's explainers against the dev Home Assistant: one guide above the
+ * The Weather tab's explainers against the dev Home Assistant: one guide above the
  * sub-tabs (how a source becomes a layer or a feed, how the integration fetches it and how a
  * display uses it) and one at the top of each sub-tab, each closed until it is opened.
  *

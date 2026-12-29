@@ -80,7 +80,7 @@ objects:
 
 **With `layer` a sphere layer shows a live weather layer from the LCARdS catalogue: clouds, rain, radar or a forecast.** The LCARdS integration fetches the pictures once on your Home Assistant server and every display shows them from there, so a tablet never contacts a weather service itself.
 
-- Every weather layer is off until an administrator enables it on the Weather sources page of LCARdS Config. A layer that is not enabled shows nothing and says so on its tag.
+- Every weather layer is off until an administrator enables it on the Weather page of LCARdS Config. A layer that is not enabled shows nothing and says so on its tag.
 - A layer shows the picture for the [scene clock](./scale#the-scene-clock)'s date, so it follows the time slider: the past as far back as pictures were kept, and a forecast ahead. A new picture fades in when it arrives.
 - A picture that is not on the server yet (a forecast a few days ahead) is fetched when a display asks for it. Until it arrives the last picture stays up, dimmed, and the tag reads LOADING.
 - While a timeline is played, each layer gets its next picture ready before the date reaches it, so pictures follow one another without a pause, and the last few stay ready for stepping back. The first pass through a forecast still waits on the server for pictures it has never fetched.
@@ -164,7 +164,7 @@ objects:
 
 - A tap on the tags opens a panel on the card with each provider's full credit, its page and its licence. Nothing opens outside the dashboard unless you tap a link in the panel.
 - The time is in your own time zone. RECEIVED before it means the provider gives no time for its picture, so it is the time your server fetched it. A forecast adds its model run.
-- The end of a line tells you when something is off: STALE (the data is older than it should be), UPDATE FAILED (your server could not fetch the layer the last time it tried: the picture is the last good one, from the time in the line), LOADING, HELD (no data for the time shown: the picture is the last there was), NO DATA, NOT ENABLED or NO SERVICE. An administrator reads why a fetch failed on the Weather sources page.
+- The end of a line tells you when something is off: STALE (the data is older than it should be), UPDATE FAILED (your server could not fetch the layer the last time it tried: the picture is the last good one, from the time in the line), LOADING, HELD (no data for the time shown: the picture is the last there was), NO DATA, NOT ENABLED or NO SERVICE. An administrator reads why a fetch failed on the Weather page.
 - An [alert feed](./objects/surfaces#areas) has a line too, above the layers. It ends in UPDATE FAILED when your server could not fetch the feed: the areas you see are from the time in the line.
 
 ```yaml live
@@ -197,11 +197,11 @@ objects:
 ```
 
 ::: details More about source tags
-- **Hiding them:** `source_tags: false` hides the tags but not the duty: show the providers' credit somewhere on the dashboard instead. The Weather sources page lists every credit. For a map that is "© OpenStreetMap contributors", linked to https://www.openstreetmap.org/copyright.
+- **Hiding them:** `source_tags: false` hides the tags but not the duty: show the providers' credit somewhere on the dashboard instead. The Weather page lists every credit. For a map that is "© OpenStreetMap contributors", linked to https://www.openstreetmap.org/copyright.
 - **Many layers:** with more lines than `max`, the last line counts the rest (`+ 2 MORE`); the panel still lists every source.
 - **One line:** `mode: sources` shows each source's credit once on one line, with a mark at its end. The panel a tap opens lists each layer with the time of its data and its state, then whose it is. The mark turns orange when a layer has no data, is out of date or failed to update.
 - **In the panel** each source lists its layers first, then its name, its full credit and its links.
-- **On another card:** `state_key: layer` writes what each tag says to the card's `console`: `layer.<layer id>.state` (`ok`, `loading`, `held`, `nodata`, `stale`, `failing`, `noservice`, `off`) and `layer.<layer id>.status` (the tag's words, such as `23 DEC 14:30 · HELD`). A button beside the map can show `{console:layer.clouds.status}`. The keys belong to the display they were written on, and a layer that stops showing loses its keys. For every catalogue layer of the scene, shown or not, `layer.<layer id>.enabled` says whether the layer is switched on in LCARdS Config > Weather sources: a row of controls can follow it, so it is there only for a layer that has pictures.
+- **On another card:** `state_key: layer` writes what each tag says to the card's `console`: `layer.<layer id>.state` (`ok`, `loading`, `held`, `nodata`, `stale`, `failing`, `noservice`, `off`) and `layer.<layer id>.status` (the tag's words, such as `23 DEC 14:30 · HELD`). A button beside the map can show `{console:layer.clouds.status}`. The keys belong to the display they were written on, and a layer that stops showing loses its keys. For every catalogue layer of the scene, shown or not, `layer.<layer id>.enabled` says whether the layer is switched on in LCARdS Config > Weather: a row of controls can follow it, so it is there only for a layer that has pictures.
 - **Text sizes:** `font_size` for the tags and `credits.font_size` for the panel, for a card read from across a room.
 - **A map's credit** ("© OpenStreetMap contributors") is always the first line, so it shows however short the list is.
 - **Pictures of your own** (`src`, `frames`) show no tag.
@@ -216,7 +216,7 @@ objects:
 | `source_tags.font_size` | number | `12` | Text size of the tags, px, `8` to `48` |
 | `source_tags.credits` | boolean / object | `true` | A tap opens the credits panel. `false`: plain text |
 | `source_tags.credits.font_size` | number | `12` | Text size of the panel, px, `8` to `48` |
-| `source_tags.state_key` | string | | Writes each tag's state and words to console keys under this name, `<name>.count` (how many layers show) and `<name>.<layer id>.enabled` (the layer is switched on in Weather sources) |
+| `source_tags.state_key` | string | | Writes each tag's state and words to console keys under this name, `<name>.count` (how many layers show) and `<name>.<layer id>.enabled` (the layer is switched on on the Weather page) |
 
 ## Field Legend
 

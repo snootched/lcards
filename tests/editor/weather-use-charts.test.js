@@ -1,5 +1,5 @@
 /**
- * The charts of the Weather sources page's Use section
+ * The charts of the Weather page's Use section
  * (src/panels/components/weather-use-charts.js): ECharts options from the counters, with
  * the limits as lines.
  */

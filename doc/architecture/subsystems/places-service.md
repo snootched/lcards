@@ -54,9 +54,11 @@ The rules are pure, in `readings.js` and `place-record.js`.
 | Back | Home Assistant's record: a source's sensor, then its weather entity's attribute, as recorded at or before that time |
 
 - The state object's id is `weather.place_<id>`. It is in no `hass.states`: Home Assistant's formatters write the sky and the units by the domain in it.
+- For a status line, the attributes also say `source` (the name of the source that gave the temperature, else of the first reading there is) and, now, `station` (the station its integration names). `latitude` and `longitude` are where the place is.
 - Units are the first weather entity's, else Home Assistant's; every value is converted to them.
 - The wind's direction comes from the source that gave its speed.
 - A place that follows a person or a tracker and links no weather answers with the nearest place that stays where it is and has some, within `nearest_km` (`nearestPlace()`), under its own name: the answer has `near: { id, name, distance }` (km), and the state's attributes `nearest_place`, `nearest_distance` and `distance_unit`. The time does not change which place: its record and forecast are asked too.
+- The chance and the amount of precipitation have no value now, since no station reports them: the hour's forecast gives them (`withThisHour()`), or the next hour's where a list starts there. The amount only comes from an hourly forecast.
 - A reading of now is never shown as a forecast. With nothing at that time the kind is `none` and the state `unavailable`.
 
 ---
@@ -89,7 +91,9 @@ The record of an entity is read once, grows with each new state, is read again a
 
 - **Cards** (button, elbow, slider): `place` and `place_key`, in `LCARdSCard`. `_placeShown()` is the place's id while it is in the list; `_entityStateNow()` then answers with `weatherAt()`, at the time `forecast.offset` names, and `_followPlace()` follows it with as many hours of record as a negative offset needs. The first render waits for the list (at most 250 ms).
 - **Charts**: a source's `place` and `place_key` (`resolveSourceKeys()` in `src/charts/chart-sources.js`), loaded by `ChartSeriesFetcher._startPlace()`.
-- Both hand a change of the place's entities on to the core (`_placesRead()`), since the core takes a new `hass` only from a card that something changed for.
+- **Astrometrics points**: a point's `place` (`resolvePlacePoints()` in `src/core/astrometrics/place-points.js`). The point stands where the place does and shows `weather.place_<id>`; `zone_radius` draws the place's zones. A tap opens the place's first weather entity, or the point's own `entity`.
+- **The weather console starter**: `consolePlaces()` in `src/core/layout-starters/console-weather.js` turns ticked places into points, `place_key` readouts and chart sources, so a change in LCARdS Config reaches a console that is already on a dashboard.
+- They hand a change of the place's entities on to the core (`_placesRead()`), since the core takes a new `hass` only from a card that something changed for.
 
 ---
 

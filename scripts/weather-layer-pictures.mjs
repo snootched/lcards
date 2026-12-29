@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * weather-layer-pictures.mjs - draw the sample picture of every weather layer in the
- * catalogue, for the Weather sources page's tiles (a layer that is off has no picture in
+ * catalogue, for the Weather page's tiles (a layer that is off has no picture in
  * the cache to show).
  *
  *   npm run weather:pictures [layer ...]

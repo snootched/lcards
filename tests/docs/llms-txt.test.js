@@ -82,8 +82,9 @@ test('URLs carry the channel base; llms-full has the user docs only, cleaned', (
     // 2000 KB until 2026-12-25 (the weather console's local panel: An Entity From a Key, A Key in Text
     // and the Weather Forecasts page took it to about 2000 KB)
     // 2050 KB until 2026-12-27 (the W8 pages: areas that open and close, a slider over a list and its
-    // lanes, markers and the selected point, the source tags in one line, the Weather sources sub-tabs)
-    assert.ok(Buffer.byteLength(full) < 2100 * 1024, 'llms-full.txt stays loadable');
+    // lanes, markers and the selected point, the source tags in one line, the Weather sub-tabs)
+    // 2100 KB until 2026-12-29 (places: a card, a chart source and a point of a map that show the weather at one)
+    assert.ok(Buffer.byteLength(full) < 2150 * 1024, 'llms-full.txt stays loadable');
     assert.ok(!full.includes('BRIDGE OPERATIONS'), 'gallery dashboards are pointed to, not inlined');
     assert.ok(full.includes('references/gallery/bridge.yaml'), 'the gallery page points to the skill copies');
 });

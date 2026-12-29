@@ -381,7 +381,7 @@ export function buildAreas(cfg, ctx) {
     due = false;
     const h = /** @type {any} */ (host());
     const set = every ? { status: 'ok' } : feedNow();
-    if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog[among() ? 'debug' : 'warn'](`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Alert feeds)' : 'not a feed the integration has'}`);
+    if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog[among() ? 'debug' : 'warn'](`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather > Alert feeds)' : 'not a feed the integration has'}`);
     status = set.status;
     const choice = choiceNow();
     const inForce = chooseAreas(allAreas(), choice);

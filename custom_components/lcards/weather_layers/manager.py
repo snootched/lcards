@@ -188,7 +188,7 @@ class WeatherManager:
         self._unsub = None
         self.stats = stats.empty()     # what was fetched, by feed and by host (stats.py)
         self._stats_written = time.time()
-        self._stats_watchers: set = set()   # pages that watch the counters (the Weather sources page's Use section)
+        self._stats_watchers: set = set()   # pages that watch the counters (the Weather page's Use section)
         self._stats_timer = None            # the push that is due
         self._stats_pushed = 0.0
         self._left_over: tuple = (0.0, [])  # (when looked for, the folders)
@@ -1080,7 +1080,7 @@ class WeatherManager:
 
         ``peek`` only looks: the newest picture the cache holds, or none. The
         layer is not marked as used and nothing is fetched, so a page that
-        lists layers (the Weather sources page's tiles) never starts a fetch.
+        lists layers (the Weather page's tiles) never starts a fetch.
         """
         feed = self.feed(layer)
         if feed is None or not self._usable(layer):
@@ -1328,7 +1328,7 @@ class WeatherManager:
         return {(lid, feed["source"]) for lid, layer in known["layers"].items() for feed in layer["sources"]}
 
     async def async_stats(self) -> dict:
-        """What the Weather sources page shows under Use: the counters, each feed's cache now and what it needs
+        """What the Weather page shows under Use: the counters, each feed's cache now and what it needs
         when full, the limits, and the folders that belong to no feed any more. Administrators only."""
         now = time.time()
         known = policy.effective_catalogue(self.base, {**self.settings, "allow_user_layers": True})

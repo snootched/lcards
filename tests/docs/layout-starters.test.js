@@ -22,7 +22,7 @@ const issues = (config) => checker.validateConfig(config).filter((i) => i.severi
 const raw = JSON.parse(readFileSync(new URL('../../custom_components/lcards/weather_layers/catalogue.json', import.meta.url), 'utf8'));
 const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([id, l]) => [id, { ...l, sources: l.sources ?? [l], source: (l.sources ?? [l])[0].source }])) };
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
-// (the chosen layers, unless a test asks for the console that follows Weather sources: every layer of the catalogue)
+// (the chosen layers, unless a test asks for the console that follows the Weather page: every layer of the catalogue)
 // (three levels unless a test asks for the area: the starter's own default is four, tested on its own)
 const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, { layer_set: 'chosen', zoom: 'local', ...typed }), ctx);
 /** Every card in a layout, nested layout cards included */
@@ -41,7 +41,8 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
         for (const p of s.params) assert.ok(['text', 'number', 'entity', 'entities', 'choices', 'layers', 'places', 'area_feed', 'sources'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         // (questions in groups: every one is in a group the starter names, and one that hangs on another's answer names a real question)
         if (s.groups) for (const p of s.params) assert.ok(s.groups.some((g) => g.id === p.group), `${s.id}.${p.key}: in a group`);
-        for (const p of s.params) if (p.when) assert.ok(s.params.some((o) => o.key === p.when.key && [p.when.not ?? p.when.equals, ...(p.when.in ?? [])].filter((v) => v !== undefined).every((v) => (o.options ?? []).some((opt) => opt.value === v))), `${s.id}.${p.key}: its condition names a question and its answers`);
+        // (or it is a function of the answers)
+        for (const p of s.params) if (p.when && typeof p.when !== 'function') assert.ok(s.params.some((o) => o.key === p.when.key && [p.when.not ?? p.when.equals, ...(p.when.in ?? [])].filter((v) => v !== undefined).every((v) => (o.options ?? []).some((opt) => opt.value === v))), `${s.id}.${p.key}: its condition names a question and its answers`);
         for (const k of ['title', 'summary', 'description', 'icon']) assert.equal(typeof s[k], 'string', `${s.id}.${k}`);
         assert.ok(!/\u2014/.test(JSON.stringify(s)), 'no em dashes in what a user reads');
         assert.equal(typeof s.build, 'function');
@@ -223,25 +224,28 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // weather writes "none", which is no entity id: its readouts are empty, not the first place's
     const deck = out.view.cards.find((c) => c.id === 'wx_deck');
     const readouts = flat(deck.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab');
-    assert.deepEqual(readouts.map((c) => c.id), ['wx_temperature', 'wx_precipitation', 'wx_wind', 'wx_humidity', 'wx_pressure', 'wx_cloud']);
-    assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(6).fill(['place.weather', 'weather.home', 'wx']));
+    assert.deepEqual(readouts.map((c) => c.id), ['wx_temperature', 'wx_feels_like', 'wx_precipitation_chance', 'wx_precipitation', 'wx_wind', 'wx_humidity', 'wx_pressure', 'wx_cloud']);
+    assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(8).fill(['place.weather', 'weather.home', 'wx']));
     const allWeather = flat(build({ console_id: 'wx', places: PLACES.slice(0, 2), zoom: 'none' }).view.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab');
-    assert.deepEqual(allWeather.map((c) => c.entity), Array(6).fill('weather.home'));
+    assert.deepEqual(allWeather.map((c) => c.entity), Array(8).fill('weather.home'));
     // their values in the size read at the console (shrunk to the tile when long), their names in the fine print
-    for (const c of readouts) assert.deepEqual([c.text.value.font_size, c.text.value.fit, c.text.label.font_size, c.text.name], [32, { max_lines: 1 }, 16, { show: false }]);
+    for (const c of readouts) assert.deepEqual([c.text.value.font_size, c.text.value.fit, c.text.label.font_size, c.text.name], [24, { max_lines: 1 }, 16, { show: false }]);
     // (the way the wind blows from stands across from the name, not in the value: the two broke over the name, 2026-12-28)
-    assert.deepEqual(readouts.filter((c) => c.text.from).map((c) => [c.id, c.text.from.position]), [['wx_wind', 'top-right']]);
+    assert.deepEqual(readouts.filter((c) => c.text.from).map((c) => [c.id, c.text.from.position]), [['wx_wind', 'top-right'], ['wx_pressure', 'top-right']]);
     assert.ok(!readouts.find((c) => c.id === 'wx_wind').text.value.content.includes('wind_bearing'));
     // (more than three rows of tiles are lower, and their values smaller)
-    assert.equal(flat(build({ console_id: 'wx', places: PLACES, readings: 'temperature, feels_like, dew_point, precipitation, wind, gusts, humidity' }).view.cards).find((c) => c.id === 'wx_wind').text.value.font_size, 24);
+    assert.equal(flat(build({ console_id: 'wx', places: PLACES, readings: 'temperature, dew_point, precipitation, wind, gusts, humidity' }).view.cards).find((c) => c.id === 'wx_wind').text.value.font_size, 32);
     // each is a switch for its chart: a tap toggles its key, the line on top says on or off; three are on to begin with
     assert.deepEqual(readouts.map((c) => [c.tap_action.key, c.tap_action.toggle, c.tap_action.default]), [
-        ['deck.temperature', true, true], ['deck.precipitation', true, true], ['deck.wind', true, true], ['deck.humidity', true, false], ['deck.pressure', true, false], ['deck.cloud', true, false]
+        ['deck.temperature', true, true], ['deck.feels_like', true, false], ['deck.precipitation_chance', true, true], ['deck.precipitation', true, false], ['deck.wind', true, true], ['deck.humidity', true, false], ['deck.pressure', true, false], ['deck.cloud', true, false]
     ]);
-    // (a deep tile inside the content area: its line and its name lit while its chart is on)
-    assert.deepEqual(readouts[3].style.border.color, { map_range: { key: 'deck.humidity', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.topColor', default: 'theme:colors.card.topColor' } });
-    assert.deepEqual(readouts[0].text.label.color, { map_range: { key: 'deck.temperature', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOn' } });
-    assert.match(readouts[0].style.card.color.background, /^color-mix\(in srgb, var\(--lcars-card-top-color, /);
+    // (a deep tile inside the content area: its line and its name lit while its chart draws something, on and with data)
+    assert.deepEqual(readouts[5].style.border.color, { map_range: { key: 'deck.data.humidity', 'above:0': 'theme:colors.card.buttonOn', zero: 'theme:colors.card.topColor', default: 'theme:colors.card.topColor' } });
+    assert.deepEqual(readouts[0].text.label.color, { map_range: { key: 'deck.data.temperature', 'above:0': 'theme:colors.card.buttonOn', zero: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOn' } });
+    // (a reading with no value: a dimmer tile that says so, no dash)
+    assert.match(readouts[0].style.card.color.background, /^\[\[\[ return \[undefined, null, ''\]\.includes\(.*\['temperature'\].*\? 'color-mix\(.* 16%.*' : 'color-mix\(.* 38%.*'; \]\]\]$/);
+    assert.match(readouts[0].text.none.content, /NOT RECORDED.*NOT REPORTED.*NO FORECAST/);
+    assert.ok(!readouts[0].text.value.content.includes("return '-'"));
     assert.deepEqual([out.declaration.keys['deck.wind'], out.declaration.keys['deck.cloud']], [{ type: 'boolean', default: true }, { type: 'boolean', default: false }]);
     // (their block scrolls when they do not fit; the starter's `readings` picks them and their order)
     assert.equal(deck.cards.find((c) => c.id === 'wx_readings').layout.scroll, true);
@@ -298,22 +302,27 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // here) are a group: one chart of them all, and a chart each for when the group is split
     const panes = cards.filter((c) => c.type === 'custom:lcards-chart' && c.id !== 'wx_chart_days');
     assert.deepEqual(panes.map((c) => [c.id, c.chart_type, c.sources.length]), [
-        ['wx_chart_temperature', 'line', 2], ['wx_chart_precipitation', 'column', 1], ['wx_chart_wind', 'line', 2], ['wx_chart_join_humidity', 'line', 4], ['wx_chart_humidity', 'line', 2], ['wx_chart_cloud', 'line', 2], ['wx_chart_pressure', 'line', 2]
+        ['wx_chart_join_temperature', 'line', 4], ['wx_chart_temperature', 'line', 2], ['wx_chart_feels_like', 'line', 2], ['wx_chart_precipitation_chance', 'column', 1], ['wx_chart_precipitation', 'column', 1], ['wx_chart_wind', 'line', 2], ['wx_chart_join_humidity', 'line', 4], ['wx_chart_humidity', 'line', 2], ['wx_chart_cloud', 'line', 2], ['wx_chart_pressure', 'line', 2]
     ]);
-    const chart = panes[0];
+    const chart = panes[1];
+    const whileOn = (/** @type {string} */ name, on = true) => ({ visible: { when: { key: `deck.${name}`, state: true, default: on } } });
     assert.deepEqual(chart.sources, [
         // (what was recorded in the resting grey, the forecast lit, as the timeline's lanes)
         // (no entity of their own here either: one of these places has no weather)
-        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE', color: 'theme:colors.card.buttonOff' },
-        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', forecast: { type: 'hourly' }, name: 'TEMPERATURE', color: 'theme:colors.card.buttonOn' }
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE', color: 'theme:colors.card.buttonOff', ...whileOn('temperature') },
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', forecast: { type: 'hourly' }, name: 'TEMPERATURE', color: 'theme:colors.card.buttonOn', ...whileOn('temperature') }
     ]);
+    // (it counts what it draws: with no data for the place the row stays closed)
+    assert.equal(chart.count_key, 'deck.data.temperature');
+    const chance = cards.find((c) => c.id === 'wx_chart_precipitation_chance');
+    assert.deepEqual([chance.yaxis, chance.sources[0].name], [[{ id: 'precipitation_chance', min: 0, max: 100 }], 'CHANCE OF PRECIPITATION']);
     // (Home Assistant keeps no record of precipitation: its chart is the forecast alone, as columns)
-    assert.deepEqual(panes[1].sources, [{ entity: 'weather.home', entity_key: 'place.weather', attribute: 'precipitation', forecast: { type: 'hourly' }, name: 'PRECIPITATION', color: 'theme:colors.card.buttonOn' }]);
+    assert.deepEqual(panes[4].sources, [{ entity: 'weather.home', entity_key: 'place.weather', attribute: 'precipitation', forecast: { type: 'hourly' }, name: 'PRECIPITATION', color: 'theme:colors.card.buttonOn', ...whileOn('precipitation', false) }]);
     // (a chart's row is open while its reading is on and the place has a weather entity: without one there are no
     // charts, the days neither, and the line over the readings says why)
     const withWeather = { key: 'place.weather', not_state: 'none', default: true };
     const paneBlock = cards.find((c) => c.id === 'wx_panes');
-    assert.deepEqual(paneBlock.layout.areas.p_wind, { visible: { when: [{ key: 'deck.wind', state: true, default: true }, withWeather] } });
+    assert.deepEqual(paneBlock.layout.areas.p_wind, { visible: { when: [{ key: 'deck.wind', state: true, default: true }, { key: 'deck.data.wind', above: 0, default: true }, withWeather] } });
     assert.deepEqual(cards.find((c) => c.id === 'wx_charts').layout.areas.p_days, { visible: { when: withWeather } });
     // A group. Joined (as it opens): one pane, there while one of its readings is on (the chart counts the lines it
     // draws into deck.shown.<group>), with a tab at its left that splits it. Split: a pane a reading, and a bracket
@@ -321,7 +330,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const joined = { key: 'deck.split.humidity', state: false, default: true }, split = { key: 'deck.split.humidity', state: true, default: false };
     assert.deepEqual(paneBlock.layout.areas.j_humidity, { visible: { when: [joined, { key: 'deck.shown.humidity', above: 0, default: false }, withWeather] } });
     assert.deepEqual(paneBlock.layout.areas.t_humidity, paneBlock.layout.areas.j_humidity);
-    assert.deepEqual(paneBlock.layout.areas.p_cloud, { visible: { when: [split, { key: 'deck.cloud', state: true, default: false }, withWeather] } });
+    assert.deepEqual(paneBlock.layout.areas.p_cloud, { visible: { when: [split, { key: 'deck.cloud', state: true, default: false }, { key: 'deck.data.cloud', above: 0, default: true }, withWeather] } });
     assert.deepEqual(out.declaration.keys['deck.split.humidity'], { type: 'boolean', default: false });
     const group = panes.find((c) => c.id === 'wx_chart_join_humidity');
     assert.equal(group.count_key, 'deck.shown.humidity');
@@ -345,7 +354,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const daysLane = cards.find((c) => c.id === 'wx_chart_days');
     assert.deepEqual([daysLane.chart_type, daysLane.view_layout['grid-area'], daysLane.sources], ['rangeBar', 'p_days', [{ entity: 'weather.home', entity_key: 'place.weather', forecast: { type: 'daily' }, name: 'DAYS', color: 'theme:colors.card.topColor' }]]);
     assert.equal(cards.find((c) => c.id === 'wx_charts').layout['grid-template-areas'], '"p_days"\n"panes"');
-    assert.match(paneBlock.layout['grid-template-areas'], /^"\. p_temperature"\n"\. p_precipitation"\n"\. p_wind"\n"t_humidity j_humidity"\n"b_humidity p_humidity"\n"b_humidity p_cloud"\n"\. p_pressure"$/);
+    assert.match(paneBlock.layout['grid-template-areas'], /^"t_temperature j_temperature"\n"b_temperature p_temperature"\n"b_temperature p_feels_like"\n"\. p_precipitation_chance"\n"\. p_precipitation"\n"\. p_wind"\n"t_humidity j_humidity"\n"b_humidity p_humidity"\n"b_humidity p_cloud"\n"\. p_pressure"$/);
     // (no popup on the days: each cell says it all, and a popup from this low lane lay under the next pane's)
     assert.equal(daysLane.style.display.tooltip.show, false);
     for (const c of [...panes, daysLane]) assert.deepEqual([c.sync_group, c.graph_span, c.cursor], [chart.sync_group, chart.graph_span, chart.cursor]);
@@ -604,9 +613,9 @@ test('the questions in sections: the places open first, and every section says i
     const says = Object.fromEntries(starter.groups.map((g) => [g.id, g.summary(values, { catalogue })]));
     assert.equal(says.places, '3 places');
     assert.equal(says.map, 'orbit, region, area, local · 1500 km');
-    assert.match(says.layers, /^follows Weather sources · \d+ on$/);
+    assert.match(says.layers, /^follows LCARdS Config · \d+ on$/);
     assert.equal(says.marks, 'alert areas · 2 event sources · 1 tracker');
-    assert.equal(says.deck, '6 readings');
+    assert.equal(says.deck, '8 readings');
     assert.equal(says.rest, 'the drawers close after 5 min');
     assert.equal(says.advanced, 'id weather · per device · wide · standard text');
     // other answers, other words
@@ -658,7 +667,7 @@ test('one place: a reticle with nothing to choose; no place has weather: no read
     assert.equal(point.opacity, undefined);
     // (the one place is the selected one)
     assert.equal(point.selected, true);
-    assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'toggle-tab').length, 6);
+    assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'toggle-tab').length, 8);
     // (one place: its tile in the strip has nothing to select, and says so: with no action a button toggles its entity)
     assert.deepEqual(flat(one.view.cards).find((c) => c.id === 'weather_strip_home').tap_action, { action: 'none' });
     const dry = build({ places: [{ latitude: 10, longitude: 20, name: 'Buoy' }] });
@@ -720,7 +729,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     // every key a control writes or a display follows is declared (the play flag is the service's own)
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
     // (and how many lines a group's chart draws: the chart writes it, on this page only)
-    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('deck.shown.'), `${key} is declared`);
+    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || /^deck\.(shown|data)\./.test(key), `${key} is declared`);
     // the span control: three blocks write the span's name, lit while it is the one in use; a display opens on three days
     assert.deepEqual(out.declaration.keys['time.span'], { type: 'string', default: '3d', saved: false });
     assert.deepEqual(['24h', '3d', '10d'].map((n) => cards.find((c) => c.id === `wx_span_${n}`)).map((c) => [c.text.label.content, c.tap_action]), [
@@ -997,7 +1006,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     ]);
     // every other key a control writes or a display follows is declared
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
-    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('alert.') || key.startsWith('deck.shown.'), `${key} is declared`);
+    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('alert.') || /^deck\.(shown|data)\./.test(key), `${key} is declared`);
     // clean in the config checker, in every arrangement and with the globe alone
     for (const arrangement of ['wide', 'phone']) assert.deepEqual(issues({ views: [build({ places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', arrangement }).view] }), [], arrangement);
     const orbit = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', zoom: 'none' });
@@ -1100,7 +1109,7 @@ test('several alert feeds: every feed the integration lists, one list, a switch 
     // (and one for the feeds added after the console was made, whose row opens when there is one)
     assert.deepEqual(globe.objects.find((o) => o.id === 'wx_alerts_earth_enabled').exclude, ['alerts_canada', 'alerts_germany', 'user_mine']);
     assert.equal(new Set(globe.objects.map((o) => o.id)).size, globe.objects.length, 'no id twice');
-    // a row for each in the marks drawer, open while its feed is switched on in Weather sources
+    // a row for each in the marks drawer, open while its feed is switched on on the Weather page
     const marks = cards.find((c) => c.id === 'wx_marks');
     assert.deepEqual(marks.cards.filter((c) => /^wx_mark_areas_.*_c$/.test(c.id)).map((c) => c.text.label.content), ['ECCC', 'DWD', 'OWN', 'MORE']);
     assert.deepEqual(marks.layout.areas.m_areas_enabled, { visible: { when: { key: 'alert.feeds.enabled.enabled', state: true, default: false } } });
@@ -1143,7 +1152,7 @@ test('alert areas and lightning are asked for: none unless a feed covers home, o
     assert.equal(feedCovering(feeds, 0, 0), '', 'a Home Assistant with no home set is nowhere');
     assert.equal(feedCovering(null, 43.65, -79.38), '');
     const home = (lat, lon, more = {}) => ({ config: { latitude: lat, longitude: lon, components: ['map_tiles'] }, states: { 'zone.home': { attributes: { latitude: lat, longitude: lon, friendly_name: 'Home' } }, ...more } });
-    assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue, areas: feeds }).alerts, 'enabled', 'the console follows Weather sources');
+    assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue, areas: feeds }).alerts, 'enabled', 'the console follows the Weather page');
     assert.equal(starter.defaults({ hass: home(51.5, -0.12), catalogue, areas: { ...feeds, user_mine: { name: 'Mine', enabled: true } } }).alerts, 'enabled', 'a feed that is switched on, wherever home is');
     assert.equal(starter.defaults({ hass: home(51.5, -0.12), catalogue, areas: feeds }).alerts, undefined);
     assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue }).alerts, undefined, 'an integration without area feeds');
@@ -1155,12 +1164,12 @@ test('alert areas and lightning are asked for: none unless a feed covers home, o
     assert.deepEqual(starter.params.filter((p) => ['alerts', 'lightning'].includes(p.key)).map((p) => [p.key, p.type, p.default]), [['alerts', 'area_feed', ''], ['lightning', 'sources', '']]);
 });
 
-test('which layers: following Weather sources, a row for every layer of the catalogue, there while the layer is switched on; or the chosen ones', () => {
+test('which layers: following the Weather page, a row for every layer of the catalogue, there while the layer is switched on; or the chosen ones', () => {
     // (the catalogue as an installation gives it: two layers switched on)
     const live = { layers: Object.fromEntries(Object.entries(catalogue.layers).map(([id, l]) => [id, { ...l, enabled: id === 'clouds' || id === 'air_temperature' }])) };
     const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', zoom: 'local', places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] }), { catalogue: live });
     const ids = Object.keys(catalogue.layers);
-    // the question's default follows Weather sources: every layer has a row, a globe layer and its keys
+    // the question's default follows the Weather page: every layer has a row, a globe layer and its keys
     assert.equal(starter.params.find((p) => p.key === 'layer_set').default, 'enabled');
     assert.deepEqual(out.layers.map((l) => l.id).sort(), [...ids].sort());
     const cards = [];
@@ -1459,4 +1468,40 @@ test('a resting level below orbit asks its place: the one a fresh display has se
     // a name no place has (renamed since) is the first place
     assert.deepEqual(selected(ask({ rest_level: 'local', rest_place: 'cabin' })), ['home', 'weather.home', 'HOME', 'wx_place_home']);
     assert.deepEqual(issues({ views: [cottage.view] }), []);
+});
+
+test('places of LCARdS Config: ticked by their id, read by it on every card and chart, and named as they are called there now', () => {
+    const known = [{ id: 'toronto', name: 'Toronto', weather: 'weather.toronto', sources: 2 }, { id: 'yard', name: 'The "Yard"', weather: '', sources: 1 }, { id: 'jay', name: 'Jay', weather: '', sources: 0 }];
+    // the ones with something linked are ticked on a first try; without a list, home as before
+    assert.deepEqual(starter.defaults({ hass: { states: {} }, places: known }).places, [{ place: 'toronto' }, { place: 'yard' }]);
+    assert.equal(starter.defaults({ hass: { states: { 'zone.home': { attributes: {} } } }, places: [] }).places[0].entity, 'zone.home');
+    // beside them a place of the console's own has an id no place of LCARdS Config can take by its name; a place once
+    const rows = [{ place: 'toronto' }, { place: 'yard' }, { place: 'toronto' }, { latitude: 1, longitude: 2, name: 'Toronto', weather: 'weather.x' }];
+    const places = consolePlaces(rows, known);
+    assert.deepEqual(places.map((p) => [p.id, p.name, !!p.central, p.weather]), [['toronto', 'Toronto', true, 'weather.toronto'], ['yard', 'The "Yard"', true, ''], ['own_toronto', 'Toronto', false, 'weather.x']]);
+    // (a tool with no Home Assistant: the id stands in for the name)
+    assert.deepEqual(consolePlaces([{ place: 'toronto_islands' }]).map((p) => p.name), ['Toronto Islands']);
+    const context = { catalogue, places: known };
+    const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', places: rows, alerts: 'alerts_canada' }, context), context);
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // the reticles stand at the place, with its name now; the street map has its zones
+    const at = (/** @type {string} */ id) => globe.points.find((/** @type {any} */ p) => p.id === id);
+    assert.deepEqual([at('wx_place_toronto').place, at('wx_place_toronto').latlon, at('wx_place_own_toronto').latlon], ['toronto', undefined, [1, 2]]);
+    assert.match(at('wx_place_yard').label, /'weather\.place_yard'.*friendly_name.*"The \\"Yard\\""/);
+    assert.deepEqual([at('wx_street_toronto').zone_radius, at('wx_street_toronto').pointer, at('wx_street_own_toronto').zone_radius], [true, true, undefined]);
+    // a tap writes the place; `place.weather` never says "none" for one of these (its cards read the place)
+    assert.deepEqual(['toronto', 'yard', 'own_toronto'].map((id) => at(`wx_place_${id}`).tap_action.values['place.weather']), ['weather.toronto', 'place', 'weather.x']);
+    // every card and chart that follows the selected place follows the place's key too
+    const follows = cards.filter((c) => c.entity_key === 'place.weather');
+    assert.ok(follows.length > 8 && follows.every((c) => c.place_key === 'place' && c.place === 'toronto' && c.entity === 'weather.toronto'));
+    for (const c of cards.filter((c) => c.type === 'custom:lcards-chart')) for (const s of c.sources) assert.deepEqual([s.place_key, s.place, s.entity_key], ['place', 'toronto', 'place.weather'], c.id);
+    assert.deepEqual(['toronto', 'yard', 'own_toronto'].map((id) => cards.find((c) => c.id === `wx_strip_${id}`)).map((c) => [c.place, c.entity]), [['toronto', 'weather.toronto'], ['yard', undefined], [undefined, 'weather.x']]);
+    assert.equal(cards.find((c) => c.id === 'wx_showing').place_key, 'place');
+    // the zones question is for a console with places of its own
+    const zones = starter.params.find((p) => p.key === 'zones');
+    assert.deepEqual([[{ place: 'toronto' }], rows, []].map((list) => zones.when({ places: list })), [false, true, true]);
+    // clean in the config checker, in both arrangements; a console without them has no such key
+    for (const arrangement of ['wide', 'phone']) assert.deepEqual(issues({ views: [starter.build(layoutStarterParams(starter, { places: rows, arrangement }, context), context).view] }), [], arrangement);
+    assert.ok(!/"place_key"/.test(JSON.stringify(build({ places: PLACES, zoom: 'none' }).view)));
 });

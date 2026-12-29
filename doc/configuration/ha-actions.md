@@ -522,7 +522,7 @@ data:
 
 **Fetch weather layers now, or empty their cache.** LCARdS fetches the weather pictures a display is showing on a schedule and keeps them in the Home Assistant cache folder; these two actions step in by hand or from an automation.
 
-- Only layers an administrator enabled on the Weather sources page are ever fetched.
+- Only layers an administrator enabled on the Weather page are ever fetched.
 - Neither action takes a target: the pictures are shared by every display.
 
 ### lcards.weather_refresh

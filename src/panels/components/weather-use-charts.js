@@ -1,5 +1,5 @@
 /**
- * @fileoverview The charts of the Weather sources page's Use section, as ECharts options
+ * @fileoverview The charts of the Weather page's Use section, as ECharts options
  * built from the integration's `lcards/weather/stats` answer: requests to a provider with
  * the limits as lines, downloads by layer, and the cache now against when full with its
  * size as a line. Pure (no DOM, no ECharts import), so they are tested in node; the page

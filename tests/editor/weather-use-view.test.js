@@ -1,5 +1,5 @@
 /**
- * The Use section of the Weather sources page (src/panels/components/weather-use-view.js):
+ * The Use section of the Weather page (src/panels/components/weather-use-view.js):
  * the integration's counters as lines of text.
  */
 import { test } from 'node:test';

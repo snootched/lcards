@@ -814,7 +814,7 @@ export function astrometricsIssues(node) {
     if (o?.type !== 'map' || !o.latlon || Array.isArray(o.latlon) || typeof o.latlon !== 'object' || typeof o.latlon.point !== 'string') return;
     const target = points.find(({ p }) => p && String(p.id) === o.latlon.point)?.p;
     if (!target) err(`${at}.latlon.point`, `no point "${o.latlon.point}"${suggest(o.latlon.point, [...pointIds])}`);
-    else if (target.latlon === undefined) err(`${at}.latlon.point`, `point "${o.latlon.point}" has no latlon: a map centres on a latitude and longitude`);
+    else if (target.latlon === undefined && !target.place) err(`${at}.latlon.point`, `point "${o.latlon.point}" has no latlon and no place: a map centres on a latitude and longitude`);
   });
   const generated = /^(.+)\.(ring|col|row)\.[\d.]+$/;
   // a satellites group's points: <group id>.<NORAD id>
@@ -863,7 +863,7 @@ export function astrometricsIssues(node) {
   points.forEach(({ p, at }) => {
     if (!p || typeof p !== 'object') return;
     const forms = PLACEMENT_FORMS.filter(f => p[f] !== undefined);
-    if (forms.length === 0 && p.part === undefined) err(at, `point "${p.id}" has no position (one of ${PLACEMENT_FORMS.join(', ')}, or part)`);
+    if (forms.length === 0 && p.part === undefined && !p.place) err(at, `point "${p.id}" has no position (one of ${PLACEMENT_FORMS.join(', ')}, part or place)`);
     if (p.part !== undefined && forms.some((f) => f !== 'xyz')) err(`${at}.part`, `part places the point on a model part (xyz is an offset from it); drop ${forms.filter((f) => f !== 'xyz').join(', ')}`);
     if (forms.length > 1) err(at, `point "${p.id}" has more than one position (${forms.join(', ')}); use one`);
     if (p.at !== undefined) pointRef(`${at}.at`, p.at);
@@ -877,13 +877,13 @@ export function astrometricsIssues(node) {
         if (b.point === p.id) err(`${at}.latlon.point`, `point "${p.id}" cannot stand where it stands itself`);
         continue;
       }
-      if (b && typeof b === 'object' && !Array.isArray(b) && !b.entity && !p.entity) {
+      if (b && typeof b === 'object' && !Array.isArray(b) && !b.entity && !p.entity && !p.place) {
         err(`${at}.${f}`, `${f} reads an entity: give it entity:, or the point an entity`);
       }
     }
     if (p.zone_radius === true) {
       if (objectIds.get(p.object)?.type !== 'map') warn(`${at}.zone_radius`, 'zone_radius draws on a map: give the point a map as its object');
-      else if (!p.entity && !p.latlon?.entity) warn(`${at}.zone_radius`, 'zone_radius reads the radius of the point\'s entity: give the point an entity (a zone)');
+      else if (!p.entity && !p.latlon?.entity && !p.place) warn(`${at}.zone_radius`, 'zone_radius reads the radius of the point\'s entity: give the point an entity (a zone), or a place');
     }
     if (typeof p.style === 'string' && !isStyle(p.style)) {
       warn(`${at}.style`, `no label style "${p.style}" (built-in: ${LABEL_STYLE_NAMES.join(', ')}; or declare it in labels.styles)${suggest(p.style, styleNames)}`);

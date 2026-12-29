@@ -84,6 +84,9 @@ function merge(resolved, units, kind, read, condition, readings = Object.keys(PL
         if (sky) { from.condition = source.id; break; }
     }
     const any = sky !== null || Object.keys(attributes).length > 0;
+    // (who says so: the source of the temperature, else of whatever there is)
+    const lead = resolved.sources.find((s) => s.id === (from.temperature ?? from.condition ?? Object.values(from)[0]));
+    if (lead) attributes.source = lead.name;
     return {
         kind: any ? kind : 'none', from,
         state: { entity_id: `weather.place_${resolved.place.id}`, state: sky ?? (any ? 'unknown' : 'unavailable'), attributes: { friendly_name: resolved.place.name, ...units, ...attributes } },
@@ -98,7 +101,7 @@ const real = (/** @type {any} */ v) => (v && v !== 'unknown' && v !== 'unavailab
  */
 export function weatherNow(resolved, hass) {
     const units = placeUnits(resolved, hass), states = hass?.states ?? {};
-    return merge(resolved, units, 'now', (source, reading) => {
+    const out = merge(resolved, units, 'now', (source, reading) => {
         const weather = source.weather ? states[source.weather] : null;
         const given = real(weather?.state) ? readingValue(weather.attributes?.[reading], reading, unitOf(reading, weather.attributes), unitOf(reading, units)) : null;
         if (given !== null) return given;
@@ -108,6 +111,11 @@ export function weatherNow(resolved, hass) {
         }
         return null;
     }, (source) => (source.weather ? real(states[source.weather]?.state) : null));
+    // the station that observed it, where its integration names one
+    const observer = resolved.sources.find((s) => s.id === out.from.observed);
+    const station = observer ? sensorsFor(observer, 'observed').map((id) => states[id]?.attributes?.station).find(Boolean) : null;
+    if (station) out.state.attributes.station = String(station);
+    return out;
 }
 
 /**
@@ -141,6 +149,38 @@ export function weatherAhead(resolved, hass, time, lists) {
         return out;
     }
     return merge(resolved, units, 'forecast', () => null, () => null);
+}
+
+/** What only a forecast can say. How finely it has to: a day's total is not what falls now */
+const FORECAST_ONLY = /** @type {Record<string, (keyof typeof FORECAST_TYPES)[]>} */ ({
+    precipitation_probability: ['hourly', 'twice_daily', 'daily'], precipitation: ['hourly'],
+});
+
+/**
+ * The weather now, with the chance and the amount of precipitation of the hour it is: no
+ * station reports them, so the forecast's entry for now gives them (or for the hour that
+ * comes, where a list starts with that one). A value a source does report stays.
+ * @param {PlaceWeather} weather - what weatherNow answered; changed in place
+ * @param {ResolvedPlace} resolved @param {any} hass @param {number} now - ms
+ * @param {(entityId: string, type: string) => any[] | null} lists
+ * @returns {PlaceWeather}
+ */
+export function withThisHour(weather, resolved, hass, now, lists) {
+    if (weather.kind === 'none') return weather;
+    const units = placeUnits(resolved, hass);
+    for (const [reading, types] of Object.entries(FORECAST_ONLY)) {
+        if (weather.from[reading]) continue;
+        const sources = sourcesFor(resolved, reading, 'forecasts');
+        find: for (const type of types) for (const time of type === 'hourly' ? [now, now + 3_600_000] : [now]) for (const source of sources) {
+            const entry = source.weather ? entryAt(lists(source.weather, type), type, time) : null;
+            const value = entry ? readingValue(entry[reading], reading, unitOf(reading, hass?.states?.[/** @type {string} */ (source.weather)]?.attributes), unitOf(reading, units)) : null;
+            if (value === null) continue;
+            weather.state.attributes[reading] = value;
+            weather.from[reading] = source.id;
+            break find;
+        }
+    }
+    return weather;
 }
 
 /**

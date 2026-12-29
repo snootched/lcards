@@ -68,7 +68,7 @@ test('reference checks: placement forms, ids that must exist, object: of the rig
         'error reference objects[2].points[1]: no point "grid#1.ring.90"',
         'error reference objects[2].tap_action.view: no view "zz" in camera.views',
         'error reference points[0]: point "a" has more than one position (xyz, polar); use one',
-        'error reference points[1]: point "b" has no position (one of xyz, polar, latlon, altaz, sky, body, satellite, at, cell, or part)',
+        'error reference points[1]: point "b" has no position (one of xyz, polar, latlon, altaz, sky, body, satellite, at, cell, part or place)',
         'error reference points[2]: cell needs object: (the object it stands on)',
         'error reference points[4].object: cell needs a plane grid; "disc" is a grid (disc)',
         'error reference points[5].at: no point "zz" (did you mean "a"?)',
@@ -272,9 +272,10 @@ test('a map: points stand on it by latlon, its centre can be a point, zone_radiu
     assert.deepEqual(run({
         points: [
             { id: 'home', entity: 'zone.home', latlon: { entity: 'zone.home' }, object: 'region', zone_radius: true },
+            { id: 'cottage', place: 'cottage', object: 'region', zone_radius: true },
             { id: 'away', latlon: [51.5, -0.12], object: 'region' }
         ],
-        objects: [{ ...map, latlon: { point: 'home' } }, { type: 'map', id: 'other', latlon: { point_key: 'place.point' } }]
+        objects: [{ ...map, latlon: { point: 'home' } }, { type: 'map', id: 'other', latlon: { point_key: 'place.point' } }, { type: 'map', id: 'third', latlon: { point: 'cottage' } }]
     }), []);
     assert.deepEqual(run({
         points: [
@@ -285,9 +286,9 @@ test('a map: points stand on it by latlon, its centre can be a point, zone_radiu
         objects: [map, { type: 'map', id: 'lost', latlon: { point: 'hom' } }, { type: 'map', id: 'wrong', latlon: { point: 'flat' } }]
     }), [
         'error reference objects[1].latlon.point: no point "hom"',
-        'error reference objects[2].latlon.point: point "flat" has no latlon: a map centres on a latitude and longitude',
+        'error reference objects[2].latlon.point: point "flat" has no latlon and no place: a map centres on a latitude and longitude',
         'warning reference points[0].zone_radius: zone_radius draws on a map: give the point a map as its object',
-        "warning reference points[1].zone_radius: zone_radius reads the radius of the point's entity: give the point an entity (a zone)",
+        "warning reference points[1].zone_radius: zone_radius reads the radius of the point's entity: give the point an entity (a zone), or a place",
         'warning reference points[2].object: satellite stands on a sphere; "region" is a map'
     ]);
 });

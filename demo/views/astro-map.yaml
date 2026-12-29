@@ -227,7 +227,7 @@ sections:
   # Pictures over the map (phase 6 step 5): a sphere's layers on a map. First a known
   # picture of the Earth, to check it sits on the map's own coastlines; then the weather
   # catalogue's radar and clouds over eastern North America (enable them in LCARdS
-  # Config, Weather sources).
+  # Config, Weather).
   - type: grid
     column_span: 4
     cards:

@@ -1,5 +1,5 @@
 /**
- * @fileoverview A user's own weather layer as the Weather sources page edits it.
+ * @fileoverview A user's own weather layer as the Weather page edits it.
  *
  * The page's form holds a flat draft (name, address, what it covers, how often);
  * the integration keeps a catalogue entry (`fetch`, `time`, `coverage`, a source

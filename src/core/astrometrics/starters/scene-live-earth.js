@@ -20,7 +20,7 @@ export default /** @type {import('./index.js').Starter} */ ({
   kind: 'scene',
   title: 'Live Earth: weather, day and night',
   summary: 'The Earth right now: real day and night, city lights, live clouds and your home',
-  description: 'The Earth as it is right now: the line between day and night where it really is, city lights on the dark side, an atmosphere, and live weather layers from the LCARdS catalogue (clouds by default). The globe holds still over your part of the world, so the day sweeps across it. Enable the layers in LCARdS Config > Weather sources first: a layer that is not enabled says so on its tag, and the lit Earth still draws.',
+  description: 'The Earth as it is right now: the line between day and night where it really is, city lights on the dark side, an atmosphere, and live weather layers from the LCARdS catalogue (clouds by default). The globe holds still over your part of the world, so the day sweeps across it. Enable the layers in LCARdS Config > Weather first: a layer that is not enabled says so on its tag, and the lit Earth still draws.',
   icon: 'mdi:earth',
   // (the picture: dusk crossing Africa and Europe at the June solstice)
   picture: { clock: { date: '2026-06-21T18:30:00Z', rate: 0 }, camera: { target: [0, 0, 0], yaw: 8, tilt: 25, distance: 62 } },

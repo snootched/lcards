@@ -1,5 +1,5 @@
 /**
- * @fileoverview What the Weather sources page shows under Usage, worked out from the
+ * @fileoverview What the Weather page shows under Usage, worked out from the
  * integration's `lcards/weather/stats` answer: four totals, a tile per provider host
  * against the limits, a tile per feed (what it was sent, its requests, its cache now and
  * when full), a line per feed in words, and the limits in words. Pure, so it is tested
