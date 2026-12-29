@@ -1,0 +1,249 @@
+/**
+ * Places of LCARdS Config (src/core/places/): which sensor is which reading, what a place's
+ * links hold, the weather merged from its sources (now, ahead, recorded), and the service.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readingOf, convertUnit, readingValue } from '../../src/core/places/readings.js';
+import { readPlaces, resolvePlace, placesFromZones, placeId } from '../../src/core/places/place-record.js';
+import { weatherNow, weatherAhead, weatherRecorded, recordedAt } from '../../src/core/places/place-weather.js';
+import { PlacesService } from '../../src/core/places/PlacesService.js';
+import { PlacesLoader } from '../../src/core/places/PlacesLoader.js';
+
+const H = 3_600_000, NOW = Date.parse('2026-12-29T14:00:00Z');
+const units = { temperature_unit: '°C', pressure_unit: 'hPa', wind_speed_unit: 'km/h', visibility_unit: 'km', precipitation_unit: 'mm' };
+/** Two services for Toronto, as Environment Canada and OpenWeatherMap make them, and a garden station */
+function house() {
+    /** @type {Record<string, any>} */
+    const states = {}, entities = {};
+    const add = (/** @type {string} */ id, /** @type {any} */ state, /** @type {any} */ attributes, /** @type {any} */ entry = {}) => {
+        states[id] = { entity_id: id, state: String(state), attributes, last_updated: new Date(NOW).toISOString() };
+        entities[id] = { entity_id: id, labels: [], ...entry };
+    };
+    const ec = { device_id: 'ec', platform: 'environment_canada' }, owm = { device_id: 'owm', platform: 'openweathermap' };
+    add('weather.island', 'sunny', { ...units, friendly_name: 'Toronto Island Forecast', temperature: 0.9, humidity: 56, pressure: 1013, wind_speed: 22, wind_bearing: 330, supported_features: 3 }, ec);
+    add('sensor.ec_dew', -6.9, { unit_of_measurement: '°C', device_class: 'temperature' }, { ...ec, translation_key: 'dewpoint' });
+    add('sensor.ec_pressure', 101.3, { unit_of_measurement: 'kPa', device_class: 'pressure' }, { ...ec, translation_key: 'pressure' });
+    add('sensor.ec_chill', 'unknown', { unit_of_measurement: '°C', device_class: 'temperature' }, { ...ec, translation_key: 'wind_chill' });
+    add('sensor.ec_humidex', 31, { unit_of_measurement: '°C', device_class: 'temperature' }, { ...ec, translation_key: 'humidex' });
+    add('sensor.ec_high', 4, { unit_of_measurement: '°C', device_class: 'temperature' }, { ...ec, translation_key: 'high_temp' });
+    add('sensor.ec_normal', 1, { unit_of_measurement: '°C', device_class: 'temperature' }, { ...ec, translation_key: 'normal_high' });
+    add('sensor.ec_temperature', 0.9, { unit_of_measurement: '°C', device_class: 'temperature' }, ec);
+    add('weather.toronto', 'cloudy', { ...units, friendly_name: 'Toronto', temperature: 0.8, apparent_temperature: -4.5, dew_point: -4.8, wind_gust_speed: 37, wind_speed: 22.2, wind_bearing: 100, supported_features: 3 }, owm);
+    add('sensor.owm_feels', -4.52, { unit_of_measurement: '°C' }, { ...owm, translation_key: 'feels_like_temperature' });
+    add('sensor.owm_clouds', 0, { unit_of_measurement: '%' }, { ...owm, translation_key: 'clouds' });
+    add('sensor.garden_temperature', 34.7, { unit_of_measurement: '°F', device_class: 'temperature' }, { device_id: 'garden', platform: 'ecowitt', area_id: 'backyard' });
+    add('light.garden', 'on', {}, { device_id: 'lamp', area_id: 'backyard' });
+    add('zone.islands', 0, { friendly_name: 'Toronto Islands', latitude: 43.62, longitude: -79.38, radius: 2355 }, { labels: ['toronto'] });
+    add('zone.home', 0, { friendly_name: 'Home', latitude: 43.7, longitude: -79.4, radius: 100 });
+    return { states, entities, devices: { ec: { id: 'ec', name: 'Toronto Island' }, owm: { id: 'owm', name: 'Toronto' }, garden: { id: 'garden', name: 'Garden station' }, lamp: { id: 'lamp', name: 'Lamp' } }, areas: { backyard: { area_id: 'backyard', name: 'Backyard', labels: [] } }, config: { unit_system: { temperature: '°C', length: 'km', pressure: 'hPa', wind_speed: 'km/h', accumulated_precipitation: 'mm' } } };
+}
+const place = (/** @type {any} */ more = {}) => readPlaces({ places: [{ name: 'Toronto', entities: ['weather.island', 'weather.toronto'], ...more }] })[0];
+const names = (/** @type {any} */ r) => r.sources.map((/** @type {any} */ s) => s.id);
+
+test('a sensor is a reading by its translation key, and by its device class only without one', () => {
+    const temperature = { attributes: { device_class: 'temperature' } };
+    assert.equal(readingOf({ translation_key: 'dewpoint' }, temperature), 'dew_point');
+    assert.equal(readingOf({ translation_key: 'high_temp' }, temperature), null);
+    assert.equal(readingOf({}, temperature), 'temperature');
+    assert.equal(readingOf({ translation_key: 'toString' }, temperature), null);
+    assert.equal(readingOf({}, { attributes: { device_class: 'battery' } }), null);
+    assert.equal(readingOf({}, undefined), null);
+});
+
+test('values: units are converted, "unknown" is no value, a bearing can be a compass point', () => {
+    assert.equal(convertUnit(99.5, 'kPa', 'hPa', 'pressure'), 995);
+    assert.equal(convertUnit(50, '°F', '°C', 'temperature'), 10);
+    assert.equal(convertUnit(10, 'm/s', 'km/h', 'speed'), 36);
+    assert.equal(convertUnit(5, 'furlong', 'km', 'distance'), 5);
+    assert.equal(readingValue('unknown', 'temperature'), null);
+    assert.equal(readingValue('', 'humidity'), null);
+    assert.equal(readingValue('0', 'cloud_coverage'), 0);
+    assert.equal(readingValue('NW', 'wind_bearing'), 'NW');
+    assert.equal(readingValue('Falling', 'pressure_tendency'), 'Falling');
+});
+
+test('the stored list is checked: unusable rows go, ids are unique, coordinates are in range', () => {
+    const list = readPlaces({ places: [null, { name: ' ' }, { id: 'a', name: 'A' }, { id: 'a', name: 'Île A' }, { name: 'B', position: { latitude: 99, longitude: 0 }, zones: ['zone.b', 'sun.sun'], entities: ['not an id'] }] });
+    assert.deepEqual(list.map((p) => p.id), ['a', 'ile_a', 'b']);
+    assert.equal(list[2].position, null);
+    assert.deepEqual([list[2].zones, list[2].entities], [['zone.b'], []]);
+    assert.deepEqual(readPlaces(null), []);
+    assert.equal(placeId('Toronto', new Set(['toronto'])), 'toronto_2');
+});
+
+test('a weather entity brings its device along; each sensor is the reading it is, or none', () => {
+    const r = resolvePlace(place(), house());
+    assert.deepEqual(names(r), ['ec', 'owm']);
+    const [ec, owm] = r.sources;
+    assert.deepEqual([ec.name, ec.integration, ec.weather], ['Toronto Island', 'environment_canada', 'weather.island']);
+    assert.deepEqual(ec.readings, { dew_point: 'sensor.ec_dew', pressure: 'sensor.ec_pressure', apparent_temperature: 'sensor.ec_humidex', normal_high: 'sensor.ec_normal', temperature: 'sensor.ec_temperature' });
+    assert.deepEqual(ec.others.sort(), ['sensor.ec_chill', 'sensor.ec_high']);
+    assert.equal(owm.readings.cloud_coverage, 'sensor.owm_clouds');
+});
+
+test('areas and labels are followed: sensors join, lights do not, a labelled zone is one of its zones', () => {
+    const hass = house(), p = place({ areas: ['backyard'], labels: ['toronto'], exclude: ['sensor.ec_dew'] });
+    const r = resolvePlace(p, hass);
+    // your own station goes before the providers, unless an order says otherwise
+    assert.deepEqual(names(r), ['garden', 'ec', 'owm']);
+    assert.deepEqual(r.zones, ['zone.islands']);
+    assert.ok(!r.entities.includes('light.garden') && !r.entities.includes('sensor.ec_dew'));
+    assert.deepEqual([r.position?.latitude, r.position?.entity], [43.62, 'zone.islands']);
+    hass.entities['sensor.rain'] = { entity_id: 'sensor.rain', area_id: 'backyard', labels: [] };
+    assert.ok(resolvePlace(p, hass).missing.includes('sensor.rain'));
+    assert.deepEqual(names(resolvePlace({ ...p, order: ['owm'] }, hass)), ['owm', 'garden', 'sensor.rain', 'ec']);
+    assert.deepEqual(resolvePlace({ ...p, position: { latitude: 1, longitude: 2 } }, hass).position, { latitude: 1, longitude: 2, entity: null });
+});
+
+test('now: the first source that has a value gives it, gaps are filled, units are one', () => {
+    const hass = house();
+    const w = weatherNow(resolvePlace(place({ areas: ['backyard'] }), hass), hass);
+    const a = w.state.attributes;
+    assert.equal(w.kind, 'now');
+    assert.equal(w.state.state, 'sunny');
+    assert.deepEqual([a.temperature, w.from.temperature], [1.5, 'garden']); // 34.7 °F
+    assert.deepEqual([a.dew_point, w.from.dew_point], [-6.9, 'ec']);
+    assert.deepEqual([a.wind_gust_speed, a.cloud_coverage, w.from.cloud_coverage], [37, 0, 'owm']);
+    assert.equal(a.uv_index, undefined);
+    // one reading can have its own first source, and the wind's direction goes with its speed
+    const own = weatherNow(resolvePlace(place({ readings: { wind_speed: 'owm', temperature: 'owm' } }), hass), hass);
+    assert.deepEqual([own.state.attributes.wind_speed, own.state.attributes.wind_bearing, own.state.attributes.temperature, own.state.attributes.humidity], [22.2, 100, 0.8, 56]);
+    // the weather entity is down: its sensors still answer, in the place's unit
+    hass.states['weather.island'].state = 'unavailable';
+    const down = weatherNow(resolvePlace(place({ entities: ['weather.island'] }), hass), hass);
+    assert.deepEqual([down.state.state, down.state.attributes.pressure], ['unknown', 1013]);
+    assert.equal(weatherNow(resolvePlace(place({ entities: [] }), hass), hass).kind, 'none');
+});
+
+test('ahead: an hour of the second source comes before the first one\'s whole day', () => {
+    const hass = house(), r = resolvePlace(place(), hass);
+    const at = (/** @type {number} */ h) => new Date(NOW + h * H).toISOString();
+    /** @type {Record<string, any[]>} */
+    const lists = {
+        'weather.island|hourly': [{ datetime: at(1), temperature: 2, condition: 'rainy' }],
+        'weather.island|daily': [{ datetime: at(3), temperature: 9, templow: -3, condition: 'sunny' }, { datetime: at(27), temperature: 8, templow: -2, condition: 'fog' }],
+        'weather.toronto|hourly': [{ datetime: at(1), temperature: 5, dew_point: 0 }, { datetime: at(2), temperature: 6, condition: 'cloudy' }],
+    };
+    const ahead = (/** @type {number} */ h) => weatherAhead(r, hass, NOW + h * H, (e, t) => lists[`${e}|${t}`] ?? null);
+    assert.deepEqual([ahead(1).state.attributes.temperature, ahead(1).state.attributes.dew_point, ahead(1).state.state], [2, 0, 'rainy']);
+    assert.deepEqual([ahead(2).state.attributes.temperature, ahead(2).from.temperature, ahead(2).state.attributes.templow], [6, 'owm', undefined]);
+    assert.deepEqual([ahead(27).state.attributes.temperature, ahead(27).state.attributes.templow, ahead(27).state.state], [8, -2, 'fog']);
+    // a reading of now is never shown as a forecast
+    assert.equal(ahead(1).state.attributes.humidity, undefined);
+    assert.deepEqual([ahead(200).kind, ahead(200).state.state], ['none', 'unavailable']);
+});
+
+test('back: the last value recorded at or before the time; a gap in one source is filled by the next', () => {
+    const rows = [{ t: 1, s: 'a' }, { t: 5, s: 'b' }, { t: 9, s: 'c' }];
+    assert.deepEqual([0, 1, 4, 5, 8, 20].map((t) => recordedAt(rows, t)?.s), [undefined, 'a', 'a', 'b', 'b', 'c']);
+    const hass = house(), r = resolvePlace(place(), hass), t = NOW - 5 * H;
+    /** @type {Record<string, any[]>} */
+    const record = {
+        'sensor.ec_temperature': [{ t: t - H, s: '3' }, { t: t - 1, s: 'unavailable' }],
+        'sensor.ec_pressure': [{ t: t - H, s: '99' }],
+        'weather.toronto': [{ t: t - H, s: 'fog', a: { ...units, temperature_unit: '°F', temperature: 41 } }],
+    };
+    const w = weatherRecorded(r, hass, t, (e) => record[e] ?? null);
+    assert.deepEqual([w.kind, w.state.state, w.state.attributes.temperature, w.from.temperature, w.state.attributes.pressure], ['record', 'fog', 5, 'owm', 990]);
+    assert.equal(weatherRecorded(r, hass, t - 9 * H, (e) => record[e] ?? null).kind, 'none');
+});
+
+test('places from zones: the weather entity of that name is suggested; a zone in a place is not offered again', () => {
+    const hass = house(), zones = ['zone.islands', 'zone.home'], weather = ['weather.island', 'weather.toronto'];
+    hass.states['weather.island'].attributes.friendly_name = 'Toronto Island Forecast';
+    const made = placesFromZones(hass, zones, weather);
+    assert.deepEqual(made.map((p) => [p.id, p.entities]), [['toronto_islands', ['weather.island']], ['home', []]]);
+    assert.deepEqual(placesFromZones(hass, zones, weather, [made[0]]).map((p) => p.id), ['home']);
+});
+
+/** The service on fakes: storage, forecasts, a connection */
+function service(/** @type {any} */ stored) {
+    /** @type {any} */
+    const box = { stored, sent: [], changed: () => {}, ready: () => {}, forecast: () => {}, left: 0, allow: true };
+    const integration = {
+        onReady: async () => {}, readStorage: async () => box.stored,
+        writeStorage: async (/** @type {any} */ u) => { if (box.allow) box.stored = u.places; return box.allow; },
+        onStorageChanged: (/** @type {string} */ key, /** @type {any} */ cb) => { assert.equal(key, 'places'); box.changed = cb; return () => {}; },
+    };
+    const forecasts = { get: () => null, follow: (/** @type {string} */ _e, /** @type {any} */ cb) => { box.forecast = cb; return () => { box.left++; }; } };
+    const hass = /** @type {any} */ (house());
+    hass.connection = {
+        addEventListener: (/** @type {string} */ _n, /** @type {any} */ cb) => { box.ready = cb; },
+        sendMessagePromise: async (/** @type {any} */ m) => { box.sent.push(m); return { 'sensor.ec_temperature': [{ s: '-7', lu: (Date.now() - 20 * H) / 1000 }] }; },
+    };
+    const s = new PlacesService({ integration: () => integration, forecasts: () => forecasts });
+    s.updateHass(hass);
+    return { s, box, hass };
+}
+const settle = () => new Promise((r) => setTimeout(r, 5));
+const set = (/** @type {any} */ hass, /** @type {string} */ id, /** @type {any} */ state) => ({ ...hass, states: { ...hass.states, [id]: { ...hass.states[id], state, last_updated: new Date().toISOString() } } });
+
+test('the service: the list is read once, a change of the stored list arrives, saving needs an administrator', async () => {
+    const { s, box } = service({ version: 1, places: [{ id: 'toronto', name: 'Toronto', entities: ['weather.island'] }] });
+    let told = 0;
+    s.onChange(() => told++);
+    await Promise.all([s.load(), s.load()]);
+    assert.deepEqual([s.places.length, told], [1, 1]);
+    box.changed(); // nothing new in it
+    await settle();
+    assert.equal(told, 1);
+    box.stored = { places: [...box.stored.places, { name: 'Ottawa' }] };
+    box.changed();
+    await settle();
+    assert.deepEqual([s.places.map((p) => p.id), told], [['toronto', 'ottawa'], 2]);
+    box.allow = false;
+    assert.equal(await s.save([]), false);
+    assert.equal(s.places.length, 2);
+});
+
+test('the service: a follower hears of its place only; an unchanged answer is the same object', async () => {
+    const { s, box, hass } = service({ places: [{ id: 'toronto', name: 'Toronto', entities: ['weather.island'] }] });
+    let calls = 0;
+    const off = s.follow('toronto', () => calls++);
+    await settle();
+    const before = calls, first = s.weatherAt('toronto');
+    s.updateHass(set(hass, 'light.garden', 'off'));
+    assert.equal(calls, before);
+    assert.equal(s.weatherAt('toronto'), first);
+    s.updateHass(set(hass, 'sensor.ec_dew', '-1'));
+    assert.equal(calls, before + 1);
+    assert.equal(s.weatherAt('toronto')?.state.attributes.dew_point, -1);
+    box.forecast();
+    assert.equal(calls, before + 2);
+    assert.equal(box.sent.length, 0); // no record asked for
+    off();
+    assert.equal(box.left, 1);
+    assert.equal(s.weatherAt('nowhere'), null);
+});
+
+test('the service: the record is loaded once, grows with each state, and is loaded again after a lost connection', async () => {
+    const { s, box, hass } = service({ places: [{ id: 'toronto', name: 'Toronto', entities: ['weather.island'] }] });
+    let calls = 0;
+    s.follow('toronto', () => calls++, { back: 24 });
+    await settle();
+    // the weather entity with its attributes, the sensors without; codes and highs are not asked for
+    assert.equal(box.sent.length, 2);
+    assert.deepEqual([box.sent[0].entity_ids, box.sent[0].no_attributes], [['weather.island'], false]);
+    assert.ok(box.sent[1].no_attributes && !box.sent[1].entity_ids.includes('sensor.ec_high'));
+    assert.deepEqual([s.weatherAt('toronto', Date.now() - 10 * H)?.state.attributes.temperature, calls > 0], [-7, true]);
+    const off = s.follow('toronto', () => {}, { back: 24 });
+    await settle();
+    assert.equal(box.sent.length, 2);
+    off();
+    s.updateHass(set(hass, 'sensor.ec_temperature', '2'));
+    assert.equal(s._records.get('sensor.ec_temperature')?.rows?.at(-1).s, '2');
+    box.ready();
+    await settle();
+    assert.equal(box.sent.length, 4);
+});
+
+test('the stand-in loads the service when asked, with the latest hass', async () => {
+    const loader = new PlacesLoader();
+    assert.equal(loader.service, null);
+    const hass = /** @type {any} */ (house());
+    loader.updateHass(hass);
+    const s = await loader.load();
+    assert.equal(s._hass, hass);
+    assert.equal(await loader.load(), s);
+});

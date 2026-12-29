@@ -30,6 +30,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | [Scoped Settings](#scoped-settings) | `scopedSettingsService` | `ScopedSettingsService` (`core/services/ScopedSettingsService.js`) | Device, user, global settings waterfall |
 | [Console State](#console-state) | `consoleStateService` | `ConsoleStateService` (`core/services/ConsoleStateService.js`) | Console values: controls write them, displays follow them |
 | [Forecast Service](./forecast-service.md) | `forecastService` | `ForecastService` (`core/services/ForecastService.js`) | Weather forecasts: one subscription per entity and kind, shared |
+| [Places Service](./places-service.md) | `placesService` | `PlacesService` (`core/places/PlacesService.js`) | Places kept in LCARdS Config and the weather at them at any time, merged from every source a place links |
 | [Weather Layers](#weather-layers) | `weatherLayerService` | `WeatherLayerService` (`core/services/WeatherLayerService.js`) | The integration's weather layer catalogue, frame lists and frames |
 | [Screen Effect System](#screen-effect-system) | `screenEffectManager` | `ScreenEffectManager` (`core/screen-effects/ScreenEffectManager.js`) | Full-screen composited effect layers |
 | [Sound System](#sound-system) | `soundManager` | `SoundManager` (`core/sound/SoundManager.js`) | Event-driven audio with scheme mapping |

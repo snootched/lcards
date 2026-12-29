@@ -43,6 +43,7 @@ import { DeviceIdentityManager } from './services/DeviceIdentityManager.js';
 import { ScopedSettingsService } from './services/ScopedSettingsService.js';
 import { ConsoleStateService } from './services/ConsoleStateService.js';
 import { ForecastLoader } from './services/ForecastLoader.js';
+import { PlacesLoader } from './places/PlacesLoader.js';
 import { WeatherLayerService } from './services/WeatherLayerService.js';
 import { ScreenEffectManager } from './screen-effects/ScreenEffectManager.js';
 import { BorgAssimilationManager } from './borg/BorgAssimilationManager.js';
@@ -88,6 +89,7 @@ class LCARdSCore {
         this.scopedSettingsService = null; // Per-user / per-device settings waterfall
         this.consoleStateService = null;   // Console values: controls write them, displays follow them
         this.forecastService = null;       // Weather forecasts: one subscription per entity and kind, shared
+        this.placesService = null;         // Places of LCARdS Config and the weather at them (a stand-in: load())
         this.weatherLayerService = null;   // Weather layers: the catalogue, frame lists and frames from the integration
         this.connectionOverlayService = null; // Connection-lost overlay (Phase 2h)
         this.portalOverlayManager     = null;  // Shared portal overlay lifecycle engine
@@ -337,6 +339,10 @@ class LCARdSCore {
             // The forecast service: a stand-in that loads the real one (a chunk of its own) on first use.
             this.forecastService = new ForecastLoader();
             lcardsLog.debug('[LCARdSCore] ✅ ForecastLoader created');
+
+            // The places of LCARdS Config: a stand-in too. After the forecasts, which it reads.
+            this.placesService = new PlacesLoader();
+            lcardsLog.debug('[LCARdSCore] ✅ PlacesLoader created');
 
             // Create WeatherLayerService: depends on integration (looked up when used).
             this.weatherLayerService = new WeatherLayerService();
@@ -610,6 +616,10 @@ class LCARdSCore {
 
         if (this.forecastService) {
             this.forecastService.updateHass(hass);
+        }
+
+        if (this.placesService) {
+            this.placesService.updateHass(hass);
         }
         if (this.consoleStateService) {
             this.consoleStateService.updateHass(hass);
