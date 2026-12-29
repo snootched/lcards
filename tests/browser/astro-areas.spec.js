@@ -381,6 +381,14 @@ test('two feeds with one select_key are one list: one count, one selection, a co
     // every alert over the place with its hours, the one still to come too
     expect([await value('alert.place.list.1.title'), await value('alert.place.list.2.title'), await value('alert.place.list.3.title')]).toEqual(['tornado', 'flood', 'snow squall warning']);
     expect(await value('alert.place.list.2.from_h')).toBeCloseTo(5, 0);
+    // by feed: a feed's alerts stand together, the first of each marked; and back
+    const order = (by) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.order': v }), by);
+    const sources = async () => Promise.all([1, 2, 3, 4].map((n) => value(`alert.list.${n}.first`)));
+    expect(await sources()).toEqual([false, false, false, false]);
+    await order('feed');
+    await expect.poll(sources, { timeout: 10_000 }).toEqual([true, true, false, false]);
+    await order('severity');
+    await expect.poll(sources, { timeout: 10_000 }).toEqual([false, false, false, false]);
     // a step selects across the feeds: one is marked, the other only steps back
     const step = (n) => page.evaluate((i) => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.index': i }), n);
     await step(1);

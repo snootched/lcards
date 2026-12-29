@@ -155,6 +155,9 @@ keys:
   alerts.enabled.on:
     type: boolean
     default: true
+  alert.order:
+    type: string
+    default: severity
   alert.point:
     type: string
     default: null

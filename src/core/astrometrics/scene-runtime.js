@@ -506,6 +506,7 @@ export function createAstroScene(host, config, options = {}) {
     latlonOf: (spec) => latlonOf(spec),
     // an areas object's count of areas in force, and the ones over the place it watches: the card writes them to its console
     areasReport: (config, report) => options.onAreas?.({ config, ...report }),
+    consoleValue: (key, consoleId) => options.consoleValue?.(key, consoleId),
     // the console an areas object writes to: those that write the same keys are one list
     areaConsole: (config) => options.areaConsole?.(config) ?? null,
     // what the camera shows of the map on show: an areas object lists what is on it (`list: in_view`)

@@ -1537,6 +1537,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             if (!source || this._areaSources.some((x) => x.source === source)) continue;
             consoleSources.add(source);
             this._areaSources.push({ source, console: /** @type {string} */ (consoleId), key: o.select_key });
+            // (and `<select_key>.order`: the list by severity or by feed; a frame reads it)
+            const order = this._runtime?.followSource({ key: `${o.select_key}.order`, console: consoleId }, cardConsole);
+            if (order) { consoleSources.add(order); this._centreSources.push(order); }
         }
         for (const z of this._zonePoints) tracked.add(z.entityId);
         this._consoleSources = [...consoleSources];
@@ -1884,7 +1887,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * Areas objects with the same key are one report, whatever feed each draws: `<key>.feeds.<feed>.count` and `.enabled`
      * say how much of it is each feed's, and `<key>.list.<n>.source` whose a row is. `<key>.place.list.<n>.title`, `.severity`,
      * `.from_h` and `.until_h` are every alert the feeds have over the place, at any time.
-     * @param {{ config: any, count: number, listed?: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source?: string }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
+     * @param {{ config: any, count: number, listed?: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source?: string, first?: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
      */
     _onAreasReport(report) {
         const consoleId = this._areaConsole(report.config);
@@ -1917,9 +1920,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             rows[`${at}.severity`] = row.severity;
             rows[`${at}.over`] = row.over;
             rows[`${at}.source`] = row.source || null;
+            rows[`${at}.first`] = row.first === true;
         });
         const had = this._areaRows.get(group) ?? 0;
-        for (let n = list.length + 1; n <= had; n++) for (const part of ['title', 'where', 'severity', 'over', 'source']) rows[`${key}.list.${n}.${part}`] = null;
+        for (let n = list.length + 1; n <= had; n++) for (const part of ['title', 'where', 'severity', 'over', 'source', 'first']) rows[`${key}.list.${n}.${part}`] = null;
         this._areaRows.set(group, list.length);
         // every alert over the place with its hours, the most severe first (a bar each on a timeline)
         const bars = here?.list ?? [];

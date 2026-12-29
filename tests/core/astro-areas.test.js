@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseAreas, areaSpan, feedState, areaHolds, areaCentre, mergeAreas, areasReport, areasInOrder, areaInView, AREAS_LIST_MAX } from '../../src/core/astrometrics/overlays/areas.js';
+import { chooseAreas, areaSpan, feedState, areaHolds, areaCentre, mergeAreas, areasReport, areasInOrder, areaInView, areasByFeed, AREAS_LIST_MAX } from '../../src/core/astrometrics/overlays/areas.js';
 import { emptyAreaDraft, areaDraftProblems } from '../../src/panels/components/weather-user-layer-form.js';
 
 const box = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
@@ -112,7 +112,7 @@ test('a report: how many areas are in force, and the ones over a place, the most
         { id: 'b', short: 'snow squall warning', title: 'Snow squall warning in effect', severity: 3, shape: [square(-81, 43, -79, 45)] },
         { id: 'c', title: 'wind warning', severity: 2, shape: [square(-70, 44, -60, 48)] }
     ];
-    const row = (id, title, severity, over) => ({ id, title, area: '', until: null, severity, over, source: '' });
+    const row = (id, title, severity, over) => ({ id, title, area: '', until: null, severity, over, source: '', first: false });
     // no place: the most severe first (the order chooseAreas gives, turned round)
     const sorted = [inForce[0], inForce[2], inForce[1]];
     assert.deepEqual(areasReport(sorted, null), { count: 3, listed: 3, list: [row('b', 'snow squall warning', 3, false), row('c', 'wind warning', 2, false), row('a', 'frost advisory', 1, false)], place: null });
@@ -206,4 +206,21 @@ test('a list of what is on the map: the areas that lie in the view, wholly or in
     const all = [{ ...box('a', -80, 43, -79, 44), severity: 1 }, { ...box('b', 8, 48, 12, 52), severity: 3 }];
     const report = areasReport(all, null, all, null, all.filter((a) => areaInView(a, view)));
     assert.deepEqual([report.count, report.listed, report.list.map((r) => r.id)], [2, 1, ['a']]);
+});
+
+test('the list by feed: feed after feed, the rows shared out so that each has some', () => {
+    const of = (feed, n) => Array.from({ length: n }, (_, i) => ({ feed, id: `${feed}${i}`, severity: 1 }));
+    // Canada has more than the rows there are; Germany and Norway a few
+    const all = [...of('canada', 200), ...of('germany', 11), ...of('norway', 2)];
+    const list = areasByFeed(all, 24);
+    const rows = list.slice(0, 24).map((a) => a.feed);
+    assert.deepEqual([rows.filter((f) => f === 'canada').length, rows.filter((f) => f === 'germany').length, rows.filter((f) => f === 'norway').length], [11, 11, 2]);
+    assert.deepEqual([...new Set(rows)], ['canada', 'germany', 'norway']);
+    assert.equal(rows.lastIndexOf('canada'), 10);
+    // nothing is lost, and nothing is twice
+    assert.equal(new Set(list.map((a) => a.id)).size, 213);
+    // the report marks each feed's first row; by severity none is
+    const inForce = [...all].reverse();
+    assert.deepEqual(areasReport(inForce, null, inForce, null, inForce, 'feed').list.map((r, i) => (r.first ? i : -1)).filter((i) => i >= 0), [0, 11, 22]);
+    assert.ok(areasReport(inForce, null).list.every((r) => r.first === false));
 });

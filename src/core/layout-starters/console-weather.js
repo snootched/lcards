@@ -436,6 +436,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   // (a wide console: a switch for each feed of alert areas, in the marks drawer)
   for (const feed of extras.feeds ?? []) keys[`alerts.${feed}.on`] = { type: 'boolean', default: true };
   // (the selected alert's point, which the camera goes to: a tap on a place or a tracker lets go of it; never saved)
+  // (how the alert list is ordered: a choice of this display that stays)
+  if (extras.alertPoint) keys['alert.order'] = { type: 'string', default: 'severity' };
   if (extras.alertPoint) keys['alert.point'] = { type: 'string', default: null, saved: false };
   if (extras.lightning) keys['lightning.on'] = { type: 'boolean', default: true };
   // (a wide console: a switch for each source of events, in the marks drawer)
@@ -1999,15 +2001,18 @@ export default {
     // its title, its area and when it ends. A tap on a row, on an area on the map or on the band shows
     // that alert's own words, with LIST to go back and BACK and NEXT through the same order.
     const ROWS = 24;
+    const inWords = feeds.length > 1 ? { zone: 'words' } : {};
     const alertRow = (/** @type {number} */ n) => ({
       type: 'custom:lcards-button', id: `${id}_alert_row_${n}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `r_${n}` },
+      // (the source has a fifth of the row, whatever its name is, and the words the rest)
+      ...(feeds.length > 1 ? { zones: { words: { x: 6, y: 0, width_percent: 77, height_percent: 100 }, source: { x_percent: 80, y: 0, width_percent: 20, height_percent: 100 } } } : {}),
       text: {
         name: { show: false },
-        label: { content: `{console:alert.list.${n}.title}`, show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: true },
+        label: { content: `{console:alert.list.${n}.title}`, show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: true, ...inWords },
         // (lit while the alert covers the selected place)
-        where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: { min_font_size: 11 }, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } },
+        where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: { min_font_size: 11 }, ...inWords, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } },
         // (whose alert it is, on a plate of its own, where the list can hold several feeds')
-        ...(feeds.length > 1 ? { source: { content: `{console:alert.list.${n}.source}`, show: true, position: 'top-right', font_size: T.fine - 4, color: PAGE, background: OFF, background_padding: 6, background_radius: 0 } } : {})
+        ...(feeds.length > 1 ? { source: { content: `{console:alert.list.${n}.source}`, show: true, zone: 'source', position: 'center', font_size: T.fine - 2, fit: { min_font_size: 9, max_lines: 3 }, color: PAGE, background: { map_range: { key: `alert.list.${n}.first`, active: ON, inactive: OFF, default: OFF } }, background_padding: 4, background_radius: 0, background_width: Math.round(T.control * 3.4) } } : {})
       },
       // a deep tile with its severity's colour along its left edge
       style: {
@@ -2023,8 +2028,8 @@ export default {
         scroll: true,
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
         // (a row holds its title and two lines of where and until when: a long area's second line stood on the title)
-        'grid-template-rows': `${T.fine + 12}px ${rowNumbers.map(() => `${Math.round(T.row * 1.4)}px`).join(' ')} ${T.fine + 12}px minmax(0, 1fr)`,
-        'grid-template-areas': ['"head"', ...rowNumbers.map((n) => `"r_${n}"`), '"more"', '"."'].join('\n'),
+        'grid-template-rows': `${T.fine + 12}px ${feeds.length > 1 ? `${T.row - 10}px ` : ''}${rowNumbers.map(() => `${Math.round(T.row * 1.4)}px`).join(' ')} ${T.fine + 12}px minmax(0, 1fr)`,
+        'grid-template-areas': ['"head"', ...(feeds.length > 1 ? ['"order"'] : []), ...rowNumbers.map((n) => `"r_${n}"`), '"more"', '"."'].join('\n'),
         areas: {
           // a row is there while the list has that many alerts
           ...Object.fromEntries(rowNumbers.map((n) => [`r_${n}`, { visible: { when: { key: `alert.list.${n}.title`, not_state: '', default: false } } }])),
@@ -2042,6 +2047,20 @@ export default {
             ...(hasRegion ? { on_map: { content: '{console:alert.list.total} ON THE MAP · {console:alert.count} IN FORCE', position: 'bottom-left', font_size: T.fine - 2, color: OFF, show: { when: { key: 'view.level', above: 0, default: rest > 0 } } } } : {})
           }
         },
+        // (several feeds can be one list by severity, or feed after feed)
+        ...(feeds.length > 1 ? [{
+          type: 'custom:lcards-layout-card', id: `${id}_alert_order`, view_layout: { 'grid-area': 'order' },
+          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
+          cards: [['severity', 'BY SEVERITY'], ['feed', 'BY FEED']].map(([by, text]) => {
+            const chosen = { map_range: { key: 'alert.order', severity: by === 'severity' ? ON : OFF, feed: by === 'feed' ? ON : OFF, default: by === 'severity' ? ON : OFF } };
+            return {
+              type: 'custom:lcards-button', id: `${id}_alert_by_${by}`, console: id, preset: 'outline', min_height: 0,
+              text: { name: { show: false }, label: { content: text, show: true, position: 'center', font_size: T.fine, color: chosen } },
+              style: { border: { color: chosen } },
+              tap_action: { action: 'set-state', key: 'alert.order', value: by }
+            };
+          })
+        }] : []),
         ...rowNumbers.map(alertRow),
         {
           // (the list holds the first of them: the rest are on the map, a tap away)

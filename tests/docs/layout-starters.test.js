@@ -863,7 +863,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // (a wide console: a switch for each source of events)
     assert.deepEqual([out.declaration.keys['lightning.on'], out.declaration.keys['events.blitzortung.on'], out.declaration.keys['events.usgs_earthquakes_feed.on']], [undefined, { type: 'boolean', default: true }, { type: 'boolean', default: true }]);
     // (but the selected alert's point, which the camera goes to: declared and never saved, so a tap on a place can let go of it)
-    assert.deepEqual(Object.keys(out.declaration.keys).filter((k) => k.startsWith('alert.')), ['alert.point']);
+    assert.deepEqual(Object.keys(out.declaration.keys).filter((k) => k.startsWith('alert.')), ['alert.order', 'alert.point']);
     assert.deepEqual(out.declaration.keys['alert.point'], { type: 'string', default: null, saved: false });
     // the map goes to what was tapped last: a tap on a place (its reticle, its pointer, its tile) lets go of the alert's point
     const letGo = { action: 'set-state', values: { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage', 'alert.point': null } };

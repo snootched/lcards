@@ -15741,9 +15741,12 @@ cards:
           scroll: true
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: 28px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 28px minmax(0, 1fr)
+          grid-template-rows: >-
+            28px 38px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 67px 28px minmax(0,
+            1fr)
           grid-template-areas: |-
             "head"
+            "order"
             "r_1"
             "r_2"
             "r_3"
@@ -15952,6 +15955,77 @@ cards:
                     key: view.level
                     above: 0
                     default: false
+          - type: custom:lcards-layout-card
+            id: weather_console_alert_order
+            view_layout:
+              grid-area: order
+            layout:
+              grid-gap: 4px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_alert_by_severity
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: BY SEVERITY
+                    show: true
+                    position: center
+                    font_size: 16
+                    color:
+                      map_range:
+                        key: alert.order
+                        severity: theme:colors.card.buttonOn
+                        feed: theme:colors.card.buttonOff
+                        default: theme:colors.card.buttonOn
+                style:
+                  border:
+                    color:
+                      map_range:
+                        key: alert.order
+                        severity: theme:colors.card.buttonOn
+                        feed: theme:colors.card.buttonOff
+                        default: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  key: alert.order
+                  value: severity
+              - type: custom:lcards-button
+                id: weather_console_alert_by_feed
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: BY FEED
+                    show: true
+                    position: center
+                    font_size: 16
+                    color:
+                      map_range:
+                        key: alert.order
+                        severity: theme:colors.card.buttonOff
+                        feed: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                style:
+                  border:
+                    color:
+                      map_range:
+                        key: alert.order
+                        severity: theme:colors.card.buttonOff
+                        feed: theme:colors.card.buttonOn
+                        default: theme:colors.card.buttonOff
+                tap_action:
+                  action: set-state
+                  key: alert.order
+                  value: feed
           - type: custom:lcards-button
             id: weather_console_alert_row_1
             console: weather_console
@@ -15959,6 +16033,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_1
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -15969,6 +16054,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.1.where}'
                 show: true
@@ -15976,6 +16062,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.1.over
@@ -15985,12 +16072,22 @@ cards:
               source:
                 content: '{console:alert.list.1.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.1.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16020,6 +16117,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_2
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16030,6 +16138,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.2.where}'
                 show: true
@@ -16037,6 +16146,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.2.over
@@ -16046,12 +16156,22 @@ cards:
               source:
                 content: '{console:alert.list.2.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.2.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16081,6 +16201,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_3
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16091,6 +16222,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.3.where}'
                 show: true
@@ -16098,6 +16230,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.3.over
@@ -16107,12 +16240,22 @@ cards:
               source:
                 content: '{console:alert.list.3.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.3.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16142,6 +16285,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_4
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16152,6 +16306,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.4.where}'
                 show: true
@@ -16159,6 +16314,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.4.over
@@ -16168,12 +16324,22 @@ cards:
               source:
                 content: '{console:alert.list.4.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.4.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16203,6 +16369,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_5
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16213,6 +16390,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.5.where}'
                 show: true
@@ -16220,6 +16398,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.5.over
@@ -16229,12 +16408,22 @@ cards:
               source:
                 content: '{console:alert.list.5.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.5.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16264,6 +16453,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_6
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16274,6 +16474,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.6.where}'
                 show: true
@@ -16281,6 +16482,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.6.over
@@ -16290,12 +16492,22 @@ cards:
               source:
                 content: '{console:alert.list.6.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.6.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16325,6 +16537,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_7
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16335,6 +16558,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.7.where}'
                 show: true
@@ -16342,6 +16566,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.7.over
@@ -16351,12 +16576,22 @@ cards:
               source:
                 content: '{console:alert.list.7.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.7.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16386,6 +16621,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_8
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16396,6 +16642,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.8.where}'
                 show: true
@@ -16403,6 +16650,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.8.over
@@ -16412,12 +16660,22 @@ cards:
               source:
                 content: '{console:alert.list.8.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.8.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16447,6 +16705,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_9
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16457,6 +16726,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.9.where}'
                 show: true
@@ -16464,6 +16734,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.9.over
@@ -16473,12 +16744,22 @@ cards:
               source:
                 content: '{console:alert.list.9.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.9.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16508,6 +16789,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_10
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16518,6 +16810,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.10.where}'
                 show: true
@@ -16525,6 +16818,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.10.over
@@ -16534,12 +16828,22 @@ cards:
               source:
                 content: '{console:alert.list.10.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.10.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16569,6 +16873,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_11
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16579,6 +16894,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.11.where}'
                 show: true
@@ -16586,6 +16902,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.11.over
@@ -16595,12 +16912,22 @@ cards:
               source:
                 content: '{console:alert.list.11.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.11.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16630,6 +16957,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_12
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16640,6 +16978,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.12.where}'
                 show: true
@@ -16647,6 +16986,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.12.over
@@ -16656,12 +16996,22 @@ cards:
               source:
                 content: '{console:alert.list.12.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.12.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16691,6 +17041,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_13
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16701,6 +17062,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.13.where}'
                 show: true
@@ -16708,6 +17070,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.13.over
@@ -16717,12 +17080,22 @@ cards:
               source:
                 content: '{console:alert.list.13.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.13.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16752,6 +17125,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_14
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16762,6 +17146,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.14.where}'
                 show: true
@@ -16769,6 +17154,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.14.over
@@ -16778,12 +17164,22 @@ cards:
               source:
                 content: '{console:alert.list.14.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.14.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16813,6 +17209,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_15
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16823,6 +17230,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.15.where}'
                 show: true
@@ -16830,6 +17238,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.15.over
@@ -16839,12 +17248,22 @@ cards:
               source:
                 content: '{console:alert.list.15.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.15.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16874,6 +17293,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_16
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16884,6 +17314,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.16.where}'
                 show: true
@@ -16891,6 +17322,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.16.over
@@ -16900,12 +17332,22 @@ cards:
               source:
                 content: '{console:alert.list.16.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.16.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16935,6 +17377,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_17
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -16945,6 +17398,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.17.where}'
                 show: true
@@ -16952,6 +17406,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.17.over
@@ -16961,12 +17416,22 @@ cards:
               source:
                 content: '{console:alert.list.17.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.17.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -16996,6 +17461,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_18
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -17006,6 +17482,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.18.where}'
                 show: true
@@ -17013,6 +17490,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.18.over
@@ -17022,12 +17500,22 @@ cards:
               source:
                 content: '{console:alert.list.18.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.18.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -17057,6 +17545,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_19
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -17067,6 +17566,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.19.where}'
                 show: true
@@ -17074,6 +17574,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.19.over
@@ -17083,12 +17584,22 @@ cards:
               source:
                 content: '{console:alert.list.19.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.19.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -17118,6 +17629,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_20
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -17128,6 +17650,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.20.where}'
                 show: true
@@ -17135,6 +17658,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.20.over
@@ -17144,12 +17668,22 @@ cards:
               source:
                 content: '{console:alert.list.20.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.20.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -17179,6 +17713,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_21
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -17189,6 +17734,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.21.where}'
                 show: true
@@ -17196,6 +17742,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.21.over
@@ -17205,12 +17752,22 @@ cards:
               source:
                 content: '{console:alert.list.21.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.21.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -17240,6 +17797,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_22
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -17250,6 +17818,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.22.where}'
                 show: true
@@ -17257,6 +17826,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.22.over
@@ -17266,12 +17836,22 @@ cards:
               source:
                 content: '{console:alert.list.22.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.22.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -17301,6 +17881,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_23
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -17311,6 +17902,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.23.where}'
                 show: true
@@ -17318,6 +17910,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.23.over
@@ -17327,12 +17920,22 @@ cards:
               source:
                 content: '{console:alert.list.23.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.23.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:
@@ -17362,6 +17965,17 @@ cards:
             min_height: 0
             view_layout:
               grid-area: r_24
+            zones:
+              words:
+                x: 6
+                'y': 0
+                width_percent: 77
+                height_percent: 100
+              source:
+                x_percent: 80
+                'y': 0
+                width_percent: 20
+                height_percent: 100
             text:
               name:
                 show: false
@@ -17372,6 +17986,7 @@ cards:
                 font_size: 20
                 color: var(--primary-text-color)
                 fit: true
+                zone: words
               where:
                 content: '{console:alert.list.24.where}'
                 show: true
@@ -17379,6 +17994,7 @@ cards:
                 font_size: 14
                 fit:
                   min_font_size: 11
+                zone: words
                 color:
                   map_range:
                     key: alert.list.24.over
@@ -17388,12 +18004,22 @@ cards:
               source:
                 content: '{console:alert.list.24.source}'
                 show: true
-                position: top-right
-                font_size: 12
+                zone: source
+                position: center
+                font_size: 14
+                fit:
+                  min_font_size: 9
+                  max_lines: 3
                 color: var(--primary-background-color, black)
-                background: theme:colors.card.buttonOff
-                background_padding: 6
+                background:
+                  map_range:
+                    key: alert.list.24.first
+                    active: theme:colors.card.buttonOn
+                    inactive: theme:colors.card.buttonOff
+                    default: theme:colors.card.buttonOff
+                background_padding: 4
                 background_radius: 0
+                background_width: 68
             style:
               card:
                 color:

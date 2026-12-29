@@ -134,14 +134,37 @@ export function mergeAreas(lists) {
  * place: the most severe first.
  * @param {any[]} inForce - the areas in force now (chooseAreas: the least severe first)
  * @param {[number, number] | null} place - [lat, lon], or null
+ * @param {string} [order] - `feed`: grouped by feed (areasByFeed); else by severity
  * @returns {any[]}
  */
-export function areasInOrder(inForce, place) {
+export function areasInOrder(inForce, place, order) {
+  if (order === 'feed') return areasByFeed(areasInOrder(inForce, place));
   const all = [...inForce].reverse();
   if (!place) return all;
   const over = all.filter((a) => areaHolds(a, place[1], place[0]));
   const held = new Set(over);
   return [...over, ...all.filter((a) => !held.has(a))];
+}
+
+/**
+ * A list's areas, feed by feed: the feed of the first one leads. A list shows AREAS_LIST_MAX rows, so
+ * those are shared out between the feeds, or one with hundreds of areas would leave no row for the
+ * others; the areas beyond the rows follow, feed by feed again.
+ * @param {any[]} ordered - the areas by severity (areasInOrder), each with its `feed`
+ * @param {number} [rows]
+ * @returns {any[]}
+ */
+export function areasByFeed(ordered, rows = AREAS_LIST_MAX) {
+  /** @type {Map<string, any[]>} */
+  const feeds = new Map();
+  for (const a of ordered) feeds.set(a.feed, [...feeds.get(a.feed) ?? [], a]);
+  const groups = [...feeds.values()], share = groups.map(() => 0);
+  // (a row each in turn, until the rows or the areas run out)
+  for (let left = rows, given = true; left > 0 && given;) {
+    given = false;
+    groups.forEach((g, i) => { if (left > 0 && share[i] < g.length) { share[i]++; left--; given = true; } });
+  }
+  return [...groups.flatMap((g, i) => g.slice(0, share[i])), ...groups.flatMap((g, i) => g.slice(share[i]))];
 }
 
 /**
@@ -154,20 +177,23 @@ export function areasInOrder(inForce, place) {
  * @param {any[]} [known] - the areas of the feed that pass its kinds and severity, at any time (default: those in force)
  * @param {Record<string, [number, number] | null> | null} [places] - named places (`places`), each [lat, lon] or null while it is not known: how many areas in force cover each, and the most severe one's severity
  * @param {any[]} [listed] - the areas the list is of (`list: in_view`: those on the map); default: all in force
- * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source: string }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, listed: number }} `listed`: how many areas the list is the first of
+ * @param {string} [order] - `feed`: the list feed by feed
+ * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source: string, first: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, listed: number }} `listed`: how many areas the list is the first of
  */
-export function areasReport(inForce, place, known = inForce, places = null, listed = inForce) {
+export function areasReport(inForce, place, known = inForce, places = null, listed = inForce, order = 'severity') {
   if (places) {
     const each = Object.fromEntries(Object.entries(places).map(([name, at]) => {
       const over = at ? inForce.filter((a) => areaHolds(a, at[1], at[0])) : [];
       return [name, { count: over.length, severity: over.reduce((most, a) => Math.max(most, Number(a.severity ?? 0)), 0) }];
     }));
-    return { ...areasReport(inForce, place, known, null, listed), places: each };
+    return { ...areasReport(inForce, place, known, null, listed, order), places: each };
   }
   const count = inForce.length;
   const over = place ? inForce.filter((a) => areaHolds(a, place[1], place[0])) : [];
   const held = new Set(over);
-  const list = areasInOrder(listed, place).slice(0, AREAS_LIST_MAX).map((a) => ({
+  const list = areasInOrder(listed, place, order).slice(0, AREAS_LIST_MAX).map((a, i, rows) => ({
+    // (by feed: the first row of each feed)
+    first: order === 'feed' && a.feed !== rows[i - 1]?.feed,
     id: String(a.id), title: String(a.short ?? a.title ?? ''), area: areaName(a), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a), source: String(a.source ?? '')
   }));
   if (!place) return { count, list, listed: listed.length, place: null };
@@ -311,20 +337,25 @@ export function buildAreas(cfg, ctx) {
 
   /** The view of the map the list is of; null: every area in force @type {{ w: number, s: number, e: number, n: number } | null} */
   let view = null;
+  /** How the list is ordered: the console key `<select_key>.order` */
+  let order = 'severity';
   /**
    * The list follows the map on show (`list: in_view` on an object of the group). Not while the camera
    * flies, nor while an area is selected: the camera goes to that one, and BACK and NEXT keep their list.
    * @returns {boolean} it changed
    */
   const viewMoved = () => {
+    const by = ctx.consoleValue?.(`${cfg.select_key}.order`, cfg.console) === 'feed' ? 'feed' : 'severity';
+    const turned = by !== order;
+    order = by;
     const peers = group();
     let next = null;
     if (peers.some((o) => o.config?.list === 'in_view')) {
-      if (peers.some((o) => o.hasSelected())) return false;
+      if (peers.some((o) => o.hasSelected())) return turned;
       next = ctx.mapView?.();
-      if (next === undefined) return false;
+      if (next === undefined) return turned;
     }
-    if (JSON.stringify(next) === JSON.stringify(view)) return false;
+    if (JSON.stringify(next) === JSON.stringify(view)) return turned;
     view = next;
     return true;
   };
@@ -339,7 +370,7 @@ export function buildAreas(cfg, ctx) {
     const peers = group().map((o) => o.areasNow());
     const place = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
     const all = mergeAreas(peers.map((x) => x.inForce));
-    const report = { ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(all)), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
+    const report = { ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(all), order), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
     // (its hours are written as hours from now: told again as they pass, when the feed is received again)
     const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
     if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
@@ -521,7 +552,7 @@ export function buildAreas(cfg, ctx) {
   /** The group's areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them */
   /** @type {any} */ (out).areasList = () => {
     const at = placesNow().at;
-    return areasInOrder(listed(mergeAreas(group().map((o) => o.areasNow().inForce))), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
+    return areasInOrder(listed(mergeAreas(group().map((o) => o.areasNow().inForce))), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, order);
   };
   /** Whether it draws an area now */
   /** @type {any} */ (out).showsArea = (/** @type {any} */ area) => !!area && shown.some((a) => a.id === area.id && a.feed === area.feed);
