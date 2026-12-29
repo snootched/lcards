@@ -16,7 +16,7 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 import { registryKey, sameRegistries } from '../../utils/ha-targets.js';
 import { PLACES_KEY, PLACES_VERSION, readPlaces, resolvePlace, placePosition, placeMoves, nearestPlace, KM_PER_MILE } from './place-record.js';
 import { sunStates } from './place-sun.js';
-import { NOW_MARGIN, weatherNow, withThisHour, weatherAhead, weatherRecorded, forecastSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
+import { NOW_MARGIN, weatherNow, withThisHour, weatherAhead, weatherRecorded, forecastSources, readingSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
 
 /** @typedef {import('./place-record.js').Place} Place */
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
@@ -225,24 +225,32 @@ export class PlacesService extends BaseService {
         return resolved ? forecastSources(resolved, (entity, type) => this._forecasts()?.get(entity, type) ?? null) : {};
     }
 
+    /** The sources that have a reading, now or in a forecast @param {string} id @param {string} reading @returns {{ id: string, name: string }[]} */
+    sourcesOf(id, reading) {
+        const resolved = this._answering(id);
+        return resolved ? readingSources(resolved, this._hass, reading, (entity, type) => this._forecasts()?.get(entity, type) ?? null) : [];
+    }
+
     /**
      * A reading over the time that is recorded (as far as a follower's `back` loaded it).
      * @param {string} id @param {string} reading - `condition` for the sky
+     * @param {string | null} [source] - one of its sources alone
      * @returns {{ t: number, v: number | string }[]}
      */
-    recorded(id, reading) {
+    recorded(id, reading, source = null) {
         const resolved = this._answering(id);
-        return resolved ? recordedSeries(resolved, this._hass, reading, (entity) => this._records.get(entity)?.rows ?? null) : [];
+        return resolved ? recordedSeries(resolved, this._hass, reading, (entity) => this._records.get(entity)?.rows ?? null, source) : [];
     }
 
     /**
      * One kind of a place's forecast, as a weather entity's list, for a reading.
      * @param {string} id @param {string} reading @param {string} type - hourly, twice_daily or daily
+     * @param {string | null} [source] - one of its sources alone
      * @returns {any[]}
      */
-    forecast(id, reading, type) {
+    forecast(id, reading, type, source = null) {
         const resolved = this._answering(id);
-        return resolved ? forecastEntries(resolved, this._hass, reading, type, (entity, kind) => this._forecasts()?.get(entity, kind) ?? null) : [];
+        return resolved ? forecastEntries(resolved, this._hass, reading, type, (entity, kind) => this._forecasts()?.get(entity, kind) ?? null, source) : [];
     }
 
     /**

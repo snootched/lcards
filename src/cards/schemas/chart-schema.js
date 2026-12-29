@@ -13,7 +13,7 @@
  * @see doc/cards/chart/index.md (user docs), doc/architecture/charts.md
  */
 
-import { withDynamicValues, followsText, whenSettingSchema } from './dynamic-values-schema.js';
+import { withDynamicValues, followsText, whenSettingSchema, whenFormSchema } from './dynamic-values-schema.js';
 
 /** Whether a series is drawn: a switch on a console key takes one line out of a chart of several and puts it back */
 const sourceVisibleSchema = {
@@ -282,6 +282,19 @@ export function getChartSchema(options = {}) {
                 place_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that holds the place\'s id (the card needs console). While the key has no value the source plots place.', examples: ['place'] },
                 attribute: { ...attribute, description: 'The reading to plot, named as a weather entity names it (temperature, wind_speed, pressure ...), or condition for the sky. Default: temperature; on a rangeBar timeline the sky.' },
                 forecast: { ...forecast, description: 'Plot the place\'s forecast in place of what was recorded: one value per forecast entry, ahead of now.' },
+                compare: {
+                    anyOf: [{ type: 'boolean' }, {
+                        type: 'object',
+                        properties: {
+                            when: { ...whenFormSchema, description: 'Compare them while this holds: a key of the card\'s console or an entity, or a list that all have to hold. Without it: always.' },
+                            count_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that gets how many weather sources the place has for the reading, whether they are compared or not. Kept on this page, not saved.', examples: ['deck.sources.temperature'] }
+                        },
+                        additionalProperties: false
+                    }],
+                    default: false,
+                    description: 'Draw a line for each weather source of the place that has the reading, named by the source, in place of the one line put together from them all. The lines take the chart\'s colours in turn (style.colors.series), and the legend starts with the source\'s name and how many there are.',
+                    examples: [true, { when: { key: 'deck.compare.temperature', state: true, default: false } }]
+                },
                 entity: { ...entity, description: 'What the source plots while the place is not in the list of LCARdS Config' },
                 ...rest
             },

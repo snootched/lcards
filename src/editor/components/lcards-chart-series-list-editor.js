@@ -594,6 +594,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         ${this._textHelp('Reading (optional)', series.attribute, (v) => this._patch(index, { attribute: v }), 'temperature',
           'What to plot, as a weather entity names it: temperature, wind_speed, pressure, humidity and so on.')}
       </div>
+      ${sourceOptionApplies('compare', this.config?.chart_type) && !(series.compare && typeof series.compare === 'object') ? html`<div class="full" data-field="compare">
+        <ha-selector .required=${false} .hass=${this.hass} .label=${'Compare its weather sources'} .value=${series.compare === true}
+          .helper=${'A line for each source of the place that has the reading, named by the source'}
+          .selector=${{ boolean: {} }}
+          @value-changed=${(/** @type {CustomEvent} */ e) => this._patch(index, { compare: e.detail.value || undefined })}></ha-selector>
+      </div>` : nothing}
     `;
   }
 

@@ -704,7 +704,10 @@ export function buildCartesian(ctx) {
   // several series name themselves in a legend (one doesn't need it)
   // (arrows have no name of their own there: they belong to the line over them)
   const named = series.filter((s) => stripsOnly || drawType(chartType, s.type) !== 'arrows');
-  const legend = legendOption(ctx, named.map((s) => s.name), named.length > 1);
+  // (lines that compare a place's sources stand under a heading: the reading, and how many there are)
+  const heading = /** @type {{ name: string, color?: string }|undefined} */ (series.filter((s) => s.heading).pop()?.heading);
+  if (heading) echartsSeries.push({ type: 'line', id: 'heading', name: heading.name, data: [], silent: true, tooltip: { show: false } });
+  const legend = legendOption(ctx, [...(heading ? [heading.name] : []), ...named.map((s) => s.name)], named.length > 1);
   const room = legendRoom(ctx, legend);
   const labelsLeft = !horizontal && synced;
   // end labels sit right of the plot: room for the longest, up to 40% of the width
@@ -741,7 +744,8 @@ export function buildCartesian(ctx) {
   // name (what was recorded and what is forecast) are one entry, in the colour of the last of them
   if (legend.show && style.legend?.show_icon === false && !asArray(style.colors?.legend?.items)?.length) {
     const byName = new Map(series.flatMap((s, i) => (named.includes(s) ? [[s.name, seriesColor(ctx, colors, i)]] : [])));
-    legend.data = [...byName].map(([name, c]) => ({ name, textStyle: { color: c } }));
+    if (heading) byName.delete(heading.name);
+    legend.data = [...(heading ? [[heading.name, heading.color ? color(heading.color, text.axisColor) : text.axisColor]] : []), ...byName].map(([name, c]) => ({ name, textStyle: { color: c } }));
   }
 
   // a legend inside the plot: in its top corner (left unless align says right), over the lines

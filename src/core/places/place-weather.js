@@ -252,17 +252,30 @@ const plotted = (value, reading) => {
 };
 
 /**
+ * The sources that have a reading, now or in a forecast, in the order they are asked for it.
+ * @param {ResolvedPlace} resolved @param {any} hass @param {string} reading
+ * @param {(entityId: string, type: string) => any[] | null} lists
+ * @returns {{ id: string, name: string }[]}
+ */
+export function readingSources(resolved, hass, reading, lists) {
+    const states = hass?.states ?? {}, ahead = forecastSources(resolved, lists)[reading] ?? [];
+    return sourcesFor(resolved, reading).filter((source) => sensorsFor(source, reading).some((id) => readingValue(states[id]?.state, reading, null, null) !== null)
+        || (source.weather && readingValue(states[source.weather]?.attributes?.[reading], reading, null, null) !== null) || ahead.includes(source.id)).map(({ id, name }) => ({ id, name }));
+}
+
+/**
  * One reading of a place over the time that is recorded: a point wherever what gives it changed.
  * The same answers as weatherRecorded(), for a whole window at once.
  * @param {ResolvedPlace} resolved @param {any} hass
  * @param {string} reading - a reading, or `condition` for the sky
  * @param {(entityId: string) => { t: number, s: any, a?: any }[] | null} rows
+ * @param {string | null} [only] - one source's id: that source alone, in the place's units
  * @returns {{ t: number, v: number | string }[]}
  */
-export function recordedSeries(resolved, hass, reading, rows) {
+export function recordedSeries(resolved, hass, reading, rows, only = null) {
     const unit = unitOf(reading, placeUnits(resolved, hass)), states = hass?.states ?? {};
     // in the order they are asked: a source's sensors, then its weather entity
-    const lanes = sourcesFor(resolved, reading).flatMap((source) => [
+    const lanes = sourcesFor(resolved, reading).filter((source) => !only || source.id === only).flatMap((source) => [
         ...sensorsFor(source, reading).map((id) => ({ rows: rows(id), value: (/** @type {any} */ row) => readingValue(row.s, reading, states[id]?.attributes?.unit_of_measurement, unit) })),
         ...(source.weather ? [{
             rows: rows(source.weather),
@@ -288,15 +301,16 @@ export function recordedSeries(resolved, hass, reading, rows) {
  * @param {ResolvedPlace} resolved @param {any} hass
  * @param {string} reading @param {string} type
  * @param {(entityId: string, type: string) => any[] | null} lists
+ * @param {string | null} [only] - one source's id: that source alone
  * @returns {any[]} entries as a weather entity's, oldest first
  */
-export function forecastEntries(resolved, hass, reading, type, lists) {
+export function forecastEntries(resolved, hass, reading, type, lists, only = null) {
     const units = placeUnits(resolved, hass);
     /** @type {any[]} */
     const out = [];
     let end = -Infinity;
     for (const source of sourcesFor(resolved, reading, 'forecasts')) {
-        if (!source.weather) continue;
+        if (!source.weather || (only && source.id !== only)) continue;
         const own = hass?.states?.[source.weather]?.attributes;
         const entries = (lists(source.weather, type) ?? []).filter((e) => e?.[reading] != null && Date.parse(e.datetime) > end).sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
         for (const entry of entries) {

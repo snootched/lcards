@@ -445,7 +445,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display, unless `extras.place` names another
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alerts?: boolean, alertPoint?: boolean, feeds?: string[], lightning?: boolean, events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers of the wide arrangement (all start closed)
+ * @param {{ alerts?: boolean, alertPoint?: boolean, feeds?: string[], lightning?: boolean, events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], compared?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -511,6 +511,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   if (extras.span) keys['time.span'] = { type: 'string', default: SPAN, saved: false };
   // which readings are on the deck's chart: kept, as the layers' switches are
   for (const name of extras.readings ?? []) keys[`deck.${name}`] = { type: 'boolean', default: READINGS[name].on === true };
+  // (whether a reading's sources are compared, a line for each; kept on this page alone)
+  for (const name of extras.compared ?? []) keys[`deck.compare.${name}`] = { type: 'boolean', default: false, saved: false };
   // (and whether a group of readings of one unit is split into a pane each)
   for (const unit of UNIT_GROUPS) { const members = unit.filter((n) => (extras.readings ?? []).includes(/** @type {any} */ (n))); if (members.length > 1) keys[`deck.split.${members[0]}`] = { type: 'boolean', default: false }; }
   return { scope: ['device', 'user', 'shared'].includes(scope) ? scope : 'device', keys };
@@ -581,6 +583,8 @@ const CHART_AXIS = 44;
 const PANE_TAB = 22;
 /** The least a pane of the deck is high, px: with more panes than fit the block scrolls */
 const PANE_MIN = 72;
+/** px of the block in a tile's corner that says how many sources its reading has */
+const SOURCES_BLOCK = 24;
 /** A text that shrinks to its room and never breaks into a second line */
 const ONE_LINE = { max_lines: 1 };
 /** Readings that share a unit: one pane of several lines, or split, a pane each */
@@ -792,7 +796,7 @@ export default {
     const placesShown = wide && places.length ? marked('places.on') : [];
     /** While the cards on the map show: a place's, and a tracker's open one */
     const cardsShown = wide && places.length ? [{ key: 'cards.on', state: true, default: true }] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: feed && !wide, alertPoint: feed, feeds: wide ? feeds.map((f) => f.id) : [], lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, placeList: wide && places.length > 1, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: feed && !wide, alertPoint: feed, feeds: wide ? feeds.map((f) => f.id) : [], lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, placeList: wide && places.length > 1, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], compared: wide && places.some((p) => p.central) ? consoleReadings(params.readings).filter((name) => /** @type {any} */ (READINGS[name]).type !== 'blocks') : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -1828,7 +1832,7 @@ export default {
           name: { show: false },
           label: { content: r.label.toUpperCase(), show: true, position: 'top-left', font_size: T.fine, color: drawn(name, ON, OFF) },
           // (a long value, a pressure with its unit, shrinks to the tile)
-          value: { content: readingText(r.attribute, false, ''), show: true, position: 'bottom-right', font_size: tileValue, padding: { bottom: 5 }, fit: ONE_LINE, color: LIGHT },
+          value: { content: readingText(r.attribute, false, ''), show: true, position: 'bottom-right', font_size: tileValue, padding: { bottom: 5, ...(canCompare(name) ? { left: SOURCES_BLOCK + 4 } : {}) }, fit: ONE_LINE, color: LIGHT },
           // (a reading the place has no value for says so, on a dimmer tile)
           none: { content: `[[[ return ${missing(r.attribute)} ? ({ '-1': 'NOT RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]`, show: true, position: 'bottom-right', font_size: T.fine - 2, padding: { bottom: 5 }, fit: ONE_LINE, color: OFF },
           ...(name === 'pressure' ? { from: { content: TENDENCY, show: true, position: 'top-right', font_size: T.fine, color: LIGHT } } : {}),
@@ -1839,6 +1843,33 @@ export default {
         style: { card: { color: { background: `[[[ return ${missing(r.attribute)} ? '${DIM}' : '${DEEP}'; ]]]` } }, border: { color: drawn(name, ON, DARK) } },
         tap_action: { action: 'set-state', key: `deck.${name}`, toggle: true, default: r.on === true },
         ...MORE
+      };
+    };
+    /** Whether a reading's sources can be compared: lines and columns, at places of LCARdS Config (an index is blocks: two would lie on each other) */
+    const canCompare = (/** @type {keyof typeof READINGS} */ name) => anyCentral && /** @type {any} */ (READINGS[name]).type !== 'blocks';
+    const compared = (/** @type {keyof typeof READINGS} */ name, /** @type {boolean} */ yes) => ({ key: `deck.compare.${name}`, state: yes, default: !yes });
+    /**
+     * The number in a tile's corner: how many sources the place has for the reading. A tap draws a line for each.
+     * It is there with two or more, and with one while they are compared, so it can be let go at a place with one.
+     */
+    const sourcesBlock = (/** @type {keyof typeof READINGS} */ name) => {
+      const block = (/** @type {string} */ as) => ({
+        type: 'custom:lcards-button', id: `${id}_sources_${name}${as === 'one' ? '_one' : ''}`, console: id, preset: 'filled', min_height: 0, height: SOURCES_BLOCK, view_layout: { 'grid-area': as },
+        text: { name: { show: false }, label: { content: `{console:deck.sources.${name}}`, show: true, position: 'center', font_size: T.fine, color: { map_range: { key: `deck.compare.${name}`, active: 'black', inactive: LIGHT, default: LIGHT } } } },
+        style: { card: { color: { background: { map_range: { key: `deck.compare.${name}`, active: ON, inactive: DARK, default: DARK } } } }, border: { radius: 0 } },
+        // (on: the reading's own chart too, or there would be nothing to compare on)
+        tap_action: { action: 'set-state', key: `deck.compare.${name}`, toggle: true, default: false }
+      });
+      return {
+        type: 'custom:lcards-layout-card', id: `${id}_sources_${name}_states`, console: id, view_layout: { 'grid-area': `r_${name}`, 'place-self': 'end start', 'z-index': 1 },
+        layout: {
+          'grid-gap': '0px', 'grid-template-columns': `${SOURCES_BLOCK}px`, 'grid-template-rows': 'auto auto', 'grid-template-areas': '"many"\n"one"',
+          areas: {
+            many: { visible: { when: { key: `deck.sources.${name}`, above: 1, default: false } } },
+            one: { visible: { when: [{ key: `deck.sources.${name}`, below: 2, default: true }, compared(name, true)] } }
+          }
+        },
+        cards: [block('many'), block('one')]
       };
     };
     /** The readings in pairs: the rows of their block (an odd one out has the row to itself) */
@@ -1853,7 +1884,7 @@ export default {
         'grid-template-rows': `${T.fine + 2}px${pairs.map(() => ` minmax(${T.row + 2}px, ${Math.round(T.row * 1.4)}px)`).join('')}${pairs.length ? '' : ' minmax(0, 1fr)'}`,
         'grid-template-areas': ['"status status"', ...pairs.map((row) => `"${row[0]} ${row[1] ?? row[0]}"`), ...(pairs.length ? [] : ['". ."'])].join('\n')
       },
-      cards: [{ ...status, view_layout: { 'grid-area': 'status' } }, ...picked.map(readingSwitch)]
+      cards: [{ ...status, view_layout: { 'grid-area': 'status' } }, ...picked.map(readingSwitch), ...picked.filter(canCompare).map(sourcesBlock)]
     };
     /** While the selected place has a weather entity */
     const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: hasOwn(resting) };
@@ -1870,7 +1901,7 @@ export default {
       // (an index is blocks, and the wind's line has its direction as arrows under it)
       const drawn = r.type === 'blocks' ? { ...source, type: 'blocks' } : source;
       const lines = (/** @type {Record<string, any>} */ as, /** @type {Record<string, any>} */ ahead = {}) => [...(r.recorded === false ? [] : [{ ...as, color: colour === ON ? OFF : colour }]), { ...as, forecast: { type: 'hourly' }, color: colour, ...ahead }];
-      return [...lines(drawn, anyCentral && r.type === undefined ? { marks: ['source'] } : {}), ...(r.direction ? lines({ ...source, attribute: r.direction, name: 'DIRECTION', type: 'arrows' }) : [])];
+      return [...lines(drawn, anyCentral && r.type === undefined ? { marks: ['source'] } : {}), ...(r.direction ? lines({ ...own, ...(more.visible ? { visible: more.visible } : {}), attribute: r.direction, name: 'DIRECTION', type: 'arrows' }) : [])];
     };
     const atPlace = { place_key: 'place', ...(own.place ? { place: own.place } : {}) };
     const paneChart = (/** @type {string} */ name, /** @type {string} */ area, /** @type {Record<string, any>} */ more) => ({
@@ -1886,11 +1917,16 @@ export default {
     const readingChart = (/** @type {keyof typeof READINGS} */ name) => paneChart(name, `p_${name}`, {
       chart_type: /** @type {any} */ (READINGS[name]).type === 'column' ? 'column' : 'line', ...normals([name]),
       ...(/** @type {any} */ (READINGS[name]).scale ? { yaxis: [{ id: name, min: /** @type {any} */ (READINGS[name]).scale[0], max: /** @type {any} */ (READINGS[name]).scale[1] }] } : {}),
-      count_key: `deck.data.${name}`, sources: readingSources(name, ON, { visible: { when: isOn(name) } }) });
+      count_key: `deck.data.${name}`,
+      // (its place's sources compared: a line for each, while the reading's own block of the tile says so)
+      sources: readingSources(name, ON, { visible: { when: isOn(name) }, ...(canCompare(name) ? { compare: { when: compared(name, true), count_key: `deck.sources.${name}` } } : {}) }),
+      ...(canCompare(name) ? { style: comparedStyle } : {})
+    });
     // Readings of one unit are a group: one pane of several lines on one scale (each reading in a colour of its
     // own, there while its tile is on), or, split, a pane each inside one bracket.
     const groups = UNIT_GROUPS.map((unit) => unit.filter((name) => picked.includes(/** @type {any} */ (name)))).filter((members) => members.length > 1).map((members) => ({ id: members[0], members: /** @type {(keyof typeof READINGS)[]} */ (members) }));
     const groupOf = (/** @type {string} */ name) => groups.find((g) => g.members.includes(/** @type {any} */ (name)));
+    const comparedStyle = { ...paneStyle, colors: { ...paneStyle.colors, series: GROUP_COLORS } };
     const isOn = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true });
     /** While the place has data for a reading: with none its pane stays closed */
     const hasData = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.data.${name}`, above: 0, default: true });
@@ -1898,7 +1934,8 @@ export default {
       chart_type: 'line', ...normals(g.members),
       // (how many of its lines are drawn: the pane's row closes while there are none)
       count_key: `deck.shown.${g.id}`,
-      sources: g.members.flatMap((name, n) => readingSources(name, GROUP_COLORS[n % GROUP_COLORS.length], { visible: { when: isOn(name) }, ...(n === 2 ? { stroke_dash: 4 } : {}) }))
+      // (a reading whose sources are compared leaves the group for a pane of its own)
+      sources: g.members.flatMap((name, n) => readingSources(name, GROUP_COLORS[n % GROUP_COLORS.length], { visible: { when: canCompare(name) ? [isOn(name), compared(name, false)] : isOn(name) }, ...(n === 2 ? { stroke_dash: 4 } : {}) }))
     });
     // The days: a lane of the same axis. A cell for each day of the daily forecast, as wide as the day,
     // with its high, its low and its sky (a timeline chart draws a forecast entry by entry). On the
@@ -1925,6 +1962,11 @@ export default {
       if (placed.has(g.id)) continue;
       placed.add(g.id);
       const split = (/** @type {boolean} */ yes) => ({ key: `deck.split.${g.id}`, state: yes, default: !yes });
+      // compared while the group is joined: a pane of its own over the group's, a line for each source
+      for (const m of g.members.filter(canCompare)) {
+        paneRows.push({ areas: `. x_${m}`, on: [split(false), compared(m, true), isOn(m), hasData(m), hasWeather] });
+        paneCards.push(paneChart(`compare_${m}`, `x_${m}`, { chart_type: 'line', ...normals([m]), sources: readingSources(m, ON, { compare: true }).filter((/** @type {any} */ s) => s.type !== 'arrows'), style: comparedStyle }));
+      }
       // joined: the group's one pane, with a tab at its left that splits it
       paneRows.push({ areas: `t_${g.id} j_${g.id}`, on: [split(false), { key: `deck.shown.${g.id}`, above: 0, default: g.members.some((m) => /** @type {any} */ (READINGS[m]).on === true) }, hasWeather] });
       paneCards.push(groupChart(g), {

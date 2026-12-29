@@ -161,6 +161,8 @@ sources:
 - `place_key` follows a [console key](../../core/console-state) that holds the place's id. The card needs `console`.
 - Long-term statistics do not apply: which sensor gives a reading can change from hour to hour.
 
+- `compare: true` draws a line for each weather source of the place that has the reading, named by the source, in place of the one line made from them all. What is recorded and what is forecast by one source share a colour.
+
 The example needs a place and weather services, which this site does not have, so it is YAML only.
 
 ```yaml
@@ -186,6 +188,8 @@ sources:
 | `place_key` | string | - | A key of the card's console that holds the place's id. `place` is plotted while it has no value |
 | `attribute` | string | `temperature` | The reading to plot. On a `rangeBar` timeline the default is `condition` |
 | `forecast.type` | string | `hourly` | `hourly`, `twice_daily` or `daily` |
+| `compare` | boolean / object | `false` | `true` draws each weather source of the place as a line of its own. `{ when: { ... } }` does so while a console key or an entity meets the condition (or every condition of a list) |
+| `compare.count_key` | string | - | A key of the card's console that gets how many weather sources the place has for the reading |
 | `entity` | string | - | What the source plots while the place is not in the list |
 
 ## Data sources

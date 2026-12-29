@@ -102,10 +102,39 @@ export const readsPlace = (s) => !!s && typeof s === 'object' && ((typeof s.plac
 /** The id a place's weather has as one entity (place-weather.js) @param {string} id @returns {string} */
 export const placeEntity = (id) => `weather.place_${id}`;
 
+/**
+ * The sources that compare what a place's own weather sources say (`compare`): one series for
+ * each of them, named by it and in the chart's next colour; what is recorded and what is forecast
+ * by one source share both. With `compare` off, or a place that is not there, the source stays one line.
+ * @param {any} config - from resolveSourceKeys()
+ * @param {(source: any) => boolean} compares - whether a source's `compare` is on now
+ * @param {(place: string, reading: string) => { id: string, name: string }[]} sourcesOf
+ */
+export function compareSources(config, compares, sourcesOf) {
+  const sources = Array.isArray(config?.sources) ? config.sources : [];
+  if (!sources.some((s) => s?.compare)) return config;
+  return {
+    ...config,
+    sources: sources.flatMap((s) => {
+      if (!s?.compare) return [s];
+      const { compare: _compare, ...one } = s;
+      if (!one.place || !compares(s)) return [one];
+      const { name, color, marks: _marks, ...rest } = one;
+      const each = sourcesOf(one.place, one.attribute ?? 'temperature');
+      if (!each.length) return [one];
+      const what = String(name ?? one.attribute ?? 'temperature');
+      // (written as the source's own name is: a console writes its names in capitals)
+      const say = (/** @type {string} */ text) => (name && what === what.toUpperCase() ? text.toUpperCase() : text);
+      const heading = { name: say(`${what} · ${each.length} ${each.length === 1 ? 'source' : 'sources'}`), color };
+      return each.map((source, n) => ({ ...rest, name: say(source.name), placeSource: source.id, colorIndex: n, heading }));
+    })
+  };
+}
+
 /** The console keys a chart's sources take their entity or their place from @param {any} config @returns {string[]} */
 export function sourceEntityKeys(config) {
   const sources = Array.isArray(config?.sources) ? config.sources : [];
-  return [...new Set(sources.flatMap((s) => [s?.entity_key, s?.place_key]).filter((k) => typeof k === 'string' && k))];
+  return [...new Set(sources.flatMap((s) => [s?.entity_key, s?.place_key, ...[s?.compare?.when].flat().map((w) => w?.key)]).filter((k) => typeof k === 'string' && k))];
 }
 
 /**

@@ -126,6 +126,29 @@ test('a chart source plots the place: its record, its forecast, its unit; the ke
     await expectNoErrors(page);
 });
 
+test('compare: a key turns one line into a line for each source and back, and the count is written', async ({ page }) => {
+    await mountCase(page, 'chart-source-key');
+    await page.evaluate((u) => {
+        window.__setState('weather.home', { state: 'windy', attributes: { ...u, friendly_name: 'Home', temperature: 20, wind_speed: 30 } });
+        window.__setState('sensor.demo_temperature', { state: '11', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } });
+    }, units);
+    await setPlaces(page, [{ id: 'home', name: 'Home', entities: ['weather.home'] }, { id: 'coast', name: 'Coast', entities: ['weather.home', 'sensor.demo_temperature'] }]);
+    const compare = { when: { key: 'compare', state: true, default: false }, count_key: 'sources' };
+    await reconfigure(page, { type: 'custom:lcards-chart', console: 'bridge', height: 240, graph_span: '48h', span: { offset: '+24h' }, sources: [{ place_key: 'place', place: 'coast', name: 'TEMPERATURE', compare }, { place_key: 'place', place: 'coast', name: 'TEMPERATURE', compare, forecast: { type: 'hourly' } }] });
+    const names = () => card(page, (c) => c._displaySeries().map((s) => s.name).join());
+    const count = () => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('bridge', 'sources'));
+    await expect.poll(count).toBe(2);
+    expect(await names()).toBe('TEMPERATURE,TEMPERATURE');
+    await setKey(page, { compare: true });
+    await expect.poll(async () => (await names()).split(',').length).toBe(4);
+    await expect.poll(() => card(page, (c) => c._chart?.chart?.getOption?.()?.legend?.[0]?.data?.map((d) => d.name ?? d)[0])).toBe('TEMPERATURE · 2 SOURCES');
+    await setKey(page, { place: 'home' });
+    await expect.poll(count).toBe(1);
+    await setKey(page, { compare: false });
+    await expect.poll(names).toBe('TEMPERATURE,TEMPERATURE');
+    await expectNoErrors(page);
+});
+
 test('a chart shades the nights of a place and its normals; the key moves both; blocks and arrows stay off the scale', async ({ page }) => {
     await mountCase(page, 'chart-source-key');
     await page.evaluate((u) => {

@@ -1503,8 +1503,16 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     // their charts: the nights there, the normals behind the temperatures, and where the next source carries on
     const drawn = cards.filter((c) => c.type === 'custom:lcards-chart' && c.id !== 'wx_chart_days');
     assert.ok(drawn.every((c) => c.state_bands.length === 1 && c.state_bands[0].place_key === 'place' && c.state_bands[0].place === 'toronto'));
-    assert.deepEqual(drawn.filter((c) => c.value_bands).map((c) => [c.id, c.value_bands[0].label]), [['wx_chart_join_temperature', 'NORMAL'], ['wx_chart_temperature', 'NORMAL']]);
+    assert.deepEqual(drawn.filter((c) => c.value_bands).map((c) => [c.id, c.value_bands[0].label]), [['wx_chart_compare_temperature', 'NORMAL'], ['wx_chart_join_temperature', 'NORMAL'], ['wx_chart_temperature', 'NORMAL']]);
     assert.deepEqual(drawn.find((c) => c.id === 'wx_chart_pressure').sources.map((x) => x.marks), [undefined, ['source']]);
+    // several sources of a place: the number on the tile compares them, in a pane of the reading's own; the group goes on without it
+    const block = cards.find((c) => c.id === 'wx_sources_temperature');
+    assert.deepEqual([block.text.label.content, block.tap_action], ['{console:deck.sources.temperature}', { action: 'set-state', key: 'deck.compare.temperature', toggle: true, default: false }]);
+    assert.deepEqual(out.declaration.keys['deck.compare.temperature'], { type: 'boolean', default: false, saved: false });
+    assert.deepEqual(drawn.find((c) => c.id === 'wx_chart_temperature').sources.map((x) => x.compare), Array(2).fill({ when: { key: 'deck.compare.temperature', state: true, default: false }, count_key: 'deck.sources.temperature' }));
+    assert.deepEqual(drawn.find((c) => c.id === 'wx_chart_compare_temperature').sources.map((x) => x.compare), [true, true]);
+    assert.ok(drawn.find((c) => c.id === 'wx_chart_join_temperature').sources.filter((x) => x.attribute === 'temperature').every((x) => x.visible.when.some((w) => w.key === 'deck.compare.temperature' && w.state === false)));
+    assert.ok(cards.filter((c) => c.type === 'custom:lcards-chart').flatMap((c) => c.sources).filter((x) => x.type === 'arrows' || x.type === 'blocks').every((x) => !x.compare));
     assert.deepEqual(['toronto', 'yard', 'own_toronto'].map((id) => cards.find((c) => c.id === `wx_strip_${id}`)).map((c) => [c.place, c.entity]), [['toronto', 'weather.toronto'], ['yard', undefined], [undefined, 'weather.x']]);
     assert.equal(cards.find((c) => c.id === 'wx_showing').place_key, 'place');
     // the zones question is for a console with places of its own

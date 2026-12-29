@@ -80,6 +80,7 @@ The rules are pure, in `readings.js` and `place-record.js`.
 | `weatherAt(id, time)` | `{ kind, state, from, near }`. The same object while nothing changed |
 | `recorded(id, reading)` | A reading over the time followers loaded, as points `{ t, v }` for a chart: a point wherever what gives it changed |
 | `forecast(id, reading, type)` | One kind of forecast as a weather entity's list: the first source that forecasts the reading, carried on by the next where it ends. Each entry says its `source` (a chart's `marks: [source]` reads it) |
+| `sourcesOf(id, reading)` | The sources that have a reading now or in a forecast, `{ id, name }` in the order they are asked. `recorded()` and `forecast()` take one's id as a last argument and answer from it alone, in the place's units (a chart's `compare`) |
 | `sun(id, from, to)` | Day and night there as points in the words of `sun.sun`, from its position (`place-sun.js`, right to about a minute; the same answer for ten minutes) |
 | `unitOf(id, reading)`, `entitiesOf(id)` | The unit a reading is in; the entities a place is read from |
 | `follow(id, callback, { back })` | Follows the place's states and forecasts, and loads `back` hours of record. Returns the unsubscribe function |

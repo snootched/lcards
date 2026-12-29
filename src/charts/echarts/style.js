@@ -100,6 +100,8 @@ export function palette(ctx, count) {
  */
 export function seriesColor(ctx, colors, index) {
   const own = ctx.series[index]?.color;
+  // (lines that compare a place's sources: a colour for each source, whatever stands before them)
+  index = ctx.series[index]?.colorIndex ?? index;
   if (typeof own === 'string' && own) return ctx.color(own, colors[index % colors.length]);
   return colors[index % colors.length];
 }

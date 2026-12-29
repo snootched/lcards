@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readingOf, convertUnit, readingValue } from '../../src/core/places/readings.js';
 import { readPlaces, resolvePlace, placesFromZones, placeId } from '../../src/core/places/place-record.js';
-import { weatherNow, withThisHour, weatherAhead, weatherRecorded, recordedAt, forecastSources, recordedSeries, forecastEntries, readingUnit } from '../../src/core/places/place-weather.js';
+import { weatherNow, withThisHour, weatherAhead, weatherRecorded, recordedAt, forecastSources, readingSources, recordedSeries, forecastEntries, readingUnit } from '../../src/core/places/place-weather.js';
 import { PlacesService } from '../../src/core/places/PlacesService.js';
 import { PlacesLoader } from '../../src/core/places/PlacesLoader.js';
 
@@ -207,6 +207,14 @@ test('a chart: a forecast is the first source\'s, carried on by the next one whe
     assert.deepEqual([of(place(), 'humidity'), of(place(), 'templow'), of(place(), 'pressure')], [[70], [0], []]);
     assert.deepEqual(of(place({ forecasts: { temperature: 'owm' } }), 'temperature'), [10, 5]);
     assert.deepEqual(forecastEntries(resolvePlace(place(), hass), hass, 'temperature', 'daily', get), []);
+    // one source alone, to compare them; which sources have a reading at all, now or ahead
+    const both = resolvePlace(place(), hass), [first, second] = both.sources.map((s) => s.id);
+    const alone = (/** @type {string} */ id) => forecastEntries(both, hass, 'temperature', 'hourly', get, id).map((e) => e.source);
+    assert.deepEqual([new Set(alone(first)).size, new Set(alone(second)).size], [1, 1]);
+    assert.notEqual(alone(first)[0], alone(second)[0]);
+    assert.deepEqual(readingSources(both, hass, 'temperature', get).map((s) => s.id), [first, second]);
+    assert.deepEqual(readingSources(both, hass, 'dew_point', () => null).length, 2);
+    assert.deepEqual(readingSources(both, hass, 'visibility', () => null), []);
 });
 
 test('places from zones: the weather entity of that name is suggested; a zone in a place is not offered again', () => {

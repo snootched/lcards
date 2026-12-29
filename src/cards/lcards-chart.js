@@ -45,7 +45,7 @@ import { resolveAssetFileUrl } from '../utils/asset-file-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, placeBands, nightBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys, sourceVisibleKeys, readsPlace } from '../charts/chart-sources.js';
+import { normalizeChartSources, normalizeStateBands, placeBands, nightBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, compareSources, sourceEntityKeys, sourceVisibleKeys, readsPlace } from '../charts/chart-sources.js';
 import { resolveWhen, resolveWhenAll } from '../core/bindings/dynamic-values.js';
 import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
@@ -490,7 +490,8 @@ export class LCARdSChart extends LCARdSCard {
     const consoleId = this.config?.console;
     const service = window.lcards?.core?.consoleStateService;
     const config = resolveSourceKeys(this.config, (key) => (typeof consoleId === 'string' && consoleId ? service?.get?.(consoleId, key) : undefined), (id) => !!this._places?.get(id));
-    return normalizeChartSources(config, (item) => this._targetEntities(item));
+    const compared = compareSources(config, (s) => this._whenHolds(s.compare === true ? null : s.compare?.when, s), (place, reading) => this._places?.sourcesOf(place, reading) ?? []);
+    return normalizeChartSources(compared, (item) => this._targetEntities(item));
   }
 
   /**
@@ -528,7 +529,7 @@ export class LCARdSChart extends LCARdSCard {
   _sourcesChanged() {
     const next = this._normalizedSeries();
     // (a place's id is in its entity's)
-    const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.place === b?.place && a?.datasource === b?.datasource;
+    const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.place === b?.place && a?.placeSource === b?.placeSource && a?.datasource === b?.datasource;
     if (next.length === this._series.length && next.every((s, i) => same(s, this._series[i]))) return;
     if (!this._fetcher || next.length !== this._series.length) {
       this._destroyChart();
@@ -576,10 +577,14 @@ export class LCARdSChart extends LCARdSCard {
    */
   _sourceShown(series) {
     const visible = series?.visible;
-    if (visible === false) return false;
-    if (!visible || typeof visible !== 'object' || !visible.when) return true;
+    return visible !== false && this._whenHolds(visible && typeof visible === 'object' ? visible.when : null, series);
+  }
+
+  /** Whether a `when` of a series holds (none: yes) @param {any} when @param {any} series @returns {boolean} @private */
+  _whenHolds(when, series) {
+    if (!when) return true;
     const service = window.lcards?.core?.consoleStateService;
-    const out = resolveWhenAll(visible.when, (item) => {
+    const out = resolveWhenAll(when, (item) => {
       const consoleId = typeof item.console === 'string' && item.console ? item.console : this.config?.console;
       const source = followsKey(item)
         ? consoleEntity(typeof consoleId === 'string' && consoleId ? service?.get(consoleId, item.key) : undefined)
@@ -596,6 +601,7 @@ export class LCARdSChart extends LCARdSCard {
    * @private
    */
   _writeShownCount() {
+    this._writeSourceCount();
     const key = this.config?.count_key;
     const consoleId = this.config?.console;
     const service = window.lcards?.core?.consoleStateService;
@@ -604,6 +610,17 @@ export class LCARdSChart extends LCARdSCard {
     if (count === this._shownCount) return;
     this._shownCount = count;
     service.set(consoleId, { [key]: count }, { local: true });
+  }
+
+  /** `compare.count_key`: how many weather sources the place has for that source's reading, written as `count_key` is @private */
+  _writeSourceCount() {
+    const consoleId = this.config?.console;
+    const service = window.lcards?.core?.consoleStateService;
+    const asking = (this.config?.sources ?? []).filter?.((/** @type {any} */ s) => typeof s?.compare?.count_key === 'string') ?? [];
+    if (!asking.length || !this._places || !service || typeof consoleId !== 'string' || !consoleId) return;
+    const counts = Object.fromEntries(resolveSourceKeys({ ...this.config, sources: asking }, (key) => service.get?.(consoleId, key), (id) => !!this._places.get(id)).sources
+      .map((/** @type {any} */ s) => [s.compare.count_key, s.place ? this._places.sourcesOf(s.place, s.attribute ?? 'temperature').length : 0]));
+    if (Object.entries(counts).some(([key, n]) => service.get(consoleId, key) !== n)) service.set(consoleId, counts, { local: true });
   }
 
   /** @private */
@@ -674,6 +691,11 @@ export class LCARdSChart extends LCARdSCard {
     if (index >= this._series.length) {
       this._onBandUpdate(index - this._series.length, points);
       return;
+    }
+    // (a forecast that arrives can bring another source to compare)
+    if ((this.config?.sources ?? []).some?.((/** @type {any} */ s) => s?.compare)) {
+      this._writeSourceCount();
+      if (this._normalizedSeries().length !== this._series.length) { queueMicrotask(() => { if (this.isConnected) this._sourcesChanged(); }); return; }
     }
     this._seriesPoints[index] = points;
     this._noteEmpty();

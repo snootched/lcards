@@ -9,7 +9,7 @@ globalThis.document ??= /** @type {any} */ ({ documentElement: {} });
 globalThis.getComputedStyle ??= /** @type {any} */ (() => ({ getPropertyValue: () => '' }));
 const { buildChartOptions } = await import('../../src/charts/chart-options-builder.js');
 const { blocksOf, arrowsOf, roundCeiling, ARROW_ROOM } = await import('../../src/charts/echarts/families/strips.js');
-const { placeBands, nightBands, normalizeStateBands } = await import('../../src/charts/chart-sources.js');
+const { placeBands, nightBands, normalizeStateBands, compareSources, sourceEntityKeys } = await import('../../src/charts/chart-sources.js');
 const { sunStates, sunElevation } = await import('../../src/core/places/place-sun.js');
 
 const H = 3_600_000;
@@ -98,4 +98,22 @@ test('marks source: a line where the next weather source carries on; near the ri
     assert.deepEqual(lines({}).map((d) => [d.xAxis / H, d.label.formatter, d.label.align]), [[2, 'HOME', 'left'], [5.5, 'PIER', 'right']]);
     assert.deepEqual(lines({ yaxis: { show_range: true } }).map((d) => d.label.show), [true, false]);
     assert.equal(build([{ name: 'A' }], points).series[0].markLine, undefined);
+});
+
+test('compare: a line for each source of the place, recorded and ahead in one colour, under a heading', () => {
+    const two = [{ id: 'a', name: 'Environment Canada' }, { id: 'b', name: 'OpenWeatherMap' }];
+    const config = { sources: [{ place: 'home', attribute: 'temperature', name: 'TEMPERATURE', compare: true, marks: ['source'], color: 'red' }, { place: 'home', attribute: 'temperature', name: 'TEMPERATURE', compare: true, forecast: {} }, { entity: 'sensor.a' }] };
+    const out = compareSources(config, () => true, () => two).sources;
+    assert.deepEqual(out.map((s) => [s.name, s.placeSource, s.colorIndex, !!s.forecast]), [['ENVIRONMENT CANADA', 'a', 0, false], ['OPENWEATHERMAP', 'b', 1, false], ['ENVIRONMENT CANADA', 'a', 0, true], ['OPENWEATHERMAP', 'b', 1, true], [undefined, undefined, undefined, false]]);
+    assert.ok(out.every((s) => !s.compare && !s.marks));
+    // off, or nothing to compare: the one line; a name not in capitals leaves the sources' names as they are
+    assert.deepEqual(compareSources(config, () => false, () => two).sources.map((s) => s.name), ['TEMPERATURE', 'TEMPERATURE', undefined]);
+    assert.equal(compareSources(config, () => true, () => []).sources.length, 3);
+    assert.equal(compareSources({ sources: [{ place: 'home', compare: true }] }, () => true, () => two).sources[0].heading.name, 'temperature · 2 sources');
+    assert.deepEqual(sourceEntityKeys({ sources: [{ place: 'home', compare: { when: { key: 'deck.compare', state: true } } }] }), ['deck.compare']);
+    const o = build(out.slice(0, 4), [at(1, 2), at(2, 3), at(3, 4), at(4, 5)], { style: { legend: { show: true, show_icon: false }, colors: { series: ['#ff0000', '#00ff00'] } } });
+    assert.deepEqual(o.legend.data.map((d) => d.name), ['TEMPERATURE · 2 SOURCES', 'ENVIRONMENT CANADA', 'OPENWEATHERMAP']);
+    const line = (id) => o.series.find((s) => s.id === id).lineStyle.color;
+    assert.deepEqual([line('s0') === line('s2'), line('s1') === line('s3'), line('s0') === line('s1')], [true, true, false]);
+    assert.ok(o.series.some((s) => s.name === 'TEMPERATURE · 2 SOURCES' && !s.data.length));
 });

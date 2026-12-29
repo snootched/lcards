@@ -300,6 +300,7 @@ export const SOURCE_OPTION_CHART_TYPES = {
     states: ['rangeBar'],
     min_duration: ['rangeBar'],
     visible: CART,
+    compare: CART,
     echarts_options: ALL
 };
 
