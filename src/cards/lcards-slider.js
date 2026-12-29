@@ -108,6 +108,7 @@ import { hoursFromNowText } from '../core/templates/console-tokens.js';
 import { useAmPm } from '../utils/ha-locale.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import { attachGestures } from '../base/gestures.js';
+import { resolveFollow, followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { POINTER_TRIGGERS } from '../core/animation/TriggerManager.js';
 import {
     arcPath, fractionToAngle, pointToFraction, hitsRing, fractionToValue, snapValue, scaleValues, fitTickIntervals,
@@ -1228,6 +1229,9 @@ export class LCARdSSlider extends LCARdSButton {
                 const m = typeof v === 'string' ? /^\{console:([a-z0-9_.-]{1,64})\}$/.exec(v.trim()) : null;
                 if (m) keys.add(m[1]);
             }
+            // (and the key its colour follows, on the card's own console)
+            const follow = range?.color && typeof range.color === 'object' ? range.color.map_range : null;
+            if (follow && followsKey(follow) && (follow.console === undefined || follow.console === id)) keys.add(follow.key);
         }
         if (!keys.size) return;
         this._rangeKeysUnsubscribe = consoles.subscribe(id, [...keys], () => {
@@ -1752,6 +1756,17 @@ export class LCARdSSlider extends LCARdSButton {
      * @private
      */
     _resolveRangeColor(colorConfig, fallback = '#888888') {
+        // a colour that follows a console key or the slider's entity ({ map_range }): a value per state or range
+        // of the key (an alert's band in the colour of its severity), else its default
+        const follow = colorConfig && typeof colorConfig === 'object' ? /** @type {any} */ (colorConfig).map_range : null;
+        if (follow && typeof follow === 'object') {
+            const consoleId = typeof follow.console === 'string' && follow.console ? follow.console : this.config?.console;
+            const source = followsKey(follow)
+                ? consoleEntity(typeof consoleId === 'string' && consoleId ? window.lcards?.core?.consoleStateService?.get(consoleId, follow.key) : undefined)
+                : (typeof follow.entity === 'string' && follow.entity ? this.getEntityState(follow.entity) : this._entity) ?? undefined;
+            const out = resolveFollow(follow, source, { colour: true, concrete: true, element: this, classify: (/** @type {any} */ e) => this._classifyEntityState(e) });
+            return out && typeof out.value === 'string' ? this._resolveColorValue(out.value, fallback) : fallback;
+        }
         if (colorConfig && typeof colorConfig === 'object') {
             const resolved = this._resolveStateValue({
                 actualState: this._entity?.state,

@@ -2039,9 +2039,9 @@ export default {
               { min: wide ? -back : from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
               ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
               // the most severe alert over the selected place, from the hour it starts (or now) to the hour it ends...
-              ...(feed && wide && first ? [{ min: '{console:alert.place.from_h}', max: '{console:alert.place.until_h}', lane: ahead ? 3 : 2, color: ALERT, opacity: 0.45, label: { text: 'ALERTS' } }] : []),
+              ...(feed && wide && first ? [{ min: '{console:alert.place.from_h}', max: '{console:alert.place.until_h}', lane: ahead ? 3 : 2, color: bySeverity('alert.place.severity', ALERT), opacity: 0.45, label: { text: 'ALERTS' } }] : []),
               // ...and over it the alert being read (a tap, a row of the list)
-              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: ALERT, opacity: wide ? 0.95 : 0.7, ...(wide && !first ? { label: { text: 'ALERT' } } : {}) }] : [])
+              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: bySeverity('alert.severity', ALERT), opacity: wide ? 0.95 : 0.7, ...(wide && !first ? { label: { text: 'ALERT' } } : {}) }] : [])
             ]
           }
         }

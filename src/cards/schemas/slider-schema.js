@@ -8,7 +8,7 @@
  * Editor UI is defined separately in lcards-slider-editor.js config.
  */
 
-import { withDynamicValues } from './dynamic-values-schema.js';
+import { withDynamicValues, mapRangeValueSchema } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { PICARD_OPTIONS, DEMO_OPTIONS } from '../../core/packs/components/sliders/component-options.js';
 import { NAMED_EASE_OPTIONS } from './schema-options.js';
@@ -1157,7 +1157,14 @@ export function getSliderSchema(options = {}) {
                                     minimum: 1,
                                     description: 'A gauge band\'s row across the track, 1 the first. Left out: the whole track. The rows share the track, or are thin rows of style.gauge.lanes.height; label.text names the lane.'
                                 },
-                                color: stateColorSchema,
+                                // (a colour, a colour for each state of the slider's entity, or a colour that follows a console key)
+                                color: {
+                                    description: 'The band\'s or marker\'s colour: one colour, a colour for each state of the slider\'s entity, or { map_range: { key, ... } } to follow a console key (a colour for each state or range of the key, such as above:2.5, else default): an alert\'s band in the colour of its severity.',
+                                    oneOf: [
+                                        ...stateColorSchema.oneOf,
+                                        { type: 'object', title: 'A colour that follows a console key', required: ['map_range'], additionalProperties: false, properties: { map_range: mapRangeValueSchema } }
+                                    ]
+                                },
                                 hatch: {
                                     type: 'boolean',
                                     default: false,

@@ -906,8 +906,9 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual(words.rows, [[{ value: '{console:alert.text}', style: { display: 'block', height: '100%', font_size: 20, line_height: 1.3, white_space: 'pre-wrap', text_align: 'left', color: 'var(--primary-text-color)', overflow_y: 'auto' } }]]);
     // the alert lane of the timeline is about the selected place (its most severe alert), and over it the alert being read
     assert.deepEqual(cards.find((c) => c.preset === 'timeline' && c.id === 'wx_timeline').style.ranges.slice(-2), [
-        { min: '{console:alert.place.from_h}', max: '{console:alert.place.until_h}', lane: 3, color: 'theme:colors.status.error', opacity: 0.45, label: { text: 'ALERTS' } },
-        { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 3, color: 'theme:colors.status.error', opacity: 0.95 }
+        // (each band in the colour of its own alert's severity, as the alert has everywhere; the theme's red while nothing says)
+        { min: '{console:alert.place.from_h}', max: '{console:alert.place.until_h}', lane: 3, color: severity('alert.place.severity', 'theme:colors.status.error'), opacity: 0.45, label: { text: 'ALERTS' } },
+        { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 3, color: severity('alert.severity', 'theme:colors.status.error'), opacity: 0.95 }
     ]);
     // every other key a control writes or a display follows is declared
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));

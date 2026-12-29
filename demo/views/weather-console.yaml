@@ -15748,14 +15748,28 @@ cards:
             - min: '{console:alert.place.from_h}'
               max: '{console:alert.place.until_h}'
               lane: 3
-              color: theme:colors.status.error
+              color:
+                map_range:
+                  key: alert.place.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
               opacity: 0.45
               label:
                 text: ALERTS
             - min: '{console:alert.from_h}'
               max: '{console:alert.until_h}'
               lane: 3
-              color: theme:colors.status.error
+              color:
+                map_range:
+                  key: alert.severity
+                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
+                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
+                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  below:0.5: theme:colors.ui.secondary
+                  default: theme:colors.status.error
               opacity: 0.95
   - type: custom:lcards-layout-card
     id: weather_console_lanes

@@ -74,6 +74,7 @@ style:
 - **Templates:** `min` and `max` take only the quick template kinds: tokens such as `{entity.state}`, `{entity.attributes.x}`, `{states.domain.object_id.state}`, `{datasource:name}`, `{config.x}`, `{variables.x}`, and `[[[JavaScript]]]`. Jinja2 is not supported there, because positions are worked out again on every state change.
 - **Scale:** `min` and `max` are measured on the scale the track shows (`style.track.display`), not on the range the slider sets.
 - **A console key:** `min: "{console:alert.from_h}"` reads a number from a key of the card's [console](../../core/console-state), and the band moves when the key changes. A band is not drawn while one of its ends has no value.
+- **A colour from a console key:** `color: { map_range: { key: alert.severity, "above:2.5": ..., default: ... } }` gives the band a colour for each state or range of a key of the card's console, and the band changes colour when the key does: an alert's band in the colour of its severity. The same works on a marker's `color`.
 :::
 
 | Key | Type | Default | Description |
@@ -81,7 +82,7 @@ style:
 | `min` | number / string | required | Where the band starts: a number or a quick [template](/core/templates/) |
 | `max` | number / string | required | Where the band ends, as `min` |
 | `lane` | number | - | Gauge only: the row across the track the band lies in. See [Lanes](#lanes) |
-| `color` | colour / object | - | Band colour; a [state map](/core/colours) works |
+| `color` | colour / object | - | Band colour; a [state map](/core/colours) works, and so does `{ map_range: { key, ... } }` to follow a [console](../../core/console-state) key |
 | `opacity` | number | `0.3` on a gauge, `1` on a ring or shaped slider | Band opacity, 0 to 1. On pills it sets the pills' opacity inside the band; without it they keep their usual opacity |
 
 ### Lanes

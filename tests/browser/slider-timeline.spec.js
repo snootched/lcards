@@ -105,7 +105,8 @@ test('bands in lanes: each band lies in its own row across the track, and a boun
             ranges: [
                 { min: -72, max: 0, lane: 1, color: 'var(--lcards-blue-medium)' },
                 { min: 0, max: 48, lane: 2, color: 'var(--lcards-orange-medium)' },
-                { min: '{console:alert.from_h}', max: '{console:alert.to_h}', lane: 3, color: 'var(--lcards-orange-dark)' },
+                // (its colour follows a key too: the alert's severity)
+                { min: '{console:alert.from_h}', max: '{console:alert.to_h}', lane: 3, color: { map_range: { key: 'alert.severity', 'above:2.5': '#ff0000', 'between:0.5:2.5': '#ffff00', default: '#808080' } } },
                 { min: 100, max: 120, color: 'var(--lcards-gray-medium)' },
             ],
         },
@@ -135,6 +136,13 @@ test('bands in lanes: each band lies in its own row across the track, and a boun
     expect(alert.x + alert.w).toBeLessThan(forecast.x + forecast.w);
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('time_test', { 'alert.to_h': 60 }));
     await expect.poll(async () => (await bands()).find((b) => b.lane === '3')?.w ?? 0, { timeout: 5000 }).toBeGreaterThan(alert.w + 10);
+    // a band's colour follows a console key: the default while the key has no value, then the colour of the key's range
+    const fill = () => card.evaluate((el) => el.shadowRoot.querySelector('rect.range-bg[data-lane="3"]')?.getAttribute('fill')?.toLowerCase());
+    expect(await fill()).toBe('#808080');
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('time_test', { 'alert.severity': 3 }));
+    await expect.poll(fill, { timeout: 5000 }).toBe('#ff0000');
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('time_test', { 'alert.severity': 1 }));
+    await expect.poll(fill, { timeout: 5000 }).toBe('#ffff00');
     await expectNoErrors(page);
 });
 
