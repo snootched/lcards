@@ -108,6 +108,21 @@ export class LCARdSFormSection extends LitElement {
                 padding: var(--ha-space-2);
             }
 
+            /* The icon, then the words in a column of their own: a long secondary text wraps beside the icon, not under it */
+            [slot="header"] {
+                display: flex;
+                align-items: center;
+                gap: var(--ha-space-1);
+            }
+
+            [slot="header"] > ha-icon {
+                flex: none;
+            }
+
+            .header-text {
+                min-width: 0;
+            }
+
             /* Secondary text beside the header (a count, an entity id) */
             .header-secondary {
                 margin-left: var(--ha-space-2);
@@ -181,8 +196,10 @@ export class LCARdSFormSection extends LitElement {
                 ${this.icon || this.secondary ? html`
                     <div slot="header">
                         ${this.icon ? html`<ha-icon icon="${this.icon}"></ha-icon>` : ''}
-                        <span>${this.header}</span>
-                        ${this.secondary ? html`<span class="header-secondary">${this.secondary}</span>` : ''}
+                        <div class="header-text">
+                            <span>${this.header}</span>
+                            ${this.secondary ? html`<span class="header-secondary">${this.secondary}</span>` : ''}
+                        </div>
                     </div>
                 ` : ''}
                 <slot name="header-icons" slot="icons"></slot>

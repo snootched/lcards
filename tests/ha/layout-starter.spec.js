@@ -75,6 +75,13 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await expect(tile).toBeVisible();
     await expect.poll(() => tile.locator('img').evaluate((/** @type {HTMLImageElement} */ img) => img.naturalWidth)).toBeGreaterThan(0);
     await tile.click();
+    // (it opens at its top, not where the gallery was scrolled to)
+    await expect(studio.locator('.starter-detail-title')).toBeInViewport();
+    // (an added place comes into view; it is taken away again)
+    await clickOn(page, `${STUDIO} ha-button[data-action="add-place"]`);
+    await expect(studio.locator('[data-place="1"] ha-selector[data-place-field="1.entity"]')).toBeInViewport();
+    await clickOn(page, `${STUDIO} [data-place="1"] ha-button[data-action="remove-place"]`);
+    await expect(studio.locator('[data-place]')).toHaveCount(1);
     // the questions are in sections that say their answers; the places are open, the rest are closed
     await expect(studio.locator('[data-starter-detail="weather_console"] [data-question-group="places"]')).toHaveAttribute('expanded', '');
     expect(await studio.locator('[data-question-group="advanced"]').evaluate((el) => /** @type {any} */ (el).secondary)).toMatch(/^id weather · per device · wide · standard text$/);

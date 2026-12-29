@@ -78,7 +78,7 @@ export function renderStartersTab(studio) {
                 <lcards-form-section class="starter-group" data-group=${kind} header=${header} icon=${icon} description=${hint} outlined expanded>
                     <div class="starter-grid">
                         ${list.map((s) => html`
-                            <button class="starter-tile" data-starter=${s.id} @click=${() => { studio._openStarter = s.id; studio._starterMessage = null; }}>
+                            <button class="starter-tile" data-starter=${s.id} @click=${() => { studio._openStarter = s.id; studio._starterMessage = null; showTop(studio, '[data-starter-detail]'); }}>
                                 ${picture(layoutStarterPicture(s.id), s.icon)}
                                 <span class="starter-title">${s.title}</span>
                                 <span class="starter-summary">${s.summary}</span>
@@ -87,6 +87,17 @@ export function renderStartersTab(studio) {
                 </lcards-form-section>` : nothing;
         })}
     `;
+}
+
+/**
+ * Bring something the next render puts there into view: the tab keeps its scroll position when its content
+ * changes, so an opened starter showed its end, and an added place stood out of sight above its button.
+ * @param {any} studio
+ * @param {string} selector
+ * @param {ScrollLogicalPosition} [block]
+ */
+function showTop(studio, selector, block = 'start') {
+    studio.updateComplete?.then(() => studio.shadowRoot?.querySelector(selector)?.scrollIntoView({ block }));
 }
 
 /**
@@ -244,7 +255,7 @@ function renderPlaces(studio, starter, p, values) {
                     </div>
                 </lcards-form-section>`)}
             <div class="starter-actions">
-                <ha-button appearance="outlined" size="s" data-action="add-place" @click=${() => write([...rows, { entity: '', name: '', weather: '' }])}>
+                <ha-button appearance="outlined" size="s" data-action="add-place" @click=${() => { write([...rows, { entity: '', name: '', weather: '' }]); showTop(studio, `[data-place="${rows.length}"]`); }}>
                     <ha-icon icon="mdi:map-marker-plus-outline" slot="start"></ha-icon>
                     Add place
                 </ha-button>
@@ -293,7 +304,7 @@ function renderDetail(studio, starter) {
         <div class="starter-detail" data-starter-detail=${starter.id}>
             <div class="tab-header">
                 <ha-button appearance="plain" size="s" ?disabled=${!!studio._trying} data-action="all-starters"
-                    @click=${() => { studio._openStarter = null; studio._starterMessage = null; }}>
+                    @click=${() => { studio._openStarter = null; studio._starterMessage = null; showTop(studio, `[data-starter="${starter.id}"]`, 'center'); }}>
                     <ha-icon icon="mdi:arrow-left" slot="start"></ha-icon>
                     All starters
                 </ha-button>
