@@ -268,6 +268,12 @@ export function getChartSchema(options = {}) {
             description: 'A key of the card\'s console that holds the entity id to plot (the card needs console). While the key has no value the source plots entity, or nothing when it has none. A value that is not an entity id plots nothing.',
             examples: ['place.weather']
         };
+        entityBranch.properties.attribute_key = {
+            type: 'string',
+            pattern: '^[a-z0-9_.-]{1,64}$',
+            description: 'A key of the card\'s console that holds the attribute to plot, for a chart that shows one reading at a time (the card needs console). While the key has no value the source plots attribute.',
+            examples: ['deck.reading']
+        };
         /** @type {any[]} */ (seriesSchema.anyOf).splice(1, 0, { ...entityBranch, title: 'Entity from a console key', required: ['entity_key'] });
     }
 
@@ -281,7 +287,11 @@ export function getChartSchema(options = {}) {
                 place: { type: 'string', pattern: '^[a-z0-9_]{1,64}$', description: 'The id of a place set up in LCARdS Config > Weather > Places: the source plots its weather, put together from every source the place links. Without forecast it plots what was recorded.', examples: ['toronto'] },
                 place_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that holds the place\'s id (the card needs console). While the key has no value the source plots place.', examples: ['place'] },
                 attribute: { ...attribute, description: 'The reading to plot, named as a weather entity names it (temperature, wind_speed, pressure ...), or condition for the sky. Default: temperature; on a rangeBar timeline the sky.' },
-                forecast: { ...forecast, description: 'Plot the place\'s forecast in place of what was recorded: one value per forecast entry, ahead of now.' },
+                forecast: {
+                    ...forecast,
+                    description: 'Plot the place\'s forecast in place of what was recorded: one value per forecast entry, ahead of now.',
+                    properties: { ...forecast.properties, record: { type: 'boolean', default: false, description: 'Start with what was recorded, up to now: one series through past and future, such as a row of a heatmap (give it a group_by of an hour).' } }
+                },
                 compare: {
                     anyOf: [{ type: 'boolean' }, {
                         type: 'object',
@@ -2320,11 +2330,21 @@ opacityTo: {
                         },
                         additionalProperties: false
                     },
+                    heatmap: {
+                        type: 'object',
+                        description: 'heatmap: how its rows are shaded',
+                        properties: {
+                            same_scale: { type: 'boolean', default: false, description: 'Shade every row on one scale, from the lowest value of them all to the highest, so rows of one unit can be compared (the temperature of several places). Off: each row has its own scale.' }
+                        },
+                        additionalProperties: false
+                    },
                     grid3d: {
                         type: 'object',
                         description: 'bar3D, surface and scatter3D: the 3D charts',
                         properties: {
                             rotate: { type: 'boolean', default: false, description: 'Turn slowly by itself (not with reduced motion)' },
+                            camera_distance: { type: 'number', minimum: 0.2, maximum: 4, default: 1, description: 'How far the camera stands: 0.7 fills more of a wide, low card, 2 is twice as far' },
+                            colors: { type: 'array', minItems: 1, items: simpleColorSchema, description: 'bar3D with one series and surface: the colours from the lowest value to the highest. Default: blue, the series\' colour, red.', examples: [['var(--lcars-card-top-color)', 'var(--lcars-card-button)', 'white']] },
                             rows: {
                                 type: 'string',
                                 enum: ['day', 'weekday'],

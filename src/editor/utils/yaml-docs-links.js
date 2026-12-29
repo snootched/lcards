@@ -86,6 +86,7 @@ const DETAILED = {
     'style.sunburst': '/cards/chart/types#sunburst',
     'style.bar_race': '/cards/chart/types#bar-race',
     'style.grid3d': '/cards/chart/types#_3d-skyline',
+    'style.heatmap': '/cards/chart/types#time-charts',
     'style.surface': '/cards/chart/types#_3d-surface',
     'style.wind_rose': '/cards/chart/types#wind-rose',
     'style.bar': '/cards/chart/styling#style-fill',

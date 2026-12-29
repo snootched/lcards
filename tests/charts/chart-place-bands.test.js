@@ -117,3 +117,27 @@ test('compare: a line for each source of the place, recorded and ahead in one co
     assert.deepEqual([line('s0') === line('s2'), line('s1') === line('s3'), line('s0') === line('s1')], [true, true, false]);
     assert.ok(o.series.some((s) => s.name === 'TEMPERATURE · 2 SOURCES' && !s.data.length));
 });
+
+test('heatmap: every row on one scale when asked; a synced plot writes its ranges on the cells', () => {
+    const series = [{ name: 'A', unit: '°C' }, { name: 'B', unit: '°C' }], points = [at(0, 10), at(10, 20)];
+    const heat = (style, config = {}) => build(series, points, { config: { chart_type: 'heatmap', ...config }, style: { colors: { series: ['#ff0000', '#ff0000'] }, ...style } });
+    const fills = (o) => o.series.slice(0, 2).map((s) => s.data.map((_, i) => s.renderItem({ dataIndex: i, coordSys: { x: 0, y: 0, width: 600, height: 100 } }, { coord: ([x, y]) => [x / H * 100, y * 50 + 25], size: () => [0, 50] }).style.fill));
+    const own = fills(heat({})), shared = fills(heat({ heatmap: { same_scale: true } }));
+    assert.deepEqual(own[0], own[1]);
+    // (A's highest is B's lowest)
+    assert.equal(shared[0][1], shared[1][0]);
+    assert.notEqual(shared[0][0], shared[1][0]);
+    assert.equal(shared[1][1], own[1][1]);
+    assert.deepEqual([heat({}).yAxis[1].axisLabel.inside, heat({}, { sync_group: 'x' }).yAxis[1].axisLabel.inside], [undefined, true]);
+});
+
+test('3D charts: colours low to high of your own, and a camera nearer or further', () => {
+    const three = (style, chart_type = 'surface') => build([{ name: 'A' }], [at(1, 2, 3)], { config: { chart_type }, style });
+    const colors = ['#010203', '#040506'];
+    assert.deepEqual(['surface', 'bar3D'].map((t) => three({ grid3d: { colors } }, t).visualMap.inRange.color), [colors, colors]);
+    assert.equal(three({ grid3d: { colors: [colors[0]] } }).visualMap.inRange.color.length, 2);
+    assert.equal(three({}).visualMap.inRange.color.length, 3);
+    const view = (/** @type {any} */ camera_distance) => three({ grid3d: { camera_distance } }).grid3D.viewControl;
+    assert.deepEqual([undefined, 2, 'x'].map((d) => view(d).distance), [260, 520, 260]);
+    assert.deepEqual([view(1).center, !!view(0.5).center], [undefined, true]);
+});

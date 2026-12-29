@@ -118,7 +118,7 @@ export function seriesPreset(chartType) {
 }
 
 /** Fields that belong to one source kind; dropped when switching kinds. */
-const KIND_FIELDS = ['entity', 'entity_key', 'place', 'place_key', 'forecast', 'attribute', 'statistics', 'datasource', 'buffer'];
+const KIND_FIELDS = ['entity', 'entity_key', 'place', 'place_key', 'forecast', 'attribute', 'attribute_key', 'statistics', 'datasource', 'buffer'];
 
 /** Keys of a source that picks its entities with a Home Assistant target. */
 const TARGET_FIELDS = ['target', 'filter', 'sort', 'max_items'];
@@ -544,7 +544,20 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           .selector=${fromTarget ? { text: {} } : { attribute: { entity_id: series.entity, hide_attributes: UNRECORDED_ATTRIBUTES[String(series.entity ?? '').split('.')[0]] ?? [] } }}
           @value-changed=${(e) => this._patch(index, { attribute: e.detail.value || undefined })}>
         </ha-selector>
+        ${fromTarget ? nothing : this._renderAttributeKey(series, index, 'Attribute from a console key (optional)', 'attribute')}
       `}
+    `;
+  }
+
+  /** A source's attribute from a console key @param {Record<string, any>} series @param {number} index @param {string} label @param {string} what */
+  _renderAttributeKey(series, index, label, what) {
+    return html`
+      <div class="full" data-field="attribute_key">
+        ${this._textHelp(label, series.attribute_key, (v) => this._patch(index, { attribute_key: v }), 'reading.shown',
+          `A key of the card's console that holds the ${what} to plot, for a chart that shows one at a time. The card needs a console.`)}
+      </div>
+      ${series.attribute_key && !this.config?.console ? html`<lcards-message class="full" type="warning" data-attribute-key-note="console"
+        message="This source follows a console key, but the card names no console. Set Console on the card."></lcards-message>` : nothing}
     `;
   }
 
@@ -577,12 +590,13 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           (v) => this._patch(index, { place: v || undefined }))}
       </div>
       <div data-field="place-shows">
-        ${this._select('Shows', series.forecast ? series.forecast.type ?? 'hourly' : 'recorded', [
+        ${this._select('Shows', series.forecast ? (series.forecast.record ? 'both' : series.forecast.type ?? 'hourly') : 'recorded', [
+          { value: 'both', label: 'What was recorded, then the hourly forecast' },
           { value: 'recorded', label: 'What was recorded' },
           { value: 'hourly', label: 'The hourly forecast' },
           { value: 'twice_daily', label: 'The twice-daily forecast' },
           { value: 'daily', label: 'The daily forecast' }
-        ], (v) => this._patch(index, { forecast: !v || v === 'recorded' ? undefined : { type: v } }))}
+        ], (v) => this._patch(index, { forecast: !v || v === 'recorded' ? undefined : v === 'both' ? { type: 'hourly', record: true } : { type: v } }))}
       </div>
       <div class="full" data-field="place_key">
         ${this._textHelp('Place from a console key (optional)', series.place_key, (v) => this._patch(index, { place_key: v }), 'place',
@@ -594,6 +608,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         ${this._textHelp('Reading (optional)', series.attribute, (v) => this._patch(index, { attribute: v }), 'temperature',
           'What to plot, as a weather entity names it: temperature, wind_speed, pressure, humidity and so on.')}
       </div>
+      ${this._renderAttributeKey(series, index, 'Reading from a console key (optional)', 'reading')}
       ${sourceOptionApplies('compare', this.config?.chart_type) && !(series.compare && typeof series.compare === 'object') ? html`<div class="full" data-field="compare">
         <ha-selector .required=${false} .hass=${this.hass} .label=${'Compare its weather sources'} .value=${series.compare === true}
           .helper=${'A line for each source of the place that has the reading, named by the source'}

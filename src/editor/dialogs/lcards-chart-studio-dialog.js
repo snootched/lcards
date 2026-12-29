@@ -3079,7 +3079,15 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ?expanded=${true}>
                     ${this._workingConfig.chart_type !== 'scatter3D' ? this._field('style.grid3d.rows', { label: 'Rows', helper: 'Days of the week combine every week in the window: a punch card' }) : ''}
                     ${this._field('style.grid3d.rotate', { label: 'Turn slowly by itself', helper: 'Not with reduced motion. Drag to turn it, ctrl and the wheel or a pinch to zoom' })}
+                    ${this._field('style.grid3d.camera_distance', { label: 'Camera distance', helper: '1 is the usual distance. 0.7 fills more of a wide, low card, 2 is twice as far' })}
+                    ${this._applies('style.grid3d.colors') ? this._renderColorList('style.grid3d.colors', 'Colours, low to high', 'Blank: blue, the series\' colour, red. For a skyline of one series, and a surface') : ''}
                     ${this._workingConfig.chart_type === 'surface' ? this._field('style.surface.wireframe', { label: 'Grid lines on the surface' }) : ''}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._applies('style.heatmap.same_scale') ? html`
+                <lcards-form-section header="Heatmap" description="How the rows are shaded" icon="mdi:grid" ?expanded=${true}>
+                    ${this._field('style.heatmap.same_scale', { label: 'One scale for every row', helper: 'Compares rows of one unit with each other. Off: each row from its own lowest to its highest' })}
                 </lcards-form-section>
             ` : ''}
 

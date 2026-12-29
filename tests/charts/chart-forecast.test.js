@@ -86,7 +86,8 @@ test('forecast points are not carried: each entry is a value at its own time', (
 });
 
 test('the fetcher: a forecast series reads the shared service, and another series can take its slot', async () => {
-    const T0 = Date.now() - 0.2 * H;
+    // (the window starts at the hour that is running: so does the forecast, at any minute the test runs)
+    const T0 = new Date().setMinutes(0, 0, 0);
     const lists = {
         'weather.home|hourly': [{ datetime: new Date(T0).toISOString(), temperature: 3 }, { datetime: new Date(T0 + H).toISOString(), temperature: 4 }, { datetime: new Date(T0 + 2 * H).toISOString() }],
         'weather.coast|hourly': [{ datetime: new Date(T0).toISOString(), temperature: 20 }],
@@ -126,4 +127,35 @@ test('a source with only a console key is a current source: the migration leaves
     const out = migrateChartConfig(config);
     assert.equal(out.changed, false);
     assert.equal(out.config, config);
+});
+
+test('a source\'s attribute from a console key: the key\'s reading, else its own', () => {
+    const config = { console: 'wx', sources: [{ entity: 'weather.home', attribute: 'temperature', attribute_key: 'reading' }, { place: 'home', attribute_key: 'reading' }] };
+    assert.deepEqual(sourceEntityKeys(config), ['reading']);
+    const at = (value) => normalizeChartSources(resolveSourceKeys(config, () => value, () => true)).map((s) => s.attribute);
+    assert.deepEqual(at('wind_speed'), ['wind_speed', 'wind_speed']);
+    assert.deepEqual(at(undefined), ['temperature', 'temperature']);
+    assert.equal(JSON.stringify(resolveSourceKeys(config, () => 'humidity', () => true)).includes('attribute_key'), false);
+});
+
+test('forecast.record: the record up to now, then the forecast, in groups that run on past now', async () => {
+    const now = Date.now(), asked = [], got = [];
+    const places = {
+        follow: (id, changed, options) => { asked.push(options.back); return () => {}; },
+        recorded: () => [{ t: now - 2 * H, v: '3' }, { t: now - H, v: 'unknown' }, { t: now - H / 2, v: '5' }],
+        forecast: () => [{ datetime: new Date(now - H / 4).toISOString(), temperature: 99 }, { datetime: new Date(now + H).toISOString(), temperature: 7 }, { datetime: new Date(now + 3 * H).toISOString(), temperature: 9 }],
+    };
+    const series = normalizeChartSources(resolveSourceKeys({ chart_type: 'heatmap', sources: [{ place: 'home', forecast: { record: true } }] }, () => null, () => true)).concat(normalizeChartSources({ sources: [{ entity: 'weather.home', forecast: { record: true } }] }));
+    assert.deepEqual(series.map((s) => s.forecast), [{ type: 'hourly', record: true }, { type: 'hourly' }]);
+    const fetcher = new ChartSeriesFetcher({ getHass: () => ({}), getPlaces: () => places, onUpdate: (i, points) => { got[i] = points; }, throttleMs: 0 });
+    fetcher.start([series[0]], { graph_span: '8h', span: { offset: '+4h' } });
+    await new Promise((r) => setTimeout(r, 30));
+    fetcher.stop();
+    // (the entry already past gives way to the record; the value now holds until the first hour ahead)
+    assert.deepEqual(got[0].map((p) => p.v), [3, 5, 5, 7, 9]);
+    assert.ok(asked[0] > 3.9 && asked[0] < 4.1, String(asked[0]));
+    const span = { start: now - 4 * H, end: now + 4 * H };
+    const grouped = windowPoints({ kind: 'forecast', group_by: { func: 'avg', duration: '1h' } }, got[0], span, now).filter((p) => p.v !== null);
+    assert.equal(grouped[grouped.length - 1].v, 9);
+    assert.ok(grouped[grouped.length - 1].t > now + H && grouped[grouped.length - 1].t <= now + 3 * H);
 });

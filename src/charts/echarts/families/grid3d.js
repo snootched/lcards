@@ -8,7 +8,7 @@
  * @module charts/echarts/families/grid3d
  */
 
-import { textBasics, aggregate } from '../style.js';
+import { textBasics, aggregate, asArray } from '../style.js';
 import { formatDate } from '../../chart-format.js';
 import { zonedParts } from '../../chart-span.js';
 import { useAmPm } from '../../chart-time-labels.js';
@@ -145,12 +145,16 @@ export function gridRows(/** @type {import('../style.js').BuildContext} */ ctx) 
   };
 }
 
+/** style.grid3d.camera_distance: 1 is the usual one, 2 twice as far @param {any} value */
+const cameraDistance = (value) => (Number(value) > 0 ? Math.max(0.2, Math.min(4, Number(value))) : 1);
+
 /**
  * The 3D scene: the box, the camera, the light, and the axis look.
  * @param {import('../style.js').BuildContext} ctx
  * @param {{width?: number, depth?: number, height?: number}} [box]
  */
 export function scene3d(ctx, box = {}) {
+  const near = cameraDistance(ctx.style.grid3d?.camera_distance);
   const text = textBasics(ctx);
   return {
     axisText: { color: text.axisColor, fontFamily: text.fontFamily, fontSize: Math.max(9, text.fontSize - 2) },
@@ -166,7 +170,9 @@ export function scene3d(ctx, box = {}) {
       viewControl: {
         alpha: 28,
         beta: 35,
-        distance: 260,
+        distance: 260 * near,
+        // (the box hangs low in the picture: a near camera looks at its foot, so the front corner stays in)
+        ...(near < 1 && { center: [0, -25, 0] }),
         autoRotate: ctx.style.grid3d?.rotate === true && !ctx.reducedMotion,
         autoRotateSpeed: 6,
         damping: 0.85,
@@ -179,11 +185,13 @@ export function scene3d(ctx, box = {}) {
 }
 
 /**
- * The colour ramp low to high: blue, the series colour, red.
+ * The colour ramp low to high: `style.grid3d.colors`, else blue, the series colour, red.
  * @param {import('../style.js').BuildContext} ctx
  * @param {string} base
  */
 export function heatRamp(ctx, base) {
+  const own = asArray(ctx.style.grid3d?.colors);
+  if (own?.length) return (own.length > 1 ? own : [own[0], own[0]]).map((c) => ctx.color(c, base));
   return [ctx.color('var(--lcars-blue, #9999FF)'), base, ctx.color('var(--lcars-red, #CC6666)')];
 }
 

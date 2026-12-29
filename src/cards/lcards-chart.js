@@ -529,7 +529,7 @@ export class LCARdSChart extends LCARdSCard {
   _sourcesChanged() {
     const next = this._normalizedSeries();
     // (a place's id is in its entity's)
-    const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.place === b?.place && a?.placeSource === b?.placeSource && a?.datasource === b?.datasource;
+    const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.place === b?.place && a?.placeSource === b?.placeSource && a?.attribute === b?.attribute && a?.datasource === b?.datasource;
     if (next.length === this._series.length && next.every((s, i) => same(s, this._series[i]))) return;
     if (!this._fetcher || next.length !== this._series.length) {
       this._destroyChart();

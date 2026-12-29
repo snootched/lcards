@@ -71,11 +71,15 @@ export function buildHeatmap(ctx) {
   const seriesItems = [];
   /** Each row's lowest to highest value, written at its right end (every row has its own scale) */
   const rowRanges = [];
+  // one scale for every row (style.heatmap.same_scale): rows of one unit are compared with each other
+  const every = style.heatmap?.same_scale === true ? points.flatMap((list) => (list ?? []).map((p) => p.v)).filter((v) => typeof v === 'number' && Number.isFinite(v)) : null;
+  const low = every?.length ? every.reduce((a, b) => Math.min(a, b)) : null;
+  const high = every?.length ? every.reduce((a, b) => Math.max(a, b)) : null;
   const echartsSeries = series.map((s, index) => {
     const list = (points[index] ?? []).filter((p) => typeof p.v === 'number' && Number.isFinite(p.v));
     const width = cellWidth(list.map((p) => p.t));
     const base = seriesColor(ctx, colors, index);
-    // each row on its own scale: rows are often different units
+    // each row on its own scale unless they share one: rows are often different units
     const values = list.map((p) => p.v);
     const min = values.length ? Math.min(...values) : 0;
     const range = (values.length ? Math.max(...values) : 0) - min;
@@ -83,7 +87,8 @@ export function buildHeatmap(ctx) {
       ? `${formatValue(hass, min, { decimals: s.float_precision ?? decimals })}–${formatValue(hass, min + range, { decimals: s.float_precision ?? decimals, unit: s.unit })}`
       : '';
     /** 0 (lowest in the row) to 1 (highest); a row that never changes is drawn full */
-    const level = (/** @type {number} */ v) => (range > 0 ? (v - min) / range : 1);
+    const from = low ?? min, over = high !== null ? high - from : range;
+    const level = (/** @type {number} */ v) => (over > 0 ? (v - from) / over : 1);
     const items = list.map((p, i) => {
       const fill = ColorUtils.alpha(base, 0.15 + 0.85 * level(p.v));
       return {
@@ -167,7 +172,7 @@ export function buildHeatmap(ctx) {
         color: color(style.colors?.axis?.y, text.axisColor),
         fontFamily: text.fontFamily,
         fontSize: text.fontSize,
-        ...(synced && { width: Number(style.yaxis?.labels?.width ?? SYNC_GROUP_LABEL_WIDTH), overflow: 'truncate' })
+        ...(synced && { margin: 4, width: Number(style.yaxis?.labels?.width ?? SYNC_GROUP_LABEL_WIDTH) + 4, overflow: 'truncate' })
       },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -178,7 +183,10 @@ export function buildHeatmap(ctx) {
       position: 'right',
       data: rowRanges,
       inverse: true,
+      // (a synced plot ends where the others end: its ranges have no room beside it and stand on its cells)
+      ...(synced && { z: 5 }),
       axisLabel: {
+        ...(synced && { inside: true, margin: 2, padding: [2, 4], backgroundColor: ColorUtils.alpha(color('var(--ha-card-background, var(--card-background-color, black))'), 0.7) }),
         show: style.yaxis?.labels?.show ?? true,
         color: color(style.colors?.axis?.y, text.axisColor),
         fontFamily: text.fontFamily,

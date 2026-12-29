@@ -68,11 +68,16 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
 export function resolveSourceKeys(config, read, hasPlace = () => false) {
   const sources = Array.isArray(config?.sources) ? config.sources : [];
   const text = (/** @type {any} */ v) => typeof v === 'string' && v !== '';
-  if (!sources.some((s) => s && typeof s === 'object' && (text(s.entity_key) || readsPlace(s)))) return config;
+  if (!sources.some((s) => s && typeof s === 'object' && (text(s.entity_key) || text(s.attribute_key) || readsPlace(s)))) return config;
   return {
     ...config,
     sources: sources.map((written) => {
       let s = written;
+      // (which reading: the key's value, while it has one)
+      if (s && typeof s === 'object' && text(s.attribute_key)) {
+        const { attribute_key: attributeKey, ...rest } = s, held = read(attributeKey);
+        s = { ...rest, ...(typeof held === 'string' && held ? { attribute: held } : {}) };
+      }
       if (readsPlace(s)) {
         const { place: own, place_key: key, statistics: _statistics, ...rest } = s;
         const held = text(key) ? read(key) : null;
@@ -134,7 +139,7 @@ export function compareSources(config, compares, sourcesOf) {
 /** The console keys a chart's sources take their entity or their place from @param {any} config @returns {string[]} */
 export function sourceEntityKeys(config) {
   const sources = Array.isArray(config?.sources) ? config.sources : [];
-  return [...new Set(sources.flatMap((s) => [s?.entity_key, s?.place_key, ...[s?.compare?.when].flat().map((w) => w?.key)]).filter((k) => typeof k === 'string' && k))];
+  return [...new Set(sources.flatMap((s) => [s?.entity_key, s?.attribute_key, s?.place_key, ...[s?.compare?.when].flat().map((w) => w?.key)]).filter((k) => typeof k === 'string' && k))];
 }
 
 /**
@@ -180,8 +185,9 @@ export function normalizeChartSources(config, expand = undefined) {
       if (item.forecast) {
         const type = ['hourly', 'twice_daily', 'daily'].includes(item.forecast?.type) ? item.forecast.type : 'hourly';
         // (on a timeline, rangeBar, a forecast is drawn entry by entry: a bar for each, with its figures and its sky)
+        const record = !!item.place && item.forecast?.record === true && config?.chart_type !== 'rangeBar';
         if (config?.chart_type === 'rangeBar') return { ...item, kind: 'forecast', forecast: { type }, entries: true };
-        return { ...item, kind: 'forecast', forecast: { type }, attribute: item.attribute ?? 'temperature' };
+        return { ...item, kind: 'forecast', forecast: { type, ...(record && { record }) }, attribute: item.attribute ?? 'temperature' };
       }
       if (item.statistics) {
         return {

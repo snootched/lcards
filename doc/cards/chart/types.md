@@ -12,6 +12,7 @@ Every chart type with an example, the options some of them have, and how to mix 
 
 - Columns and heatmaps read best with [grouping](./series#grouping), one column or cell per bucket.
 - A heatmap shades each row on its own scale, from faint (that row's lowest value) to full colour (its highest), so rows in different units still show their ups and downs. Each row's lowest to highest value is written at its right end: compare a row with itself, not with the others.
+- `style.heatmap.same_scale: true` shades every row on one scale instead, for rows of one unit: which room is the warmest, and when.
 - A horizontal `bar` chart draws one bar per point, labelled with its time on the vertical axis, and puts the values along the bottom; group it so there are only a few bars.
 
 ```yaml live
@@ -49,6 +50,31 @@ sources:
 ```
 
 ```yaml live
+# the same rooms on one scale: the warmest row is the brightest
+type: custom:lcards-chart
+chart_type: heatmap
+sources:
+  - entity: sensor.kitchen_temperature
+    name: Kitchen
+    group_by:
+      func: avg
+      duration: 2h
+  - entity: sensor.bedroom_temperature
+    name: Bedroom
+    group_by:
+      func: avg
+      duration: 2h
+  - entity: sensor.outdoor_temperature
+    name: Outside
+    group_by:
+      func: avg
+      duration: 2h
+style:
+  heatmap:
+    same_scale: true
+```
+
+```yaml live
 # individual readings as points
 type: custom:lcards-chart
 chart_type: scatter
@@ -67,6 +93,7 @@ sources:
 |-----|------|---------|-------------|
 | `chart_type` | string | `line` | `line`, `area`, `column`, `bar`, `scatter` or `heatmap` for a time chart |
 | `xaxis_type` | string | `category` for `bar`, else `datetime` | `datetime`, `category` or `numeric` |
+| `style.heatmap.same_scale` | boolean | `false` | On a heatmap: shade every row on one scale, from the lowest value of them all to the highest |
 
 ## Current-value charts
 
@@ -740,6 +767,7 @@ sources:
 - Use a window of several days (`graph_span: 7d` or more). One series is shaded from blue (low) through its colour to red (high).
 - `style.grid3d.rows: weekday` gives a row for each day of the week instead, every week of the window combined into it: a punch card of the weekly rhythm.
 - Several series stack on top of each other, each in its own colour, so the top of each bar is their total.
+- `style.grid3d.colors` lists colours of your own from low to high, and `style.grid3d.camera_distance` moves the camera: 0.7 fills more of a wide, low card.
 - It draws with WebGL, so it needs a device that has it (any current browser or tablet).
 
 ```yaml live
@@ -783,6 +811,8 @@ style:
 | `chart_type` | string | `line` | `bar3D` for a 3D skyline |
 | `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself (not when your device asks for reduced motion) |
 | `style.grid3d.rows` | string | `day` | `day`: a row for each day of the window; `weekday`: a row for each day of the week |
+| `style.grid3d.colors` | list | blue, the series' colour, red | The colours from the lowest value to the highest (one series only) |
+| `style.grid3d.camera_distance` | number | `1` | How far the camera stands, 0.2 to 4: 2 is twice as far |
 | `style.fill.opacity` | number | `1` | How see-through the bars are, 0 to 1 |
 | `opacity` | number | `style.fill.opacity` | On a series: how see-through its bars are |
 | `group_by.func` | string | `avg` | On a series: how an hour's values combine |
@@ -802,6 +832,12 @@ sources:
   - entity: sensor.demo_outdoor_temperature
     name: Outside
     unit: °C
+style:
+  grid3d:
+    camera_distance: 0.8
+    colors:
+      - var(--lcars-blue)
+      - var(--lcars-orange)
 ```
 
 | Key | Type | Default | Description |
@@ -810,6 +846,8 @@ sources:
 | `style.surface.wireframe` | boolean | `true` | Draw the grid lines on the sheet |
 | `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself |
 | `style.grid3d.rows` | string | `day` | `day` or `weekday`, as on the 3D skyline |
+| `style.grid3d.colors` | list | blue, the series' colour, red | The colours from the lowest value to the highest |
+| `style.grid3d.camera_distance` | number | `1` | How far the camera stands, 0.2 to 4: 2 is twice as far |
 | `style.fill.opacity` | number | `1` | How see-through the sheet is, 0 to 1 |
 
 ## 3D scatter
@@ -847,6 +885,7 @@ sources:
 | `style.markers.size` | number | `6` | The size of the dots |
 | `style.markers.shape` | string | `circle` | The shape of the dots |
 | `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself |
+| `style.grid3d.camera_distance` | number | `1` | How far the camera stands, 0.2 to 4: 2 is twice as far |
 
 ## Mixing chart types
 

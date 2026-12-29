@@ -70,9 +70,13 @@ Shared options:
 
 - `chart_type: heatmap`: see [Heatmap](./types#time-charts)
 
+| Own options | Described in |
+|---|---|
+| `style.heatmap.same_scale` | [Time charts](./types#time-charts) |
+
 Shared options:
 
-- **Series and Time:** [Time window](./series#time-window), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
+- **Series and Time:** [Time window](./series#time-window), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
@@ -372,6 +376,8 @@ Shared options:
 | Own options | Described in |
 |---|---|
 | `style.grid3d.rotate` | [3D skyline](./types#_3d-skyline) |
+| `style.grid3d.colors` | [3D skyline](./types#_3d-skyline) |
+| `style.grid3d.camera_distance` | [3D skyline](./types#_3d-skyline) |
 | `style.grid3d.rows` | [3D skyline](./types#_3d-skyline) |
 
 Shared options:
@@ -388,6 +394,8 @@ Shared options:
 | Own options | Described in |
 |---|---|
 | `style.grid3d.rotate` | [3D surface](./types#_3d-surface) |
+| `style.grid3d.colors` | [3D surface](./types#_3d-surface) |
+| `style.grid3d.camera_distance` | [3D surface](./types#_3d-surface) |
 | `style.grid3d.rows` | [3D surface](./types#_3d-surface) |
 | `style.surface.wireframe` | [3D surface](./types#_3d-surface) |
 
@@ -405,6 +413,7 @@ Shared options:
 | Own options | Described in |
 |---|---|
 | `style.grid3d.rotate` | [3D scatter](./types#_3d-scatter) |
+| `style.grid3d.camera_distance` | [3D scatter](./types#_3d-scatter) |
 
 Shared options:
 
@@ -432,7 +441,7 @@ Shared options:
 | `state_bands` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [State bands](./series#state-bands) |
 | `value_bands` | `line`, `area`, `column`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Value bands](./series#value-bands) |
 | `count_key` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Card options](./#card-options) |
-| `cursor.offset` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
+| `cursor.offset` | `line`, `area`, `column`, `scatter`, `heatmap`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
 | `cursor.color` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
 | `style.colors.series` | every chart type except `treemap` | [Colours](./styling#colours) |
 | `style.colors.stroke` | `line`, `area`, `column`, `bar`, `scatter`, `pie`, `donut`, `polarArea`, `radar`, `rangeArea`, `boxPlot` | [Colours](./styling#colours) |

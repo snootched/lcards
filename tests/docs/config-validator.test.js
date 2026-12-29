@@ -769,7 +769,11 @@ test('forecast: clean on a weather entity and with an entity from a key; a warni
     assert.deepEqual(check({ ...chart, sources: [{ entity: 'weather.home', forecast: { type: 'hourly' }, attribute: 'temperature' }] }), []);
     assert.deepEqual(check({ ...chart, sources: [{ entity_key: 'place.weather', forecast: { type: 'daily' }, attribute: 'templow', name: 'Low' }] }), []);
     assert.deepEqual(check({ ...chart, sources: [{ entity: 'weather.home', entity_key: 'place.weather', forecast: {} }] }), []);
+    assert.deepEqual(check({ ...chart, sources: [{ place: 'home', attribute_key: 'reading.shown', forecast: { type: 'hourly', record: true } }] }), []);
+    // (an entity's forecast has no record: the key belongs to a place)
+    assert.deepEqual(check({ ...chart, sources: [{ entity: 'weather.home', forecast: { record: true } }] }).filter(i => i.code === 'unknown-key').map(i => i.path), ['sources[0].forecast.record']);
     const { console: _c, ...bare } = chart;
+    assert.deepEqual(check({ ...bare, sources: [{ entity: 'weather.home', attribute_key: 'reading.shown' }] }).filter(i => i.code === 'console-key').map(i => i.path), ['sources[0].attribute_key']);
     assert.deepEqual(check({ ...bare, sources: [{ entity_key: 'place.weather', forecast: {} }] }).filter(i => i.code === 'console-key').map(i => i.path), ['sources[0].entity_key']);
 });
 

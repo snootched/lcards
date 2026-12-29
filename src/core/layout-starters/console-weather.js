@@ -108,6 +108,13 @@ export const READINGS = /** @type {const} */ ({
   rain_rate: { label: 'Rain rate', attribute: 'rain_rate' },
   snow_rate: { label: 'Snow rate', attribute: 'snow_rate' }
 });
+/** What a tap on a reading writes where one is shown at a time: a week of a smooth one is a landscape, of a jumpy one a skyline @param {keyof typeof READINGS} name */
+const readingShown = (name) => ({
+  'deck.reading': READINGS[name].attribute, 'deck.reading.name': String(/** @type {any} */ (READINGS[name]).chart ?? READINGS[name].label).toUpperCase(),
+  'deck.reading.form': JUMPY.has(name) ? 'skyline' : 'landscape',
+});
+/** Readings that jump from hour to hour */
+const JUMPY = new Set(['precipitation_chance', 'precipitation', 'wind', 'gusts', 'rain_rate', 'snow_rate', 'uv', 'air_quality']);
 /** How a reading is written: the places after the point, and its unit (one of the weather entity's unit attributes, or the unit itself) */
 const READING_FORMAT = /** @type {Record<string, [number, string]>} */ ({
   temperature: [1, 'temperature_unit'], apparent_temperature: [1, 'temperature_unit'], dew_point: [1, 'temperature_unit'],
@@ -445,7 +452,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display, unless `extras.place` names another
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alerts?: boolean, alertPoint?: boolean, feeds?: string[], lightning?: boolean, events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], compared?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers of the wide arrangement (all start closed)
+ * @param {{ alerts?: boolean, alertPoint?: boolean, feeds?: string[], lightning?: boolean, events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], views?: boolean, compared?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -511,6 +518,13 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   if (extras.span) keys['time.span'] = { type: 'string', default: SPAN, saved: false };
   // which readings are on the deck's chart: kept, as the layers' switches are
   for (const name of extras.readings ?? []) keys[`deck.${name}`] = { type: 'boolean', default: READINGS[name].on === true };
+  // how the deck shows its readings: the hours, every place, the week; and in the last two, which one
+  // (its attribute, its name, and how it moves: a landscape or a skyline). A display opens on the hours
+  if (extras.views) {
+    const first = extras.readings?.[0] ?? 'temperature';
+    keys['deck.view'] = { type: 'string', default: 'hours', saved: false };
+    for (const [key, value] of Object.entries(readingShown(first))) keys[key] = { type: 'string', default: value, saved: false };
+  }
   // (whether a reading's sources are compared, a line for each; kept on this page alone)
   for (const name of extras.compared ?? []) keys[`deck.compare.${name}`] = { type: 'boolean', default: false, saved: false };
   // (and whether a group of readings of one unit is split into a pane each)
@@ -796,7 +810,7 @@ export default {
     const placesShown = wide && places.length ? marked('places.on') : [];
     /** While the cards on the map show: a place's, and a tracker's open one */
     const cardsShown = wide && places.length ? [{ key: 'cards.on', state: true, default: true }] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: feed && !wide, alertPoint: feed, feeds: wide ? feeds.map((f) => f.id) : [], lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, placeList: wide && places.length > 1, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], compared: wide && places.some((p) => p.central) ? consoleReadings(params.readings).filter((name) => /** @type {any} */ (READINGS[name]).type !== 'blocks') : [], point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: feed && !wide, alertPoint: feed, feeds: wide ? feeds.map((f) => f.id) : [], lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, placeList: wide && places.length > 1, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], views: wide && places.some((p) => p.weather || p.central) && consoleReadings(params.readings).length > 0, compared: wide && places.some((p) => p.central) ? consoleReadings(params.readings).filter((name) => /** @type {any} */ (READINGS[name]).type !== 'blocks') : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -2006,16 +2020,96 @@ export default {
       },
       cards: paneCards
     };
+    const inView = (/** @type {string} */ view, yes = true) => ({ key: 'deck.view', [yes ? 'state' : 'not_state']: view, default: (view === 'hours') === yes });
+    // HOURS, PLACES, WEEK: three ways to look at the readings
+    const viewTabs = {
+      type: 'custom:lcards-layout-card', id: `${id}_views`, console: id, view_layout: { 'grid-area': 'views', margin: `0 0 0 ${CHART_AXIS + 8}px` },
+      layout: { 'grid-gap': '4px', 'grid-template-columns': 'repeat(3, 84px)', 'grid-template-rows': 'minmax(0, 1fr)' },
+      cards: ['hours', 'places', 'week'].map((view) => {
+        const lit = (/** @type {string} */ on, /** @type {string} */ off) => ({ map_range: { key: 'deck.view', hours: view === 'hours' ? on : off, places: view === 'places' ? on : off, week: view === 'week' ? on : off, default: view === 'hours' ? on : off } });
+        return {
+          type: 'custom:lcards-button', id: `${id}_view_${view}`, console: id, preset: 'filled', min_height: 0,
+          text: { name: { show: false }, label: { content: view.toUpperCase(), show: true, position: 'center', font_size: T.fine, color: lit(PAGE, LIGHT) } },
+          style: { card: { color: { background: lit(ON, DARK) } }, border: { radius: 0 } },
+          tap_action: { action: 'set-state', key: 'deck.view', value: view }
+        };
+      })
+    };
+    /** The name of the one reading that is shown, over its chart */
+    const readingName = (/** @type {string} */ area) => ({
+      type: 'custom:lcards-button', id: `${id}_${area}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': area, margin: `0 0 0 ${CHART_AXIS + 4}px` },
+      text: { name: { show: false }, label: { content: '{console:deck.reading.name}', show: true, position: 'center-left', font_size: T.fine, color: ON } }
+    });
+    /** A row's name in the narrow room left of the plot: two lines, broken near its middle @param {string} name */
+    const rowName = (name) => {
+      const words = name.toUpperCase().split(/\s+/), whole = words.join(' ').length;
+      if (words.length < 2 || places.length > 5) return words.join(' ');
+      let at = 1, best = Infinity;
+      for (let i = 1; i < words.length; i++) { const off = Math.abs(words.slice(0, i).join(' ').length - whole / 2); if (off < best) { best = off; at = i; } }
+      return `${words.slice(0, at).join(' ')}\n${words.slice(at).join(' ')}`;
+    };
+    // (its names take the gap beside the tiles as well: the plot still starts where the timeline's hours do)
+    // PLACES: one reading at every place, a row each on one scale, on the timeline's own hours
+    const placesChart = {
+      type: 'custom:lcards-chart', id: `${id}_chart_places`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': 'places', margin: '0 0 0 -8px' },
+      chart_type: 'heatmap', ...window, cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
+      style: { typography: { font_size: Math.round(T.fine * 0.74) }, heatmap: { same_scale: true }, yaxis: { labels: { width: CHART_AXIS + 8 } }, xaxis: { labels: { show: false } } },
+      // (a place of LCARdS Config runs on into its forecast; one typed here has its record alone)
+      sources: places.filter(hasOwn).map((p) => ({ ...readsOf(p), attribute: picked[0] ? READINGS[picked[0]].attribute : 'temperature', attribute_key: 'deck.reading', name: rowName(p.name), color: ON, group_by: { func: 'avg', duration: '1h' }, ...(p.central ? { forecast: { type: 'hourly', record: true } } : {}) }))
+    };
+    // WEEK: the selected place's last seven days in 3D, the hours across and the days going back.
+    // (it reads a week of history only while it is looked at)
+    const weekChart = (/** @type {string} */ form) => ({
+      type: 'custom:lcards-chart', id: `${id}_chart_week_${form}`, console: id, height: '100%', view_layout: { 'grid-area': form },
+      chart_type: form === 'landscape' ? 'surface' : 'bar3D', graph_span: { map_range: { key: 'deck.view', week: '168h', default: '1h', smooth: 0 } },
+      style: { typography: { font_size: Math.round(T.fine * 0.85) }, grid3d: { colors: [DARK, ON, MARK], camera_distance: 0.8 } },
+      sources: [{ ...own, attribute: picked[0] ? READINGS[picked[0]].attribute : 'temperature', attribute_key: 'deck.reading', name: 'WEEK', color: ON, group_by: { func: 'avg', duration: '1h' } }]
+    });
+    const formNow = picked[0] && JUMPY.has(picked[0]) ? 'skyline' : 'landscape';
+    const week = {
+      type: 'custom:lcards-layout-card', id: `${id}_week`, console: id, view_layout: { 'grid-area': 'week' },
+      layout: {
+        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"landscape"\n"skyline"',
+        areas: Object.fromEntries(['landscape', 'skyline'].map((form) => [form, { visible: { when: [inView('week'), { key: 'deck.reading.form', state: form, default: form === formNow }] } }]))
+      },
+      cards: ['landscape', 'skyline'].map(weekChart)
+    };
+    // the tiles of PLACES and WEEK choose the one reading that is shown
+    const pickTile = (/** @type {keyof typeof READINGS} */ name) => {
+      const tile = readingSwitch(name), attribute = READINGS[name].attribute;
+      const lit = (/** @type {string} */ on, /** @type {string} */ off) => ({ map_range: { key: 'deck.reading', [attribute]: on, default: name === picked[0] ? on : off } });
+      const chosen = (/** @type {string} */ on, /** @type {string} */ off) => { const m = lit(on, off); for (const other of picked) if (other !== name) m.map_range[READINGS[other].attribute] = off; return m; };
+      return {
+        ...tile, id: `${id}_pick_${name}`,
+        text: { ...tile.text, label: { ...tile.text.label, color: chosen(ON, OFF) } }, style: { ...tile.style, border: { color: chosen(ON, DARK) } },
+        tap_action: { action: 'set-state', values: readingShown(name) }
+      };
+    };
+    const readingViews = {
+      type: 'custom:lcards-layout-card', id: `${id}_reading_views`, console: id, view_layout: { 'grid-area': 'readings', overflow: 'hidden' },
+      layout: {
+        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"switches"\n"picks"',
+        areas: { switches: { visible: { when: inView('hours') } }, picks: { visible: { when: inView('hours', false) } } }
+      },
+      cards: [
+        { ...readingBlock, view_layout: { ...readingBlock.view_layout, 'grid-area': 'switches' } },
+        { ...readingBlock, id: `${id}_picks`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'picks' }, cards: [{ ...status, id: `${id}_picks_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(pickTile)] }
+      ]
+    };
     const charts = {
       type: 'custom:lcards-layout-card', id: `${id}_charts`, console: id, view_layout: { 'grid-area': 'charts' },
       layout: {
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
         // (the days first: a lane of its own, lower than a chart, that stays while the panes scroll)
-        'grid-template-rows': `${Math.round(T.row * 0.9)}px minmax(0, 1fr)`,
-        'grid-template-areas': '"p_days"\n"panes"',
-        areas: { p_days: { visible: { when: hasWeather } } }
+        // (one of the three views is open: the rows of the others are closed)
+        'grid-template-rows': `${T.fine + 10}px ${Math.round(T.row * 0.9)}px minmax(0, 1fr) ${T.fine + 6}px minmax(0, 1fr) minmax(0, 1fr)`,
+        'grid-template-areas': '"views"\n"p_days"\n"panes"\n"shown"\n"places"\n"week"',
+        areas: {
+          p_days: { visible: { when: [inView('hours'), hasWeather] } }, panes: { visible: { when: inView('hours') } },
+          shown: { visible: { when: inView('hours', false) } }, places: { visible: { when: inView('places') } }, week: { visible: { when: inView('week') } }
+        }
       },
-      cards: [daysChart, panes]
+      cards: [viewTabs, daysChart, panes, readingName('shown'), placesChart, week]
     };
     const wideDeck = !places.length || !wide ? null : {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),
@@ -2026,7 +2120,7 @@ export default {
         'grid-template-rows': `${T.row}px minmax(0, 1fr)`,
         'grid-template-areas': '"strip strip"\n"readings charts"'
       },
-      cards: [strip, readingBlock, ...(picked.length ? [charts] : [])]
+      cards: [strip, ...(picked.length ? [readingViews, charts] : [readingBlock])]
     };
     const deck = !places.length ? null : wideDeck ?? {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),

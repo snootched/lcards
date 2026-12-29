@@ -218,6 +218,12 @@ export function unknownKeys(value, schema, pathPrefix = '', out = [], isCardRoot
     const branch = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])].filter(b => b?.properties?.type?.const === value.type);
     if (branch.length === 1) schema = branch[0];
   }
+  // An anyOf of whole objects (a chart's sources): the branch that knows every key here, so a key both a
+  // place and an entity have (forecast) is checked as this one's
+  if (!isCardRoot && !schema.properties && Array.isArray(schema.anyOf)) {
+    const whole = schema.anyOf.find((/** @type {any} */ b) => b?.properties && Object.keys(value).every((k) => k in b.properties));
+    if (whole) schema = whole;
+  }
   // `openWhen: { field: value }`: an object that takes any extra keys when a sibling
   // field has that value (a fire-dom-event action's integration payload, #407).
   const open = !!schema.openWhen && Object.entries(schema.openWhen).every(([k, want]) => value[k] === want);
@@ -669,6 +675,7 @@ export function consoleKeyIssues(node) {
   if (hasKey(node.control)) out.push({ path: 'control.key', message: 'control.key needs console: <name> on the card (the card will not load without it)' });
   (Array.isArray(node.sources) ? node.sources : []).forEach((/** @type {any} */ source, /** @type {number} */ i) => {
     if (typeof source?.entity_key === 'string' && source.entity_key !== '') out.push({ path: `sources[${i}].entity_key`, message: `entity_key reads the console key "${source.entity_key}", but the card names no console: add console: <name> to the card` });
+    if (typeof source?.attribute_key === 'string' && source.attribute_key !== '') out.push({ path: `sources[${i}].attribute_key`, message: `attribute_key reads the console key "${source.attribute_key}", but the card names no console: add console: <name> to the card` });
     if (typeof source?.place_key === 'string' && source.place_key !== '') out.push({ path: `sources[${i}].place_key`, message: `place_key reads the console key "${source.place_key}", but the card names no console: add console: <name> to the card` });
   });
   for (const list of ['state_bands', 'value_bands']) (Array.isArray(node[list]) ? node[list] : []).forEach((/** @type {any} */ band, /** @type {number} */ i) => {

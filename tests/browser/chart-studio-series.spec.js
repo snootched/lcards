@@ -146,14 +146,14 @@ test('the studio shows the 3D options for the 3D chart types', async ({ page }) 
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'surface', sources: [{ entity: 'sensor.demo_temperature' }] }, 'appearance');
     expect(await sectionHeaders(page)).toContain('3D');
     const fields = await page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section[header="3D"] ha-selector'))].map((s) => s.label));
-    expect(fields).toEqual(['Rows', 'Turn slowly by itself', 'Grid lines on the surface']);
+    expect(fields).toEqual(['Rows', 'Turn slowly by itself', 'Camera distance', 'Grid lines on the surface']);
     await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
         studio._updateConfig('chart_type', 'scatter3D');
         await studio.updateComplete;
     });
     const scatter = await page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section[header="3D"] ha-selector'))].map((s) => s.label));
-    expect(scatter).toEqual(['Turn slowly by itself']);
+    expect(scatter).toEqual(['Turn slowly by itself', 'Camera distance']);
 });
 
 test('each chart type shows its own section', async ({ page }) => {

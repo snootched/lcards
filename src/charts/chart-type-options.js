@@ -75,7 +75,7 @@ export const OPTION_CHART_TYPES = {
     // how many series are drawn, for a layout to read
     count_key: CART,
     // a line at a time of its own, on a time axis
-    'cursor.offset': STATE_BANDS,
+    'cursor.offset': [...STATE_BANDS, 'heatmap'],
     'cursor.color': STATE_BANDS,
 
     // colours
@@ -229,7 +229,10 @@ export const OPTION_CHART_TYPES = {
     'style.sankey.links.color': ['sankey'],
     'style.sankey.links.curveness': ['sankey'],
     'style.bar_race.max_items': ['barRace'],
+    'style.heatmap.same_scale': ['heatmap'],
     'style.grid3d.rotate': THREE_D,
+    'style.grid3d.colors': ['bar3D', 'surface'],
+    'style.grid3d.camera_distance': ['bar3D', 'surface', 'scatter3D'],
     'style.grid3d.rows': ['bar3D', 'surface'],
     'style.surface.wireframe': ['surface'],
 

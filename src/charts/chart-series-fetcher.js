@@ -87,7 +87,8 @@ export function carryToEnd(points, end) {
  */
 export function windowPoints(series, raw, span, now = Date.now()) {
   const inWindow = raw.filter(p => p.t <= span.end);
-  if (series.group_by?.duration && !series.keepState) return groupBy(inWindow, series.group_by, span, now);
+  // (a forecast's groups run to its last entry, not to now)
+  if (series.group_by?.duration && !series.keepState) return groupBy(inWindow, series.group_by, span, series.kind === 'forecast' && inWindow.length ? inWindow[inWindow.length - 1].t + 1 : now);
   // a forecast drawn entry by entry (a timeline): the entry the window starts in is kept, from the window's start
   if (series.kind === 'forecast' && series.entries) return trimToWindow(inWindow, span.start);
   // per-period values (statistics) and a forecast's entries: nothing is carried
@@ -414,6 +415,13 @@ export class ChartSeriesFetcher {
         state.raw = places.forecast(series.place, reading, series.forecast.type, series.placeSource ?? null)
           .map((/** @type {any} */ entry) => ({ t: Date.parse(entry.datetime), v: series.entries ? forecastEntryText(entry) : toNumericValue(entry[reading]), source: entry.source }))
           .filter((/** @type {any} */ p) => Number.isFinite(p.t) && p.v !== null);
+        // (forecast.record: what was recorded first, as one series)
+        if (series.forecast.record) {
+          const now = Date.now(), next = state.raw.findIndex((/** @type {any} */ p) => p.t > now);
+          const past = places.recorded(series.place, reading, series.placeSource ?? null).map((/** @type {any} */ p) => ({ t: p.t, v: toNumericValue(p.v) })).filter((/** @type {any} */ p) => p.v !== null && p.t <= now);
+          // (the value now holds until the first hour ahead)
+          state.raw = [...past, ...(past.length ? [{ t: now, v: past[past.length - 1].v }] : []), ...(next < 0 ? [] : state.raw.slice(next))];
+        }
       } else {
         state.raw = places.recorded(series.place, series.attribute, series.placeSource ?? null)
           .map((/** @type {any} */ p) => ({ t: p.t, v: series.keepState ? String(p.v) : toNumericValue(p.v) }))
@@ -422,7 +430,7 @@ export class ChartSeriesFetcher {
       this._markDirty(index);
     };
     const from = series.latestOnly ? Date.now() - LATEST_LOOKBACK_MS : span.start;
-    const off = places.follow(series.place, read, { back: ahead ? 0 : Math.max(0, (Date.now() - from) / 3_600_000) });
+    const off = places.follow(series.place, read, { back: ahead && !series.forecast.record ? 0 : Math.max(0, (Date.now() - from) / 3_600_000) });
     // (what another card already loaded is there at once)
     read();
     return off;

@@ -149,6 +149,21 @@ test('compare: a key turns one line into a line for each source and back, and th
     await expectNoErrors(page);
 });
 
+test('attribute_key: one chart shows the reading a key names, and draws the other when it changes', async ({ page }) => {
+    await mountCase(page, 'chart-source-key');
+    await page.evaluate((u) => window.__setState('weather.home', { state: 'windy', attributes: { ...u, friendly_name: 'Home', temperature: 20, wind_speed: 33 } }), units);
+    await setPlaces(page, [{ id: 'home', name: 'Home', entities: ['weather.home'] }]);
+    await reconfigure(page, {
+        type: 'custom:lcards-chart', console: 'bridge', height: 240, graph_span: '24h', chart_type: 'heatmap', style: { heatmap: { same_scale: true } },
+        sources: [{ place: 'home', name: 'HOME', attribute: 'temperature', attribute_key: 'reading', group_by: { func: 'avg', duration: '1h' } }]
+    });
+    const last = () => card(page, (c) => { const d = c._chart?.chart?.getOption?.()?.series?.[0]?.data ?? []; return d.length ? d[d.length - 1].value[3] : null; });
+    await expect.poll(last).toBe(20);
+    await setKey(page, { reading: 'wind_speed' });
+    await expect.poll(last).toBe(33);
+    await expectNoErrors(page);
+});
+
 test('a chart shades the nights of a place and its normals; the key moves both; blocks and arrows stay off the scale', async ({ page }) => {
     await mountCase(page, 'chart-source-key');
     await page.evaluate((u) => {

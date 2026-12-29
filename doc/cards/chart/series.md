@@ -68,6 +68,7 @@ sources:
 |-----|------|---------|-------------|
 | `entity` | string | required | The entity to plot |
 | `attribute` | string | the state | Plot this attribute instead of the state |
+| `attribute_key` | string | - | A key of the card's console that holds the attribute to plot. `attribute` is plotted while it has no value. The card needs `console` |
 
 ## Long-term statistics
 
@@ -159,8 +160,9 @@ sources:
 - Without `forecast` it plots what Home Assistant recorded over the chart's window. With `forecast` it plots what is ahead. Two sources, one of each, make one line through now.
 - `attribute` names the reading as a weather entity does. `condition` is the sky, for a [`rangeBar` timeline](./types#timelines).
 - `place_key` follows a [console key](../../core/console-state) that holds the place's id. The card needs `console`.
+- `attribute_key` follows a console key that holds the reading to plot, so buttons can choose between temperature, wind and pressure in one chart.
+- `forecast.record: true` starts the forecast with what was recorded, as one series through now: a row of a heatmap, for example. Give it a `group_by` of an hour.
 - Long-term statistics do not apply: which sensor gives a reading can change from hour to hour.
-
 - `compare: true` draws a line for each weather source of the place that has the reading, named by the source, in place of the one line made from them all. What is recorded and what is forecast by one source share a colour.
 
 The example needs a place and weather services, which this site does not have, so it is YAML only.
@@ -182,12 +184,49 @@ sources:
       type: hourly
 ```
 
+Two places compared hour by hour, on one scale, showing the reading a button chose:
+
+```yaml
+type: custom:lcards-chart
+chart_type: heatmap
+console: weather
+graph_span: 48h
+span:
+  offset: +24h
+sources:
+  - place: toronto
+    name: Toronto
+    attribute: temperature
+    attribute_key: reading.shown
+    forecast:
+      type: hourly
+      record: true
+    group_by:
+      func: avg
+      duration: 1h
+  - place: ottawa
+    name: Ottawa
+    attribute: temperature
+    attribute_key: reading.shown
+    forecast:
+      type: hourly
+      record: true
+    group_by:
+      func: avg
+      duration: 1h
+style:
+  heatmap:
+    same_scale: true
+```
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `place` | string | - | The id of a place set up in **LCARdS Config > Weather > Places** |
 | `place_key` | string | - | A key of the card's console that holds the place's id. `place` is plotted while it has no value |
 | `attribute` | string | `temperature` | The reading to plot. On a `rangeBar` timeline the default is `condition` |
+| `attribute_key` | string | - | A key of the card's console that holds the reading to plot. `attribute` is plotted while it has no value |
 | `forecast.type` | string | `hourly` | `hourly`, `twice_daily` or `daily` |
+| `forecast.record` | boolean | `false` | Start with what was recorded, up to now |
 | `compare` | boolean / object | `false` | `true` draws each weather source of the place as a line of its own. `{ when: { ... } }` does so while a console key or an entity meets the condition (or every condition of a list) |
 | `compare.count_key` | string | - | A key of the card's console that gets how many weather sources the place has for the reading |
 | `entity` | string | - | What the source plots while the place is not in the list |
