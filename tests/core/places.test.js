@@ -208,6 +208,9 @@ test('a chart: a forecast is the first source\'s, carried on by the next one whe
     assert.deepEqual([of(place(), 'humidity'), of(place(), 'templow'), of(place(), 'pressure')], [[70], [0], []]);
     assert.deepEqual(of(place({ forecasts: { temperature: 'owm' } }), 'temperature'), [10, 5]);
     assert.deepEqual(forecastEntries(resolvePlace(place(), hass), hass, 'temperature', 'daily', get), []);
+    // in the evening today's entry has a low and no high: it is there still (its cell was blank, 2026-12-29)
+    const evening = () => [{ datetime: '2026-12-29T20:30:00Z', temperature: null, templow: -3, condition: 'clear-night' }, { datetime: '2026-12-30T20:30:00Z', temperature: 3, templow: -3 }];
+    assert.deepEqual(forecastEntries(resolvePlace(place(), hass), hass, 'temperature', 'daily', evening).map((e) => e.datetime.slice(8, 10)), ['29', '30']);
     // one source alone, to compare them; which sources have a reading at all, now or ahead
     const both = resolvePlace(place(), hass), [first, second] = both.sources.map((s) => s.id);
     const alone = (/** @type {string} */ id) => forecastEntries(both, hass, 'temperature', 'hourly', get, id).map((e) => e.source);

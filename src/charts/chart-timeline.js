@@ -127,7 +127,7 @@ export function buildTimelineSeries({ series, points, ctx }) {
           const sky = condition ? skyWords(ctx.formatState(stateObj, condition) || condition, condition) : '';
           // (a day's cell says which day it is: the lane is read without a ruler beside it)
           const day = daily ? (ctx.dayName ?? dayNameOf)(p.t) : '';
-          const label = [day, high !== '' ? `${high}°` : '', low !== '' ? `${low}°` : '', sky].filter(Boolean).join(' ');
+          const label = [day, high !== '' ? `${high}°` : '', low !== '' ? `${high === '' ? 'low ' : ''}${low}°` : '', sky].filter(Boolean).join(' ');
           return { start: p.t, end: list[i + 1]?.t ?? p.t + period, color: timelineColor(s, condition, stateObj, ctx), state: condition, label };
         })
       };

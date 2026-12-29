@@ -352,6 +352,7 @@ test('a weather forecast on a timeline: a bar for each entry, from its time to t
     const plain = defaultTimelineContext({ readVar: () => '#444', stateObjFor: () => null, dayStart: (t) => t });
     const at = new Date(2026, 11, 27, 12).getTime();
     assert.equal(buildTimelineSeries({ series: [days], points: [pts([at, forecastEntryText({ temperature: 3, templow: -2, condition: 'snowy' })])], ctx: plain })[0].runs[0].label, 'SUN 27 3° -2° Snowy');
+    assert.equal(buildTimelineSeries({ series: [days], points: [pts([at, forecastEntryText({ templow: -2, condition: 'snowy' })])], ctx: plain })[0].runs[0].label, 'SUN 27 low -2° Snowy');
     // a chart that works in wall-clock time (Home Assistant's zone written as UTC) reads the day in UTC: a day that
     // starts at a whole UTC day there is named by that date, whatever the viewer's own zone
     const { dayNameOf } = await import('../../src/charts/chart-timeline.js');

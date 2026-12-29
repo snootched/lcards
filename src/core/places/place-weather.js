@@ -306,10 +306,12 @@ export function forecastEntries(resolved, hass, reading, type, lists, only = nul
     /** @type {any[]} */
     const out = [];
     let end = -Infinity;
+    // (in the evening a service has no high left for today, and its entry has the night's low alone)
+    const says = (/** @type {any} */ e) => e?.[reading] != null || (reading === 'temperature' && type === 'daily' && e?.templow != null);
     for (const source of sourcesFor(resolved, reading, 'forecasts')) {
         if (!source.weather || (only && source.id !== only)) continue;
         const own = hass?.states?.[source.weather]?.attributes;
-        const entries = (lists(source.weather, type) ?? []).filter((e) => e?.[reading] != null && Date.parse(e.datetime) > end).sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
+        const entries = (lists(source.weather, type) ?? []).filter((e) => says(e) && Date.parse(e.datetime) > end).sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
         for (const entry of entries) {
             const converted = { ...entry, source: source.name };
             for (const key of Object.keys(entry)) {

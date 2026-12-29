@@ -153,6 +153,13 @@ test('compare: a key turns one line into a line for each source and back, and th
     await setKey(page, { compare: true });
     await expect.poll(async () => (await names()).split(',').length).toBe(4);
     await expect.poll(() => card(page, (c) => c._chart?.chart?.getOption?.()?.legend?.[0]?.data?.map((d) => d.name ?? d)[0])).toBe('TEMPERATURE · 2 SOURCES');
+    // a tap on that heading is no switch of its own: it shows the lines that were tapped away
+    const hidden = () => card(page, (c) => Object.values(c._chart.chart.getOption().legend[0].selected ?? {}).filter((on) => !on).length);
+    const toggle = (/** @type {number} */ n) => card(page, `(c) => { const l = c._chart.chart.getOption().legend[0].data[${n}]; c._chart.chart.dispatchAction({ type: 'legendToggleSelect', name: l.name ?? l }); }`);
+    await toggle(1);
+    await expect.poll(hidden).toBe(1);
+    await toggle(0);
+    await expect.poll(hidden).toBe(0);
     await setKey(page, { place: 'home' });
     await expect.poll(count).toBe(1);
     await setKey(page, { compare: false });

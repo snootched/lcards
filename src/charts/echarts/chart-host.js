@@ -125,6 +125,11 @@ export class ChartHost {
     this._zoomListeners = [];
 
     this.chart.on('datazoom', () => this._zoomChanged());
+    // The heading over lines that compare sources is no line of its own: a tap on it shows them all again
+    this.chart.on('legendselectchanged', (/** @type {any} */ event) => {
+      const heading = /** @type {any} */ (this.chart.getOption())?.series?.find((/** @type {any} */ s) => s?.id === 'heading')?.name;
+      if (heading !== undefined && event?.name === heading) this.chart.dispatchAction({ type: 'legendAllSelect' });
+    });
     // Touch drags scroll the page; drag-to-zoom is for mice and pens.
     this._onPointerDown = (/** @type {PointerEvent} */ event) => {
       const touch = event.pointerType === 'touch';
