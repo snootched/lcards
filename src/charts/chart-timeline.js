@@ -90,6 +90,18 @@ export function timelineColor(series, state, stateObj, ctx) {
 }
 
 /**
+ * A weather condition in words. On some page loads Home Assistant's state words never arrive and it gives the
+ * bare state back (partlycloudy, clear-night): that is written as words.
+ * @param {string} said - what Home Assistant said
+ * @param {string} condition - the bare state
+ */
+export function skyWords(said, condition) {
+  if (said !== condition) return said;
+  const words = condition.replace('partlycloudy', 'partly cloudy').replace(/[-_]/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
  * rangeBar rows: one per source, its runs (bars) named after the source. Each
  * run carries the state and its text for the label and tooltip.
  * @param {Object} args
@@ -112,7 +124,7 @@ export function buildTimelineSeries({ series, points, ctx }) {
         name: s.name,
         runs: list.map((p, i) => {
           const [high = '', low = '', condition = ''] = String(p.v ?? '').split(ENTRY_SEPARATOR);
-          const sky = condition ? (ctx.formatState(stateObj, condition) || condition) : '';
+          const sky = condition ? skyWords(ctx.formatState(stateObj, condition) || condition, condition) : '';
           // (a day's cell says which day it is: the lane is read without a ruler beside it)
           const day = daily ? (ctx.dayName ?? dayNameOf)(p.t) : '';
           const label = [day, high !== '' ? `${high}°` : '', low !== '' ? `${low}°` : '', sky].filter(Boolean).join(' ');

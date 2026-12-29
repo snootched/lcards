@@ -155,7 +155,7 @@ sources:
 | `state_bands` | list | - | An entity's states shaded behind the series: see [State bands](./series#state-bands) |
 | `value_bands` | list | - | Ranges of values shaded behind the series: see [Value bands](./series#value-bands) |
 | `sync_group` | string | - | Charts that move together when you hover or zoom one: see [Linked charts](./linked#linked-charts) |
-| `count_key` | string | - | A [console](../../core/console-state) key that gets how many of the chart's series are drawn now (their [`visible`](./series) holds and they have a value in the window), so a layout can close the chart's row while it has none |
+| `count_key` | string | - | A [console](../../core/console-state) key that gets how many names the chart draws now: the series whose [`visible`](./series) holds and that have a value in the window. Series of one name (a record and its forecast) count once, and arrows under a line do not count. With it a layout can close the chart's row while it has none |
 | `split` | object | - | Let a line, area, column or scatter chart split into a small chart per series: see [split](./linked#split) |
 | `graph_span` | string | `24h` | How much time the chart shows: see [Time window](./series#time-window) |
 | `span` | object | - | Line the window up with the calendar, or move it back: see [Time window](./series#time-window) |

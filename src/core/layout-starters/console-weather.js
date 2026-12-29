@@ -130,6 +130,8 @@ const READINGS_DEFAULT = 'temperature, feels_like, precipitation_chance, precipi
 const FRAME = 4;
 /** How many entities of a place's own the column at LOCAL has a tile for (what `state_key` names) */
 const OWN_TILES = 8;
+/** The readings that have an instrument at LOCAL @type {Set<string>} */
+const AT_LOCAL = new Set(['wind', 'pressure', 'air_quality']);
 /** The time to the next sunrise or sunset, from the timeline's time */
 const SUN_IN = "[[[ const a = entity && entity.attributes ? entity.attributes : {}; const t = Date.now() + (config.forecast ? Number(config.forecast.offset) || 0 : 0) * 3600000; const up = Date.parse(a.next_rising) || Infinity, down = Date.parse(a.next_setting) || Infinity; const next = Math.min(up, down); if (next === Infinity) return ''; const mins = Math.max(0, Math.round((next - t) / 60000)); return (up < down ? 'RISES' : 'SETS') + ' IN ' + (mins >= 60 ? Math.floor(mins / 60) + ' H ' : '') + (mins % 60) + (mins >= 60 ? '' : ' MIN'); ]]]";
 /** Which way the pressure goes, where the place says (falling, rising, steady) */
@@ -320,8 +322,14 @@ const placeName = (p, before = '') => (p.central
   : `${before}${p.name.toUpperCase()}`);
 /** The selected place's name, on a card that follows the place's key: a place of LCARdS Config as it is called now, another one as its reticle wrote it */
 const SELECTED_NAME = "(entity && String(entity.entity_id).startsWith('weather.place_') ? String(entity.attributes.friendly_name).toUpperCase() : '{console:place.name}')";
+/**
+ * (JavaScript) a weather entity's condition in words. On some page loads Home Assistant's own state words never
+ * arrive (two of its translation answers land together, seen with 2026.12) and it gives the bare state back:
+ * partlycloudy, clear-night. Those are then written as words here.
+ */
+const SKY = "((w) => w === entity.state ? w.replace('partlycloudy', 'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))";
 /** The sky at a place of LCARdS Config, and whose weather it is when the place borrows it from the nearest one */
-const PLACE_SKY = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const near = a.nearest_place ? String(a.nearest_place).toUpperCase() + ', ' + a.nearest_distance + ' ' + a.distance_unit : ''; const sky = entity.state === 'unavailable' ? (near || a.source || (config.forecast && config.forecast.offset) ? 'NO VALUE FOR THIS TIME' : 'NOTHING LINKED') : entity.state === 'unknown' ? '' : hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); return [sky, near].filter(Boolean).join(' · '); ]]]";
+const PLACE_SKY = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const near = a.nearest_place ? String(a.nearest_place).toUpperCase() + ', ' + a.nearest_distance + ' ' + a.distance_unit : ''; const sky = entity.state === 'unavailable' ? (near || a.source || (config.forecast && config.forecast.offset) ? 'NO VALUE FOR THIS TIME' : 'NOTHING LINKED') : entity.state === 'unknown' ? '' : " + SKY + "; return [sky, near].filter(Boolean).join(' · '); ]]]";
 /** What the readings are: observed when and by whom, recorded, or forecast by whom; and whose weather a place that moves shows */
 const PLACE_STATUS = "[[[ if (!entity || !String(entity.entity_id).startsWith('weather.place_')) return ''; const a = entity.attributes || {}; const offset = config.forecast ? Number(config.forecast.offset) || 0 : 0; const near = a.nearest_place ? a.nearest_place + ', ' + a.nearest_distance + ' ' + a.distance_unit : ''; if (entity.state === 'unavailable') return offset > 0 ? 'NO FORECAST FOR THIS TIME' : offset < 0 ? 'NOTHING RECORDED AT THIS TIME' : 'NOTHING LINKED TO THIS PLACE'; const at = a.observed && !Number.isNaN(Date.parse(a.observed)) ? new Date(a.observed).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''; const by = near || (offset === 0 && a.station) || a.source || ''; return [(offset > 0 ? 'FORECAST' : offset < 0 ? 'RECORDED' : at ? 'OBSERVED ' + at : 'NOW'), by].filter(Boolean).join(' · ').toUpperCase(); ]]]";
 
@@ -532,6 +540,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
     for (const [key, value] of Object.entries(readingShown(first))) keys[key] = { type: 'string', default: value, saved: false };
   }
   // (which of a place's own entities have a pane in the deck: by their number at the place)
+  // the reading or the entity whose tile at LOCAL was tapped last: its tile and its pane come into view
+  if (extras.own) keys['deck.focus'] = { type: 'string', default: '', saved: false };
   if (extras.own) for (let n = 1; n <= OWN_TILES; n++) keys[`deck.own.${n}`] = { type: 'boolean', default: false, saved: false };
   // (whether a reading's sources are compared, a line for each; kept on this page alone)
   for (const name of extras.compared ?? []) keys[`deck.compare.${name}`] = { type: 'boolean', default: false, saved: false };
@@ -1084,7 +1094,7 @@ export default {
     // position is; a tap on the card puts it away. The selected place stays the selected place ──
     const trackersShown = marked('trackers.on');
     /** A place's conditions in a line: the sky, the wind rounded with the way it blows from, the humidity */
-    const CONDITIONS = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]";
+    const CONDITIONS = "[[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [" + SKY + "]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]";
     /** The same for a place of LCARdS Config: words where nothing is known, and whose weather a place that moves shows */
     const PLACE_CONDITIONS = CONDITIONS.replace("const parts = [", "if (entity.state === 'unavailable') return config.forecast && config.forecast.offset ? 'NO VALUE FOR THIS TIME' : 'NOTHING LINKED TO THIS PLACE'; const parts = entity.state === 'unknown' ? [] : [").replace("return parts.join", "if (a.nearest_place) parts.push('AT ' + String(a.nearest_place).toUpperCase() + ', ' + a.nearest_distance + ' ' + a.distance_unit); return parts.join");
     /** How far from home and how old the position is, in words (the zone home; nothing while either place is unknown) */
@@ -1792,6 +1802,8 @@ export default {
     const picked = wide && anyWeather ? consoleReadings(params.readings) : [];
     /** The slots for the selected place's own entities (at places of LCARdS Config; a typed place has its list) */
     const ownSlots = wide && hasLocal && anyCentral && picked.length ? Array.from({ length: OWN_TILES }, (_, i) => i + 1) : [];
+    /** While the tile of a reading (or an own entity) at LOCAL was the last that was tapped @param {string} name */
+    const tappedAt = (name) => ({ key: 'deck.focus', state: name, default: false });
     const ownOn = (/** @type {number} */ n) => ({ key: `deck.own.${n}`, state: true, default: false });
     const strip = {
       type: 'custom:lcards-layout-card', id: `${id}_strip`, console: id,
@@ -1814,7 +1826,7 @@ export default {
             name: { show: false },
             label: { content: placeName(p), show: true, position: 'top-left', font_size: T.control, color: bySelected(ON, LIGHT) },
             ...(hasOwn(p) ? {
-              sky: { content: p.central ? PLACE_SKY : '{entity.state}', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF },
+              sky: { content: p.central ? PLACE_SKY : `[[[ return entity ? ${SKY} : ''; ]]]`, show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF },
               value: { content: readingText('temperature'), show: true, position: 'center-right', font_size: T.control, color: LIGHT }
             } : {
               // (a place with no weather entity says so)
@@ -1947,7 +1959,7 @@ export default {
     /** A reading's lines: what was recorded and what is forecast, as one name */
     const readingSources = (/** @type {keyof typeof READINGS} */ name, /** @type {string} */ colour, /** @type {Record<string, any>} */ more = {}) => {
       const r = /** @type {any} */ (READINGS[name]);
-      const source = { ...own, attribute: r.attribute, name: (r.chart ?? r.label).toUpperCase(), ...more };
+      const source = { ...own, attribute: r.attribute, name: (r.direction && more.compare !== true ? `${r.label} and direction` : r.chart ?? r.label).toUpperCase(), ...more };
       // (an index is blocks, and the wind's line has its direction as arrows under it)
       const drawn = r.type === 'blocks' ? { ...source, type: 'blocks' } : source;
       const lines = (/** @type {Record<string, any>} */ as, /** @type {Record<string, any>} */ ahead = {}) => [...(r.recorded === false ? [] : [{ ...as, color: colour === ON ? OFF : colour }]), { ...as, forecast: { type: 'hourly' }, color: colour, ...ahead }];
@@ -1978,11 +1990,13 @@ export default {
     const groupOf = (/** @type {string} */ name) => groups.find((g) => g.members.includes(/** @type {any} */ (name)));
     const comparedStyle = { ...paneStyle, colors: { ...paneStyle.colors, series: GROUP_COLORS } };
     const isOn = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true });
+    /** While a group's joined pane has two readings or more: with one, splitting and joining would change nothing (its chart counts names, not lines) */
+    const hasSeveral = (/** @type {string} */ group) => ({ key: `deck.shown.${group}`, above: 1, default: false });
     /** While the place has data for a reading: with none its pane stays closed */
     const hasData = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.data.${name}`, above: 0, default: true });
     const groupChart = (/** @type {typeof groups[number]} */ g) => paneChart(`join_${g.id}`, `j_${g.id}`, {
       chart_type: 'line', ...normals(g.members),
-      // (how many of its lines are drawn: the pane's row closes while there are none)
+      // (how many of its readings are drawn: the pane's row closes while there are none)
       count_key: `deck.shown.${g.id}`,
       // (a reading whose sources are compared leaves the group for a pane of its own)
       sources: g.members.flatMap((name, n) => readingSources(name, GROUP_COLORS[n % GROUP_COLORS.length], { visible: { when: canCompare(name) ? [isOn(name), compared(name, false)] : isOn(name) }, ...(n === 2 ? { stroke_dash: 4 } : {}) }))
@@ -2001,29 +2015,29 @@ export default {
     };
     // The panes, in the order of the readings: a group where its first reading stands, then a row for each of
     // its readings (open while the group is split), and a row for each reading that has a unit to itself
-    /** @type {{ areas: string, on: any[] }[]} */
+    /** @type {{ areas: string, on: any[], tab?: any[], focus?: string }[]} */
     const paneRows = [];
     /** @type {any[]} */
     const paneCards = [];
     // (first the place's own entities whose tile at LOCAL is on: how each is drawn is LCARdS's to pick)
     for (const n of ownSlots) {
-      paneRows.push({ areas: `. own_${n}`, on: [ownOn(n), { key: `deck.data.own_${n}`, above: 0, default: false }] });
+      paneRows.push({ areas: `. own_${n}`, on: [ownOn(n), { key: `deck.data.own_${n}`, above: 0, default: false }], focus: `own.${n}` });
       paneCards.push(paneChart(`own_${n}`, `own_${n}`, { chart_type: 'line', count_key: `deck.data.own_${n}`, sources: [{ entity_key: `local.entity.${n}`, type: 'auto', color: ON }] }));
     }
     const placed = new Set();
     for (const name of picked) {
       const g = groupOf(name);
-      if (!g) { paneRows.push({ areas: `. p_${name}`, on: [isOn(name), hasData(name), hasWeather] }); paneCards.push(readingChart(name)); continue; }
+      if (!g) { paneRows.push({ areas: `. p_${name}`, on: [isOn(name), hasData(name), hasWeather], focus: name }); paneCards.push(readingChart(name)); continue; }
       if (placed.has(g.id)) continue;
       placed.add(g.id);
       const split = (/** @type {boolean} */ yes) => ({ key: `deck.split.${g.id}`, state: yes, default: !yes });
       // compared while the group is joined: a pane of its own over the group's, a line for each source
       for (const m of g.members.filter(canCompare)) {
-        paneRows.push({ areas: `. x_${m}`, on: [split(false), compared(m, true), isOn(m), hasData(m), hasWeather] });
+        paneRows.push({ areas: `. x_${m}`, on: [split(false), compared(m, true), isOn(m), hasData(m), hasWeather], focus: m });
         paneCards.push(paneChart(`compare_${m}`, `x_${m}`, { chart_type: 'line', ...normals([m]), sources: readingSources(m, ON, { compare: true }).filter((/** @type {any} */ s) => s.type !== 'arrows'), style: comparedStyle }));
       }
-      // joined: the group's one pane, with a tab at its left that splits it
-      paneRows.push({ areas: `t_${g.id} j_${g.id}`, on: [split(false), { key: `deck.shown.${g.id}`, above: 0, default: g.members.some((m) => /** @type {any} */ (READINGS[m]).on === true) }, hasWeather] });
+      // joined: the group's one pane, with a tab at its left that splits it while there is something to split
+      paneRows.push({ areas: `t_${g.id} j_${g.id}`, on: [split(false), { key: `deck.shown.${g.id}`, above: 0, default: g.members.some((m) => /** @type {any} */ (READINGS[m]).on === true) }, hasWeather], tab: [split(false), hasSeveral(g.id), hasWeather], focus: g.members.find((m) => AT_LOCAL.has(m)) });
       paneCards.push(groupChart(g), {
         type: 'custom:lcards-button', id: `${id}_split_${g.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `t_${g.id}`, margin: '2px 0' },
         text: { name: { show: false }, label: { content: '⋮', show: true, position: 'center', font_size: T.control, color: LIGHT } },
@@ -2031,13 +2045,13 @@ export default {
         tap_action: { action: 'set-state', key: `deck.split.${g.id}`, value: true }
       });
       // split: a pane a reading, and a lit bracket down their left side that joins them again
-      for (const m of g.members) { paneRows.push({ areas: `b_${g.id} p_${m}`, on: [split(true), isOn(m), hasData(m), hasWeather] }); paneCards.push(readingChart(m)); }
+      for (const m of g.members) { paneRows.push({ areas: `b_${g.id} p_${m}`, on: [split(true), isOn(m), hasData(m), hasWeather], focus: m }); paneCards.push(readingChart(m)); }
       paneCards.push({
         // (it spans the group's rows: as high as the panes that are open. A named area with no condition of its own, so
         // its column stays open when every group is split. A layout of its own, whose one
         // area is there while the group is split, so nothing of it is drawn while the group is joined)
         type: 'custom:lcards-layout-card', id: `${id}_join_${g.id}_states`, console: id, view_layout: { 'grid-area': `b_${g.id}`, margin: '2px 0' },
-        layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"bracket"', areas: { bracket: { visible: { when: split(true) } } } },
+        layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"bracket"', areas: { bracket: { visible: { when: [split(true), hasSeveral(g.id)] } } } },
         cards: [{
           type: 'custom:lcards-button', id: `${id}_join_${g.id}`, console: id, preset: 'outline', min_height: 0, view_layout: { 'grid-area': 'bracket' },
           text: { name: { show: false }, label: { content: '▸', show: true, position: 'center', font_size: T.fine, color: ON } },
@@ -2045,6 +2059,11 @@ export default {
           tap_action: { action: 'set-state', key: `deck.split.${g.id}`, value: false }
         }]
       });
+    }
+    // the chart a tile at LOCAL turned on comes into view: with four or more open its pane can be past the block's foot
+    if (ownSlots.length) for (const r of paneRows) {
+      const chart = paneCards.find((c) => c.view_layout['grid-area'] === r.areas.split(' ')[1]);
+      if (chart && r.focus && (r.focus.startsWith('own.') || AT_LOCAL.has(r.focus))) chart.view_layout = { ...chart.view_layout, scroll_into_view: { when: [tappedAt(r.focus), ...r.on] } };
     }
     const panes = {
       // (more panes than fit: none is lower than PANE_MIN, and the block scrolls under the days' lane)
@@ -2057,16 +2076,16 @@ export default {
         'grid-template-areas': paneRows.map((r) => `"${r.areas}"`).join('\n'),
         // a pane's row is open while its reading is switched on (a group's: while one of its readings is)
         // (and while the place has a weather entity: without one a line over the readings says so)
-        areas: Object.fromEntries(paneRows.flatMap((r) => r.areas.split(' ').filter((a) => a !== '.' && !a.startsWith('b_')).map((a) => [a, { visible: { when: r.on } }])))
+        areas: Object.fromEntries(paneRows.flatMap((r) => r.areas.split(' ').filter((a) => a !== '.' && !a.startsWith('b_')).map((a) => [a, { visible: { when: a.startsWith('t_') && r.tab ? r.tab : r.on } }])))
       },
       cards: paneCards
     };
     const inView = (/** @type {string} */ view, yes = true) => ({ key: 'deck.view', [yes ? 'state' : 'not_state']: view, default: (view === 'hours') === yes });
-    // HOURS, PLACES, WEEK: three ways to look at the readings
+    // HOURS, WEEK, PLACES: three ways to look at the readings
     const viewTabs = {
       type: 'custom:lcards-layout-card', id: `${id}_views`, console: id, view_layout: { 'grid-area': 'views', margin: `0 0 0 ${CHART_AXIS + 8}px` },
       layout: { 'grid-gap': '4px', 'grid-template-columns': 'repeat(3, 84px)', 'grid-template-rows': 'minmax(0, 1fr)' },
-      cards: ['hours', 'places', 'week'].map((view) => {
+      cards: ['hours', 'week', 'places'].map((view) => {
         const lit = (/** @type {string} */ on, /** @type {string} */ off) => ({ map_range: { key: 'deck.view', hours: view === 'hours' ? on : off, places: view === 'places' ? on : off, week: view === 'week' ? on : off, default: view === 'hours' ? on : off } });
         return {
           type: 'custom:lcards-button', id: `${id}_view_${view}`, console: id, preset: 'filled', min_height: 0,
@@ -2562,20 +2581,50 @@ export default {
       /** px of the daylight's chart: a timeline leaves 8 px over and under its bar */
       const BAR = 34;
       const has = (/** @type {string[]} */ ...names) => allOf(names.map((n) => ({ key: `local.${n}`, state: true, default: false })));
-      const deep = { card: { color: { background: DEEP } }, border: { color: ON } };
       const head = (/** @type {string} */ name, /** @type {string} */ content, more = {}) => ({
         type: 'custom:lcards-button', id: `${id}_station_${name}`, console: id, ...more, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': name }, tap_action: { action: 'none' },
         text: { name: { show: false }, label: { content, show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF, padding: { left: 0, bottom: 3 }, fit: ONE_LINE } }
       });
-      /** An instrument's tile: its name, and its value at the timeline's time @param {string} area @param {string} label @param {Record<string, any>} text */
-      const tile = (area, label, text) => ({
-        type: 'custom:lcards-button', id: `${id}_station_${area}`, console: id, ...own, forecast, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': area, margin: `0 0 ${GAP}px 0` }, tap_action: { action: 'none' }, ...MORE,
-        text: { name: { show: false }, label: { content: label, show: !!label, position: 'top-left', font_size: T.fine, color: ON }, ...text }, style: deep
+      /** Shows the deck's hours with one more chart on, a reading's or an own entity's @param {string} name */
+      const chartOn = (name) => ({ action: 'set-state', values: { [`deck.${name}`]: true, 'deck.focus': name, 'drawer.place': true, 'deck.view': 'hours', ...sideDrawersShut } });
+      /** While a chart's pane is on the screen: its key on, the deck open, on its hours @param {any} on */
+      const paneShows = (on) => [on, { key: 'drawer.place', state: true, default: false }, inView('hours')];
+      /** The lit tile over another, while its pane shows @param {string} area @param {any} on @param {any} card */
+      const litOver = (area, on, card) => ({
+        type: 'custom:lcards-layout-card', id: `${card.id}_states`, console: id, view_layout: { 'grid-area': area, 'place-self': 'start stretch', 'z-index': 3 },
+        layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'auto', 'grid-template-areas': '"on"', areas: { on: { visible: { when: paneShows(on) } } } },
+        cards: [{ ...card, view_layout: { 'grid-area': 'on' } }]
       });
+      /**
+       * An instrument's tile, as cards: its ground, and over it (and over what is drawn on it) its name and its value
+       * at the timeline's time, which take the taps. The line on top is lit while the reading's chart shows in the
+       * deck, as on the deck's own tiles: a tap puts the chart there or takes it out. With no chart for it the
+       * line is the structure's, and a tap does nothing.
+       * @param {string} area @param {number} height px @param {string} label @param {Record<string, any>} text @param {keyof typeof READINGS} [reading]
+       */
+      const tile = (area, height, label, text, reading) => {
+        const switches = !!reading && picked.includes(reading);
+        const one = (/** @type {boolean} */ lit) => ({
+          type: 'custom:lcards-button', id: `${id}_station_${area}${lit ? '_on' : ''}`, console: id, ...own, forecast, preset: 'toggle-tab', min_height: 0, ...(lit ? { height } : {}),
+          view_layout: {
+            'grid-area': area, margin: `0 0 ${GAP}px 0`, 'z-index': 2,
+            // (the deck makes the column shorter: it moves to the tile)
+            ...(switches && reading ? { scroll_into_view: { when: [tappedAt(reading), isOn(reading)] } } : {})
+          },
+          text: { name: { show: false }, label: { content: label, show: !!label, position: 'top-left', font_size: T.fine, color: lit ? ON : OFF }, ...text },
+          style: { card: { color: { background: 'transparent' } }, border: { color: lit ? ON : DARK } },
+          tap_action: !switches ? { action: 'none' } : lit ? { action: 'set-state', key: `deck.${reading}`, value: false } : chartOn(String(reading)),
+          ...MORE
+        });
+        return [
+          { type: 'custom:lcards-button', id: `${id}_station_${area}_ground`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': area, margin: `0 0 ${GAP}px 0` }, text: { name: { show: false } }, style: { card: { color: { background: DEEP } }, border: { radius: 0 } }, tap_action: { action: 'none' } },
+          one(false), ...(switches && reading ? [litOver(area, isOn(reading), one(true))] : [])
+        ];
+      };
       const value = (/** @type {string} */ content, size = T.value * 0.75) => ({ content, show: true, position: 'bottom-right', font_size: Math.round(size), padding: { bottom: 4 }, color: LIGHT, fit: ONE_LINE });
       /** A drawing in a tile, over its ground: it takes no taps of its own */
       const inTile = (/** @type {string} */ area, /** @type {string} */ margin) => ({ 'grid-area': area, margin, 'z-index': 1 });
-      const bare = { grid: { show: false }, legend: { show: false }, xaxis: { labels: { show: false }, border: { show: false }, ticks: { show: false } }, yaxis: { labels: { show: false } }, display: { tooltip: { show: false } } };
+      const plain = { grid: { show: false }, legend: { show: false }, xaxis: { labels: { show: false }, border: { show: false }, ticks: { show: false } }, yaxis: { labels: { show: false } }, display: { tooltip: { show: false } } };
       // (a week of record is read only while LOCAL shows)
       const atLocal = (/** @type {string} */ span) => ({ map_range: { key: 'view.level', [String(LV.local)]: span, default: '1h', smooth: 0 } });
       const instruments = [
@@ -2584,7 +2633,7 @@ export default {
           // (as high as the column is wide)
           area: 'rose', height: 'clamp(150px, 12.4vw, 220px)', when: has('wind_speed', 'wind_bearing'), cards: [{
             type: 'custom:lcards-button', id: `${id}_station_rose_line`, preset: 'filled', min_height: 0, height: 4, view_layout: { 'grid-area': 'rose', 'align-self': 'start' },
-            text: { name: { show: false } }, style: { card: { color: { background: ON } }, border: { radius: 0 } }, tap_action: { action: 'none' }
+            text: { name: { show: false } }, style: { card: { color: { background: DARK } }, border: { radius: 0 } }, tap_action: { action: 'none' }
           }, {
             type: 'custom:lcards-chart', id: `${id}_station_rose`, console: id, height: '100%', view_layout: { 'grid-area': 'rose', margin: '4px 0 0 0' },
             chart_type: 'polarBar', chart_variant: 'wind_rose', graph_span: atLocal('168h'),
@@ -2599,22 +2648,22 @@ export default {
           }]
         },
         {
-          area: 'wind', height: `${Math.round(T.row * 0.85) + GAP}px`, when: has('wind_speed'), cards: [tile('wind', '', {
+          area: 'wind', height: `${Math.round(T.row * 0.85) + GAP}px`, when: has('wind_speed'), cards: tile('wind', Math.round(T.row * 0.85), '', {
             none: noValue('wind_speed', 'center-left'),
             speed: { content: readingText('wind_speed', false, ''), show: true, position: 'center-left', font_size: Math.round(T.value * 0.75), color: LIGHT },
             from: { content: WIND_FROM, show: true, position: 'center', font_size: Math.round(T.value * 0.75), color: MARK },
             gusts: { content: "[[[ const g = entity && entity.attributes ? entity.attributes.wind_gust_speed : null; return g === undefined || g === null || g === '' ? '' : 'GUSTS ' + Math.round(Number(g)); ]]]", show: true, position: 'center-right', font_size: T.fine - 2, color: OFF }
-          })]
+          }, 'wind')
         },
         {
-          area: 'pressure', height: `${TILE + GAP}px`, when: has('pressure'), cards: [tile('pressure', TENDENCY.replace('[[[ ', "[[[ return 'PRESSURE ' + (() => { ").replace(' ]]]', ' })(); ]]]'), { value: value(readingText('pressure', false, '')), none: noValue('pressure') }), {
+          area: 'pressure', height: `${TILE + GAP}px`, when: has('pressure'), cards: [...tile('pressure', TILE, TENDENCY.replace('[[[ ', "[[[ return 'PRESSURE ' + (() => { ").replace(' ]]]', ' })(); ]]]'), { value: value(readingText('pressure', false, '')), none: noValue('pressure') }, 'pressure'), {
             // its last day
             type: 'custom:lcards-chart', id: `${id}_station_pressure_line`, console: id, height: '100%', view_layout: inTile('pressure', `${T.fine + 12}px 52% ${GAP + 6}px 6px`),
-            chart_type: 'line', graph_span: atLocal('24h'), style: { ...bare, stroke: { width: 2 } }, sources: [{ ...own, attribute: 'pressure', color: OFF }]
+            chart_type: 'line', graph_span: atLocal('24h'), style: { ...plain, stroke: { width: 2 } }, sources: [{ ...own, attribute: 'pressure', color: OFF }]
           }]
         },
         {
-          area: 'air', height: `${Math.round(T.row * 1.45) + GAP}px`, when: has('air_quality'), cards: [tile('air', 'AIR QUALITY', { value: value(readingText('air_quality', false, '')), none: noValue('air_quality') }), {
+          area: 'air', height: `${Math.round(T.row * 1.45) + GAP}px`, when: has('air_quality'), cards: [...tile('air', Math.round(T.row * 1.45), 'AIR QUALITY', { value: value(readingText('air_quality', false, '')), none: noValue('air_quality') }, 'air_quality'), {
             // ten steps of its scale (an index of ten; one that goes past it, to a hundred or to five hundred)
             type: 'custom:lcards-slider', id: `${id}_station_air_scale`, console: id, ...own, forecast, preset: 'pills-basic', min_height: 0, height: 10, view_layout: { ...inTile('air', `${T.fine + 12}px 8px 0 8px`), 'align-self': 'start' },
             control: { attribute: 'air_quality', min: 0, max: { map_range: { attribute: 'air_quality', 'above:100': 500, 'above:10': 100, 'at_most:10': 10, default: 10, smooth: 0 } } },
@@ -2622,11 +2671,11 @@ export default {
           }]
         },
         {
-          area: 'daylight', height: `${Math.round(T.row * 1.45) + GAP}px`, when: has('sun'), cards: [tile('daylight', 'DAYLIGHT', { value: value(SUN_IN, T.control) }), {
+          area: 'daylight', height: `${Math.round(T.row * 1.45) + GAP}px`, when: has('sun'), cards: [...tile('daylight', Math.round(T.row * 1.45), 'DAYLIGHT', { value: value(SUN_IN, T.control) }), {
             // the day's lit hours, with a line at the timeline's time
             type: 'custom:lcards-chart', id: `${id}_station_daylight_bar`, console: id, height: BAR, min_height: 0, view_layout: { ...inTile('daylight', `${T.fine + 1}px -8px 0 0`), 'align-self': 'start' },
             chart_type: 'rangeBar', graph_span: '24h', span: { start: 'day' }, cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } }, color: LIGHT },
-            style: { ...bare, timeline: { show_labels: false } },
+            style: { ...plain, timeline: { show_labels: false } },
             sources: [{ ...own, attribute: 'sun', name: ' ', color: { above_horizon: ON, below_horizon: DARK } }]
           }]
         }
@@ -2637,23 +2686,18 @@ export default {
       const any = { key: 'local.entity.count', above: 0, default: false };
       const entityTiles = Array.from({ length: OWN_TILES }, (_, i) => i + 1).map((n) => {
         const one = (/** @type {boolean} */ open) => ({
-          type: 'custom:lcards-button', id: `${id}_station_own_${n}${open ? '_on' : ''}`, console: id, entity_key: `local.entity.${n}`, preset: 'toggle-tab', min_height: 0, ...(open ? { height: TILE } : {}), view_layout: open ? { 'grid-area': 'on' } : { 'grid-area': `own_${n}`, margin: `0 0 ${GAP}px 0`, scroll_into_view: { when: ownOn(n) } },
+          type: 'custom:lcards-button', id: `${id}_station_own_${n}${open ? '_on' : ''}`, console: id, entity_key: `local.entity.${n}`, preset: 'toggle-tab', min_height: 0, ...(open ? { height: TILE } : {}), view_layout: { 'grid-area': `own_${n}`, margin: `0 0 ${GAP}px 0`, scroll_into_view: { when: [tappedAt(`own.${n}`), ownOn(n)] } },
           text: {
             name: { show: false },
-            label: { content: "[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''; ]]]", show: true, position: 'top-left', font_size: T.fine, color: open || !ownSlots.length ? ON : OFF, fit: ONE_LINE },
+            label: { content: "[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''; ]]]", show: true, position: 'top-left', font_size: T.fine, color: open ? ON : OFF, fit: ONE_LINE },
             value: value("[[[ if (!entity) return ''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]")
           },
-          style: { card: { color: { background: DEEP } }, border: { color: open || !ownSlots.length ? ON : DARK } },
-          tap_action: !ownSlots.length ? { action: 'more-info' } : open ? { action: 'set-state', key: `deck.own.${n}`, value: false } : { action: 'set-state', values: { [`deck.own.${n}`]: true, 'drawer.place': true, 'deck.view': 'hours', ...sideDrawersShut } },
+          style: { card: { color: { background: DEEP } }, border: { color: open ? ON : DARK } },
+          tap_action: !ownSlots.length ? { action: 'more-info' } : open ? { action: 'set-state', key: `deck.own.${n}`, value: false } : chartOn(`own.${n}`),
           ...MORE
         });
         return {
-          area: `own_${n}`, height: `${TILE + GAP}px`, when: { key: 'local.entity.count', above: n - 1, default: false }, cards: [one(false), ...(ownSlots.length ? [{
-            // (the lit tile lies over the other while its pane shows: the deck open and the tile on)
-            type: 'custom:lcards-layout-card', id: `${id}_station_own_${n}_states`, console: id, view_layout: { 'grid-area': `own_${n}`, 'place-self': 'start stretch', 'z-index': 1 },
-            layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'auto', 'grid-template-areas': '"on"', areas: { on: { visible: { when: [ownOn(n), { key: 'drawer.place', state: true, default: false }] } } } },
-            cards: [one(true)]
-          }] : [])]
+          area: `own_${n}`, height: `${TILE + GAP}px`, when: { key: 'local.entity.count', above: n - 1, default: false }, cards: [one(false), ...(ownSlots.length ? [litOver(`own_${n}`, ownOn(n), one(true))] : [])]
         };
       });
       const rows = /** @type {{ area: string, height: string, when: any, cards: any[] }[]} */ ([...instruments, { area: 'own_head', height: `${T.fine + 12}px`, when: any, cards: [head('own_head', `[[[ return 'AT ' + ${SELECTED_NAME}; ]]]`, own)] }, ...entityTiles]);
@@ -2694,10 +2738,10 @@ export default {
               type: 'custom:lcards-button', id: `${id}_inst_${p.id}_${e.id}`, entity: e.entity, preset: 'toggle-tab', min_height: 0,
               text: {
                 name: { show: false },
-                label: { content: `[[[ return entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${e.name}'; ]]]`, show: true, position: 'top-left', font_size: T.fine, color: ON, fit: true },
+                label: { content: `[[[ return entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : '${e.name}'; ]]]`, show: true, position: 'top-left', font_size: T.fine, color: OFF, fit: true },
                 value: { content: "[[[ if (!entity) return 'ENTITY NOT FOUND'; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]", show: true, position: 'bottom-right', font_size: T.value, fit: true, color: LIGHT }
               },
-              style: { card: { color: { background: DEEP } }, border: { color: ON } },
+              style: { card: { color: { background: DEEP } }, border: { color: DARK } },
               tap_action: { action: 'more-info' }
           }))
         ]

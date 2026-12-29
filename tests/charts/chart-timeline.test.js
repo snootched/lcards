@@ -13,7 +13,7 @@ import {
     STATE_COLORED_DOMAIN, TIMESTAMP_STATE_DOMAINS, FIXED_DOMAIN_STATES
 } from '../../src/utils/ha-state-color.js';
 import { stateRuns, mergeShortRuns, stateMatches, visibleRuns } from '../../src/charts/chart-state-runs.js';
-import { buildTimelineSeries, buildBandRuns, defaultTimelineContext, timelineColor, formatRunDuration, STATE_BAND_OPACITY } from '../../src/charts/chart-timeline.js';
+import { buildTimelineSeries, skyWords, buildBandRuns, defaultTimelineContext, timelineColor, formatRunDuration, STATE_BAND_OPACITY } from '../../src/charts/chart-timeline.js';
 import { historyStatesToPoints } from '../../src/core/data-sources/ha-history-utils.js';
 import { normalizeChartSources, normalizeStateBands, arrayChartProblem } from '../../src/charts/chart-sources.js';
 import { windowPoints } from '../../src/charts/chart-series-fetcher.js';
@@ -351,7 +351,7 @@ test('a weather forecast on a timeline: a bar for each entry, from its time to t
     // (named by its weekday and day of the month where nothing else is said)
     const plain = defaultTimelineContext({ readVar: () => '#444', stateObjFor: () => null, dayStart: (t) => t });
     const at = new Date(2026, 11, 27, 12).getTime();
-    assert.equal(buildTimelineSeries({ series: [days], points: [pts([at, forecastEntryText({ temperature: 3, templow: -2, condition: 'snowy' })])], ctx: plain })[0].runs[0].label, 'SUN 27 3° -2° snowy');
+    assert.equal(buildTimelineSeries({ series: [days], points: [pts([at, forecastEntryText({ temperature: 3, templow: -2, condition: 'snowy' })])], ctx: plain })[0].runs[0].label, 'SUN 27 3° -2° Snowy');
     // a chart that works in wall-clock time (Home Assistant's zone written as UTC) reads the day in UTC: a day that
     // starts at a whole UTC day there is named by that date, whatever the viewer's own zone
     const { dayNameOf } = await import('../../src/charts/chart-timeline.js');
@@ -364,4 +364,8 @@ test('a weather forecast on a timeline: a bar for each entry, from its time to t
     // drawn by the timeline family, with a cursor of its own
     const options = buildChartOptions({ config: { chart_type: 'rangeBar', cursor: { offset: 0 }, sync_group: 'g' }, style: {}, series: [{ ...days, color: '#123456' }], points: [shown], span: { start: 13 * 3_600_000, end: 3 * DAY }, timeline: ctx });
     assert.ok(options.series.some((x) => x.id === 'lcards-cursor'));
+});
+
+test('a sky Home Assistant has no words for yet is written as words', () => {
+    assert.deepEqual([skyWords('partlycloudy', 'partlycloudy'), skyWords('clear-night', 'clear-night'), skyWords('Teilweise bewölkt', 'partlycloudy')], ['Partly cloudy', 'Clear night', 'Teilweise bewölkt']);
 });

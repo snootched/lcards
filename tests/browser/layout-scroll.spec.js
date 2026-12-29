@@ -100,3 +100,20 @@ test('a column: a tab at the foot, nothing while everything fits, and none witho
     await page.waitForTimeout(100);
     await expect(page.locator('.scroll-mark')).toHaveCount(0);
 });
+
+test('the selected card stays in view when what selected it takes room from the grid a moment later', async ({ page }) => {
+    // (a tile that opens a drawer under its column: it was in view when it was tapped, and lay past the foot after, 2026-12-29)
+    const column = { ...STRIP, 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': Array(6).fill('60px').join(' ') };
+    await mount(page, column, TILES, 200, 400);
+    await write(page, { place: 'p4' });
+    await page.waitForTimeout(150);
+    expect((await state(page)).top).toBe(0);
+    await page.evaluate(() => { document.getElementById('mount').style.height = '200px'; });
+    await expect.poll(async () => (await state(page)).top).toBeGreaterThan(110);
+    // later on the grid stays where it is put
+    await page.waitForTimeout(1600);
+    await page.evaluate(() => { window.__host.shadowRoot.querySelector('#grid-root').scrollTop = 0; });
+    await page.evaluate(() => { document.getElementById('mount').style.height = '190px'; });
+    await page.waitForTimeout(300);
+    expect((await state(page)).top).toBe(0);
+});

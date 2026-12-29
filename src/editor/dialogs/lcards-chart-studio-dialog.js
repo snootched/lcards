@@ -1717,7 +1717,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     </ha-selector>` : ''}
                     ${this._field('cursor.offset')}
                     ${this._workingConfig.cursor ? this._field('cursor.color') : ''}
-                    ${this._field('count_key', { label: 'Count key', helper: 'A console key that gets how many series are drawn now, so a layout can close the chart\'s row while there are none' })}
+                    ${this._field('count_key', { label: 'Count key', helper: 'A console key that gets how many names are drawn now, so a layout can close the chart\'s row while there are none' })}
                 </div>
 
                 ${this._applies('yaxis') ? html`

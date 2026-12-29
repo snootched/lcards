@@ -287,6 +287,9 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual([head.text.label.content, head.text.open.content, head.style.card.color.background], ['HOME', 'PLACE ▸', 'theme:colors.card.buttonOn']);
     assert.deepEqual([body.entity, body.text.value.content, body.text.value.font_size, body.style.border.color], ['weather.home', readingText('temperature'), 56, 'theme:colors.card.buttonOn']);
     // (its line: the sky, the wind rounded with the way it blows from, the humidity)
+    // (Home Assistant's state words can be missing for a whole page load: the bare state is then written as words)
+    const say = (/** @type {any} */ hass) => new Function('entity', 'config', 'hass', body.text.more.content.slice(3, -3))({ entity_id: 'weather.home', state: 'partlycloudy', attributes: {} }, {}, hass);
+    assert.deepEqual([say({ formatEntityState: (/** @type {any} */ e) => e.state }), say({ formatEntityState: () => 'Teilweise bewölkt' })], ['partly cloudy', 'Teilweise bewölkt']);
     assert.match(body.text.more.content, /^\[\[\[ .*formatEntityState.*'WIND ' \+ Math\.round\(w\).*wind_bearing.*'NW'.*humidity.* \]\]\]$/);
     // (away from now it reads the forecast, like the deck)
     assert.deepEqual(body.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
@@ -335,7 +338,9 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // down their left side that joins them again
     const joined = { key: 'deck.split.humidity', state: false, default: true }, split = { key: 'deck.split.humidity', state: true, default: false };
     assert.deepEqual(paneBlock.layout.areas.j_humidity, { visible: { when: [joined, { key: 'deck.shown.humidity', above: 0, default: false }, withWeather] } });
-    assert.deepEqual(paneBlock.layout.areas.t_humidity, paneBlock.layout.areas.j_humidity);
+    // (the tab and the bracket only with two readings in it: with one there is nothing to split or to join, review 2026-12-29)
+    const several = { key: 'deck.shown.humidity', above: 1, default: false };
+    assert.deepEqual(paneBlock.layout.areas.t_humidity, { visible: { when: [joined, several, withWeather] } });
     assert.deepEqual(paneBlock.layout.areas.p_cloud, { visible: { when: [split, { key: 'deck.cloud', state: true, default: false }, { key: 'deck.data.cloud', above: 0, default: true }, withWeather] } });
     assert.deepEqual(out.declaration.keys['deck.split.humidity'], { type: 'boolean', default: false });
     const group = panes.find((c) => c.id === 'wx_chart_join_humidity');
@@ -346,7 +351,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
         ['CLOUD', 'var(--primary-text-color)', 'deck.cloud', false], ['CLOUD', 'var(--primary-text-color)', 'deck.cloud', true]
     ]);
     assert.deepEqual([cards.find((c) => c.id === 'wx_split_humidity').tap_action, cards.find((c) => c.id === 'wx_join_humidity').tap_action], [{ action: 'set-state', key: 'deck.split.humidity', value: true }, { action: 'set-state', key: 'deck.split.humidity', value: false }]);
-    assert.deepEqual(cards.find((c) => c.id === 'wx_join_humidity_states').layout.areas, { bracket: { visible: { when: split } } });
+    assert.deepEqual(cards.find((c) => c.id === 'wx_join_humidity_states').layout.areas, { bracket: { visible: { when: [split, several] } } });
     // (the bracket is a named area with no condition: placed by lines it did not count, and with every group split its column closed, 2026-12-28)
     assert.equal(cards.find((c) => c.id === 'wx_join_humidity_states').view_layout['grid-area'], 'b_humidity');
     assert.equal(paneBlock.layout.areas.b_humidity, undefined);
@@ -1507,7 +1512,7 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     assert.ok(drawn.every((c) => c.state_bands.length === 1 && c.state_bands[0].place_key === 'place' && c.state_bands[0].place === 'toronto'));
     assert.deepEqual(drawn.filter((c) => c.value_bands).map((c) => [c.id, c.value_bands[0].label]), [['wx_chart_compare_temperature', 'NORMAL'], ['wx_chart_join_temperature', 'NORMAL'], ['wx_chart_temperature', 'NORMAL']]);
     assert.deepEqual(drawn.find((c) => c.id === 'wx_chart_pressure').sources.map((x) => x.marks), [undefined, ['source']]);
-    // HOURS, PLACES, WEEK: every place in a row of its own on the timeline's hours (the ones of LCARdS Config on into
+    // HOURS, WEEK, PLACES: every place in a row of its own on the timeline's hours (the ones of LCARdS Config on into
     // their forecast), and a week that is read only while it is open; a tile then picks the one reading shown
     const rows3 = drawn.length && cards.find((c) => c.id === 'wx_chart_places'), days7 = cards.filter((c) => /^wx_chart_week_/.test(c.id));
     assert.deepEqual([rows3.chart_type, rows3.sync_group, rows3.style.heatmap.same_scale, rows3.sources.map((x) => [x.place ?? x.entity, x.attribute_key, x.forecast?.record])],
@@ -1556,6 +1561,14 @@ test('LOCAL at a place of LCARdS Config: instruments for what it has, its own en
     const values = card('wx_station_own_2').tap_action.values;
     assert.deepEqual([values['deck.own.2'], values['drawer.place'], values['deck.view'], values['drawer.layers']], [true, true, 'hours', false]);
     assert.deepEqual([card('wx_station_own_2_on').tap_action, card('wx_station_own_2').hold_action], [{ action: 'set-state', key: 'deck.own.2', value: false }, { action: 'more-info' }]);
+    // a reading's instrument does the same with its chart; the line on top is lit only on the tile whose chart shows
+    // (review 2026-12-29: every tile was lit, and a tap on PRESSURE did nothing)
+    assert.deepEqual([card('wx_station_pressure').tap_action.values['deck.pressure'], card('wx_station_pressure').tap_action.values['drawer.place'], card('wx_station_pressure_on').tap_action], [true, true, { action: 'set-state', key: 'deck.pressure', value: false }]);
+    assert.deepEqual(card('wx_station_pressure_on_states').layout.areas.on.visible.when.map((/** @type {any} */ w) => w.key), ['deck.pressure', 'drawer.place', 'deck.view']);
+    assert.deepEqual(card('wx_chart_pressure').view_layout.scroll_into_view.when.map((/** @type {any} */ w) => w.key).slice(0, 2), ['deck.focus', 'deck.pressure']);
+    assert.deepEqual([card('wx_station_daylight').tap_action, card('wx_station_daylight_on')], [{ action: 'none' }, undefined]);
+    const lines = ['wind', 'pressure', 'air', 'daylight', 'own_2'].map((name) => card(`wx_station_${name}`).style.border.color);
+    assert.deepEqual([new Set(lines).size, lines.includes(card('wx_station_pressure_on').style.border.color)], [1, false]);
     const pane = card('wx_chart_own_2');
     assert.deepEqual([pane.sources.map((/** @type {any} */ x) => [x.entity_key, x.type]), pane.sync_group], [[['local.entity.2', 'auto']], 'wx_time']);
     assert.deepEqual(out.declaration.keys['deck.own.8'], { type: 'boolean', default: false, saved: false });

@@ -20,6 +20,8 @@ const COUNTED = 32;
 const TOGETHER = 8;
 /** How far a cell has to be past an edge to be off it, px */
 const SLACK = 4;
+/** How long after a selection the grid's room may still change (a drawer that opens with it), ms */
+const MOVING_MS = 1500;
 /** The room a mark takes of the view, px: a block over the side edges, a tab at the top and foot */
 export const MARK_ROOM = Object.freeze({ x: 34, y: 24 });
 
@@ -169,6 +171,8 @@ export class LayoutScroll {
         this._pending = null;
         /** a condition has been looked at with its console's values there: what changes after that is a selection */
         this._settled = false;
+        /** @type {{ area: string, until: number, box: string } | null} the card that was just selected, while the layout round it may still move */
+        this._moving = null;
         this._drawn = false;
         this._raf = 0;
         /** @type {any} */
@@ -252,6 +256,7 @@ export class LayoutScroll {
         if (started === undefined) return;
         this._latest = started;
         this._pending = started;
+        this._moving = { area: started, until: Date.now() + MOVING_MS, box: '' };
         this._show(smooth);
     }
 
@@ -321,6 +326,14 @@ export class LayoutScroll {
         if (drawn && !this._drawn && this._pending === null) this._pending = this._latest !== null && this._held.has(this._latest) ? this._latest : [...this._held][0] ?? null;
         this._drawn = drawn;
         if (!drawn) return;
+        // (what selected a card can take room from the grid as well, a moment later: the card stays in view)
+        if (this._moving && (Date.now() > this._moving.until || !this._held.has(this._moving.area))) this._moving = null;
+        if (this._moving) {
+            const el = this._items[Number(this._moving.area)];
+            const box = [grid.clientWidth, grid.clientHeight, el?.offsetTop, el?.offsetHeight].join();
+            if (this._moving.box && this._moving.box !== box) this._pending = this._moving.area;
+            this._moving.box = box;
+        }
         if (this._pending !== null) this._show(false);
         const counts = {};
         for (const axis of /** @type {const} */ (['x', 'y'])) {

@@ -597,8 +597,8 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
-   * `count_key`: how many of the chart's series are drawn now (their `visible` holds and they have a value
-   * in the window), written to the card's console on this page only, so a layout can close the chart's row
+   * `count_key`: how many names the chart draws now: the series whose `visible` holds and that have a value
+   * in the window, those of one name (a record and its forecast) as one, arrows under a line not counted. Written to the card's console on this page only, so a layout can close the chart's row
    * while it has none.
    * @private
    */
@@ -608,7 +608,9 @@ export class LCARdSChart extends LCARdSCard {
     const consoleId = this.config?.console;
     const service = window.lcards?.core?.consoleStateService;
     if (typeof key !== 'string' || !key || typeof consoleId !== 'string' || !consoleId || !service) return;
-    const count = this._normalizedSeries().filter((s, i) => !this._bare[i] && this._sourceShown(s)).length;
+    const drawn = this._normalizedSeries().filter((s, i) => !this._bare[i] && this._sourceShown(s));
+    const lines = drawn.filter((s) => s.type !== 'arrows');
+    const count = new Set((lines.length ? lines : drawn).map((s) => s.name ?? s)).size;
     if (count === this._shownCount) return;
     this._shownCount = count;
     service.set(consoleId, { [key]: count }, { local: true });

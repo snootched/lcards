@@ -286,3 +286,19 @@ test('a pane of several lines: a series is drawn while its switch is on, the cha
     await expect.poll(async () => (await state()).notes['lcards-note-no-data'], { timeout: 5000 }).toBeUndefined();
     await expectNoErrors(page);
 });
+
+test('count_key counts names: a record and its forecast are one, and the arrows under a line are none', async ({ page }) => {
+    await mountCase(page, 'chart-four-series', { width: '600', height: '300' });
+    await page.waitForFunction(() => window.__card?._chartReady && window.__card?._dataArrived, null, { timeout: 15000 });
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        const raw = JSON.parse(JSON.stringify(w.__card._rawConfig ?? w.__card.config));
+        const as = [{ name: 'WIND' }, { name: 'WIND' }, { name: 'GUSTS' }, { name: 'DIRECTION', type: 'arrows' }];
+        w.__reconfigure({ ...raw, console: 'count_test', count_key: 'chart.shown', sources: raw.sources.map((/** @type {any} */ s, /** @type {number} */ i) => ({ ...s, ...as[i], visible: { when: { key: `show.${i}`, state: true, default: true } } })) });
+    });
+    const count = () => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('count_test', 'chart.shown'));
+    await expect.poll(count, { timeout: 15_000 }).toBe(2);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('count_test', { 'show.2': false }));
+    await expect.poll(count, { timeout: 5000 }).toBe(1);
+    await expectNoErrors(page);
+});

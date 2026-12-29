@@ -5359,7 +5359,7 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.buttonOff
                 fit: true
               value:
                 content: '[[[ if (!entity) return ''ENTITY NOT FOUND''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
@@ -5373,7 +5373,7 @@ cards:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.topColor
             tap_action:
               action: more-info
           - type: custom:lcards-button
@@ -5389,7 +5389,7 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.buttonOff
                 fit: true
               value:
                 content: '[[[ if (!entity) return ''ENTITY NOT FOUND''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
@@ -5403,7 +5403,7 @@ cards:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.topColor
             tap_action:
               action: more-info
           - type: custom:lcards-button
@@ -5419,7 +5419,7 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.buttonOff
                 fit: true
               value:
                 content: '[[[ if (!entity) return ''ENTITY NOT FOUND''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
@@ -5433,7 +5433,7 @@ cards:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.topColor
             tap_action:
               action: more-info
       - type: custom:lcards-layout-card
@@ -5474,7 +5474,7 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.buttonOff
                 fit: true
               value:
                 content: '[[[ if (!entity) return ''ENTITY NOT FOUND''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
@@ -5488,7 +5488,7 @@ cards:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.topColor
             tap_action:
               action: more-info
           - type: custom:lcards-button
@@ -5504,7 +5504,7 @@ cards:
                 show: true
                 position: top-left
                 font_size: 16
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.buttonOff
                 fit: true
               value:
                 content: '[[[ if (!entity) return ''ENTITY NOT FOUND''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
@@ -5518,7 +5518,7 @@ cards:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
-                color: theme:colors.card.buttonOn
+                color: theme:colors.card.topColor
             tap_action:
               action: more-info
   - type: custom:lcards-button
@@ -5994,12 +5994,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -6132,12 +6133,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -6270,12 +6272,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -6407,12 +6410,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -6788,12 +6792,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -6926,12 +6931,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -7064,12 +7070,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -7201,12 +7208,13 @@ cards:
                     color: var(--primary-text-color)
                   more:
                     content: >-
-                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [hass && hass.formatEntityState ?
-                      hass.formatEntityState(entity) : String(entity.state)]; const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !==
-                      null && Number.isFinite(w)) { let t = 'WIND ' + Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b =
-                      a.wind_bearing; if (b !== undefined && b !== null && b !== '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW',
-                      'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if
-                      (a.humidity !== undefined && a.humidity !== null && Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
+                      [[[ if (!entity) return ''; const a = entity.attributes || {}; const parts = [((w) => w === entity.state ? w.replace('partlycloudy',
+                      'partly cloudy').replace(/[-_]/g, ' ') : w)(hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state))];
+                      const w = Number(a.wind_speed); if (a.wind_speed !== undefined && a.wind_speed !== null && Number.isFinite(w)) { let t = 'WIND ' +
+                      Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : ''); const b = a.wind_bearing; if (b !== undefined && b !== null && b !==
+                      '') t += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) /
+                      45) % 8] : String(b)); parts.push(t); } const h = Number(a.humidity); if (a.humidity !== undefined && a.humidity !== null &&
+                      Number.isFinite(h)) parts.push(Math.round(h) + '%'); return parts.join(' · '); ]]]
                     show: true
                     position: bottom-left
                     font_size: 16
@@ -12873,7 +12881,9 @@ cards:
                     halifax: var(--primary-text-color)
                     default: theme:colors.card.buttonOn
               sky:
-                content: '{entity.state}'
+                content: >-
+                  [[[ return entity ? ((w) => w === entity.state ? w.replace('partlycloudy', 'partly cloudy').replace(/[-_]/g, ' ') : w)(hass &&
+                  hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state)) : ''; ]]]
                 show: true
                 position: bottom-left
                 font_size: 14
@@ -12993,7 +13003,9 @@ cards:
                     halifax: var(--primary-text-color)
                     default: var(--primary-text-color)
               sky:
-                content: '{entity.state}'
+                content: >-
+                  [[[ return entity ? ((w) => w === entity.state ? w.replace('partlycloudy', 'partly cloudy').replace(/[-_]/g, ' ') : w)(hass &&
+                  hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state)) : ''; ]]]
                 show: true
                 position: bottom-left
                 font_size: 14
@@ -15754,42 +15766,6 @@ cards:
                   key: deck.view
                   value: hours
               - type: custom:lcards-button
-                id: weather_console_view_places
-                console: weather_console
-                preset: filled
-                min_height: 0
-                text:
-                  name:
-                    show: false
-                  label:
-                    content: PLACES
-                    show: true
-                    position: center
-                    font_size: 16
-                    color:
-                      map_range:
-                        key: deck.view
-                        hours: var(--primary-text-color)
-                        places: var(--primary-background-color, black)
-                        week: var(--primary-text-color)
-                        default: var(--primary-text-color)
-                style:
-                  card:
-                    color:
-                      background:
-                        map_range:
-                          key: deck.view
-                          hours: theme:colors.card.topColor
-                          places: theme:colors.card.buttonOn
-                          week: theme:colors.card.topColor
-                          default: theme:colors.card.topColor
-                  border:
-                    radius: 0
-                tap_action:
-                  action: set-state
-                  key: deck.view
-                  value: places
-              - type: custom:lcards-button
                 id: weather_console_view_week
                 console: weather_console
                 preset: filled
@@ -15825,6 +15801,42 @@ cards:
                   action: set-state
                   key: deck.view
                   value: week
+              - type: custom:lcards-button
+                id: weather_console_view_places
+                console: weather_console
+                preset: filled
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: PLACES
+                    show: true
+                    position: center
+                    font_size: 16
+                    color:
+                      map_range:
+                        key: deck.view
+                        hours: var(--primary-text-color)
+                        places: var(--primary-background-color, black)
+                        week: var(--primary-text-color)
+                        default: var(--primary-text-color)
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: deck.view
+                          hours: theme:colors.card.topColor
+                          places: theme:colors.card.buttonOn
+                          week: theme:colors.card.topColor
+                          default: theme:colors.card.topColor
+                  border:
+                    radius: 0
+                tap_action:
+                  action: set-state
+                  key: deck.view
+                  value: places
           - type: custom:lcards-chart
             id: weather_console_chart_days
             console: weather_console
@@ -15911,8 +15923,8 @@ cards:
                         state: false
                         default: true
                       - key: deck.shown.temperature
-                        above: 0
-                        default: true
+                        above: 1
+                        default: false
                       - key: place.weather
                         not_state: none
                         default: true
@@ -16004,8 +16016,8 @@ cards:
                         state: false
                         default: true
                       - key: deck.shown.wind
-                        above: 0
-                        default: true
+                        above: 1
+                        default: false
                       - key: place.weather
                         not_state: none
                         default: true
@@ -16058,7 +16070,7 @@ cards:
                         state: false
                         default: true
                       - key: deck.shown.humidity
-                        above: 0
+                        above: 1
                         default: false
                       - key: place.weather
                         not_state: none
@@ -16510,9 +16522,12 @@ cards:
                     bracket:
                       visible:
                         when:
-                          key: deck.split.temperature
-                          state: true
-                          default: false
+                          - key: deck.split.temperature
+                            state: true
+                            default: false
+                          - key: deck.shown.temperature
+                            above: 1
+                            default: false
                 cards:
                   - type: custom:lcards-button
                     id: weather_console_join_temperature
@@ -16729,7 +16744,7 @@ cards:
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: wind_speed
-                    name: WIND
+                    name: WIND AND DIRECTION
                     visible:
                       when:
                         key: deck.wind
@@ -16739,7 +16754,7 @@ cards:
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: wind_speed
-                    name: WIND
+                    name: WIND AND DIRECTION
                     visible:
                       when:
                         key: deck.wind
@@ -16875,7 +16890,7 @@ cards:
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: wind_speed
-                    name: WIND
+                    name: WIND AND DIRECTION
                     visible:
                       when:
                         key: deck.wind
@@ -16885,7 +16900,7 @@ cards:
                   - entity: weather.toronto
                     entity_key: place.weather
                     attribute: wind_speed
-                    name: WIND
+                    name: WIND AND DIRECTION
                     visible:
                       when:
                         key: deck.wind
@@ -17006,9 +17021,12 @@ cards:
                     bracket:
                       visible:
                         when:
-                          key: deck.split.wind
-                          state: true
-                          default: false
+                          - key: deck.split.wind
+                            state: true
+                            default: false
+                          - key: deck.shown.wind
+                            above: 1
+                            default: false
                 cards:
                   - type: custom:lcards-button
                     id: weather_console_join_wind
@@ -17324,9 +17342,12 @@ cards:
                     bracket:
                       visible:
                         when:
-                          key: deck.split.humidity
-                          state: true
-                          default: false
+                          - key: deck.split.humidity
+                            state: true
+                            default: false
+                          - key: deck.shown.humidity
+                            above: 1
+                            default: false
                 cards:
                   - type: custom:lcards-button
                     id: weather_console_join_humidity

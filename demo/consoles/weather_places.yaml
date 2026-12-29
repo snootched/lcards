@@ -286,6 +286,10 @@ keys:
     type: string
     default: landscape
     saved: false
+  deck.focus:
+    type: string
+    default: ''
+    saved: false
   deck.own.1:
     type: boolean
     default: false
