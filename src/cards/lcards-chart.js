@@ -48,6 +48,8 @@ import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
 import { normalizeChartSources, normalizeStateBands, placeBands, nightBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, compareSources, sourceEntityKeys, sourceVisibleKeys, readsPlace } from '../charts/chart-sources.js';
 import { resolveWhen, resolveWhenAll } from '../core/bindings/dynamic-values.js';
 import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
+import { settleAutoTypes } from '../charts/chart-auto-type.js';
+import { bearingDegrees } from '../core/places/bearing.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
 import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
@@ -491,7 +493,7 @@ export class LCARdSChart extends LCARdSCard {
     const service = window.lcards?.core?.consoleStateService;
     const config = resolveSourceKeys(this.config, (key) => (typeof consoleId === 'string' && consoleId ? service?.get?.(consoleId, key) : undefined), (id) => !!this._places?.get(id));
     const compared = compareSources(config, (s) => this._whenHolds(s.compare === true ? null : s.compare?.when, s), (place, reading) => this._places?.sourcesOf(place, reading) ?? []);
-    return normalizeChartSources(compared, (item) => this._targetEntities(item));
+    return settleAutoTypes(normalizeChartSources(compared, (item) => this._targetEntities(item)), (id) => super.getEntityState(id));
   }
 
   /**
@@ -916,7 +918,7 @@ export class LCARdSChart extends LCARdSCard {
     this._cursorDrawn = !!cursor;
     const builder = chartBuilder, chart = this._chart;
     if (only && builder && chart) {
-      const move = builder.cursorUpdate({ config: this.config, hass: this.hass });
+      const move = builder.cursorUpdate({ config: this.config, hass: this.hass, bearing: this._cursorBearing() });
       if (move) { try { chart.patch(move); this._cursorMoves++; } catch (error) { lcardsLog.debug('[LCARdSChart] cursor', error); } }
       return;
     }
@@ -1336,9 +1338,27 @@ export class LCARdSChart extends LCARdSCard {
       bands: [...this._bands, ...nights.bands],
       bandPoints: [...this._bands.map((_, i) => this._bandPoints[i]), ...nights.points],
       valueBands,
+      cursorBearing: this._cursorBearing(),
       reducedMotion: prefersReducedMotion(),
       split: this._split
     });
+  }
+
+  /**
+   * Where the wind blows from at the cursor's time, for a wind rose with a `cursor`: a place's
+   * wind then (recorded, now or forecast), an entity's as it was recorded.
+   * @returns {number | null} degrees, null when it is not known
+   * @private
+   */
+  _cursorBearing() {
+    const { chart_type: type, chart_variant: variant, cursor } = this.config ?? {};
+    if (type !== 'polarBar' || variant !== 'wind_rose' || !cursor || typeof cursor !== 'object') return null;
+    const time = Date.now() + (Number(cursor.offset) || 0) * 3_600_000, direction = this._series[0];
+    if (direction?.place) return bearingDegrees(this._places?.weatherAt(direction.place, time)?.state?.attributes?.[direction.attribute ?? 'wind_bearing']);
+    // (nothing says where the wind of an entity will blow from; a minute more than now is still now)
+    if (time > Date.now() + 60_000) return null;
+    const points = this._seriesPoints[0] ?? [], next = points.findIndex((p) => p.t > time);
+    return bearingDegrees(points[next < 0 ? points.length - 1 : next - 1]?.v);
   }
 
   /**

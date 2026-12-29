@@ -75,8 +75,9 @@ export const OPTION_CHART_TYPES = {
     // how many series are drawn, for a layout to read
     count_key: CART,
     // a line at a time of its own, on a time axis
-    'cursor.offset': [...STATE_BANDS, 'heatmap'],
-    'cursor.color': STATE_BANDS,
+    // (on a wind rose: a mark at the rim, at that time's direction)
+    'cursor.offset': [...STATE_BANDS, 'heatmap', 'polarBar:wind_rose'],
+    'cursor.color': [...STATE_BANDS, 'polarBar:wind_rose'],
 
     // colours
     'style.colors.series': except(ALL, ['treemap']),

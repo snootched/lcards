@@ -42,7 +42,7 @@ import { buildSankey } from './echarts/families/sankey.js';
 import { buildChord } from './echarts/families/chord.js';
 import { buildDial } from './echarts/families/dial.js';
 import { buildBarRace } from './echarts/families/bar-race.js';
-import { buildPolarBar, buildWindRose } from './echarts/families/polar-bar.js';
+import { buildPolarBar, buildWindRose, windMarkAt } from './echarts/families/polar-bar.js';
 import { buildSunburst } from './echarts/families/sunburst.js';
 import { buildThemeRiver } from './echarts/families/theme-river.js';
 import { buildBar3D } from './echarts/families/bar3d.js';
@@ -212,11 +212,13 @@ export function cursorSeries({ config, hass, color, text, now }) {
 }
 
 /**
- * What to merge into a drawn chart to move its cursor.
- * @param {{ config: Record<string, any>, hass: any, now?: number }} args
+ * What to merge into a drawn chart to move its cursor: its line, or on a wind rose the mark at the rim.
+ * @param {{ config: Record<string, any>, hass: any, now?: number, bearing?: number | null }} args - bearing: the
+ *   wind's direction at the cursor's time
  * @returns {Record<string, any> | null} null with no `cursor`
  */
-export function cursorUpdate({ config, hass, now }) {
+export function cursorUpdate({ config, hass, now, bearing }) {
+  if (config?.cursor && config.chart_type === 'polarBar') return config.chart_variant === 'wind_rose' ? { graphic: { elements: [windMarkAt(bearing)] } } : null;
   const time = cursorTime({ config, hass, now });
   return time === null ? null : { series: [{ id: CURSOR_SERIES_ID, markLine: { data: [{ xAxis: time }] } }] };
 }
@@ -304,6 +306,7 @@ function zoomAndToolbox(ctx) {
  * @property {Array<any>} [bands] - state bands (normalizeStateBands)
  * @property {Array<{min: number, max: number, label?: string, color?: string, opacity?: number}>} [valueBands] - value bands, their values known
  * @property {Array<Array<{t: number, v: any}>|undefined>} [bandPoints]
+ * @property {number|null} [cursorBearing] - a wind rose's: where the wind blows from at the cursor's time
  * @property {boolean} [reducedMotion]
  * @property {boolean} [split] - a chart with `split`: drawn split now (the card's toggle), else joined
  */
@@ -315,7 +318,7 @@ function zoomAndToolbox(ctx) {
  */
 export function buildChartOptions({
   config, style, series, points, span = null, size = [400, 200], hass, resolveStyle,
-  element = null, timeline, bands = [], bandPoints = [], reducedMotion = false, split = undefined, valueBands = []
+  element = null, timeline, bands = [], bandPoints = [], reducedMotion = false, split = undefined, valueBands = [], cursorBearing = null
 }) {
   const chartType = chartTypeOf(config);
   const variant = chartVariantOf(config);
@@ -358,7 +361,8 @@ export function buildChartOptions({
     reducedMotion,
     timeline,
     bands,
-    bandPoints
+    bandPoints,
+    cursorBearing
   };
 
   const option = build(ctx);

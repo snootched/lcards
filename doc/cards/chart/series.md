@@ -372,7 +372,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `name` | string | the entity's friendly name | Name in the legend and tooltip. A data source series is named after the data source (and its buffer) |
-| `type` | string | `chart_type` | `line`, `area`, `column` (or `bar`, the same) or `scatter`: draw this series differently from the chart. `blocks` and `arrows` are for a series alone: see [Blocks and arrows](./types#blocks-and-arrows) |
+| `type` | string | `chart_type` | `line`, `area`, `column` (or `bar`, the same) or `scatter`: draw this series differently from the chart. `auto` picks the drawing by the kind of data: see [Automatic drawing](./types#automatic-drawing). `blocks` and `arrows` are for a series alone: see [Blocks and arrows](./types#blocks-and-arrows) |
 | `yaxis_id` | string | the first axis | The `id` of the [Y axis](#y-axes) this series uses |
 | `group_by` | object | - | Combine points into time buckets: see [Grouping](#grouping) |
 | `visible` | boolean / object | `true` | `false` leaves the series out of the chart. `{ when: { ... } }` draws it while an entity or a [console key](../../core/console-state) meets the condition, so a switch takes one line out of a chart of several and puts it back |
@@ -804,6 +804,7 @@ value_bands:
 **`cursor` draws a vertical line across the chart at a time of its own: so many hours from now.** With an offset that follows a [console key](../../core/console-state) the line stands at the hour a timeline is set to, and moves with it.
 
 - `offset` is in hours from now: `0` is now, `-6` is six hours ago, `12` is twelve hours ahead. With `cursor: {}` the line stands at now.
+- On a [wind rose](./types#wind-rose) it is a mark at the rim, at the direction the wind blows from at that time.
 - It works on charts with a time axis: `line`, `area`, `column`, `scatter`, `rangeArea`, `rangeBar`, `candlestick` and `boxPlot`.
 - The line is drawn only while its time is inside the chart's window, so a window that reaches ahead (a forecast, or `span.offset`) is needed for a time ahead of now.
 - `offset` can follow a console key like any number setting. The line then moves on its own: the chart is not drawn again each time the key changes.
@@ -854,9 +855,9 @@ sources:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `cursor` | object | - | A vertical line at a time of its own |
+| `cursor` | object | - | A vertical line at a time of its own; on a wind rose a mark at the rim |
 | `cursor.offset` | number | `0` | Hours from now where the line stands. Can follow a console key |
-| `cursor.color` | colour | the chart's text colour | The line's colour |
+| `cursor.color` | colour | the chart's text colour | The line's colour. A wind rose's mark is orange unless you set it |
 
 ## Y axes
 

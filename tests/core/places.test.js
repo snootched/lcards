@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readingOf, convertUnit, readingValue } from '../../src/core/places/readings.js';
 import { readPlaces, resolvePlace, placesFromZones, placeId } from '../../src/core/places/place-record.js';
 import { weatherNow, withThisHour, weatherAhead, weatherRecorded, recordedAt, forecastSources, readingSources, recordedSeries, forecastEntries, readingUnit } from '../../src/core/places/place-weather.js';
+import { bearingDegrees } from '../../src/core/places/bearing.js';
 import { PlacesService } from '../../src/core/places/PlacesService.js';
 import { PlacesLoader } from '../../src/core/places/PlacesLoader.js';
 
@@ -217,6 +218,10 @@ test('a chart: a forecast is the first source\'s, carried on by the next one whe
     assert.deepEqual(readingSources(both, hass, 'visibility', () => null), []);
 });
 
+test('a bearing is a number or a compass point', () => {
+    assert.deepEqual([bearingDegrees(330), bearingDegrees('90'), bearingDegrees('nnw'), bearingDegrees('VRB'), bearingDegrees(null)], [330, 90, 337.5, null, null]);
+});
+
 test('places from zones: the weather entity of that name is suggested; a zone in a place is not offered again', () => {
     const hass = house(), zones = ['zone.islands', 'zone.home'], weather = ['weather.island', 'weather.toronto'];
     hass.states['weather.island'].attributes.friendly_name = 'Toronto Island Forecast';
@@ -363,6 +368,31 @@ test('the stand-in loads the service when asked, with the latest hass', async ()
     const s = await loader.load();
     assert.equal(s._hass, hass);
     assert.equal(await loader.load(), s);
+});
+
+test('the service: the next sunrise and sunset at the place, after the time asked for', async () => {
+    const { s } = service({ places: [{ id: 'toronto', name: 'Toronto', position: { latitude: 43.62, longitude: -79.38 }, entities: ['weather.island'] }, { id: 'nowhere', name: 'Nowhere' }] });
+    await s.load();
+    // (the end of December in Toronto: up at 7:51, down at 16:49, five hours behind; to a few minutes)
+    const near = (/** @type {number} */ t, /** @type {string} */ up, /** @type {string} */ down) => {
+        const a = s.weatherAt('toronto', t, NOW).state.attributes;
+        for (const [is, about] of [[a.next_rising, up], [a.next_setting, down]]) assert.ok(Math.abs(Date.parse(is) - Date.parse(about)) < 4 * 60_000, `${is} is not about ${about}`);
+    };
+    near(NOW, '2026-12-30T12:51:00Z', '2026-12-29T21:49:00Z');
+    near(NOW + 10 * H, '2026-12-30T12:51:00Z', '2026-12-30T21:50:00Z');
+    assert.equal(s.weatherAt('nowhere').state.attributes.next_rising, undefined);
+});
+
+test('the service: a place\'s own entities are what it names or a station brings, not a weather service\'s extras', async () => {
+    const { s, hass } = service({ places: [{ id: 'toronto', name: 'Toronto', areas: ['backyard'], entities: ['weather.island', 'binary_sensor.dock'] }] });
+    const add = (/** @type {string} */ id, /** @type {any} */ entry) => { hass.states[id] = { entity_id: id, state: '1', attributes: {} }; hass.entities[id] = { entity_id: id, labels: [], ...entry }; };
+    add('sensor.ec_icon', { device_id: 'ec', platform: 'environment_canada', translation_key: 'icon_code' });
+    add('sensor.garden_battery', { device_id: 'garden', platform: 'ecowitt', area_id: 'backyard' });
+    add('binary_sensor.dock', {});
+    s.updateHass({ ...hass });
+    await s.load();
+    assert.deepEqual(s.ownEntities('toronto').sort(), ['binary_sensor.dock', 'sensor.garden_battery']);
+    assert.deepEqual(s.ownEntities('gone'), []);
 });
 
 test('a draft is edited without storing, and hears states and forecasts as the service does', async () => {

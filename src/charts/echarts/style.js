@@ -48,6 +48,7 @@ const DEFAULT_FONT = 'Antonio, Helvetica Neue, sans-serif';
  * @property {boolean} reducedMotion
  * @property {Array<any>} [bands] - state bands as display series
  * @property {Array<Array<{t: number, v: any}>|undefined>} [bandPoints]
+ * @property {number|null} [cursorBearing] - where the wind blows from at the cursor's time (a wind rose)
  * @property {any} [timeline] - TimelineContext (chart-timeline.js)
  */
 

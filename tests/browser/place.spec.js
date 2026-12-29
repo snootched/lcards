@@ -98,6 +98,17 @@ test('forecast.offset moves it in time: ahead from the forecasts, back from the 
     await expectNoErrors(page);
 });
 
+test('state_key tells the console what the place has; the next place\'s keys replace it', async ({ page }) => {
+    await page.evaluate(() => window.__setState('lock.boathouse', { state: 'locked', attributes: {} }));
+    await setPlaces(page, [PLACES[0], { ...PLACES[1], entities: [...PLACES[1].entities, 'lock.boathouse'] }]);
+    await reconfigure(page, BUTTON({ place_key: 'place', place: 'coast', state_key: 'local' }));
+    const read = () => page.evaluate(() => { const c = /** @type {any} */ (window).lcards.core.consoleStateService; return ['local.wind_speed', 'local.summary', 'local.entity.1', 'local.entity.count'].map((k) => c.get('bridge', k) ?? null); });
+    await expect.poll(read).toEqual([true, null, 'lock.boathouse', 1]);
+    await setKey(page, { place: 'home' });
+    await expect.poll(read).toEqual([true, null, null, 0]);
+    await expectNoErrors(page);
+});
+
 test('a slider on a place is a gauge that nothing drags', async ({ page }) => {
     const read = await page.evaluate(async (config) => {
         const s = /** @type {any} */ (document.createElement('lcards-slider'));

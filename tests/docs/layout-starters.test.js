@@ -1501,9 +1501,9 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     // every card and chart that follows the selected place follows the place's key too
     const follows = cards.filter((c) => c.entity_key === 'place.weather');
     assert.ok(follows.length > 8 && follows.every((c) => c.place_key === 'place' && c.place === 'toronto' && c.entity === 'weather.toronto'));
-    for (const c of cards.filter((c) => c.type === 'custom:lcards-chart' && c.id !== 'wx_chart_places')) for (const s of c.sources) assert.deepEqual([s.place_key, s.place, s.entity_key], ['place', 'toronto', 'place.weather'], c.id);
+    for (const c of cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_chart_(places|own_)/.test(c.id))) for (const s of c.sources) assert.deepEqual([s.place_key, s.place, s.entity_key], ['place', 'toronto', 'place.weather'], c.id);
     // their charts: the nights there, the normals behind the temperatures, and where the next source carries on
-    const drawn = cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_chart_(days|places|week_)/.test(c.id));
+    const drawn = cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_(station_|chart_(days|places|week_|own_))/.test(c.id));
     assert.ok(drawn.every((c) => c.state_bands.length === 1 && c.state_bands[0].place_key === 'place' && c.state_bands[0].place === 'toronto'));
     assert.deepEqual(drawn.filter((c) => c.value_bands).map((c) => [c.id, c.value_bands[0].label]), [['wx_chart_compare_temperature', 'NORMAL'], ['wx_chart_join_temperature', 'NORMAL'], ['wx_chart_temperature', 'NORMAL']]);
     assert.deepEqual(drawn.find((c) => c.id === 'wx_chart_pressure').sources.map((x) => x.marks), [undefined, ['source']]);
@@ -1532,4 +1532,47 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     // clean in the config checker, in both arrangements; a console without them has no such key
     for (const arrangement of ['wide', 'phone']) assert.deepEqual(issues({ views: [starter.build(layoutStarterParams(starter, { places: rows, arrangement }, context), context).view] }), [], arrangement);
     assert.ok(!/"place_key"/.test(JSON.stringify(build({ places: PLACES, zoom: 'none' }).view)));
+});
+
+test('LOCAL at a place of LCARdS Config: instruments for what it has, its own entities under them with a pane each in the deck, the forecast in words on its card', () => {
+    const known = [{ id: 'toronto', name: 'Toronto', weather: 'weather.toronto', sources: 2 }, { id: 'yard', name: 'Yard', weather: '', sources: 1 }];
+    const context = { catalogue, places: known };
+    const make = (/** @type {any} */ more = {}) => starter.build(layoutStarterParams(starter, { console_id: 'wx', places: [{ place: 'toronto' }, { place: 'yard' }], zoom: 'area', ...more }, context), context);
+    const out = make(), cards = flat(out.view.cards);
+    const card = (/** @type {string} */ id) => cards.find((c) => c.id === id);
+    // one card says what the selected place has, in the tiles; its copy beside the pick tiles does not
+    assert.deepEqual(cards.filter((c) => c.state_key).map((c) => [c.id, c.state_key, c.place_key]), [['wx_place_status', 'local', 'place']]);
+    // the column is open at LOCAL for any of these places; a row of it only for a place that has the reading
+    assert.deepEqual(out.view.layout.areas.inst.visible.when.map((/** @type {any} */ w) => w.key), ['view.level']);
+    const areas = card('wx_station').layout.areas;
+    assert.deepEqual(Object.keys(areas).slice(0, 7), ['wind_head', 'rose', 'wind', 'pressure', 'air', 'daylight', 'own_head']);
+    assert.deepEqual(areas.rose.visible.when.map((/** @type {any} */ w) => [w.key, w.state, w.default]), [['local.wind_speed', true, false], ['local.wind_bearing', true, false]]);
+    assert.deepEqual([areas.own_1, areas.own_8].map((a) => a.visible.when), [0, 7].map((above) => ({ key: 'local.entity.count', above, default: false })));
+    // the rose: a week, read only while LOCAL shows, with a mark at the timeline's time
+    const rose = card('wx_station_rose');
+    assert.deepEqual([rose.chart_variant, rose.graph_span.map_range['3'], rose.graph_span.map_range.default, rose.cursor.offset.map_range.key], ['wind_rose', '168h', '1h', 'time.offset_h']);
+    assert.deepEqual([card('wx_station_daylight_bar').chart_type, card('wx_station_daylight_bar').sources[0].attribute], ['rangeBar', 'sun']);
+    // an entity of its own: a tap opens the deck with its line, the lit tile over it takes it out again, a hold opens the dialog
+    const values = card('wx_station_own_2').tap_action.values;
+    assert.deepEqual([values['deck.own.2'], values['drawer.place'], values['deck.view'], values['drawer.layers']], [true, true, 'hours', false]);
+    assert.deepEqual([card('wx_station_own_2_on').tap_action, card('wx_station_own_2').hold_action], [{ action: 'set-state', key: 'deck.own.2', value: false }, { action: 'more-info' }]);
+    const pane = card('wx_chart_own_2');
+    assert.deepEqual([pane.sources.map((/** @type {any} */ x) => [x.entity_key, x.type]), pane.sync_group], [[['local.entity.2', 'auto']], 'wx_time']);
+    assert.deepEqual(out.declaration.keys['deck.own.8'], { type: 'boolean', default: false, saved: false });
+    // the sentence: at LOCAL alone, at now alone, where the place has one
+    assert.deepEqual(cards.filter((c) => /_pcard_words_/.test(c.id ?? '')).length, 0, 'the cards on the map are in the globe card');
+    const onMap = flat(card('wx_globe')?.points?.map((/** @type {any} */ p) => p.card?.card).filter(Boolean) ?? []);
+    assert.deepEqual(onMap.filter((c) => /_pcard_words_/.test(c.id ?? '')).map((c) => c.id), ['wx_pcard_words_3_toronto', 'wx_pcard_words_3_yard']);
+    assert.deepEqual(onMap.find((c) => c.id === 'wx_pcard_3_toronto').layout.areas.words.visible.when, [{ key: 'local.summary', state: true, default: false }, { key: 'time.offset_h', state: 0, default: true }]);
+    assert.deepEqual(issues({ views: [out.view] }), []);
+    // with a place typed in the console: its list stays as it was, and each kind has its own column
+    const mixed = make({ places: [{ place: 'toronto' }, { ...PLACES[0], instruments: 'sensor.rain' }, PLACES[1]] });
+    const inst = flat(mixed.view.cards).find((c) => c.id === 'wx_inst');
+    assert.deepEqual(Object.keys(inst.layout.areas).sort(), ['s_own_home', 's_station']);
+    assert.deepEqual(inst.layout.areas.s_station.visible.when.map((/** @type {any} */ w) => w.not_state), ['own_home', 'own_the_cottage']);
+    assert.deepEqual(mixed.view.layout.areas.inst.visible.when.slice(1).map((/** @type {any} */ w) => w.not_state), ['own_the_cottage']);
+    assert.deepEqual(issues({ views: [mixed.view] }), []);
+    // no LOCAL level, no column; a console of typed places has none of these keys
+    assert.ok(!/_station|"local"/.test(JSON.stringify(make({ zoom: 'region' }).view)));
+    assert.ok(!/_station|local\./.test(JSON.stringify(build({ places: PLACES, zoom: 'area' }).view)));
 });

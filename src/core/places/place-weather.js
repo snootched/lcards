@@ -9,6 +9,7 @@
  */
 import { FORECAST_TYPES, entryAt } from '../services/forecast-entries.js';
 import { PLACE_READINGS, UNIT_ATTRIBUTES, readingValue } from './readings.js';
+import { bearingDegrees } from './bearing.js';
 import { sourcesFor, sensorsFor } from './place-record.js';
 
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
@@ -234,9 +235,6 @@ export function weatherRecorded(resolved, hass, time, rows) {
     }, (source) => real(at(source.weather)?.s));
 }
 
-/** Compass points in degrees, for a chart: some integrations give the wind's bearing as one */
-const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-
 /** The unit a place shows a reading in @param {ResolvedPlace} resolved @param {any} hass @param {string} reading @returns {string | null} */
 export function readingUnit(resolved, hass, reading) {
     if (PLACE_READINGS[reading] === 'percent') return '%';
@@ -247,8 +245,7 @@ export function readingUnit(resolved, hass, reading) {
 /** A reading's value as a chart draws it: a number, or for the sky and words the text @param {number | string | null} value @param {string} reading */
 const plotted = (value, reading) => {
     if (typeof value !== 'string' || reading !== 'wind_bearing') return value;
-    const i = POINTS.indexOf(value.toUpperCase());
-    return i >= 0 ? i * 22.5 : null;
+    return bearingDegrees(value);
 };
 
 /**

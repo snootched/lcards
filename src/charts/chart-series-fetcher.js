@@ -422,6 +422,10 @@ export class ChartSeriesFetcher {
           // (the value now holds until the first hour ahead)
           state.raw = [...past, ...(past.length ? [{ t: now, v: past[past.length - 1].v }] : []), ...(next < 0 ? [] : state.raw.slice(next))];
         }
+      } else if (series.attribute === 'sun') {
+        // (day and night there, ahead too: a timeline of the day)
+        const at = this._span ?? span;
+        state.raw = places.sun(series.place, at.start, at.end);
       } else {
         state.raw = places.recorded(series.place, series.attribute, series.placeSource ?? null)
           .map((/** @type {any} */ p) => ({ t: p.t, v: series.keepState ? String(p.v) : toNumericValue(p.v) }))

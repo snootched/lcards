@@ -190,12 +190,24 @@ export function windRose(pairs, { directions, edges, calm, end }) {
   };
 }
 
+/** The mark at the rose's rim: where the wind blows from at the cursor's time */
+export const WIND_MARK_ID = 'lcards-wind-mark';
+
+/**
+ * How the mark stands for a bearing: turned to it (0 is north, clockwise), or folded away with none.
+ * @param {number|null|undefined} bearing
+ */
+export function windMarkAt(bearing) {
+  const shown = typeof bearing === 'number' && Number.isFinite(bearing);
+  return { id: WIND_MARK_ID, rotation: shown ? (-bearing * Math.PI) / 180 : 0, scaleX: shown ? 1 : 0, scaleY: shown ? 1 : 0 };
+}
+
 /**
  * @param {import('../style.js').BuildContext} ctx
  * @returns {Record<string, any>}
  */
 export function buildWindRose(ctx) {
-  const { style, series, points, hass, color } = ctx;
+  const { config, style, series, points, hass, color } = ctx;
   const text = textBasics(ctx);
   const anim = animationOption(ctx);
   const opts = style.wind_rose ?? {};
@@ -269,7 +281,17 @@ export function buildWindRose(ctx) {
       axisTick: { show: false },
       splitLine: { show: style.grid?.show ?? true, lineStyle: { color: text.gridColor, type: [4, 4], opacity: 0.5 } }
     },
-    graphic: hasCalm
+    graphic: [
+      ...(config.cursor ? [{
+        ...windMarkAt(ctx.cursorBearing),
+        type: 'group',
+        silent: true,
+        z: 10,
+        x: center[0],
+        y: center[1],
+        children: [{ type: 'polygon', shape: { points: [[-7, -radius - 4], [7, -radius - 4], [0, -radius + 11]] }, style: { fill: color(config.cursor.color, 'var(--lcars-orange, #FF9900)') } }]
+      }] : []),
+      ...(hasCalm
       ? [{
           type: 'text',
           id: 'lcards-calm',
@@ -284,7 +306,8 @@ export function buildWindRose(ctx) {
             verticalAlign: 'middle'
           }
         }]
-      : [],
+      : [])
+    ],
     series: rangeNames.map((name, r) => ({
       id: `s${r}`,
       name,

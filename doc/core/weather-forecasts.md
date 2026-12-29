@@ -15,6 +15,7 @@ description: A card on a weather entity can show the forecast for a time in plac
 |--------------|----------------|
 | [A Card at a Time](#a-card-at-a-time) | `forecast` on a button, elbow or slider |
 | [The Weather at a Place](#the-weather-at-a-place) | `place` and `place_key`: one answer from several weather services, now, recorded and forecast |
+| [What a Place Has](#what-a-place-has) | `state_key`: rows and cards that are there only for a place that has the reading or the entity |
 | [Following a Timeline](#following-a-timeline) | The offset from a console key |
 | [A Forecast on a Chart](#a-forecast-on-a-chart) | A chart source that plots a forecast |
 
@@ -57,6 +58,7 @@ text:
 - `place_key` is a [console key](console-state) that holds the id, so a card can follow the place that is selected. `place` is shown while the key has no value.
 - `forecast.offset` moves the card in time, in both directions: a positive number shows the forecast, a negative one what Home Assistant recorded that long ago. `forecast.type` is not read: a place always answers with the finest forecast it has.
 - Actions still use `entity`. It is also what the card shows while the place is not in the list.
+- `state_key` tells the card's console what the place has, so a layout can open a row only for a place that has the reading: see [What a Place Has](#what-a-place-has).
 - A place that follows a person or a tracker and links no weather shows the nearest place's. The card's entity then has the attributes `nearest_place`, `nearest_distance` and `distance_unit`.
 - A slider with a place is a gauge: `control.attribute` names the reading, and it cannot be dragged. It takes a place or `control.key`, not both.
 
@@ -75,14 +77,65 @@ text:
 
 ::: details The readings a place has beyond a weather entity's
 A place reads these from the sensors its services bring, where they have them: `rain_rate`, `snow_rate`, `air_quality`, `normal_high`, `normal_low`, `pressure_tendency` and `summary` (the forecast in words). The Places page lists what each of your places has.
+
+`next_rising` and `next_setting` are the next sunrise and sunset there after the time the card shows, named as on Home Assistant's `sun.sun`. A text that uses them is worked out again each minute.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `place` | string | - | The id of a place set up in **LCARdS Config > Weather > Places** |
 | `place_key` | string | - | A key of the card's `console` that holds the place's id |
+| `state_key` | string | - | A name for the console keys that say what the place has |
 
 A chart plots a place too: see [Series](../cards/chart/series#the-weather-at-a-place).
+
+## What a Place Has
+
+**With `state_key`, a card that shows a place writes what that place has to its [console](console-state), so the cards beside it can follow.** One place has a wind sensor and a lake thermometer, the next one neither: an area of a [layout](../cards/layout-card/) that follows the keys is only there when it has something to show.
+
+- `<state_key>.<reading>` is `true` for each reading the place has now, such as `local.wind_speed` or `local.air_quality`. `<state_key>.sun` is `true` while the place's position is known.
+- `<state_key>.entity.1` to `<state_key>.entity.8` hold the ids of the place's entities that are not weather readings: a water level, a dock's light, a gate. A card shows one with [`entity_key`](console-state#an-entity-from-a-key).
+- `<state_key>.entity.count` is how many of them the place has.
+- When another place is shown, the keys it has nothing for are cleared. They are kept on this display and never saved.
+
+```yaml
+# The place's name, and its first own entity under it, where it has one.
+type: custom:lcards-layout-card
+console: weather
+layout:
+  grid-template-columns: 1fr
+  grid-template-rows: auto auto
+  grid-template-areas: |
+    "name"
+    "own"
+  areas:
+    own:
+      visible:
+        when:
+          key: local.entity.count
+          above: 0
+          default: false
+cards:
+  - type: custom:lcards-button
+    console: weather
+    place: toronto
+    place_key: place
+    state_key: local
+    preset: lozenge
+    view_layout:
+      grid-area: name
+  - type: custom:lcards-button
+    console: weather
+    entity_key: local.entity.1
+    preset: lozenge
+    view_layout:
+      grid-area: own
+```
+
+::: details More about what a place has
+- **A weather service's extras** (an icon code, a count of warnings) are not among the entities. An entity you add to the place yourself always is, unless it is one of the readings.
+- **One card is enough.** Give `state_key` to a single card that always shows, such as the one with the place's name.
+:::
 
 ## Following a Timeline
 

@@ -119,6 +119,7 @@ drag_badge:
 | `entity` | string | - | The entity to show and control. Its domain sets what the slider controls and its range: see [Control and Motion](./control#automatic-domain-behaviour) |
 | `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
 | `place`, `place_key` | string | - | Show the weather at a place of LCARdS Config in place of `entity`; `place_key` is a console key that holds the place's id: see [The Weather at a Place](../../core/weather-forecasts#the-weather-at-a-place) |
+| `state_key` | string | - | Tells the card's `console` what the place has, for the cards beside it: see [What a Place Has](../../core/weather-forecasts#what-a-place-has) |
 | `forecast` | object | - | On a weather entity or a place: show the weather at another time in place of the weather now (`offset` in hours, `type`): see [Weather Forecasts](../../core/weather-forecasts#a-card-at-a-time) |
 | `preset` | string | pills or gauge, by domain | The look: see [Presets](#presets) |
 | `control` | object | by domain | The range, the step, read-only, inverted: see [Control options](./control#control-options) |

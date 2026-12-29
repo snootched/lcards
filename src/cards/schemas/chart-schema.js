@@ -97,8 +97,8 @@ export function getChartSchema(options = {}) {
         float_precision: { type: 'number', minimum: 0, maximum: 6, description: 'Decimal places in tooltips' },
         type: {
             type: 'string',
-            enum: ['line', 'area', 'bar', 'column', 'scatter', 'blocks', 'arrows'],
-            description: 'Per-series chart type for mixed charts. Two kinds are for a series alone: blocks draws a value held for a time as a block, brighter for higher and written where it changes (an index such as air quality or UV); arrows draws a direction in degrees, such as wind_bearing, as arrows under the plot that point the way it blows. Neither takes part in the value axis'
+            enum: ['line', 'area', 'bar', 'column', 'scatter', 'blocks', 'arrows', 'auto'],
+            description: 'Per-series chart type for mixed charts. auto picks it by the kind of data: a line for a number, columns for an amount, columns of what each hour added for a counter, blocks for words (on, open) and for an index, arrows for a direction. Two kinds are for a series alone: blocks draws a value held for a time as a block, brighter for higher and written where it changes (an index such as air quality or UV, or a word such as on or open); arrows draws a direction in degrees, such as wind_bearing, as arrows under the plot that point the way it blows. Neither takes part in the value axis'
         },
         curve: {
             type: 'string',
@@ -286,7 +286,7 @@ export function getChartSchema(options = {}) {
             properties: {
                 place: { type: 'string', pattern: '^[a-z0-9_]{1,64}$', description: 'The id of a place set up in LCARdS Config > Weather > Places: the source plots its weather, put together from every source the place links. Without forecast it plots what was recorded.', examples: ['toronto'] },
                 place_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that holds the place\'s id (the card needs console). While the key has no value the source plots place.', examples: ['place'] },
-                attribute: { ...attribute, description: 'The reading to plot, named as a weather entity names it (temperature, wind_speed, pressure ...), or condition for the sky. Default: temperature; on a rangeBar timeline the sky.' },
+                attribute: { ...attribute, description: 'The reading to plot, named as a weather entity names it (temperature, wind_speed, pressure ...), condition for the sky, or sun for day and night there (above_horizon and below_horizon, on a rangeBar timeline). Default: temperature; on a rangeBar timeline the sky.' },
                 forecast: {
                     ...forecast,
                     description: 'Plot the place\'s forecast in place of what was recorded: one value per forecast entry, ahead of now.',

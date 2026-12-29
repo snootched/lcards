@@ -11,10 +11,10 @@ import assert from 'node:assert/strict';
 
 globalThis.document ??= /** @type {any} */ ({ documentElement: {} });
 globalThis.getComputedStyle ??= /** @type {any} */ (() => ({ getPropertyValue: () => '' }));
-const { buildChartOptions, isChartTypeSupported } = await import('../../src/charts/chart-options-builder.js');
+const { buildChartOptions, isChartTypeSupported, cursorUpdate } = await import('../../src/charts/chart-options-builder.js');
 const { CHART_TYPE_VARIANTS, VALID_CHART_TYPES, chartVariantOf, chartKindOf } = await import('../../src/charts/chart-types.js');
 const { chartModuleKey } = await import('../../src/charts/echarts/loader.js');
-const { windRose, speedEdges, compassNames, windDirections } = await import('../../src/charts/echarts/families/polar-bar.js');
+const { windRose, speedEdges, compassNames, windDirections, windMarkAt, WIND_MARK_ID } = await import('../../src/charts/echarts/families/polar-bar.js');
 const { chordData } = await import('../../src/charts/echarts/families/chord.js');
 const { sankeyFlows } = await import('../../src/charts/echarts/families/sankey.js');
 const { optionApplies, sourceOptionApplies, optionDefault } = await import('../../src/charts/chart-type-options.js');
@@ -120,6 +120,21 @@ test('the wind rose option: north centred at the top, a stacked series per speed
     // the clock is unchanged
     const clock = buildChartOptions({ config: { chart_type: 'polarBar' }, style: {}, series, points, size: [500, 400] });
     assert.equal(clock.angleAxis.data.length, 24);
+});
+
+test('a wind rose\'s cursor: a mark at the rim, turned to where the wind blows from, moved by itself', () => {
+    const args = (/** @type {any} */ cursor, /** @type {any} */ cursorBearing) => /** @type {any} */ ({
+        config: { chart_type: 'polarBar', chart_variant: 'wind_rose', ...(cursor && { cursor }) }, style: {},
+        series: [{ name: 'Direction' }, { name: 'Speed' }], points: [[{ t: 0, v: 0 }], [{ t: 0, v: 8 }]], size: [500, 400], span: { start: 0, end: 2 * H }, cursorBearing
+    });
+    const mark = (/** @type {any} */ o) => o.graphic.find((/** @type {any} */ g) => g.id === WIND_MARK_ID);
+    assert.equal(mark(buildChartOptions(args(null, 90))), undefined, 'no cursor, no mark');
+    const east = mark(buildChartOptions(args({ color: '#FF9900' }, 90)));
+    // (ECharts turns against the clock)
+    assert.deepEqual([east.rotation, east.scaleX], [-Math.PI / 2, 1]);
+    assert.equal(mark(buildChartOptions(args({}, null))).scaleX, 0, 'a direction that is not known has no mark');
+    const move = cursorUpdate({ config: args({ offset: 6 }).config, hass: null, bearing: 180 });
+    assert.deepEqual(move, { graphic: { elements: [windMarkAt(180)] } });
 });
 
 test('chartVariantProblem: two history series in degrees, no grouping', () => {

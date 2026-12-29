@@ -5529,6 +5529,8 @@ cards:
     view_layout:
       grid-area: band
     text:
+      name:
+        show: false
       label:
         content: '{console:alert.place.title}'
         show: true

@@ -66,6 +66,7 @@ const FILL_MODES = [
 ];
 const SERIES_TYPES = [
   { value: '', label: '(Same as chart type)' },
+  { value: 'auto', label: 'Automatic (by the kind of data)' },
   { value: 'line', label: 'Line' },
   { value: 'area', label: 'Area' },
   { value: 'column', label: 'Column' },

@@ -122,6 +122,8 @@ export const RULES_RELEASE_MS = 3000;
 
 /** Connected LCARdS cards, newest last (for LCARdSCard.findByConfig). */
 const CONNECTED_CARDS = new Set();
+/** How many of a place's own entities state_key names: a console has a tile for each */
+const OWN_ENTITIES = 8;
 /** The page's --ha-card-border-width default was checked (connectedCallback()). */
 let haCardBorderWidthChecked = false;
 /**
@@ -318,6 +320,12 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._placeFollow = null;
         /** @type {(() => void) | null} */
         this._placeKeyOff = null;
+        /** @type {string[]} the console keys state_key wrote */
+        this._placeKeys = [];
+        /** What state_key last wrote, and to where @type {string} */
+        this._placeSaid = '';
+        /** @type {ReturnType<typeof setInterval> | undefined} text that counts to a sunrise or a sunset is worked out each minute */
+        this._placeMinute = undefined;
         /** @type {Promise<unknown> | null} the first render waits for the list of places */
         this._placeWait = null;
         /** @type {string[] | null} the console keys the config's text reads ({console:key}) */
@@ -2157,6 +2165,38 @@ export class LCARdSCard extends LCARdSNativeCard {
         // (the new one first: what both read is not let go of)
         now?.off();
         this._placeFollow = id && off ? { id, off, back } : null;
+        clearInterval(this._placeMinute);
+        this._placeMinute = id && /next_(rising|setting)/.test(JSON.stringify(this.config?.text ?? '')) ? setInterval(() => this._scheduleTemplateUpdate(), 60_000) : undefined;
+    }
+
+    /**
+     * `state_key`: what the place the card shows has goes to its console, for the cards beside
+     * it: `<key>.<reading>` true for each reading there is, `<key>.entity.<n>` the entities of the
+     * place's own that are not its weather, `<key>.entity.count` how many. What the place shown before
+     * had and this one has not loses its keys. On this page only.
+     * @private
+     */
+    _writePlaceKeys() {
+        const { state_key: key, console: consoleId } = this.config ?? {}, consoles = window.lcards?.core?.consoleStateService;
+        if (typeof key !== 'string' || !key || typeof consoleId !== 'string' || !consoleId || !consoles || !this._places) return;
+        const id = this._placeShown();
+        /** @type {Record<string, any>} */
+        const next = {};
+        if (id) {
+            // (what it has now, whatever the hour the card shows: a forecast has fewer readings)
+            for (const [name, value] of Object.entries(this._places.weatherAt(id)?.from ?? {})) if (value) next[`${key}.${name}`] = true;
+            if (this._places.sun(id, Date.now(), Date.now() + 3_600_000).length) next[`${key}.sun`] = true;
+            const own = this._places.ownEntities(id);
+            own.slice(0, OWN_ENTITIES).forEach((/** @type {string} */ e, /** @type {number} */ n) => { next[`${key}.entity.${n + 1}`] = e; });
+            next[`${key}.entity.count`] = own.length;
+        }
+        const now = Object.keys(next);
+        for (const gone of this._placeKeys) if (!(gone in next)) next[gone] = null;
+        this._placeKeys = now;
+        const said = `${consoleId}|${JSON.stringify(next)}`;
+        if (said === this._placeSaid) return;
+        this._placeSaid = said;
+        if (Object.keys(next).length) consoles.set(consoleId, next, { local: true });
     }
 
     /** @private */
@@ -2165,6 +2205,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._placeKeyOff = null;
         this._placeFollow?.off();
         this._placeFollow = null;
+        clearInterval(this._placeMinute);
+        this._placeMinute = undefined;
     }
 
     /**
@@ -2227,6 +2269,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _syncForecastEntity() {
         if (this._places) this._attachPlace();
+        if (this.config?.state_key) this._writePlaceKeys();
         const next = this._entityStateNow();
         const offset = this._forecastOffset();
         if (next === this._entity && offset === this._forecastOffsetShown) return;
@@ -3173,7 +3216,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     scheduleUpdate() {
         // a card that shows a forecast: the entity for the hour its offset names now
-        if (this.config?.forecast || this._placeFollow) this._syncForecastEntity();
+        if (this.config?.forecast || this.config?.state_key || this._placeFollow) this._syncForecastEntity();
         // The first render after the placeholder: wait for what is on its way, so
         // the card is drawn once and not once per arrival (_holdFirstRender()).
         if (this.hasUpdated && !this._firstRenderHeld && this._rendersWaitForConfig()) {

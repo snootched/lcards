@@ -21,6 +21,10 @@ const ARROW_HOURS = [1, 2, 3, 6, 12, 24, 48, 96, 168];
 /** An arrow that points up, its middle at 0, 0 (half its length each way) */
 const ARROW = [[0, -6], [4, 6], [0, 3.5], [-4, 6]];
 
+/** States that are no value, and words for a thing at rest */
+const NO_WORD = new Set(['', 'unknown', 'unavailable']);
+const RESTING = new Set(['off', 'closed', 'idle', 'standby', 'not_home', 'locked', 'docked', 'none', 'clear', 'no']);
+
 /**
  * Where blocks are brightest without a scale of their own: the next round number (1, 2, 5, 10,
  * 20 ...), so small steps of a low index do not look like large ones.
@@ -34,12 +38,13 @@ export function roundCeiling(value) {
 
 /**
  * A series' points as blocks: neighbours that read the same are one.
+ * A word is a block too: brighter while it says that something is on, open or running.
  * @param {Array<{t: number, v: any}>} points
  * @param {(v: number) => string} text
- * @returns {Array<{start: number, end: number, value: number, text: string}>}
+ * @returns {Array<{start: number, end: number, value: number, text: string, level?: number}>}
  */
 export function blocksOf(points, text) {
-  /** @type {Array<{start: number, end: number, value: number, text: string}>} */
+  /** @type {Array<{start: number, end: number, value: number, text: string, level?: number}>} */
   const out = [];
   let gap = HOUR;
   /** The run being held (none after a point with no value) @type {{start: number, end: number, value: number, text: string}|null} */
@@ -47,10 +52,11 @@ export function blocksOf(points, text) {
   points.forEach((p, i) => {
     if (i) gap = p.t - points[i - 1].t;
     if (run) run.end = p.t;
-    if (typeof p.v !== 'number' || !Number.isFinite(p.v)) { run = null; return; }
-    const words = text(p.v);
+    const word = typeof p.v === 'string' && !NO_WORD.has(p.v) ? p.v : null;
+    if (word === null && (typeof p.v !== 'number' || !Number.isFinite(p.v))) { run = null; return; }
+    const words = word === null ? text(p.v) : word.replace(/_/g, ' ').toUpperCase();
     if (run?.text === words) return;
-    run = { start: p.t, end: p.t, value: p.v, text: words };
+    run = { start: p.t, end: p.t, value: word === null ? p.v : 0, text: words, ...(word !== null && { level: RESTING.has(word) ? 0 : 0.7 }) };
     out.push(run);
   });
   // (the last one holds: as long as the entry before it, for a forecast)
@@ -76,8 +82,8 @@ export function blockSeries(ctx, { base, points, color, colorAt, scale, decimals
   const high = scale.max ?? roundCeiling(Math.max(low, ...blocks.map((b) => b.value)));
   const font = `${Math.max(9, text.fontSize)}px ${text.fontFamily}`;
   const items = blocks.map((b) => {
-    const level = Math.max(0, Math.min(1, high > low ? (b.value - low) / (high - low) : 1));
-    const own = colorAt(b.value);
+    const level = b.level ?? Math.max(0, Math.min(1, high > low ? (b.value - low) / (high - low) : 1));
+    const own = b.level === undefined ? colorAt(b.value) : undefined;
     return { ...b, fill: own ?? ColorUtils.alpha(color, 0.25 + 0.75 * level), ink: level > 0.55 || own ? ColorUtils.contrastColor(own ?? color) : ctx.color('var(--primary-text-color)', '#ffffff') };
   });
   return {

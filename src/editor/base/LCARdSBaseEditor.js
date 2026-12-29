@@ -1363,7 +1363,8 @@ export class LCARdSBaseEditor extends LitElement {
                 .value=${named}
                 @value-changed=${(/** @type {any} */ e) => { e.stopPropagation(); if (e.detail.value) this._setConfigValue('place', e.detail.value); else if (this.config?.place) this._removeConfigPath('place'); }}></ha-selector>` : ''}
             ${places.length || this.config?.place_key ? FormField.renderField(this, 'place_key') : ''}
-            ${this.config?.place_key && !this.config?.console ? html`<lcards-message data-place-key-note="console" type="warning"
+            ${named || this.config?.place_key || this.config?.state_key ? FormField.renderField(this, 'state_key') : ''}
+            ${(this.config?.place_key || this.config?.state_key) && !this.config?.console ? html`<lcards-message data-place-key-note="console" type="warning"
                 .message=${'A console key needs the card\'s console. Set Console under Card Identification.'}></lcards-message>` : ''}
         `;
     }

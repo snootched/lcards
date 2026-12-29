@@ -347,7 +347,7 @@ Shared options:
 
 Shared options:
 
-- **Series and Time:** [Time window](./series#time-window), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals)
+- **Series and Time:** [Time window](./series#time-window), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals)
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.fill](./styling#style-fill), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [style.legend](./labels#style-legend), [style.display](./labels#style-display)
@@ -441,8 +441,8 @@ Shared options:
 | `state_bands` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [State bands](./series#state-bands) |
 | `value_bands` | `line`, `area`, `column`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Value bands](./series#value-bands) |
 | `count_key` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Card options](./#card-options) |
-| `cursor.offset` | `line`, `area`, `column`, `scatter`, `heatmap`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
-| `cursor.color` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
+| `cursor.offset` | `line`, `area`, `column`, `scatter`, `heatmap`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick`, wind rose (`polarBar`) | [Cursor](./series#cursor) |
+| `cursor.color` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick`, wind rose (`polarBar`) | [Cursor](./series#cursor) |
 | `style.colors.series` | every chart type except `treemap` | [Colours](./styling#colours) |
 | `style.colors.stroke` | `line`, `area`, `column`, `bar`, `scatter`, `pie`, `donut`, `polarArea`, `radar`, `rangeArea`, `boxPlot` | [Colours](./styling#colours) |
 | `style.colors.fill` | `line`, `area`, `column`, `bar`, `scatter`, `radar`, `rangeArea` | [Colours](./styling#colours) |

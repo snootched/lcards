@@ -685,11 +685,13 @@ style:
 - **Calm:** speeds below `calm` are left out of the directions and shown as a share in the middle. With `calm` set, the first range starts at it.
 - **Colours:** each speed range takes a colour from `style.colors.series`, in order; `style.theme.monochrome` makes them shades of one colour, the slowest range at full colour.
 - **Tooltip:** a direction's total share, then each speed range in it.
+- **The wind at one time:** with a [`cursor`](./series#cursor) a mark stands at the rim, at the direction the wind blows from now, or at the hour of a timeline the cursor follows. For a [place](./series#the-weather-at-a-place) that hour can lie ahead; for an entity only in the past.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `chart_variant` | string | `clock` | `wind_rose` for a wind rose |
+| `cursor.offset` | number | - | Hours from now: a mark at the rim shows where the wind blows from then |
 | `style.wind_rose.directions` | number | `16` | Compass directions: `8`, `16` or `32` |
 | `style.wind_rose.speeds` | list | five even ranges | Where each speed range starts, in the speed's unit |
 | `style.wind_rose.calm` | number | - | Speeds below this count as calm, shown in the middle |
@@ -922,7 +924,7 @@ yaxis:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `type` | string | `chart_type` | On a series: `line`, `area`, `column` (or `bar`, the same), `scatter`, or [`blocks` or `arrows`](#blocks-and-arrows) |
+| `type` | string | `chart_type` | On a series: `line`, `area`, `column` (or `bar`, the same), `scatter`, [`blocks` or `arrows`](#blocks-and-arrows), or [`auto`](#automatic-drawing) |
 
 ## Blocks and arrows
 
@@ -930,6 +932,7 @@ yaxis:
 
 - `blocks` draws each value as a block for as long as it held, brighter for a higher value, with the value written where it changes. An index moves in steps, so a line says less.
 - `arrows` stands arrows under the plot that point the way the wind blows, from a number of degrees it comes from (0 is north). It goes with a line of the wind's speed.
+- `blocks` also draws words: a door's `open` and `closed`, a pump's `on` and `off`. The word stands on its block, and a thing at rest (off, closed, idle) is dark.
 - Neither takes part in the Y axis, so the line beside them keeps its own scale.
 
 ```yaml live
@@ -964,4 +967,29 @@ sources:
 - **A `color` by value** (`above:6: red`) colours the blocks by their level instead.
 - **Arrows are spaced to the chart's width**: one every hour, or every 2, 3, 6 or more hours when they would touch.
 - **A chart of blocks alone** has no axis numbers: the values are on the blocks.
+:::
+
+## Automatic drawing
+
+**`type: auto` on a series picks the drawing by the kind of data it has.** It is for a chart whose entity comes from a [console key](../../core/console-state#an-entity-from-a-key), where you can't know which kind it will be.
+
+- **A line** for a number that moves: a temperature, a wind speed, a water level.
+- **Columns** for an amount, such as rain. A counter that only climbs (a rain total, energy) is drawn as what each hour added.
+- **Blocks** for words (`open`, `on`) and for an index such as air quality or UV.
+- **Arrows** for a direction in degrees.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: line
+graph_span: 24h
+sources:
+  - entity: sensor.demo_temperature
+    type: auto
+    name: Hall
+```
+
+::: details How the kind is found
+- **From the entity's own details:** its device class, its state class and its unit. A state that is not a number and has no unit is a word.
+- **An attribute is told by its name:** `wind_bearing` is arrows, `uv_index` and `air_quality` are blocks, `precipitation` is columns, `condition` is blocks of words, and any other is a line.
+- **A `group_by` you write** is kept; only a counter without one gets hourly differences.
 :::

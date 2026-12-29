@@ -115,6 +115,28 @@ test('switching the variant on a live card loads the new family and leaves one l
     await expectNoErrors(page);
 });
 
+test('a wind rose\'s cursor: a mark at the rim that turns with the time, without the chart being drawn again', async ({ page }) => {
+    const card = await mountCase(page, 'chart-wind-rose', { width: '600', height: '360' });
+    await chartReady(card);
+    const config = await card.evaluate(el => /** @type {any} */ (el).config);
+    await page.evaluate((c) => window.__reconfigure({ ...c, console: 'rose', cursor: { offset: { map_range: { key: 't', default: 0, smooth: 0 } } } }), config);
+    const mark = () => page.evaluate(() => {
+        const c = /** @type {any} */ (window).__card, m = c._chart?.chart?.getOption()?.graphic?.[0]?.elements?.find((/** @type {any} */ g) => g.id === 'lcards-wind-mark');
+        return m ? [m.scaleX, Number(((-m.rotation * 180) / Math.PI).toFixed(3))] : null;
+    });
+    // (where the recorded wind blew from at that time)
+    const recorded = (/** @type {number} */ hours) => page.evaluate((h) => { const t = Date.now() + h * 3_600_000; return Number(/** @type {any} */ (window).__card._seriesPoints[0].filter((/** @type {any} */ p) => p.t <= t).at(-1).v.toFixed(3)); }, hours);
+    await expect.poll(async () => JSON.stringify(await mark())).toBe(JSON.stringify([1, await recorded(0)]));
+    const before = await page.evaluate(() => /** @type {any} */ (window).__card._cursorMoves);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('rose', { t: -30 }));
+    await expect.poll(async () => JSON.stringify(await mark())).toBe(JSON.stringify([1, await recorded(-30)]));
+    expect(await page.evaluate(() => /** @type {any} */ (window).__card._cursorMoves)).toBeGreaterThan(before);
+    // nothing says where the wind of an entity will blow from
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('rose', { t: 12 }));
+    await expect.poll(async () => (await mark())?.[0]).toBe(0);
+    await expectNoErrors(page);
+});
+
 test('a wind rose with one source says it needs two', async ({ page }) => {
     const card = await mountCase(page, 'chart-wind-rose', { width: '600', height: '360' });
     await chartReady(card);

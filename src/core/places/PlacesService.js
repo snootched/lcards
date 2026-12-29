@@ -22,7 +22,7 @@ import { NOW_MARGIN, weatherNow, withThisHour, weatherAhead, weatherRecorded, fo
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
 /** @typedef {import('./place-weather.js').PlaceWeather} PlaceWeather */
 
-const HOUR = 3_600_000;
+const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** How long the record of an entity nobody follows is kept, ms */
 export const RECORD_KEEP = 60_000;
 /** How many answers are remembered, the oldest let go first */
@@ -205,6 +205,7 @@ export class PlacesService extends BaseService {
         // (where it is, as a person or a zone says it: a point of a map can stand there)
         const at = this.resolve(id)?.position;
         if (at) Object.assign(weather.state.attributes, { latitude: at.latitude, longitude: at.longitude });
+        Object.assign(weather.state.attributes, this._sunTimes(id, time));
         const near = this.near(id);
         if (near) {
             const unit = this._hass?.config?.unit_system?.length === 'mi' ? 'mi' : 'km';
@@ -269,6 +270,34 @@ export class PlacesService extends BaseService {
         this._suns.set(key, kept);
         if (this._suns.size > SUNS_KEPT) this._suns.delete(/** @type {string} */ (this._suns.keys().next().value));
         return kept;
+    }
+
+    /**
+     * The next sunrise and sunset after a time where a place is, named as `sun.sun` names them.
+     * @param {string} id @param {number} time - ms
+     * @returns {{ next_rising?: string, next_setting?: string }} without the one there is none of in two days
+     * @private
+     */
+    _sunTimes(id, time) {
+        // (whole days, so a timeline that is moved asks for the same stretch)
+        const day = Math.floor(time / DAY) * DAY, states = this.sun(id, day, day + 3 * DAY);
+        const next = (/** @type {string} */ v) => states.find((s, i) => i > 0 && s.t > time && s.v === v && states[i - 1].v !== v);
+        const up = next('above_horizon'), down = next('below_horizon');
+        return { ...(up && { next_rising: new Date(up.t).toISOString() }), ...(down && { next_setting: new Date(down.t).toISOString() }) };
+    }
+
+    /**
+     * What a place has besides its weather: the entities of its own that none of the readings
+     * is. A weather integration's extras (its icon code, its counts of warnings) are not; an
+     * entity the place names itself is.
+     * @param {string} id
+     * @returns {string[]}
+     */
+    ownEntities(id) {
+        const resolved = this.resolve(id);
+        if (!resolved) return [];
+        const named = new Set(resolved.place.entities);
+        return [...new Set(resolved.sources.flatMap((s) => (s.weather ? s.others.filter((e) => named.has(e)) : s.others)))].filter((e) => !!this._hass?.states?.[e]);
     }
 
     /** The unit a place's reading is in @param {string} id @param {string} reading @returns {string | null} */
