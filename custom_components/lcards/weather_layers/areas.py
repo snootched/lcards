@@ -479,27 +479,29 @@ def zone_order(wanted: dict, zones: dict, home) -> list:
     return first + rest
 
 
-def read_answer(body: bytes, reader: str, now: float, most: int = MAX_BYTES) -> tuple[list | None, int, str | None]:
-    """A provider's answer as areas: (all of them, how many it says it did not send, None) or (None, 0, the problem).
+def read_answer(body: bytes, reader: str, now: float, most: int = MAX_BYTES) -> tuple[list | None, int, int, str | None]:
+    """A provider's answer as areas: (all of them, how many it says it did not send, how many have no outline, None) or (None, 0, 0, the problem).
 
     Ended and expired areas are left out, and shapes are thinned. An area without a shape is
-    kept only when it names the zones that have one.
+    kept only when it names the zones that have one; the others are counted, so that a feed
+    of points can say why it shows nothing.
     """
     if len(body) > most:
-        return None, 0, f"the answer is larger than {most // 1_000_000} MB"
+        return None, 0, 0, f"the answer is larger than {most // 1_000_000} MB"
     try:
         doc = json.loads(body)
     except ValueError:
-        return None, 0, "the answer is not JSON"
+        return None, 0, 0, "the answer is not JSON"
     features = doc.get("features") if isinstance(doc, dict) else None
     if not isinstance(features, list):
-        return None, 0, "the answer is not a GeoJSON feature collection"
-    out, seen = [], {}
+        return None, 0, 0, "the answer is not a GeoJSON feature collection"
+    out, seen, bare = [], {}, 0
     for index, feature in enumerate(features):
         if not isinstance(feature, dict):
             continue
         shape = [[simplify(ring) for ring in polygon] for polygon in _shape(feature.get("geometry"))]
         if not shape and reader != "nws":
+            bare += 1
             continue
         area = _eccc(feature, shape) if reader == "eccc_alerts" else _READ[reader](feature, shape, index)
         if area is None or not area["id"] or not (shape or area.get("zones")):
@@ -517,7 +519,7 @@ def read_answer(body: bytes, reader: str, now: float, most: int = MAX_BYTES) -> 
     # (a source that says it has more than it sent, as one asked with a limit does)
     matched = doc.get("numberMatched")
     unsent = matched - len(features) if isinstance(matched, int) and not isinstance(matched, bool) and matched > len(features) else 0
-    return out, unsent, None
+    return out, unsent, bare, None
 
 
 def settle(areas: list, zones: dict | None = None) -> tuple[list, int, int]:
@@ -555,7 +557,7 @@ def settle(areas: list, zones: dict | None = None) -> tuple[list, int, int]:
 
 def digest(body: bytes, reader: str, now: float, most: int = MAX_BYTES) -> tuple[list | None, int, str | None]:
     """A provider's answer as the areas a page can get: (the areas, how many were left out, None) or (None, 0, the problem)."""
-    read, unsent, problem = read_answer(body, reader, now, most)
+    read, unsent, _bare, problem = read_answer(body, reader, now, most)
     if read is None:
         return None, 0, problem
     kept, dropped, _waiting = settle(read)
@@ -859,6 +861,8 @@ def public_feeds(feeds: dict, settings: dict, sources: dict, state: dict) -> dic
             "refresh": refresh_of(fid, feed, settings), "coverage": feed.get("coverage"), "user": bool(feed.get("user")),
             "count": len(st.get("areas") or []), "dropped": int(st.get("dropped") or 0), "fetched": _iso(st.get("fetched")), "error": st.get("error"),
             # (alerts whose zones are still being fetched; the least time its source allows between checks)
+            # (and what the last answer held with no outline: a feed of points has nothing else)
+            "no_outline": int(st.get("bare") or 0),
             "waiting": int(st.get("waiting") or 0), "min_refresh": feed.get("min_refresh"),
             **({"entity": feed["entity"], "place": feed["place"]} if feed.get("entity") else {}),
         }

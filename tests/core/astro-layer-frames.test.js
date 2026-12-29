@@ -177,6 +177,7 @@ function scripted({ capabilities = ['weather_layers'] } = {}) {
                 sent.push(msg);
                 if (msg.type === 'lcards/weather/catalogue') return structuredClone(CATALOGUE);
                 if (msg.type === 'lcards/weather/frames') { if (!state.frames[msg.layer]) throw new Error('not_found'); return structuredClone(state.frames[msg.layer]); }
+                if (msg.type === 'lcards/weather/areas' && state.feeds) return { feeds: structuredClone(state.feeds) };
                 throw new Error(`unexpected ${msg.type}`);
             },
             async subscribeMessage(_cb, msg) {
@@ -349,6 +350,24 @@ test('the service: an area feed received again unchanged moves its time; a failu
     await tick();
     assert.deepEqual([service.areas('alerts_canada').status, service.areas('alerts_canada').areas], ['disabled', []]);
     stop();
+});
+
+test('the service: which area feeds are on is read once, and again when the settings change; it holds none in use', async () => {
+    const { service, subs, state, sent } = scripted();
+    state.feeds = { alerts_canada: { enabled: true }, alerts_germany: { enabled: false } };
+    let heard = 0;
+    const stop = service.watchAreaFeeds(() => { heard += 1; });
+    assert.equal(service.onAreaFeeds(), null, 'not known before the list is read');
+    await tick();
+    assert.deepEqual([service.onAreaFeeds(), heard, subs.length], [['alerts_canada'], 1, 0]);
+    state.feeds.user_mine = { enabled: true };
+    service.handleEvent({ action: 'weather_settings' });
+    await tick();
+    assert.deepEqual([service.onAreaFeeds(), heard], [['alerts_canada', 'user_mine'], 2]);
+    stop();
+    service.handleEvent({ action: 'weather_started' });
+    await tick();
+    assert.equal(sent.filter((m) => m.type === 'lcards/weather/areas').length, 2, 'nobody follows it: not read again');
 });
 
 test('the service: after the integration started again, what the page shows is held and read again', async () => {

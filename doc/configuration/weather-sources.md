@@ -99,7 +99,7 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 - **The detail** of the picked feed says how many areas it holds, when it was last checked and when it is checked next, on how many displays it shows, and how many alert checks the last 24 hours took.
 - **Language:** a feed in more than one language follows Home Assistant's language. The Language choice sets it for everyone: Auto, or one of the languages the feed has.
 - **Check for changes:** how often an enabled feed is checked while a display shows it: every 5, 10, 15 or 30 minutes, 10 unless an administrator chooses another. Norway's service allows 10 minutes at the least. A new alert can appear on a display that much later than its source publishes it.
-- **Add a feed of your own** is a tile of its own, with **Allow your own sources** on (under [Sources](#your-own-sources)). It takes the address of a GeoJSON feature collection with polygons, and the credit its source asks for. The feed gets an id that starts with `user_`.
+- **Add a feed of your own** is a tile of its own, with **Allow your own sources** on (under [Sources](#your-own-sources)). It takes the address of a GeoJSON feature collection with polygons, and the credit its source asks for. The feed gets an id that starts with `user_`. It is checked once as soon as it is added, so its tile says what came back. **No outlines** means the source sent entries but no polygons: points, such as earthquakes, come in as [events](../cards/astrometrics/objects/surfaces) through their Home Assistant integration.
 
 ```yaml
 # An astrometrics card that draws a feed on a map

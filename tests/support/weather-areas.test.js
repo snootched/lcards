@@ -316,7 +316,7 @@ test('the United States: an alert that names zones waits for all their outlines,
     const zoned = (id, zones, severity = 'Moderate') => feature({ id, event: 'Wind Advisory', severity, status: 'Actual', messageType: 'Alert', areaDesc: 'Two zones', affectedZones: zones.map((z) => `https://api.weather.gov/zones/${z}`), onset: '2026-12-26T10:00:00Z', ends: '2026-12-27T10:00:00Z' }, null);
     const doc = { type: 'FeatureCollection', features: [zoned('two', ['forecast/OHZ001', 'forecast/OHZ002']), zoned('one', ['forecast/OHZ001'], 'Severe'), zoned('gone', ['forecast/TXZ009']), feature({ id: 'storm', event: 'Tornado Warning', severity: 'Extreme', status: 'Actual' }), feature({ id: 'odd', event: 'Odd', affectedZones: ['https://elsewhere.example.org/zones/forecast/OHZ001', 'https://api.weather.gov/zones/../alerts'] }, null)] };
     const zone = (geometry) => ({ type: 'Feature', geometry, properties: {} });
-    const out = py(`read, unsent, problem = areas.read_answer(json.dumps(data["doc"]).encode(), "nws", data["now"])
+    const out = py(`read, unsent, bare, problem = areas.read_answer(json.dumps(data["doc"]).encode(), "nws", data["now"])
 zones = {}
 steps = [[len(read), areas.zones_wanted(read, zones, data["now"])]]
 def settled():
@@ -420,4 +420,13 @@ out = [[areas.next_after(1000, 1600, e) for e in (None, 1200, 2000, 99999999)],
        [areas.refresh_of(f, cat["areas"][f], s["areas"]) for f in ("alerts_norway", "alerts_canada")],
        [areas.language("auto", "nb-NO", ("en", "no")), areas.language("auto", "nn", ("en", "no")), areas.language("auto", "fr", ("en", "no")), areas.language("no", "en", ("en", "no"))]]`, { doc: catalogueDoc });
     assert.deepEqual(out, [[1600, 1600, 2001, 4600], [600, 300], ['no', 'no', 'en', 'no']]);
+});
+
+test('a feed of points: nothing to draw, and the feed list says how many entries had no outline', { skip }, () => {
+    const point = (id) => feature({ id, title: 'M 4.5 quake' }, null, { geometry: { type: 'Point', coordinates: [1, 2, 3] } });
+    const out = py(`read, unsent, bare, problem = areas.read_answer(json.dumps(data["doc"]).encode(), "geojson", data["now"])
+feeds = {"user_quakes": {"name": "Quakes", "source": "user_quakes", "url": "https://x.example", "reader": "geojson", "refresh": 600, "user": True}}
+listed = areas.public_feeds(feeds, {"feeds": {"user_quakes": {"enabled": True}}}, {}, {"user_quakes": {"areas": read, "bare": bare, "fetched": data["now"]}})
+out = [len(read), bare, problem, listed["user_quakes"]["count"], listed["user_quakes"]["no_outline"]]`, { doc: { type: 'FeatureCollection', features: [point('a'), point('b'), point('c')] }, now: NOW });
+    assert.deepEqual(out, [0, 3, null, 0, 3]);
 });

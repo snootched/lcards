@@ -152,6 +152,9 @@ keys:
   alerts.alerts_united_states.on:
     type: boolean
     default: true
+  alerts.enabled.on:
+    type: boolean
+    default: true
   alert.point:
     type: string
     default: null

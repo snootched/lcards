@@ -331,7 +331,7 @@ export function registryIssues(node, tag, reg) {
       const known = [...reg.weather_layers.ids, ...Object.keys(reg.weather_layers.aliases ?? {})];
       items.objects.forEach(({ o, at }) => {
         // An areas object's `feed:` names an area feed of the catalogue (one an administrator added is known only to their Home Assistant)
-        if (o?.type === 'areas' && isLiteral(o.feed) && !/^(user|entity)_/.test(o.feed)) check(`${at}.feed`, o.feed, reg.weather_layers.area_feeds ?? [], 'area feed');
+        if (o?.type === 'areas' && isLiteral(o.feed) && o.feed !== 'enabled' && !/^(user|entity)_/.test(o.feed)) check(`${at}.feed`, o.feed, reg.weather_layers.area_feeds ?? [], 'area feed');
         if ((o?.type !== 'sphere' && o?.type !== 'map') || !Array.isArray(o.layers)) return;
         o.layers.forEach((l, i) => {
           if (!isLiteral(l?.layer)) return;

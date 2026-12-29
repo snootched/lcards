@@ -92,6 +92,10 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
     const areaWatchers = new Map();
     /** @type {Record<string, any>} how each area feed's last fetch went, over what a good one says */
     const areaFeeds = {};
+    /** @type {string[] | null} */
+    let onFeeds = null;
+    /** @type {Set<() => void>} */
+    const feedListWatchers = new Set();
     const tellAreas = (/** @type {string} */ feed) => { for (const callback of [...areaWatchers.get(feed) ?? []]) callback(); };
     /** @type {Record<string, { time: string, run: string | null, basis: string }[]>} */
     const frames = {};
@@ -187,6 +191,17 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
         setAreaFeed(feed, state) {
             areaFeeds[feed] = state;
             tellAreas(feed);
+        },
+        /** Every feed there is counts as switched on, until `switchFeeds()` says which are */
+        onAreaFeeds: () => onFeeds ?? Object.keys(areaSets),
+        watchAreaFeeds(callback) {
+            feedListWatchers.add(callback);
+            queueMicrotask(() => { if (feedListWatchers.has(callback)) callback(); });
+            return () => { feedListWatchers.delete(callback); };
+        },
+        switchFeeds(ids) {
+            onFeeds = ids;
+            for (const callback of [...feedListWatchers]) callback();
         },
         areasWatched: () => [...areaWatchers.keys()].sort(),
         /** A drawn colour bar for a field layer that has a unit, as an object URL */

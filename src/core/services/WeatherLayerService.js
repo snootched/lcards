@@ -134,6 +134,10 @@ export class WeatherLayerService extends BaseService {
         this._feedListLoad = null;
         /** @type {Map<string, WeatherAreas>} a feed's areas as last read */
         this._areas = new Map();
+        /** @type {Set<() => void>} who follows which area feeds are switched on */
+        this._onFeedsWatchers = new Set();
+        /** The feeds that are switched on, null until the list was read @type {string[] | null} */
+        this._onFeeds = null;
     }
 
     /** @param {any} hass @override */
@@ -146,6 +150,7 @@ export class WeatherLayerService extends BaseService {
         }
         // area feeds asked for before Home Assistant was there
         if (hass && this.available) for (const feed of this._areaWatchers.keys()) if (!this._areas.has(feed)) { this._loadAreas(feed); this._sync(); }
+        if (hass && this.available && this._onFeedsWatchers.size && !this._onFeeds && !this._feedListLoad) this._loadOnFeeds();
     }
 
     /** Whether the integration serves weather layers */
@@ -308,6 +313,33 @@ export class WeatherLayerService extends BaseService {
      */
     areas(feed) {
         return this._areas.get(cleanLayerId(feed)) ?? { status: 'loading', areas: [], tag: null };
+    }
+
+    /**
+     * Follow which area feeds are switched on (`onAreaFeeds()`): one added or switched on later is
+     * heard of too. It keeps no feed in use: `watchAreas()` does.
+     * @param {() => void} callback @returns {() => void} stop
+     */
+    watchAreaFeeds(callback) {
+        this._onFeedsWatchers.add(callback);
+        this._loadOnFeeds();
+        return () => { this._onFeedsWatchers.delete(callback); };
+    }
+
+    /** The ids of the area feeds that are switched on, in the list's order; null until it was read @returns {string[] | null} */
+    onAreaFeeds() {
+        return this._onFeeds;
+    }
+
+    /** @private */
+    async _loadOnFeeds() {
+        if (!this.available) return;
+        const reading = this._feedList();
+        const list = await reading;
+        // (the settings changed meanwhile: the newer list is being read)
+        if (reading !== this._feedListLoad) return;
+        this._onFeeds = Object.keys(list).filter((id) => list[id]?.enabled === true);
+        for (const callback of [...this._onFeedsWatchers]) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] a feed list watcher threw', error); } }
     }
 
     /** @private @param {string} feed */
@@ -482,7 +514,7 @@ export class WeatherLayerService extends BaseService {
      * held again, and the catalogue, the frame lists and the areas are read again.
      */
     restarted() {
-        if (!this._watchers.size && !this._areaWatchers.size) { this._catalogueLoad = null; this._feedListLoad = null; return; }
+        if (!this._watchers.size && !this._areaWatchers.size && !this._onFeedsWatchers.size) { this._catalogueLoad = null; this._feedListLoad = null; return; }
         this._subscribed = null;
         this._sync();
         this._reload();
@@ -492,6 +524,7 @@ export class WeatherLayerService extends BaseService {
     _reload() {
         this._feedListLoad = null;
         for (const feed of this._areaWatchers.keys()) this._loadAreas(feed);
+        if (this._onFeedsWatchers.size) this._loadOnFeeds();
         this._catalogueLoad = null;
         this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
     }
@@ -503,6 +536,8 @@ export class WeatherLayerService extends BaseService {
     handleEvent(payload) {
         if (payload?.action === 'weather_areas' && typeof payload.feed === 'string') {
             this._loadAreas(payload.feed);
+            // (a page that lists the feeds shows how the check went)
+            for (const callback of [...this._listeners]) callback();
             return;
         }
         if (payload?.action === 'weather_started') this.restarted();

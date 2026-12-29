@@ -148,3 +148,37 @@ test('several feeds: one list, each area once, the most severe last; ids of two 
     assert.deepEqual(mergeAreas([canada, canada, mine]).map((a) => `${a.feed}${a.id}`), ['a1', 'b1', 'a2']);
     assert.deepEqual(mergeAreas([]), []);
 });
+
+test('feed: enabled draws every feed that is on but those it excludes, and follows what is added and switched off', async () => {
+    const { buildAreas } = await import('../../src/core/astrometrics/overlays/areas.js');
+    const { Group } = await import('three');
+    const area = (/** @type {number} */ x) => ({ id: 'area_0', kind: 'warning', severity: 1, title: 'x', shape: [[box(x, 45, x + 1, 46)]] });
+    const sets = /** @type {Record<string, any[]>} */ ({ alerts_canada: [area(-80)], user_a: [area(0)], user_b: [area(10)] });
+    /** @type {string[] | null} */ let on = null;
+    /** @type {() => void} */ let told = () => {};
+    const held = new Set();
+    const host = { id: 'region', node: new Group(), shapeOnPlane: () => ({ lines: [], fill: [] }) };
+    /** @type {any} */ let report = null;
+    const ctx = /** @type {any} */ ({
+        color: () => [1, 1, 1, 1], objects: () => new Map([['region', host]]), requestFrame() {}, layersChanged() {}, date: () => NOW, objectPoints() {}, areasReport: (/** @type {any} */ _c, /** @type {any} */ r) => { report = r; },
+        weather: {
+            available: true, onAreaFeeds: () => on, watchAreaFeeds: (/** @type {() => void} */ f) => { told = f; return () => {}; },
+            areas: (/** @type {string} */ f) => ({ status: 'ok', areas: sets[f], name: f }), watchAreas: (/** @type {string} */ f) => { held.add(f); return () => held.delete(f); }
+        }
+    });
+    const o = /** @type {any} */ (buildAreas({ type: 'areas', id: 'more', object: 'region', feed: 'enabled', exclude: ['alerts_canada'], select_key: 'alert' }, ctx));
+    o.lod();
+    assert.deepEqual([[...held], report.feeds.enabled], [[], { count: 0, enabled: null }], 'the list was not read yet');
+    on = ['alerts_canada']; told(); o.lod();
+    assert.deepEqual([[...held], report.feeds.enabled], [[], { count: 0, enabled: false }], 'nothing but the excluded one');
+    on = ['alerts_canada', 'user_a', 'user_b']; told(); o.lod();
+    assert.deepEqual([[...held], report.count, report.feeds.enabled], [['user_a', 'user_b'], 2, { count: 2, enabled: true }], 'the same id in two feeds is two areas');
+    assert.deepEqual(o.sourceTags().map((/** @type {any} */ t) => t.layer), ['user_a', 'user_b'], 'each source is credited');
+    // one of them is selected: the other, of the same id, is not
+    o.selectArea({ ...area(0), feed: 'user_a' });
+    assert.equal(o.areasInfo().selected, 'area_0');
+    on = ['alerts_canada', 'user_b']; told(); o.lod();
+    assert.deepEqual([[...held], report.count, o.areasInfo().selected], [['user_b'], 1, null]);
+    o.dispose();
+    assert.equal(held.size, 0);
+});

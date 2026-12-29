@@ -1096,11 +1096,15 @@ test('several alert feeds: every feed the integration lists, one list, a switch 
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     // an object for each feed on each host, all with one select_key: the card makes them one list
     const on = (/** @type {string} */ host) => globe.objects.filter((o) => o.type === 'areas' && o.object === `wx_${host}`).map((o) => [o.id, o.feed, o.select_key, o.visible.when[0].key]);
-    assert.deepEqual(on('earth'), [['wx_alerts_earth', 'alerts_canada', 'alert', 'alerts.alerts_canada.on'], ['wx_alerts_earth_alerts_germany', 'alerts_germany', 'alert', 'alerts.alerts_germany.on'], ['wx_alerts_earth_user_mine', 'user_mine', 'alert', 'alerts.user_mine.on']]);
+    assert.deepEqual(on('earth'), [['wx_alerts_earth', 'alerts_canada', 'alert', 'alerts.alerts_canada.on'], ['wx_alerts_earth_alerts_germany', 'alerts_germany', 'alert', 'alerts.alerts_germany.on'], ['wx_alerts_earth_user_mine', 'user_mine', 'alert', 'alerts.user_mine.on'], ['wx_alerts_earth_enabled', 'enabled', 'alert', 'alerts.enabled.on']]);
+    // (and one for the feeds added after the console was made, whose row opens when there is one)
+    assert.deepEqual(globe.objects.find((o) => o.id === 'wx_alerts_earth_enabled').exclude, ['alerts_canada', 'alerts_germany', 'user_mine']);
     assert.equal(new Set(globe.objects.map((o) => o.id)).size, globe.objects.length, 'no id twice');
     // a row for each in the marks drawer, open while its feed is switched on in Weather sources
     const marks = cards.find((c) => c.id === 'wx_marks');
-    assert.deepEqual(marks.cards.filter((c) => /^wx_mark_areas_.*_c$/.test(c.id)).map((c) => c.text.label.content), ['ECCC', 'DWD', 'OWN']);
+    assert.deepEqual(marks.cards.filter((c) => /^wx_mark_areas_.*_c$/.test(c.id)).map((c) => c.text.label.content), ['ECCC', 'DWD', 'OWN', 'MORE']);
+    assert.deepEqual(marks.layout.areas.m_areas_enabled, { visible: { when: { key: 'alert.feeds.enabled.enabled', state: true, default: false } } });
+    assert.ok(!flat(make({ alerts: 'alerts_canada' }).view.cards).some((c) => /areas_enabled/.test(String(c.id))), 'a console of one named feed stays with it');
     assert.deepEqual(marks.layout.areas.m_areas_alerts_germany, { visible: { when: { key: 'alert.feeds.alerts_germany.enabled', state: true, default: false } } });
     assert.deepEqual(marks.layout.areas.m_areas_user_mine_c, { visible: { when: { key: 'alert.feeds.user_mine.enabled', state: true, default: true } } });
     // (the rail counts the rows that show: two feeds, the places and their cards)

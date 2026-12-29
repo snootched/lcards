@@ -3,7 +3,8 @@
  * shapes a feed holds) on the map or sphere named in `object`. The feed comes
  * from the weather layer service (`ctx.weather.watchAreas`): the integration
  * fetches it, thins it and serves one common shape, so nothing here knows a
- * provider. On a map the outlines and their insides are cut to the map's edge
+ * provider. `feed: enabled` draws every feed that is switched on (less `exclude`), as they are
+ * switched on and off (`ctx.weather.watchAreaFeeds`). On a map the outlines and their insides are cut to the map's edge
  * by the map itself (`shapeOnPlane`); on a sphere the outlines only.
  *
  * Colours come from the theme by severity, never from the source. Nothing is
@@ -60,6 +61,9 @@ export function areaSpan(areas, { kinds, minSeverity, at }) {
   }
   return [before, after];
 }
+
+/** The `feed` that stands for every feed that is switched on */
+export const EVERY_FEED = 'enabled';
 
 /** A feed not received for this many of its checks is out of date */
 export const STALE_CHECKS = 2.5;
@@ -194,6 +198,9 @@ export function buildAreas(cfg, ctx) {
   node.name = `areas:${id}`;
   node.matrixAutoUpdate = false;
   const feed = String(cfg.feed ?? '');
+  /** It draws every feed that is switched on, less those `exclude` names */
+  const every = feed === EVERY_FEED;
+  const excluded = every && Array.isArray(cfg.exclude) ? cfg.exclude.map(String) : [];
   const kinds = Array.isArray(cfg.kinds) && cfg.kinds.length ? cfg.kinds.map(String) : ['warning', 'watch', 'advisory'];
   const minSeverity = Math.max(0, Math.min(3, Math.round(num(cfg.min_severity, 0))));
   const fillAlpha = Math.max(0, Math.min(1, num(cfg.fill, 0.15)));
@@ -216,6 +223,9 @@ export function buildAreas(cfg, ctx) {
   node.add(picked);
   /** @type {string | null} */
   let selected = null;
+  /** The feed the selected area is of: ids of two feeds can be the same */
+  let selectedFeed = '';
+  const isSelected = (/** @type {any} */ a) => selected !== null && a.id === selected && a.feed === selectedFeed;
   /** An area of another feed of the group is selected: these are dimmed as the others are */
   let elsewhere = false;
   /** @type {any[]} */
@@ -238,15 +248,20 @@ export function buildAreas(cfg, ctx) {
     const each = placeNames ? Object.fromEntries(placeNames.map(([name, point]) => { const ll = ctx.latlonOf?.({ point }) ?? null; return [name, Array.isArray(ll) ? ll : null]; })) : null;
     return { at, each, key: JSON.stringify([at, each]) };
   };
-  /** The feed as the service has it now @returns {any} */
-  const feedNow = () => ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
+  /** The feeds it draws now, each with what ends its watch @type {Map<string, (() => void) | null>} */
+  const watched = new Map();
+  /** A feed as the service has it now @param {string} [of] @returns {any} */
+  const feedNow = (of = feed) => ctx.weather?.areas?.(of) ?? { status: 'unknown', areas: [] };
   const service = () => !!ctx.weather && ctx.weather.available !== false;
-  /** The feed's areas, each with the feed it is of and the source's short name @type {{ of: any, areas: any[] }} */
-  let marked = { of: null, areas: [] };
-  const areasOf = (/** @type {any} */ set) => {
-    if (marked.of !== set.areas) marked = { of: set.areas, areas: (set.areas ?? []).map((/** @type {any} */ a) => ({ ...a, feed, source: set.credit?.entity ? `${set.credit.name} (entity)` : set.credit?.acronym ?? set.credit?.credit_short ?? set.name ?? '' })) };
-    return marked.areas;
+  /** A feed's areas, each with the feed it is of and the source's short name @type {Map<string, { of: any, areas: any[] }>} */
+  const marked = new Map();
+  const areasOf = (/** @type {string} */ of) => {
+    const set = feedNow(of);
+    let held = marked.get(of);
+    if (!held || held.of !== set.areas) marked.set(of, held = { of: set.areas, areas: (set.areas ?? []).map((/** @type {any} */ a) => ({ ...a, feed: of, source: set.credit?.entity ? `${set.credit.name} (entity)` : set.credit?.acronym ?? set.credit?.credit_short ?? set.name ?? '' })) });
+    return held.areas;
   };
+  const allAreas = () => [...watched.keys()].flatMap(areasOf);
   const choiceNow = () => ({ kinds, minSeverity, at: ctx.date?.() ?? Date.now() });
   /**
    * The areas objects that write the same keys of the same console: one list, one count and one
@@ -260,17 +275,17 @@ export function buildAreas(cfg, ctx) {
     return all.includes(/** @type {any} */ (out)) ? all : [out, ...all];
   };
   /** Another feed is in the group: one that is switched off is then nothing to speak of */
-  const among = () => typeof cfg.select_key === 'string' && group().some((o) => o.config?.feed !== feed);
+  const among = () => every || typeof cfg.select_key === 'string' && group().some((o) => o.config?.feed !== feed);
 
   /** Draw the areas that show now on the host as it is now */
   const fill = () => {
     due = false;
     const h = /** @type {any} */ (host());
-    const set = feedNow();
+    const set = every ? { status: 'ok' } : feedNow();
     if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog[among() ? 'debug' : 'warn'](`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Area feeds)' : 'not a feed the integration has'}`);
     status = set.status;
     const choice = choiceNow();
-    const inForce = chooseAreas(areasOf(set), choice);
+    const inForce = chooseAreas(allAreas(), choice);
     shown = h ? inForce : [];
     // beside the drawing: how many are in force, and which cover the place it watches (the card writes them to the console)
     if (typeof cfg.select_key === 'string') {
@@ -283,12 +298,12 @@ export function buildAreas(cfg, ctx) {
       const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
       if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
     }
-    span = areaSpan(set.areas ?? [], choice);
+    span = areaSpan(allAreas(), choice);
     placedOn = h;
     /** @type {number[][]} */ const linePos = [[], [], [], []];
     /** @type {number[][]} */ const fillPos = [[], [], [], []];
     /** @type {number[]} */ const pickedPos = [];
-    if (selected !== null && !shown.some((x) => x.id === selected)) { selected = null; if (typeof cfg.select_key === 'string') for (const o of group()) if (o !== out) o.selectArea(null); }
+    if (selected !== null && !shown.some(isSelected)) { selected = null; if (typeof cfg.select_key === 'string') for (const o of group()) if (o !== out) o.selectArea(null); }
     for (const area of shown) {
       const s = Math.max(0, Math.min(3, area.severity ?? 0));
       const from = linePos[s].length;
@@ -312,7 +327,7 @@ export function buildAreas(cfg, ctx) {
           }
         }
       }
-      if (area.id === selected) for (let i = from; i < linePos[s].length; i++) pickedPos.push(linePos[s][i]);
+      if (isSelected(area)) for (let i = from; i < linePos[s].length; i++) pickedPos.push(linePos[s][i]);
     }
     picked.geometry.dispose();
     picked.geometry = new BufferGeometry();
@@ -328,7 +343,7 @@ export function buildAreas(cfg, ctx) {
     }
     // The selected area's middle is a point of the card, `<id>.selected`, while one is selected: a point
     // that stands in for it (`latlon: { point_key: <select_key>.point }`) takes the camera to the alert.
-    const chosen = selected !== null ? shown.find((x) => x.id === selected) : null;
+    const chosen = selected !== null ? shown.find(isSelected) : null;
     const middle = chosen ? areaCentre(chosen) : null;
     const selectedPoint = middle && typeof cfg.select_key === 'string' ? [{ id: `${id}.selected`, object: cfg.object, latlon: middle, marker: 'none', tap_action: { action: 'none' } }] : [];
     // An alert with no outline is a dashed ring round the place it speaks for (one ring for a place, in the
@@ -345,7 +360,7 @@ export function buildAreas(cfg, ctx) {
       // the most severe first; an area's short name at the middle of its box.
       // Neighbours under the same alert share one name where theirs would touch; a different alert always shows
       const defs = [...shown].reverse().slice(0, labels || 0).map((area) => ({ area, at: areaCentre(area) })).filter((x) => x.at).map(({ area, at }) => ({
-        id: `${id}.${String(area.id).replace(/[^A-Za-z0-9_.-]+/g, '_')}`, object: cfg.object, latlon: at, label: String(area.short ?? area.title ?? '').toUpperCase(),
+        id: `${id}.${every ? `${area.feed}.` : ''}${String(area.id).replace(/[^A-Za-z0-9_.-]+/g, '_')}`, object: cfg.object, latlon: at, label: String(area.short ?? area.title ?? '').toUpperCase(),
         style: cfg.style ?? 'tiny', marker: 'none', priority: 20 + (area.severity ?? 0) * 5, tap_action: { action: 'none' },
         group: `${id}|${area.severity ?? 0}|${area.short ?? area.title ?? ''}`,
         color: written[Math.max(0, Math.min(3, area.severity ?? 0))] ?? DEFAULT_COLORS[Math.max(0, Math.min(3, area.severity ?? 0))]
@@ -356,7 +371,17 @@ export function buildAreas(cfg, ctx) {
     }
   };
 
-  const stop = feed ? ctx.weather?.watchAreas?.(feed, () => { due = true; ctx.requestFrame(); }) ?? null : null;
+  const changed = () => { due = true; ctx.requestFrame(); };
+  const watch = (/** @type {string} */ of) => watched.set(of, ctx.weather?.watchAreas?.(of, changed) ?? null);
+  // (every feed that is on: one switched on is watched from then on, one switched off is let go)
+  const follow = () => {
+    const on = (ctx.weather?.onAreaFeeds?.() ?? []).filter((/** @type {string} */ f) => !excluded.includes(f));
+    for (const [f, stop] of [...watched]) if (!on.includes(f)) { stop?.(); watched.delete(f); marked.delete(f); }
+    for (const f of on) if (!watched.has(f)) watch(f);
+    changed();
+  };
+  const stopList = every ? ctx.weather?.watchAreaFeeds?.(follow) ?? null : null;
+  if (every) { if (ctx.weather?.onAreaFeeds?.()) follow(); } else if (feed) watch(feed);
 
   const out = built(cfg, node, {});
   out.lod = () => {
@@ -376,24 +401,23 @@ export function buildAreas(cfg, ctx) {
     if ((cfg.place !== undefined || placeNames) && typeof cfg.select_key === 'string' && placesNow().key !== placeWas) due = true;
     if (due || h !== placedOn || key !== placedKey || date < span[0] || date >= span[1]) { placedKey = key; fill(); }
     // the feed was received again, went out of date, or fails: the card reads the source tags again
-    const set = feedNow(), at = feedState(set, service(), Date.now());
-    const now = `${at.state}|${at.stale}|${set.fetched}|${set.name}`;
+    const now = [...watched.keys()].map((f) => { const set = feedNow(f), at = feedState(set, service(), Date.now()); return `${f}|${at.state}|${at.stale}|${set.fetched}|${set.name}`; }).join(' ');
     if (now !== tagged) { tagged = now; ctx.layersChanged?.(); }
     // (the scene fades an object through its materials: the insides keep their share of it)
   };
   /** What a scene that stands still is woken for: the date leaving the span drawn, the feed going out of date */
-  out.nextChange = () => ({ dates: span, at: feedState(feedNow(), service(), Date.now()).until });
+  out.nextChange = () => ({ dates: span, at: Math.min(Infinity, ...[...watched.keys()].map((f) => feedState(feedNow(f), service(), Date.now()).until)) });
   /** The feed's source tag: its credit, when it was received, and whether it still updates */
-  out.sourceTags = () => {
-    const set = feedNow(), at = feedState(set, service(), Date.now());
+  out.sourceTags = () => (every ? [...watched.keys()] : [feed]).flatMap((of) => {
+    const set = feedNow(of), at = feedState(set, service(), Date.now());
     if (at.state === 'off' && among()) return [];
     /** @type {import('../layers/frames.js').LayerTag} */
     const tag = {
-      id, layer: feed, name: set.name ?? feed.replace(/_/g, ' '), credit: set.credit?.credit_short ?? '', state: at.state,
+      id, layer: of, name: set.name ?? of.replace(/_/g, ' '), credit: set.credit?.credit_short ?? '', state: at.state,
       dataTime: set.fetched ?? null, basis: 'fetched', run: null, stale: at.stale, source: set.credit ?? null
     };
     return [{ ...tag, line: tagLine(tag), status: tagStatus(tag) }];
-  };
+  });
   /** @type {any} */ (out).areasInfo = () => ({ feed, status, selected, shown: shown.map((a) => a.id), on: placedOn?.id ?? null, lines: lines.map((l) => (l.geometry.getAttribute('position')?.count ?? 0) / 2), triangles: fills.map((f) => (f.geometry.getAttribute('position')?.count ?? 0) / 3), labels: named ? named.split('|').length : 0 });
   const near = new Vector3(), far = new Vector3(), toHost = new Matrix4();
   /**
@@ -427,8 +451,11 @@ export function buildAreas(cfg, ctx) {
   };
   /** What it adds to its group's list: its areas in force and all it has, whether its feed is switched on (null: not known yet) */
   /** @type {any} */ (out).areasNow = () => {
-    const set = feedNow(), areas = areasOf(set);
-    return { feed, inForce: chooseAreas(areas, choiceNow()), known: chooseAreas(areas, { kinds, minSeverity, at: NaN }), enabled: set.status === 'loading' || (set.status === 'error' && !set.fetched) ? null : set.status !== 'disabled' && set.status !== 'unknown' };
+    const areas = allAreas(), known = chooseAreas(areas, { kinds, minSeverity, at: NaN });
+    // (every feed: it is switched on while one of them is; not known until the list was read)
+    if (every) return { feed, inForce: chooseAreas(areas, choiceNow()), known, enabled: ctx.weather?.onAreaFeeds?.() ? watched.size > 0 : null };
+    const set = feedNow();
+    return { feed, inForce: chooseAreas(areas, choiceNow()), known, enabled: set.status === 'loading' || (set.status === 'error' && !set.fetched) ? null : set.status !== 'disabled' && set.status !== 'unknown' };
   };
   /** The group's areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them */
   /** @type {any} */ (out).areasList = () => {
@@ -436,14 +463,15 @@ export function buildAreas(cfg, ctx) {
     return areasInOrder(mergeAreas(group().map((o) => o.areasNow().inForce)), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
   };
   /** Whether it draws an area now */
-  /** @type {any} */ (out).showsArea = (/** @type {any} */ area) => area?.feed === feed && shown.some((a) => a.id === area.id);
+  /** @type {any} */ (out).showsArea = (/** @type {any} */ area) => !!area && shown.some((a) => a.id === area.id && a.feed === area.feed);
   /** Mark an area as the selected one (null: none); one of another feed only dims these */
   /** @type {any} */ (out).selectArea = (/** @type {any | null} */ area) => {
-    const own = area && area.feed === feed ? area.id : null, other = !!area && area.feed !== feed;
-    if (own !== selected || other !== elsewhere) { selected = own; elsewhere = other; due = true; ctx.requestFrame(); }
+    const mine = !!area && watched.has(area.feed);
+    const own = mine ? area.id : null, other = !!area && !mine, of = mine ? area.feed : '';
+    if (own !== selected || of !== selectedFeed || other !== elsewhere) { selected = own; selectedFeed = of; elsewhere = other; due = true; ctx.requestFrame(); }
   };
   /** The areas that hold a place, the most severe first (a tap) */
   /** @type {any} */ (out).areasAt = (/** @type {number} */ lon, /** @type {number} */ lat) => [...shown].reverse().filter((a) => areaHolds(a, lon, lat));
-  out.dispose = () => { stop?.(); for (const l of lines) l.geometry.dispose(); for (const f of fills) f.geometry.dispose(); for (const m of [...lineMaterials, ...fillMaterials, pickedMaterial]) m.dispose(); picked.geometry.dispose(); };
+  out.dispose = () => { stopList?.(); for (const stop of watched.values()) stop?.(); watched.clear(); for (const l of lines) l.geometry.dispose(); for (const f of fills) f.geometry.dispose(); for (const m of [...lineMaterials, ...fillMaterials, pickedMaterial]) m.dispose(); picked.geometry.dispose(); };
   return out;
 }

@@ -55,6 +55,8 @@ HIDDEN_ERROR = "the last fetch failed"
 # An area feed counts as in use this long after the last page asked for it (a page that
 # cannot hold a subscription open still keeps it fresh)
 AREA_USE = 900.0
+# A feed of the user's own that was just added counts as in use this long: one check
+ADDED_USE = 45.0
 # The zones an alert names are asked for a few at a time, this far apart (seconds), and pages hear of them this often
 ZONES_AT_A_TIME = 10
 ZONE_APART = 2.0
@@ -101,7 +103,7 @@ def _read_areas(root: str, fids: list) -> dict:
             with open(path, encoding="utf-8") as handle:
                 held = json.load(handle)
             if isinstance(held.get("areas"), list) and isinstance(held.get("fetched"), (int, float)):
-                out[fid] = {"read": held["areas"], "fetched": float(held["fetched"]), "unsent": int(held.get("unsent") or held.get("dropped") or 0)}
+                out[fid] = {"read": held["areas"], "fetched": float(held["fetched"]), "unsent": int(held.get("unsent") or held.get("dropped") or 0), "bare": int(held.get("bare") or 0)}
         except (OSError, ValueError, AttributeError):
             continue
     return out
@@ -341,7 +343,7 @@ class WeatherManager:
         return self.catalogue.get("areas") or {}
 
     def _ast(self, fid: str) -> dict:
-        return self._area_state.setdefault(fid, {"next": 0.0, "failures": 0, "error": None, "fetched": None, "read": [], "unsent": 0, "areas": [], "dropped": 0, "waiting": 0})
+        return self._area_state.setdefault(fid, {"next": 0.0, "failures": 0, "error": None, "fetched": None, "read": [], "unsent": 0, "bare": 0, "areas": [], "dropped": 0, "waiting": 0})
 
     def area_enabled(self, fid: str) -> bool:
         return bool(((self.settings["areas"].get("feeds") or {}).get(fid) or {}).get("enabled"))
@@ -438,16 +440,16 @@ class WeatherManager:
                 elif status not in (200, 203):
                     outcome = f"status {status}"
                 else:
-                    read, unsent, problem = await self.hass.async_add_executor_job(areas.read_answer, body, feed["reader"], now, most)
+                    read, unsent, bare, problem = await self.hass.async_add_executor_job(areas.read_answer, body, feed["reader"], now, most)
                     if problem:
                         outcome = policy.redact(problem, self._keys())
                     else:
                         # (the same areas again is an answer with nothing new)
                         stats.add_feed(self.stats, mark["key"], now, **({"unchanged": 1} if read == state["read"] and state["fetched"] else {"stored": 1}))
                         sent = {name: headers[given] for name, given in (("If-None-Match", "etag"), ("If-Modified-Since", "last-modified")) if headers.get(given)}
-                        state.update(read=read, unsent=unsent, fetched=now, tags={"params": request["params"], "headers": sent})
+                        state.update(read=read, unsent=unsent, bare=bare, fetched=now, tags={"params": request["params"], "headers": sent})
                         await self._settle(fid)
-                        await self.hass.async_add_executor_job(_write_areas, self.root, fid, {"fetched": now, "areas": read, "unsent": unsent})
+                        await self.hass.async_add_executor_job(_write_areas, self.root, fid, {"fetched": now, "areas": read, "unsent": unsent, "bare": bare})
         except FetchError as err:
             outcome = policy.redact(err, self._keys())
         except asyncio.CancelledError:
@@ -1293,6 +1295,10 @@ class WeatherManager:
             if not self.area_enabled(fid):
                 continue
             state, refresh = self._ast(fid), self._area_refresh(fid, feed)
+            if fid not in areas_on and feed.get("user"):
+                # (one of the user's own is checked once as it is added, with no display showing it:
+                # whether the address gives outlines is what whoever added it wants to know)
+                self._area_used[fid] = max(self._area_used.get(fid, 0.0), time.time() - AREA_USE + ADDED_USE)
             if fid not in areas_on or (fid in spoken and spoken[fid] != self._area_params(fid, feed)):
                 state["next"] = min(state["next"], time.time())
             elif refresh < areas_on[fid]:

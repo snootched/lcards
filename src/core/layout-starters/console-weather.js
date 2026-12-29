@@ -360,7 +360,7 @@ const PLACE_BARS = 8;
  * that is switched off there has no row and draws nothing until it is on), or the one named.
  * @param {any} answer - `enabled`, a feed's id, or none
  * @param {Record<string, any> | null | undefined} [listed] - the feeds of `lcards/weather/areas`; without them, Canada's
- * @returns {{ id: string, name: string, short: string, enabled: boolean }[]} name: the country or your own name for it, in capitals
+ * @returns {{ id: string, name: string, short: string, enabled: boolean, exclude?: string[] }[]} name: the country or your own name for it, in capitals
  */
 export function consoleFeeds(answer, listed) {
   const known = listed && Object.keys(listed).length ? listed : { alerts_canada: { name: 'Weather alerts, Canada', enabled: true } };
@@ -708,6 +708,9 @@ export default {
     const pointOf = (/** @type {any} */ p) => `${id}_place_${p.id}`;
     /** The feeds of alert areas: every one the integration lists, a row each only while it is switched on there, or the one chosen */
     const feeds = consoleFeeds(params.alerts, context.areas);
+    // (following Weather sources, a feed added there after this console was made draws, counts and lists
+    // too: one object for every feed that is on and has none of its own, with one row in the marks drawer)
+    if (consoleFeed(params.alerts) === 'enabled') feeds.push({ id: 'enabled', name: 'OTHER FEEDS', short: 'MORE', enabled: false, exclude: feeds.map((f) => f.id) });
     const feed = feeds.length > 0;
     const followsFeeds = consoleFeed(params.alerts) === 'enabled';
     /** A feed's switch: its own where the marks drawer has a row for each (a wide console), else the one for them all */
@@ -922,7 +925,7 @@ export default {
     // (and count the alerts over each place, `alert.places.<place>.count` and `.severity`: the mark on a place's tile)
     // (each also reports on the selected place: which alerts cover it, for the band)
     const areasOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => feeds.map((f, n) => ({
-      type: 'areas', id: `${id}_alerts_${host}${n ? `_${f.id}` : ''}`, object: `${id}_${host}`, feed: f.id, select_key: 'alert', ...shows,
+      type: 'areas', id: `${id}_alerts_${host}${n ? `_${f.id}` : ''}`, object: `${id}_${host}`, feed: f.id, ...(f.exclude ? { exclude: f.exclude } : {}), select_key: 'alert', ...shows,
       ...(wide && places.length ? { places: Object.fromEntries(places.map((p) => [p.id, pointOf(p)])) } : {}),
       visible: { when: allOf(marked(feedOn(f))) },
       ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {})
@@ -959,7 +962,7 @@ export default {
     const overStreets = hasStreets ? [
       // the alert areas: at this scale the frame lies inside an area, so it is a tint in the alert's colour, with the
       // band over the map. Not selectable here: a tap anywhere would select it and take the map to its middle
-      ...feeds.map((f, n) => ({ type: 'areas', id: `${id}_alerts_streets${n ? `_${f.id}` : ''}`, object: `${id}_streets`, feed: f.id, ...onStreets, visible: { when: allOf(marked(feedOn(f))) } })),
+      ...feeds.map((f, n) => ({ type: 'areas', id: `${id}_alerts_streets${n ? `_${f.id}` : ''}`, object: `${id}_streets`, feed: f.id, ...(f.exclude ? { exclude: f.exclude } : {}), ...onStreets, visible: { when: allOf(marked(feedOn(f))) } })),
       ...dotsOn('streets', onStreets),
       // range rings round the place: a street map has no scale of its own. A solid ring at the nearer distance and
       // a dashed one at the farther, each named, with the compass points outside the outer one. Each lies on a

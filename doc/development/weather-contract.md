@@ -334,6 +334,8 @@ Outlines on a map (weather alert areas and other shapes) are a second kind of en
 | `refresh` | whole number | Seconds between checks while a display shows it, until an administrator chooses 300, 600, 900 or 1800 for the feed |
 | `coverage` | `[west, south, east, north]`, optional | The box it covers |
 
+`lcards/weather/areas` lists the feeds; each entry's `no_outline` is how many entries of the last answer had no polygon and were left out. A feed of the user's own is checked once when it is added or switched on, with no display showing it.
+
 `GET /api/lcards/weather/areas/{feed}?lang=en` (signed in) answers:
 
 | Field | Type | Meaning |

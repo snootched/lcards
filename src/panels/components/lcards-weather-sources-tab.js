@@ -1637,7 +1637,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             this._pickedArea = !this._wide && this._pickedArea === id ? '' : id;
         };
         const sourceName = (/** @type {any} */ feed) => feed.entity ? feed.entity : feed.credit?.name ?? this._catalogue?.sources?.[feed.source]?.name ?? feed.source ?? 'Your own';
-        const word = (/** @type {any} */ feed) => (!feed.enabled ? null : feed.error ? [feed.entity ? 'Not available' : 'Fetch failed', 'warn'] : [`${feed.count ?? 0} ${feed.entity ? 'alert' : 'area'}${feed.count === 1 ? '' : 's'}`, 'ok']);
+        /** The source answered, and nothing it sent can be drawn as an area */
+        const bare = (/** @type {any} */ feed) => !!(feed.enabled && !feed.error && !feed.count && !feed.waiting && feed.no_outline);
+        const word = (/** @type {any} */ feed) => (!feed.enabled ? null : feed.error ? [feed.entity ? 'Not available' : 'Fetch failed', 'warn'] : bare(feed) ? ['No outlines', 'warn'] : feed.user && !feed.fetched ? ['Not checked yet', 'idle'] : [`${feed.count ?? 0} ${feed.entity ? 'alert' : 'area'}${feed.count === 1 ? '' : 's'}`, 'ok']);
         const toggle = (/** @type {string} */ id, /** @type {any} */ feed) => html`
             <ha-switch aria-label=${`${feed.name}: on or off`} .checked=${live(!!feed.enabled)} ?disabled=${!admin || this._busy === `area:${id}`} data-area-switch=${id}
                 @click=${(/** @type {Event} */ e) => e.stopPropagation()}
@@ -1691,6 +1693,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 ...(feed.entity ? [['Entity', feed.entity], ['Place', this.hass?.states?.[feed.place]?.attributes?.friendly_name ?? feed.place]] : []),
                 ...(feed.waiting ? [['Waiting for an outline', String(feed.waiting)]] : []),
                 ...(feed.entity ? [] : [usage ? ['Next check', feed.in_use ? whenText(feed.next_fetch) : 'When a display shows it'] : ['Checked', `every ${minutes} minutes`]]),
+                ...(feed.enabled && feed.no_outline ? [['No outline', `${feed.no_outline.toLocaleString()} left out`]] : []),
                 ...(feed.enabled && feed.dropped ? [['Left out', `${feed.dropped} (over the limits)`]] : []),
                 ...(usage ? [['Shown on', feed.displays ? `${feed.displays} ${feed.displays === 1 ? 'display' : 'displays'}` : 'No display']] : []),
                 ...(admin && this._stats && !feed.entity ? [['Alert checks, 24 hours', limit ? `${checks.toLocaleString()} of ${Number(limit).toLocaleString()}` : checks.toLocaleString()]] : [])
@@ -1702,13 +1705,14 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     <div class="detail-text">
                         <div class="detail-head">
                             <span class="detail-name">${feed.name}</span>
-                            ${feed.enabled && feed.error ? html`<span class="chip" data-tone="warn">${chip?.[0]}</span>` : usage ? html`<span class="chip" data-tone=${feed.in_use ? 'ok' : 'idle'}>${feed.in_use ? 'In use' : 'Not in use'}</span>` : chip ? html`<span class="chip" data-tone=${chip[1]}>${chip[0]}</span>` : nothing}
+                            ${feed.enabled && (feed.error || bare(feed)) ? html`<span class="chip" data-tone="warn">${chip?.[0]}</span>` : usage ? html`<span class="chip" data-tone=${feed.in_use ? 'ok' : 'idle'}>${feed.in_use ? 'In use' : 'Not in use'}</span>` : chip ? html`<span class="chip" data-tone=${chip[1]}>${chip[0]}</span>` : nothing}
                             ${toggle(id, feed)}
                         </div>
                         <div class="facts"><code>${id}</code> · ${sourceName(feed)}${feed.user ? ' · your own' : ''}</div>
                         ${feed.waiting ? html`<div class="hint" data-area-waiting>Some alerts name zones and not an outline. Each zone is fetched once, a few at a time and those near your home first, and is then kept: the first time that can take most of an hour while a display shows the feed.</div>` : nothing}
                         ${feed.entity ? html`<div class="hint">These alerts have no outline. A map draws a dashed ring round the place; the list, the band and the timeline work as for any alert.</div>` : nothing}
                         ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${feed.entity ? `No alerts can be read: ${feed.error}` : `The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
+                        ${bare(feed) ? html`<lcards-message type="warning" data-area-bare .message=${`The source sent ${feed.no_outline.toLocaleString()} ${feed.no_outline === 1 ? 'entry' : 'entries'} and none has an outline, so there is nothing to draw. Points, such as earthquakes, come in as events: add their Home Assistant integration, then tick it under Lightning and other events in the console\'s settings.`}></lcards-message>` : nothing}
                         <div class="fact-grid">${facts.map(([label, value]) => html`<div class="fact"><span class="fact-label">${label}</span><span class="fact-value">${value}</span></div>`)}</div>
                         ${admin && feed.enabled && !feed.entity ? html`
                             <div class="panel" data-area-settings=${id}>

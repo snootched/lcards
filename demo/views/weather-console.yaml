@@ -4605,13 +4605,14 @@ cards:
       scroll: true
       grid-gap: 3px
       grid-template-columns: 30px minmax(0, 5fr) minmax(0, 3fr)
-      grid-template-rows: 26px 42px 42px 42px 42px 26px 42px 42px 26px 42px 42px 42px minmax(0, 1fr)
+      grid-template-rows: 26px 42px 42px 42px 42px 42px 26px 42px 42px 26px 42px 42px 42px minmax(0, 1fr)
       grid-template-areas: |-
         "mh_areas mh_areas mh_areas"
         "m_areas_alerts_canada m_areas_alerts_canada m_areas_alerts_canada_c"
         "m_areas_alerts_germany m_areas_alerts_germany m_areas_alerts_germany_c"
         "m_areas_alerts_norway m_areas_alerts_norway m_areas_alerts_norway_c"
         "m_areas_alerts_united_states m_areas_alerts_united_states m_areas_alerts_united_states_c"
+        "m_areas_enabled m_areas_enabled m_areas_enabled_c"
         "mh_events mh_events mh_events"
         "m_events_lcards_demo_lightning_g m_events_lcards_demo_lightning m_events_lcards_demo_lightning_c"
         "m_events_blitzortung_g m_events_blitzortung m_events_blitzortung_c"
@@ -4667,6 +4668,18 @@ cards:
           visible:
             when:
               key: alert.feeds.alerts_united_states.enabled
+              state: true
+              default: false
+        m_areas_enabled:
+          visible:
+            when:
+              key: alert.feeds.enabled.enabled
+              state: true
+              default: false
+        m_areas_enabled_c:
+          visible:
+            when:
+              key: alert.feeds.enabled.enabled
               state: true
               default: false
     cards:
@@ -4957,6 +4970,67 @@ cards:
         tap_action:
           action: set-state
           key: alerts.alerts_united_states.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_enabled
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_enabled
+        text:
+          name:
+            show: false
+          label:
+            content: OTHER FEEDS · {console:alert.feeds.enabled.count}
+            show: true
+            position: center-left
+            font_size: 20
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.enabled.on
+                  active: theme:colors.card.buttonOn
+                  inactive: theme:colors.card.buttonOff
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: alerts.enabled.on
+          toggle: true
+          default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_areas_enabled_c
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_areas_enabled_c
+        text:
+          name:
+            show: false
+          label:
+            content: MORE
+            show: true
+            position: center
+            font_size: 14
+            color: var(--primary-text-color)
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: alerts.enabled.on
+                  active: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  inactive: theme:colors.card.topColor
+                  default: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+        tap_action:
+          action: set-state
+          key: alerts.enabled.on
           toggle: true
           default: true
       - type: custom:lcards-button
@@ -10214,6 +10288,41 @@ cards:
         place:
           point_key: place.point
           point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_earth_enabled
+        object: weather_console_earth
+        feed: enabled
+        exclude:
+          - alerts_canada
+          - alerts_germany
+          - alerts_norway
+          - alerts_united_states
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 0
+              - 1
+            output:
+              - 1
+              - 0
+            default: 1
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.enabled.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
       - type: geo_locations
         id: weather_console_events_lcards_demo_lightning_earth
         object: weather_console_earth
@@ -10683,6 +10792,42 @@ cards:
         visible:
           when:
             - key: alerts.alerts_united_states.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_region_enabled
+        object: weather_console_region
+        feed: enabled
+        exclude:
+          - alerts_canada
+          - alerts_germany
+          - alerts_norway
+          - alerts_united_states
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 1
+              - 2
+            output:
+              - 1
+              - 0
+            zero: 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.enabled.on
               state: true
               default: true
             - key: marks.on
@@ -11169,6 +11314,42 @@ cards:
         place:
           point_key: place.point
           point: weather_console_place_toronto
+      - type: areas
+        id: weather_console_alerts_area_enabled
+        object: weather_console_area
+        feed: enabled
+        exclude:
+          - alerts_canada
+          - alerts_germany
+          - alerts_norway
+          - alerts_united_states
+        select_key: alert
+        opacity:
+          map_range:
+            key: view.level
+            between:1.5:2.5: 1
+            input:
+              - 0
+              - 1
+            output:
+              - 0
+              - 0
+            default: 0
+        places:
+          toronto: weather_console_place_toronto
+          vancouver: weather_console_place_vancouver
+          halifax: weather_console_place_halifax
+        visible:
+          when:
+            - key: alerts.enabled.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+        place:
+          point_key: place.point
+          point: weather_console_place_toronto
       - type: geo_locations
         id: weather_console_events_lcards_demo_lightning_area
         object: weather_console_area
@@ -11323,6 +11504,33 @@ cards:
         visible:
           when:
             - key: alerts.alerts_united_states.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+      - type: areas
+        id: weather_console_alerts_streets_enabled
+        object: weather_console_streets
+        feed: enabled
+        exclude:
+          - alerts_canada
+          - alerts_germany
+          - alerts_norway
+          - alerts_united_states
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 2
+              - 3
+            output:
+              - 0
+              - 1
+            default: 0
+        visible:
+          when:
+            - key: alerts.enabled.on
               state: true
               default: true
             - key: marks.on
