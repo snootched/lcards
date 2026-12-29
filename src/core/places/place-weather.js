@@ -300,7 +300,7 @@ export function forecastEntries(resolved, hass, reading, type, lists) {
         const own = hass?.states?.[source.weather]?.attributes;
         const entries = (lists(source.weather, type) ?? []).filter((e) => e?.[reading] != null && Date.parse(e.datetime) > end).sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
         for (const entry of entries) {
-            const converted = { ...entry };
+            const converted = { ...entry, source: source.name };
             for (const key of Object.keys(entry)) {
                 const as = key === 'templow' ? 'temperature' : key;
                 if (as in PLACE_READINGS) converted[key] = plotted(readingValue(entry[key], as, unitOf(as, own), unitOf(as, units)), key);

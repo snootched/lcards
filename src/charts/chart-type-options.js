@@ -71,6 +71,7 @@ export const OPTION_CHART_TYPES = {
     'split.columns': except(MIXED, ['bar']),
     'split.same_scale': except(MIXED, ['bar']),
     state_bands: STATE_BANDS,
+    value_bands: REFERENCE_LINES,
     // how many series are drawn, for a layout to read
     count_key: CART,
     // a line at a time of its own, on a time axis

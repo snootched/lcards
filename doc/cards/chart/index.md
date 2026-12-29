@@ -153,6 +153,7 @@ sources:
 | `chart_type` | string | `line` | How the series are drawn: see [Chart types](#chart-types) |
 | `chart_variant` | string | the type's first | How a type with variants draws: `clock` or `wind_rose` on `polarBar`, `flow` or `chord` on `sankey`; ignored on other types |
 | `state_bands` | list | - | An entity's states shaded behind the series: see [State bands](./series#state-bands) |
+| `value_bands` | list | - | Ranges of values shaded behind the series: see [Value bands](./series#value-bands) |
 | `sync_group` | string | - | Charts that move together when you hover or zoom one: see [Linked charts](./linked#linked-charts) |
 | `count_key` | string | - | A [console](../../core/console-state) key that gets how many of the chart's series are drawn now (their [`visible`](./series) holds and they have a value in the window), so a layout can close the chart's row while it has none |
 | `split` | object | - | Let a line, area, column or scatter chart split into a small chart per series: see [split](./linked#split) |

@@ -48,7 +48,7 @@ import { buildThemeRiver } from './echarts/families/theme-river.js';
 import { buildBar3D } from './echarts/families/bar3d.js';
 import { buildSurface } from './echarts/families/surface.js';
 import { buildScatter3D } from './echarts/families/scatter3d.js';
-import { thresholdLines, bandAreas, marksSeries, textBasics } from './echarts/style.js';
+import { thresholdLines, bandAreas, valueBandAreas, marksSeries, textBasics } from './echarts/style.js';
 import { splitAllowed, applySplit } from './echarts/split.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 
@@ -302,6 +302,7 @@ function zoomAndToolbox(ctx) {
  * @property {Element|null} [element] - where CSS variables are read (a view or section theme)
  * @property {any} [timeline] - TimelineContext (chart-timeline.js)
  * @property {Array<any>} [bands] - state bands (normalizeStateBands)
+ * @property {Array<{min: number, max: number, label?: string, color?: string, opacity?: number}>} [valueBands] - value bands, their values known
  * @property {Array<Array<{t: number, v: any}>|undefined>} [bandPoints]
  * @property {boolean} [reducedMotion]
  * @property {boolean} [split] - a chart with `split`: drawn split now (the card's toggle), else joined
@@ -314,7 +315,7 @@ function zoomAndToolbox(ctx) {
  */
 export function buildChartOptions({
   config, style, series, points, span = null, size = [400, 200], hass, resolveStyle,
-  element = null, timeline, bands = [], bandPoints = [], reducedMotion = false, split = undefined
+  element = null, timeline, bands = [], bandPoints = [], reducedMotion = false, split = undefined, valueBands = []
 }) {
   const chartType = chartTypeOf(config);
   const variant = chartVariantOf(config);
@@ -373,10 +374,12 @@ export function buildChartOptions({
         })
       : [];
     const vertical = chartType === 'bar';
-    if (lines.length || runs.length) {
-      option.series.push(marksSeries(ctx, { lines: vertical ? [] : lines, areas: vertical ? [] : bandAreas(ctx, runs) }));
+    // (bands of values where thresholds are drawn: on the first value axis)
+    const levels = ['bar', 'rangeBar', 'heatmap'].includes(chartType) ? [] : valueBands.filter((b) => Number.isFinite(b.min) && Number.isFinite(b.max) && b.max > b.min);
+    if (lines.length || runs.length || levels.length) {
+      option.series.push(marksSeries(ctx, { lines: vertical ? [] : lines, areas: vertical ? [] : [...bandAreas(ctx, runs), ...valueBandAreas(ctx, levels)] }));
     }
-    if (!vertical) stretchToLines(option, lines);
+    if (!vertical) stretchToLines(option, [...lines, ...levels.flatMap((b) => [{ yAxis: b.min, label: { show: false } }, { yAxis: b.max, label: { show: false } }])]);
     if (chartType !== 'bar' && (config.xaxis_type ?? 'datetime') !== 'category') {
       Object.assign(option, zoomAndToolbox(ctx));
       // room under the plot for the slider

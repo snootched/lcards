@@ -69,14 +69,17 @@ const SERIES_TYPES = [
   { value: 'line', label: 'Line' },
   { value: 'area', label: 'Area' },
   { value: 'column', label: 'Column' },
-  { value: 'scatter', label: 'Scatter' }
+  { value: 'scatter', label: 'Scatter' },
+  { value: 'blocks', label: 'Blocks (an index)' },
+  { value: 'arrows', label: 'Arrows (a direction)' }
 ];
 /** Marks a series can show (`marks`). */
 const MARKS = [
   { value: 'min', label: 'Lowest' },
   { value: 'max', label: 'Highest' },
   { value: 'average', label: 'Average' },
-  { value: 'last', label: 'Latest' }
+  { value: 'last', label: 'Latest' },
+  { value: 'source', label: 'Next weather source' }
 ];
 
 const CURVES = [

@@ -302,7 +302,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // here) are a group: one chart of them all, and a chart each for when the group is split
     const panes = cards.filter((c) => c.type === 'custom:lcards-chart' && c.id !== 'wx_chart_days');
     assert.deepEqual(panes.map((c) => [c.id, c.chart_type, c.sources.length]), [
-        ['wx_chart_join_temperature', 'line', 4], ['wx_chart_temperature', 'line', 2], ['wx_chart_feels_like', 'line', 2], ['wx_chart_precipitation_chance', 'column', 1], ['wx_chart_precipitation', 'column', 1], ['wx_chart_wind', 'line', 2], ['wx_chart_join_humidity', 'line', 4], ['wx_chart_humidity', 'line', 2], ['wx_chart_cloud', 'line', 2], ['wx_chart_pressure', 'line', 2]
+        ['wx_chart_join_temperature', 'line', 4], ['wx_chart_temperature', 'line', 2], ['wx_chart_feels_like', 'line', 2], ['wx_chart_precipitation_chance', 'column', 1], ['wx_chart_precipitation', 'column', 1], ['wx_chart_wind', 'line', 4], ['wx_chart_join_humidity', 'line', 4], ['wx_chart_humidity', 'line', 2], ['wx_chart_cloud', 'line', 2], ['wx_chart_pressure', 'line', 2]
     ]);
     const chart = panes[1];
     const whileOn = (/** @type {string} */ name, on = true) => ({ visible: { when: { key: `deck.${name}`, state: true, default: on } } });
@@ -312,6 +312,10 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
         { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE', color: 'theme:colors.card.buttonOff', ...whileOn('temperature') },
         { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', forecast: { type: 'hourly' }, name: 'TEMPERATURE', color: 'theme:colors.card.buttonOn', ...whileOn('temperature') }
     ]);
+    // the wind's line has its direction as arrows under it, recorded and ahead
+    assert.deepEqual(cards.find((c) => c.id === 'wx_chart_wind').sources.map((x) => [x.attribute, x.type, !!x.forecast]), [['wind_speed', undefined, false], ['wind_speed', undefined, true], ['wind_bearing', 'arrows', false], ['wind_bearing', 'arrows', true]]);
+    // (typed places are not in LCARdS Config: no nights, no normals)
+    assert.ok(panes.every((c) => !c.state_bands && !c.value_bands));
     // (it counts what it draws: with no data for the place the row stays closed)
     assert.equal(chart.count_key, 'deck.data.temperature');
     const chance = cards.find((c) => c.id === 'wx_chart_precipitation_chance');
@@ -1496,6 +1500,11 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     const follows = cards.filter((c) => c.entity_key === 'place.weather');
     assert.ok(follows.length > 8 && follows.every((c) => c.place_key === 'place' && c.place === 'toronto' && c.entity === 'weather.toronto'));
     for (const c of cards.filter((c) => c.type === 'custom:lcards-chart')) for (const s of c.sources) assert.deepEqual([s.place_key, s.place, s.entity_key], ['place', 'toronto', 'place.weather'], c.id);
+    // their charts: the nights there, the normals behind the temperatures, and where the next source carries on
+    const drawn = cards.filter((c) => c.type === 'custom:lcards-chart' && c.id !== 'wx_chart_days');
+    assert.ok(drawn.every((c) => c.state_bands.length === 1 && c.state_bands[0].place_key === 'place' && c.state_bands[0].place === 'toronto'));
+    assert.deepEqual(drawn.filter((c) => c.value_bands).map((c) => [c.id, c.value_bands[0].label]), [['wx_chart_join_temperature', 'NORMAL'], ['wx_chart_temperature', 'NORMAL']]);
+    assert.deepEqual(drawn.find((c) => c.id === 'wx_chart_pressure').sources.map((x) => x.marks), [undefined, ['source']]);
     assert.deepEqual(['toronto', 'yard', 'own_toronto'].map((id) => cards.find((c) => c.id === `wx_strip_${id}`)).map((c) => [c.place, c.entity]), [['toronto', 'weather.toronto'], ['yard', undefined], [undefined, 'weather.x']]);
     assert.equal(cards.find((c) => c.id === 'wx_showing').place_key, 'place');
     // the zones question is for a console with places of its own

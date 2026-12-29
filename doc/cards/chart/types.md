@@ -883,4 +883,46 @@ yaxis:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `type` | string | `chart_type` | On a series: `line`, `area`, `column` (or `bar`, the same) or `scatter` |
+| `type` | string | `chart_type` | On a series: `line`, `area`, `column` (or `bar`, the same), `scatter`, or [`blocks` or `arrows`](#blocks-and-arrows) |
+
+## Blocks and arrows
+
+**Two drawings are for a single series: `type: blocks` for an index such as UV or air quality, and `type: arrows` for a direction such as the wind's.**
+
+- `blocks` draws each value as a block for as long as it held, brighter for a higher value, with the value written where it changes. An index moves in steps, so a line says less.
+- `arrows` stands arrows under the plot that point the way the wind blows, from a number of degrees it comes from (0 is north). It goes with a line of the wind's speed.
+- Neither takes part in the Y axis, so the line beside them keeps its own scale.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: line
+graph_span: 24h
+height: 180
+yaxis:
+  - id: index
+    min: 0
+    max: 11
+sources:
+  - entity: sensor.demo_uv_index
+    type: blocks
+    name: UV index
+```
+
+```yaml live
+type: custom:lcards-chart
+chart_type: line
+graph_span: 24h
+sources:
+  - entity: sensor.demo_wind_speed
+    name: Wind
+  - entity: sensor.demo_wind_direction
+    type: arrows
+    name: Direction
+```
+
+::: details More about blocks and arrows
+- **How bright a block is** goes from the Y axis' `min` to its `max`. Without them it goes from 0 to the next round number over the highest value.
+- **A `color` by value** (`above:6: red`) colours the blocks by their level instead.
+- **Arrows are spaced to the chart's width**: one every hour, or every 2, 3, 6 or more hours when they would touch.
+- **A chart of blocks alone** has no axis numbers: the values are on the blocks.
+:::

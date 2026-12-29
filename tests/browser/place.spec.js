@@ -126,6 +126,32 @@ test('a chart source plots the place: its record, its forecast, its unit; the ke
     await expectNoErrors(page);
 });
 
+test('a chart shades the nights of a place and its normals; the key moves both; blocks and arrows stay off the scale', async ({ page }) => {
+    await mountCase(page, 'chart-source-key');
+    await page.evaluate((u) => {
+        window.__setState('weather.home', { state: 'windy', attributes: { ...u, friendly_name: 'Home', temperature: 20, wind_speed: 30, wind_bearing: 300, latitude: 45, longitude: -75 } });
+        window.__setState('sensor.demo_temperature', { state: '11', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } });
+    }, units);
+    await setPlaces(page, [{ id: 'home', name: 'Home', entities: ['weather.home', 'sensor.demo_temperature'], position: { latitude: 45, longitude: -75 } }, { id: 'pole', name: 'Pole', entities: ['weather.home'], position: { latitude: 0, longitude: 105 } }]);
+    await reconfigure(page, {
+        type: 'custom:lcards-chart', console: 'bridge', height: 240, graph_span: '48h', span: { offset: '+24h' },
+        state_bands: [{ place_key: 'place', place: 'home' }],
+        value_bands: [{ min: -40, max: -30, label: 'COLD' }],
+        sources: [{ place_key: 'place', place: 'home', attribute: 'temperature' }, { place_key: 'place', place: 'home', attribute: 'wind_bearing', type: 'arrows' }]
+    });
+    const read = () => card(page, (c) => {
+        const o = c._chart?.chart?.getOption?.();
+        const areas = (o?.series ?? []).flatMap((s) => s.markArea?.data ?? []);
+        return { nights: areas.filter(([a]) => a.xAxis !== undefined).map(([a, b]) => [Math.round(a.xAxis / 60000), Math.round(b.xAxis / 60000)]), levels: areas.filter(([a]) => a.yAxis !== undefined).map(([a, b]) => [a.yAxis, b.yAxis]) };
+    });
+    await expect.poll(async () => (await read()).nights.length).toBeGreaterThan(1);
+    const here = await read();
+    expect(here.levels).toEqual([[-40, -30]]);
+    await setKey(page, { place: 'pole' });
+    await expect.poll(async () => JSON.stringify((await read()).nights) !== JSON.stringify(here.nights)).toBe(true);
+    await expectNoErrors(page);
+});
+
 test('a point of an astrometrics card stands at a place, says its name, and follows the list', async ({ page }) => {
     await mountCase(page, 'astro-close');
     await page.evaluate((u) => window.__setState('weather.coast', { state: 'fog', attributes: { ...u, temperature: 9 } }), units);

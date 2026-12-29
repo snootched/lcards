@@ -24,7 +24,7 @@ description: "Chart card: which options work on which chart type. Each type's ow
 
 Shared options:
 
-- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles), [Stacking](./series#stacking), [Marks](./series#marks)
+- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Value bands](./series#value-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles), [Stacking](./series#stacking), [Marks](./series#marks)
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts), [split](./linked#split)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.markers](./styling#style-markers), [style.markers.tracer](./styling#style-markers-tracer), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
@@ -42,7 +42,7 @@ Shared options:
 
 Shared options:
 
-- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles), [Stacking](./series#stacking), [Marks](./series#marks)
+- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Value bands](./series#value-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles), [Stacking](./series#stacking), [Marks](./series#marks)
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts), [split](./linked#split)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.markers](./styling#style-markers), [style.markers.tracer](./styling#style-markers-tracer), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
@@ -187,7 +187,7 @@ Shared options:
 
 Shared options:
 
-- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
+- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Value bands](./series#value-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.markers](./styling#style-markers), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
@@ -203,7 +203,7 @@ Shared options:
 
 Shared options:
 
-- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
+- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Value bands](./series#value-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
@@ -219,7 +219,7 @@ Shared options:
 
 Shared options:
 
-- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
+- **Series and Time:** [Time window](./series#time-window), [Y axes](./series#y-axes), [State bands](./series#state-bands), [Value bands](./series#value-bands), [Cursor](./series#cursor), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
 - **Linked and Split Charts:** [Linked charts](./linked#linked-charts)
 - **Styling:** [Colours](./styling#colours), [style.grid](./styling#style-grid), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [Reference lines](./labels#reference-lines), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display), [Formatters](./labels#formatters)
@@ -430,6 +430,7 @@ Shared options:
 | `split.columns` | `line`, `area`, `column`, `scatter` | [split](./linked#split) |
 | `split.same_scale` | `line`, `area`, `column`, `scatter` | [split](./linked#split) |
 | `state_bands` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [State bands](./series#state-bands) |
+| `value_bands` | `line`, `area`, `column`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Value bands](./series#value-bands) |
 | `count_key` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [Card options](./#card-options) |
 | `cursor.offset` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |
 | `cursor.color` | `line`, `area`, `column`, `scatter`, `rangeBar`, `rangeArea`, `boxPlot`, `candlestick` | [Cursor](./series#cursor) |

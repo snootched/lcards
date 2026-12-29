@@ -92,3 +92,39 @@ sections:
         grid_options:
           columns: 24
           rows: 6
+      # the wind with its direction as arrows under it, and a band of values behind it
+      - type: custom:lcards-chart
+        graph_span: 24h
+        sources:
+          - entity: weather.engineering_vancouver_forecast
+            attribute: wind_speed
+            name: Wind
+          - entity: weather.engineering_vancouver_forecast
+            attribute: wind_bearing
+            name: Direction
+            type: arrows
+        value_bands:
+          - min: 0
+            max: 10
+            label: LIGHT
+        grid_options:
+          columns: 12
+          rows: 6
+      # a value held for a time as blocks, brighter for higher
+      - type: custom:lcards-chart
+        graph_span: 24h
+        sources:
+          - entity: weather.engineering_vancouver_forecast
+            attribute: humidity
+            name: Humidity
+            type: blocks
+            group_by:
+              func: avg
+              duration: 2h
+        yaxis:
+          - id: humidity
+            min: 40
+            max: 100
+        grid_options:
+          columns: 12
+          rows: 3

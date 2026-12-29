@@ -121,7 +121,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 580,000 until 2026-12-27: the weather console's round 2 card side (a setting on a list of conditions,
     // the slider's clock ruler, lanes and badge, a chart's window on a key and its forecast as a timeline, with
     // their schema keys) took it to 581.3 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(590_000);
+    // 590,000 until 2026-12-29: a chart's bands of a place (its nights, its normals), value_bands, blocks and
+    // arrows (their schema keys and the card's side; the drawing is lazy) took it to 590.7 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(600_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

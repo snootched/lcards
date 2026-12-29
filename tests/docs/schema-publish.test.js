@@ -144,7 +144,7 @@ test('every split file compiles in ajv with its shared refs, and real fixture co
     assert.equal(msd({ type: 'custom:lcards-msd-card', msd: { view_box: [0, 0, 1, 1], overlays: 'nope' } }), false);
 });
 
-test('size budgets: each card/view/strategy file under 130 KB, the full bundle under 1200 KB', () => {
+test('size budgets: each card/view/strategy file under 136 KB, the full bundle under 1200 KB', () => {
     for (const [rel, doc] of files) {
         if (rel.startsWith('shared/')) continue;
         const kb = Buffer.byteLength(JSON.stringify(doc)) / 1024;
@@ -157,7 +157,8 @@ test('size budgets: each card/view/strategy file under 130 KB, the full bundle u
         // Raised on the maintainer's word of that day (budgets are raised as needed, each with its reason here).
         // 116 until 2026-12-29: a chart source that plots a place of LCARdS Config (place, place_key: two
         // branches, each with the series' display keys) took the chart to 122.6 KB.
-        assert.ok(kb < 130, `${rel} is ${kb.toFixed(1)} KB; move a big shared piece into SHARED_MODULES or trim it`);
+        // 130 until later that day: bands of a place's nights and normals, value_bands, blocks and arrows: 130.7 KB.
+        assert.ok(kb < 136, `${rel} is ${kb.toFixed(1)} KB; move a big shared piece into SHARED_MODULES or trim it`);
     }
     const bundleKb = Buffer.byteLength(JSON.stringify(bundle)) / 1024;
     // 600 until 2026-10-25: the astrometrics card (8 object types, ~150 described keys) added

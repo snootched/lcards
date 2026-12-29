@@ -79,7 +79,8 @@ The rules are pure, in `readings.js` and `place-record.js`.
 | `resolve(id)` | `{ position, zones, sources, entities, missing }`, kept until the registries change |
 | `weatherAt(id, time)` | `{ kind, state, from, near }`. The same object while nothing changed |
 | `recorded(id, reading)` | A reading over the time followers loaded, as points `{ t, v }` for a chart: a point wherever what gives it changed |
-| `forecast(id, reading, type)` | One kind of forecast as a weather entity's list: the first source that forecasts the reading, carried on by the next where it ends |
+| `forecast(id, reading, type)` | One kind of forecast as a weather entity's list: the first source that forecasts the reading, carried on by the next where it ends. Each entry says its `source` (a chart's `marks: [source]` reads it) |
+| `sun(id, from, to)` | Day and night there as points in the words of `sun.sun`, from its position (`place-sun.js`, right to about a minute; the same answer for ten minutes) |
 | `unitOf(id, reading)`, `entitiesOf(id)` | The unit a reading is in; the entities a place is read from |
 | `follow(id, callback, { back })` | Follows the place's states and forecasts, and loads `back` hours of record. Returns the unsubscribe function |
 
@@ -90,7 +91,7 @@ The record of an entity is read once, grows with each new state, is read again a
 ## Who Reads It
 
 - **Cards** (button, elbow, slider): `place` and `place_key`, in `LCARdSCard`. `_placeShown()` is the place's id while it is in the list; `_entityStateNow()` then answers with `weatherAt()`, at the time `forecast.offset` names, and `_followPlace()` follows it with as many hours of record as a negative offset needs. The first render waits for the list (at most 250 ms).
-- **Charts**: a source's `place` and `place_key` (`resolveSourceKeys()` in `src/charts/chart-sources.js`), loaded by `ChartSeriesFetcher._startPlace()`.
+- **Charts**: a source's `place` and `place_key` (`resolveSourceKeys()` in `src/charts/chart-sources.js`), loaded by `ChartSeriesFetcher._startPlace()`. A `state_bands` item with a place shades its nights (`sun()`), a `value_bands` item its `normal_low` to `normal_high`; both are worked out at each draw (`_placeBandsNow()` in `lcards-chart.js`).
 - **Astrometrics points**: a point's `place` (`resolvePlacePoints()` in `src/core/astrometrics/place-points.js`). The point stands where the place does and shows `weather.place_<id>`; `zone_radius` draws the place's zones. A tap opens the place's first weather entity, or the point's own `entity`.
 - **The weather console starter**: `consolePlaces()` in `src/core/layout-starters/console-weather.js` turns ticked places into points, `place_key` readouts and chart sources, so a change in LCARdS Config reaches a console that is already on a dashboard.
 - They hand a change of the place's entities on to the core (`_placesRead()`), since the core takes a new `hass` only from a card that something changed for.

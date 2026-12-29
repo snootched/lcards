@@ -40,7 +40,7 @@ test('every style option in the schema has a row in the chart-type table', () =>
 
 test('every row names an option in the schema and real chart types', () => {
     const style = new Set(styleOptions());
-    const card = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands', 'count_key', 'cursor.offset', 'cursor.color', 'split.start', 'split.chip', 'split.columns', 'split.same_scale']);
+    const card = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands', 'value_bands', 'count_key', 'cursor.offset', 'cursor.color', 'split.start', 'split.chip', 'split.columns', 'split.same_scale']);
     for (const [path, types] of Object.entries(OPTION_CHART_TYPES)) {
         assert.ok(style.has(path) || card.has(path), `${path} is not a chart option`);
         for (const t of types) assert.ok(isKind(t), `${path}: ${t} is not a chart type or variant`);

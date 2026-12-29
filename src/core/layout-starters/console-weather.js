@@ -95,16 +95,16 @@ export const READINGS = /** @type {const} */ ({
   temperature: { label: 'Temperature', attribute: 'temperature', on: true },
   precipitation_chance: { label: 'Precip chance', chart: 'Chance of precipitation', attribute: 'precipitation_probability', on: true, type: 'column', recorded: false, scale: [0, 100] },
   precipitation: { label: 'Precipitation', attribute: 'precipitation', type: 'column', recorded: false },
-  wind: { label: 'Wind', attribute: 'wind_speed', on: true },
+  wind: { label: 'Wind', attribute: 'wind_speed', on: true, direction: 'wind_bearing' },
   humidity: { label: 'Humidity', attribute: 'humidity' },
   pressure: { label: 'Pressure', attribute: 'pressure' },
   cloud: { label: 'Cloud', attribute: 'cloud_coverage' },
   feels_like: { label: 'Feels like', attribute: 'apparent_temperature' },
-  uv: { label: 'UV index', attribute: 'uv_index' },
+  uv: { label: 'UV index', attribute: 'uv_index', type: 'blocks', scale: [0, 11] },
   dew_point: { label: 'Dew point', attribute: 'dew_point' },
   gusts: { label: 'Gusts', attribute: 'wind_gust_speed' },
   visibility: { label: 'Visibility', attribute: 'visibility' },
-  air_quality: { label: 'Air quality', attribute: 'air_quality' },
+  air_quality: { label: 'Air quality', attribute: 'air_quality', type: 'blocks' },
   rain_rate: { label: 'Rain rate', attribute: 'rain_rate' },
   snow_rate: { label: 'Snow rate', attribute: 'snow_rate' }
 });
@@ -1867,16 +1867,24 @@ export default {
     const readingSources = (/** @type {keyof typeof READINGS} */ name, /** @type {string} */ colour, /** @type {Record<string, any>} */ more = {}) => {
       const r = /** @type {any} */ (READINGS[name]);
       const source = { ...own, attribute: r.attribute, name: (r.chart ?? r.label).toUpperCase(), ...more };
-      return [...(r.recorded === false ? [] : [{ ...source, color: colour === ON ? OFF : colour }]), { ...source, forecast: { type: 'hourly' }, color: colour }];
+      // (an index is blocks, and the wind's line has its direction as arrows under it)
+      const drawn = r.type === 'blocks' ? { ...source, type: 'blocks' } : source;
+      const lines = (/** @type {Record<string, any>} */ as, /** @type {Record<string, any>} */ ahead = {}) => [...(r.recorded === false ? [] : [{ ...as, color: colour === ON ? OFF : colour }]), { ...as, forecast: { type: 'hourly' }, color: colour, ...ahead }];
+      return [...lines(drawn, anyCentral && r.type === undefined ? { marks: ['source'] } : {}), ...(r.direction ? lines({ ...source, attribute: r.direction, name: 'DIRECTION', type: 'arrows' }) : [])];
     };
+    const atPlace = { place_key: 'place', ...(own.place ? { place: own.place } : {}) };
     const paneChart = (/** @type {string} */ name, /** @type {string} */ area, /** @type {Record<string, any>} */ more) => ({
       // (every chart of the deck is in one sync_group: the same plot edges as the timeline's margins)
       type: 'custom:lcards-chart', id: `${id}_chart_${name}`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': area },
-      ...window, cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } }, style: paneStyle, ...more
+      ...window, cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } }, style: paneStyle,
+      // (the nights where the selected place is, from its position)
+      ...(anyCentral ? { state_bands: [{ ...atPlace, opacity: 0.16 }] } : {}), ...more
     });
+    /** The day's normal low and high behind the temperatures, where a source of the place reports them */
+    const normals = (/** @type {string[]} */ names) => (anyCentral && names.includes('temperature') ? { value_bands: [{ ...atPlace, label: 'NORMAL' }] } : {});
     // (what was recorded in the resting grey, the forecast in the lit colour, as the timeline's lanes)
     const readingChart = (/** @type {keyof typeof READINGS} */ name) => paneChart(name, `p_${name}`, {
-      chart_type: /** @type {any} */ (READINGS[name]).type ?? 'line',
+      chart_type: /** @type {any} */ (READINGS[name]).type === 'column' ? 'column' : 'line', ...normals([name]),
       ...(/** @type {any} */ (READINGS[name]).scale ? { yaxis: [{ id: name, min: /** @type {any} */ (READINGS[name]).scale[0], max: /** @type {any} */ (READINGS[name]).scale[1] }] } : {}),
       count_key: `deck.data.${name}`, sources: readingSources(name, ON, { visible: { when: isOn(name) } }) });
     // Readings of one unit are a group: one pane of several lines on one scale (each reading in a colour of its
@@ -1887,7 +1895,7 @@ export default {
     /** While the place has data for a reading: with none its pane stays closed */
     const hasData = (/** @type {keyof typeof READINGS} */ name) => ({ key: `deck.data.${name}`, above: 0, default: true });
     const groupChart = (/** @type {typeof groups[number]} */ g) => paneChart(`join_${g.id}`, `j_${g.id}`, {
-      chart_type: 'line',
+      chart_type: 'line', ...normals(g.members),
       // (how many of its lines are drawn: the pane's row closes while there are none)
       count_key: `deck.shown.${g.id}`,
       sources: g.members.flatMap((name, n) => readingSources(name, GROUP_COLORS[n % GROUP_COLORS.length], { visible: { when: isOn(name) }, ...(n === 2 ? { stroke_dash: 4 } : {}) }))

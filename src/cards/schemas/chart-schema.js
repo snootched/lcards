@@ -97,8 +97,8 @@ export function getChartSchema(options = {}) {
         float_precision: { type: 'number', minimum: 0, maximum: 6, description: 'Decimal places in tooltips' },
         type: {
             type: 'string',
-            enum: ['line', 'area', 'bar', 'column', 'scatter'],
-            description: 'Per-series chart type for mixed charts'
+            enum: ['line', 'area', 'bar', 'column', 'scatter', 'blocks', 'arrows'],
+            description: 'Per-series chart type for mixed charts. Two kinds are for a series alone: blocks draws a value held for a time as a block, brighter for higher and written where it changes (an index such as air quality or UV); arrows draws a direction in degrees, such as wind_bearing, as arrows under the plot that point the way it blows. Neither takes part in the value axis'
         },
         curve: {
             type: 'string',
@@ -113,8 +113,8 @@ export function getChartSchema(options = {}) {
         stack: { type: 'string', description: 'Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up' },
         marks: {
             type: 'array',
-            items: { type: 'string', enum: ['min', 'max', 'average', 'last'] },
-            description: 'Mark this series\' lowest and highest points, its average (a dashed line) and its latest value'
+            items: { type: 'string', enum: ['min', 'max', 'average', 'last', 'source'] },
+            description: 'Mark this series\' lowest and highest points, its average (a dashed line) and its latest value. source: on the forecast of a place, a thin line with the name of the weather source that carries it on where the one before it ends'
         },
         echarts_options: { type: 'object', description: 'Apache ECharts series options for this series alone, merged over what the card sets' },
         part_of: { type: 'string', description: 'sankey: the box this series is part of (a room, a circuit, another series by its name): a flow from that box to this one. A name no series has makes a box of its own' },
@@ -323,6 +323,24 @@ export function getChartSchema(options = {}) {
         });
     }
 
+    // A band behind the series that a place of LCARdS Config gives: by its id, or by a console key
+    const placeForms = (/** @type {string} */ title, /** @type {Record<string, any>} */ look, /** @type {string} */ what) => ['place', 'place_key'].map((key) => ({
+        type: 'object',
+        title: key === 'place' ? title : `${title} from a console key`,
+        properties: {
+            place: { type: 'string', pattern: '^[a-z0-9_]{1,64}$', description: `The id of a place set up in LCARdS Config > Weather > Places. ${what}`, examples: ['toronto'] },
+            place_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that holds the place\'s id (the card needs console). While the key has no value the band is place\'s.', examples: ['place'] },
+            ...look
+        },
+        required: [key],
+        additionalProperties: false
+    }));
+    const valueBandLook = {
+        label: { type: 'string', description: 'Text at the band\'s right end, followed by its two values' },
+        color: { ...simpleColorSchema, description: 'The band\'s colour. Default: the theme\'s grey.' },
+        opacity: { type: 'number', minimum: 0, maximum: 1, default: 0.2, description: 'How strongly the band is shaded (0 to 1)' }
+    };
+
     // ============================================================================
     // MAIN SCHEMA
     // ============================================================================
@@ -418,41 +436,66 @@ export function getChartSchema(options = {}) {
             },
             state_bands: {
                 type: 'array',
-                description: 'An entity\'s states shaded behind the series, a band for each stretch of time it held one (a thermostat heating behind its temperature). Time charts only (line, area, column, scatter, rangeArea, rangeBar, candlestick, boxPlot).',
+                description: 'An entity\'s states shaded behind the series, a band for each stretch of time it held one (a thermostat heating behind its temperature), or the nights at a place of LCARdS Config. Time charts only (line, area, column, scatter, rangeArea, rangeBar, candlestick, boxPlot).',
                 items: {
-                    type: 'object',
-                    properties: {
-                        entity: {
-                            type: 'string',
-                            format: 'entity',
-                            pattern: '^[a-z_]+\\.[a-z0-9_]+$',
-                            description: 'The entity whose states are shaded (its history is fetched from Home Assistant)'
+                    anyOf: [{
+                        type: 'object',
+                        title: 'An entity\'s states',
+                        properties: {
+                            entity: {
+                                type: 'string',
+                                format: 'entity',
+                                pattern: '^[a-z_]+\\.[a-z0-9_]+$',
+                                description: 'The entity whose states are shaded (its history is fetched from Home Assistant)'
+                            },
+                            attribute: { type: 'string', description: 'Shade this attribute\'s values instead of the state (hvac_action: heating, cooling)' },
+                            states: {
+                                type: 'array',
+                                items: { type: 'string' },
+                                default: ['active'],
+                                description: 'The states to shade: exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity\'s states, or for a number a range: above:N, below:N, at_least:N, at_most:N, between:N:M (a light\'s brightness above 50). Default: active, so an off thermostat leaves no band.',
+                                examples: [['heat', 'cool'], ['active', 'unavailable'], ['above:50']]
+                            },
+                            min_duration: {
+                                type: 'string',
+                                pattern: DURATION_PATTERN,
+                                description: 'A state that lasts less than this joins the run before it (hides a few seconds of flicker), e.g. 30s, 5min.',
+                                examples: ['30s', '5min']
+                            },
+                            color: {
+                                ...stateColorSchema,
+                                description: 'Band colour: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme\'s state colours, as Home Assistant\'s history does.'
+                            },
+                            opacity: { type: 'number', minimum: 0, maximum: 1, default: 0.2, description: 'How strongly the bands are shaded (0 to 1)' },
+                            label: { type: 'boolean', default: false, description: 'true writes the state at the top of each band' }
                         },
-                        attribute: { type: 'string', description: 'Shade this attribute\'s values instead of the state (hvac_action: heating, cooling)' },
-                        states: {
-                            type: 'array',
-                            items: { type: 'string' },
-                            default: ['active'],
-                            description: 'The states to shade: exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity\'s states, or for a number a range: above:N, below:N, at_least:N, at_most:N, between:N:M (a light\'s brightness above 50). Default: active, so an off thermostat leaves no band.',
-                            examples: [['heat', 'cool'], ['active', 'unavailable'], ['above:50']]
-                        },
-                        min_duration: {
-                            type: 'string',
-                            pattern: DURATION_PATTERN,
-                            description: 'A state that lasts less than this joins the run before it (hides a few seconds of flicker), e.g. 30s, 5min.',
-                            examples: ['30s', '5min']
-                        },
-                        color: {
-                            ...stateColorSchema,
-                            description: 'Band colour: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme\'s state colours, as Home Assistant\'s history does.'
-                        },
-                        opacity: { type: 'number', minimum: 0, maximum: 1, default: 0.2, description: 'How strongly the bands are shaded (0 to 1)' },
-                        label: { type: 'boolean', default: false, description: 'true writes the state at the top of each band' }
-                    },
-                    required: ['entity'],
-                    additionalProperties: false
+                        required: ['entity'],
+                        additionalProperties: false
+                    }, ...placeForms('The nights at a place', {
+                        states: { type: 'array', items: { type: 'string', enum: ['below_horizon', 'above_horizon'] }, default: ['below_horizon'], description: 'below_horizon (the nights) or above_horizon (the days), as Home Assistant\'s sun entity says it. Default: the nights.' },
+                        color: { ...simpleColorSchema, description: 'The shade\'s colour. Default: the theme\'s grey.' },
+                        opacity: { type: 'number', minimum: 0, maximum: 1, default: 0.2, description: 'How strongly the bands are shaded (0 to 1)' }
+                    }, 'The nights there are shaded, worked out from its position, in the hours ahead too.')]
                 },
                 examples: [[{ entity: 'climate.hall', states: ['heat', 'cool'], label: true }]]
+            },
+            value_bands: {
+                type: 'array',
+                description: 'Ranges of values shaded across the plot behind the series: a comfort zone, or at a place of LCARdS Config the day\'s normal low and high temperature. The value axis stretches to show them. The first Y axis\' values.',
+                items: {
+                    anyOf: [{
+                        type: 'object',
+                        title: 'A range of values',
+                        properties: {
+                            min: { type: 'number', description: 'The band\'s lower edge' },
+                            max: { type: 'number', description: 'The band\'s upper edge' },
+                            ...valueBandLook
+                        },
+                        required: ['min', 'max'],
+                        additionalProperties: false
+                    }, ...placeForms('The normals at a place', valueBandLook, 'The band is the day\'s normal low to high temperature there. Drawn only where a linked weather integration reports them (Environment Canada does).')]
+                },
+                examples: [[{ min: 40, max: 60, label: 'Comfort' }]]
             },
             cursor: {
                 type: 'object',

@@ -293,6 +293,38 @@ export function chartVariantProblem(series, config, getState) {
   return null;
 }
 
+/** The colour of the nights a place's state band shades */
+const NIGHT_COLOR = 'var(--lcars-gray, var(--lcards-gray-medium, #666688))';
+
+/**
+ * The bands that shade a place of LCARdS Config: its nights (`state_bands`) or its normals
+ * (`value_bands`). The place's id now, from the band's own `place` or its console key.
+ * @param {any[]} bands
+ * @param {(key: string) => unknown} read - a key's value in the card's console
+ * @param {(id: string) => boolean} hasPlace
+ * @returns {any[]} each band with `place` as the id; a place that is not in the list leaves its band out
+ */
+export function placeBands(bands, read, hasPlace) {
+  return (Array.isArray(bands) ? bands : []).filter(readsPlace).flatMap((band) => {
+    const held = band.place_key ? read(band.place_key) : null;
+    const id = typeof held === 'string' && held ? held : band.place;
+    return typeof id === 'string' && hasPlace(id) ? [{ ...band, place: id }] : [];
+  });
+}
+
+/**
+ * A place's nights as state bands with their points (sun.sun's words), for the draw.
+ * @param {any[]} bands - from placeBands()
+ * @param {(id: string) => Array<{t: number, v: any}>} sun
+ * @returns {{ bands: any[], points: Array<Array<{t: number, v: any}>> }}
+ */
+export function nightBands(bands, sun) {
+  return {
+    bands: bands.map((band) => ({ ...band, color: band.color ?? NIGHT_COLOR, states: band.states ?? ['below_horizon'], band: true, keepState: true })),
+    points: bands.map((band) => sun(band.place))
+  };
+}
+
 /**
  * A chart's `state_bands` as history series the fetcher loads (text states),
  * after the plotted series. Bands draw their active runs unless `states` says
@@ -304,6 +336,6 @@ export function normalizeStateBands(config) {
   const bands = Array.isArray(config?.state_bands) ? config.state_bands : [];
   if (!STATE_BAND_CHART_TYPES.has(config?.chart_type || 'line')) return [];
   return bands
-    .filter(band => band && typeof band === 'object' && typeof band.entity === 'string' && band.entity)
+    .filter(band => band && typeof band === 'object' && !readsPlace(band) && typeof band.entity === 'string' && band.entity)
     .map(band => ({ ...band, kind: 'history', keepState: true, band: true, states: band.states ?? ['active'] }));
 }

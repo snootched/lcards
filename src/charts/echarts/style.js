@@ -8,6 +8,7 @@
  */
 
 import { ColorUtils } from '../../core/themes/ColorUtils.js';
+import { formatValue } from '../chart-format.js';
 import { BUILTIN_THEMES_PACK } from '../../core/packs/builtin-themes.js';
 import { STATE_BAND_OPACITY } from '../chart-timeline.js';
 
@@ -351,6 +352,26 @@ export function bandAreas(ctx, runs) {
       { xAxis: run.end }
     ];
   });
+}
+
+/**
+ * Value bands as markArea data: one shaded y range each, with its label and range at the right.
+ * @param {BuildContext} ctx
+ * @param {Array<{min: number, max: number, label?: string, color?: string, opacity?: number, unit?: string}>} bands
+ */
+export function valueBandAreas(ctx, bands) {
+  const { fontFamily, fontSize, axisColor } = textBasics(ctx);
+  const number = (/** @type {number} */ v) => formatValue(ctx.hass, Math.round(v * 10) / 10);
+  return bands.map((band) => [
+    {
+      yAxis: band.min,
+      itemStyle: { color: ctx.color(band.color, 'var(--lcars-gray, var(--lcards-gray-medium, #666688))'), opacity: band.opacity ?? 0.2 },
+      label: band.label
+        ? { show: true, formatter: `${band.label} ${number(band.min)} TO ${number(band.max)}`.replace(/[{}]/g, ''), position: 'insideRight', color: axisColor, fontFamily, fontSize: Math.max(8, fontSize - 3) }
+        : { show: false }
+    },
+    { yAxis: band.max }
+  ]);
 }
 
 /**

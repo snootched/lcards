@@ -671,6 +671,9 @@ export function consoleKeyIssues(node) {
     if (typeof source?.entity_key === 'string' && source.entity_key !== '') out.push({ path: `sources[${i}].entity_key`, message: `entity_key reads the console key "${source.entity_key}", but the card names no console: add console: <name> to the card` });
     if (typeof source?.place_key === 'string' && source.place_key !== '') out.push({ path: `sources[${i}].place_key`, message: `place_key reads the console key "${source.place_key}", but the card names no console: add console: <name> to the card` });
   });
+  for (const list of ['state_bands', 'value_bands']) (Array.isArray(node[list]) ? node[list] : []).forEach((/** @type {any} */ band, /** @type {number} */ i) => {
+    if (typeof band?.place_key === 'string' && band.place_key !== '') out.push({ path: `${list}[${i}].place_key`, message: `place_key reads the console key "${band.place_key}", but the card names no console: add console: <name> to the card` });
+  });
   if (typeof node.place_key === 'string' && node.place_key !== '') out.push({ path: 'place_key', message: `place_key reads the console key "${node.place_key}", but the card names no console: add console: <name> to the card (the card shows its own place or entity without it)` });
   if (typeof node.entity_key === 'string' && node.entity_key !== '') out.push({ path: 'entity_key', message: `entity_key reads the console key "${node.entity_key}", but the card names no console: add console: <name> to the card (the card stays on its own entity without it)` });
   return out;

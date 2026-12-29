@@ -559,6 +559,42 @@ test('state band: Add starts clean; a light\'s brightness is hidden and explaine
 // the values its entities have; picking one writes filter, clearing it removes filter.
 // 2026-12-18: the target's values come first, with a count, then every other value in
 // Home Assistant, so a field the target's entities lack (a helper's device class) still offers some
+test('bands of a place: a state band takes one in place of its entity, a value band in place of its values', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', sources: [{ entity: 'sensor.demo_temperature' }], state_bands: [{ entity: 'climate.hall', states: ['heat'], opacity: 0.4 }] }, 'data');
+    const out = await page.evaluate(async () => {
+        const service = await /** @type {any} */ (window).lcards.core.placesService.load();
+        await service.load();
+        service.replace([{ id: 'home', name: 'Home', entities: [] }]);
+        const studio = /** @type {any} */ (window).__studio;
+        const settle = async () => { studio.requestUpdate(); await studio.updateComplete; await new Promise((r) => setTimeout(r, 150)); await studio.updateComplete; };
+        const all = () => { const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]); return deep(studio.shadowRoot); };
+        const pick = (e, value) => e.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+        const config = () => structuredClone(studio._workingConfig);
+        studio._placesService = undefined;
+        await settle();
+        const places = () => all().filter((e) => e.hasAttribute('data-band-place'));
+        const labels = () => all().filter((e) => e.localName === 'ha-selector').map((e) => e.label);
+        pick(places()[0], 'home');
+        await settle();
+        const nights = [config().state_bands, labels().includes('Write the state on each band')];
+        all().find((e) => e.dataset?.action === 'add-value-band').click();
+        await settle();
+        const added = config().value_bands;
+        pick(all().find((e) => e.label === 'To'), 22);
+        await settle();
+        pick(all().find((e) => e.label === 'Label' && e.helper?.startsWith('Written')), 'COMFORT');
+        await settle();
+        const typed = config().value_bands;
+        pick(places()[1], 'home');
+        await settle();
+        return { nights, added, typed, normals: config().value_bands };
+    });
+    expect(out.nights).toEqual([[{ place: 'home', opacity: 0.4 }], false]);
+    expect(out.added).toEqual([{ min: 0, max: 10 }]);
+    expect(out.typed).toEqual([{ min: 0, max: 22, label: 'COMFORT' }]);
+    expect(out.normals).toEqual([{ place: 'home', label: 'COMFORT' }]);
+});
+
 test('a target series: the filter fields write filter and the count follows', async ({ page }) => {
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] } }] }, 'data');
     const r = await page.evaluate(async () => {

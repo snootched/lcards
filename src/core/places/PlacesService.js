@@ -15,6 +15,7 @@ import { BaseService } from '../BaseService.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { registryKey, sameRegistries } from '../../utils/ha-targets.js';
 import { PLACES_KEY, PLACES_VERSION, readPlaces, resolvePlace, placePosition, placeMoves, nearestPlace, KM_PER_MILE } from './place-record.js';
+import { sunStates } from './place-sun.js';
 import { NOW_MARGIN, weatherNow, withThisHour, weatherAhead, weatherRecorded, forecastSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
 
 /** @typedef {import('./place-record.js').Place} Place */
@@ -26,6 +27,8 @@ const HOUR = 3_600_000;
 export const RECORD_KEEP = 60_000;
 /** How many answers are remembered, the oldest let go first */
 const ANSWERS_KEPT = 100;
+/** Days and nights are worked out for whole ten minutes, and this many stretches are remembered */
+const SUN_STEP = 600_000, SUNS_KEPT = 12;
 
 export class PlacesService extends BaseService {
     /** @param {{ integration?: () => any, forecasts?: () => any }} [deps] - for tests; by default the core's services */
@@ -53,6 +56,8 @@ export class PlacesService extends BaseService {
         this._records = new Map();
         /** @type {any} the connection whose reconnects are heard */
         this._listening = null;
+        /** Days and nights worked out, the oldest first @type {Map<string, { t: number, v: string }[]>} */
+        this._suns = new Map();
         /** @type {Map<string, PlaceWeather>} the latest answers by what they say, so an equal one is the same object */
         this._last = new Map();
     }
@@ -238,6 +243,24 @@ export class PlacesService extends BaseService {
     forecast(id, reading, type) {
         const resolved = this._answering(id);
         return resolved ? forecastEntries(resolved, this._hass, reading, type, (entity, kind) => this._forecasts()?.get(entity, kind) ?? null) : [];
+    }
+
+    /**
+     * Day and night where a place is, over a stretch of time (`sunStates()`).
+     * @param {string} id @param {number} from - ms @param {number} to - ms
+     * @returns {{ t: number, v: string }[]} empty while the place has no position
+     */
+    sun(id, from, to) {
+        const at = this.resolve(id)?.position;
+        if (!at) return [];
+        // (a chart asks at every draw: the same answer for ten minutes)
+        const start = Math.floor(from / SUN_STEP) * SUN_STEP, end = Math.ceil(to / SUN_STEP) * SUN_STEP;
+        const key = [at.latitude, at.longitude, start, end].join();
+        const kept = this._suns.get(key) ?? sunStates(at.latitude, at.longitude, start, end);
+        this._suns.delete(key);
+        this._suns.set(key, kept);
+        if (this._suns.size > SUNS_KEPT) this._suns.delete(/** @type {string} */ (this._suns.keys().next().value));
+        return kept;
     }
 
     /** The unit a place's reading is in @param {string} id @param {string} reading @returns {string | null} */

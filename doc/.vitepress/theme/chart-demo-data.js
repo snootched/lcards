@@ -43,6 +43,7 @@ export function describeEntity(entityId = '') {
   if (['light', 'switch', 'binary_sensor', 'input_boolean', 'fan'].includes(domain)) return { kind: 'onoff', name };
   // wind direction before speed: both say wind
   if (/wind_(direction|bearing)|bearing/.test(id)) return { kind: 'wind_direction', name, unit: '°' };
+  if (/uv_index/.test(id)) return { kind: 'uv_index', name };
   if (/wind/.test(id)) return { kind: 'wind_speed', name, unit: 'km/h' };
   if (/temp/.test(id)) return { kind: 'temperature', name, unit: '°C' };
   if (/humid/.test(id)) return { kind: 'humidity', name, unit: '%' };
@@ -63,6 +64,7 @@ export const SAMPLE_ENTITIES = [
   'sensor.demo_battery',
   'sensor.demo_wind_direction',
   'sensor.demo_wind_speed',
+  'sensor.demo_uv_index',
   'light.demo'
 ];
 
@@ -122,6 +124,10 @@ export function samplePoints(entityId, start, end) {
         v = Math.max(0, daylight) * 2400 * (0.85 + random() * 0.15);
         break;
       }
+      case 'uv_index':
+        // whole steps, daylight only
+        v = Math.round(Math.max(0, wave) * 7);
+        break;
       case 'power':
         v = 220 + 180 * Math.max(0, wave) + (random() < 0.06 ? 1500 + random() * 800 : 0) + noise * 40;
         break;

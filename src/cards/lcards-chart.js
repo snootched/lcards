@@ -45,7 +45,7 @@ import { resolveAssetFileUrl } from '../utils/asset-file-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys, sourceVisibleKeys, readsPlace } from '../charts/chart-sources.js';
+import { normalizeChartSources, normalizeStateBands, placeBands, nightBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys, sourceVisibleKeys, readsPlace } from '../charts/chart-sources.js';
 import { resolveWhen, resolveWhenAll } from '../core/bindings/dynamic-values.js';
 import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
@@ -415,7 +415,7 @@ export class LCARdSChart extends LCARdSCard {
     // so every series was subscribed twice and every update drawn twice.
     const run = (this._loadRun = (this._loadRun ?? 0) + 1);
     // a source that plots a place: the list first (without it the source would plot its entity)
-    if (!this._places && (this.config?.sources ?? []).some?.(readsPlace)) {
+    if (!this._places && [this.config?.sources, this.config?.state_bands, this.config?.value_bands].some((list) => Array.isArray(list) && list.some(readsPlace))) {
       this._placesPending = true;
       await this._loadPlaces().catch((err) => lcardsLog.warn('[LCARdSChart] the places could not be read', err));
       this._placesPending = false;
@@ -517,6 +517,9 @@ export class LCARdSChart extends LCARdSCard {
     const shown = sourceVisibleKeys(this.config);
     if (shown.length) this._sourceShownOff = service.subscribe(consoleId, shown, () => { this._writeShownCount(); if (this._chart && this._chartReady) this._draw({ replace: true }); });
     this._writeShownCount();
+    // (a band of a place that a key names: its nights and its normals are worked out at the draw)
+    const bandKeys = [...new Set([this.config?.state_bands, this.config?.value_bands].flatMap((list) => (Array.isArray(list) ? list.map((b) => b?.place_key) : [])).filter((k) => typeof k === 'string' && k))];
+    if (bandKeys.length) offs.push(service.subscribe(consoleId, bandKeys, () => { if (this._chart && this._chartReady) this._draw({ live: true }); }));
     if (!keys.length) return;
     offs.push(service.subscribe(consoleId, keys, () => this._sourcesChanged()));
   }
@@ -1295,6 +1298,7 @@ export class LCARdSChart extends LCARdSCard {
     // (a series whose `visible` says no is left out of this draw, with its points; it still loads)
     const shown = this._series.map((s) => this._sourceShown(s));
     const all = shown.every(Boolean);
+    const { nights, valueBands } = this._placeBandsNow();
     return chartBuilder.buildChartOptions({
       config: this.config,
       style,
@@ -1307,11 +1311,36 @@ export class LCARdSChart extends LCARdSCard {
       // a theme on the chart's view or section sets the CSS variables its colours read
       element: this,
       timeline: this._timelineContext(),
-      bands: this._bands,
-      bandPoints: this._bandPoints,
+      bands: [...this._bands, ...nights.bands],
+      bandPoints: [...this._bands.map((_, i) => this._bandPoints[i]), ...nights.points],
+      valueBands,
       reducedMotion: prefersReducedMotion(),
       split: this._split
     });
+  }
+
+  /**
+   * The nights of the places the state bands name, over the chart's window, and the value bands
+   * with their values: a place's are the day's normal low and high, where a source reports them.
+   * @returns {{ nights: ReturnType<typeof nightBands>, valueBands: any[] }}
+   * @private
+   */
+  _placeBandsNow() {
+    const consoleId = this.config?.console;
+    const read = (/** @type {string} */ key) => (typeof consoleId === 'string' && consoleId ? window.lcards?.core?.consoleStateService?.get?.(consoleId, key) : undefined);
+    const known = (/** @type {string} */ id) => !!this._places?.get(id);
+    const span = this._fetcher?.span;
+    const values = Array.isArray(this.config?.value_bands) ? this.config.value_bands : [];
+    return {
+      nights: nightBands(span ? placeBands(this.config?.state_bands, read, known) : [], (id) => this._places.sun(id, span?.start ?? 0, span?.end ?? 0)),
+      valueBands: [
+        ...values.filter((/** @type {any} */ b) => b && !readsPlace(b)),
+        ...placeBands(values, read, known).map((band) => {
+          const now = this._places.weatherAt(band.place)?.state?.attributes;
+          return { ...band, min: now?.normal_low, max: now?.normal_high };
+        })
+      ]
+    };
   }
 
   /**

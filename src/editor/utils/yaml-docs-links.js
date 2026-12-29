@@ -56,6 +56,7 @@ const DETAILED = {
     yaxis: '/cards/chart/series#y-axes',
     chart_variant: '/cards/chart/#chart-types',
     state_bands: '/cards/chart/series#state-bands',
+    value_bands: '/cards/chart/series#value-bands',
     sync_group: '/cards/chart/linked#linked-charts',
     split: '/cards/chart/linked#split',
     'sources.target': '/cards/chart/series#entities-from-home-assistant',

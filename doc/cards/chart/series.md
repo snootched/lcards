@@ -329,7 +329,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `name` | string | the entity's friendly name | Name in the legend and tooltip. A data source series is named after the data source (and its buffer) |
-| `type` | string | `chart_type` | `line`, `area`, `column` (or `bar`, the same) or `scatter`: draw this series differently from the chart |
+| `type` | string | `chart_type` | `line`, `area`, `column` (or `bar`, the same) or `scatter`: draw this series differently from the chart. `blocks` and `arrows` are for a series alone: see [Blocks and arrows](./types#blocks-and-arrows) |
 | `yaxis_id` | string | the first axis | The `id` of the [Y axis](#y-axes) this series uses |
 | `group_by` | object | - | Combine points into time buckets: see [Grouping](#grouping) |
 | `visible` | boolean / object | `true` | `false` leaves the series out of the chart. `{ when: { ... } }` draws it while an entity or a [console key](../../core/console-state) meets the condition, so a switch takes one line out of a chart of several and puts it back |
@@ -474,7 +474,7 @@ style:
 
 ### Marks
 
-**`marks` points out a series' lowest and highest values, its latest value and its average.** Each mark is a small label in the series colour; the average is a dashed line across the chart.
+**`marks` points out a series' lowest and highest values, its latest value and its average.** Each mark is a small label in the series colour; the average is a dashed line across the chart. On the forecast of a [place](../../configuration/weather-sources#places), `source` marks where another weather source carries the forecast on, with its name.
 
 ```yaml live
 type: custom:lcards-chart
@@ -490,7 +490,7 @@ sources:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `marks` | list | - | Any of `min`, `max`, `average` and `last` (line, area, column, bar and scatter) |
+| `marks` | list | - | Any of `min`, `max`, `average`, `last` and `source` (line, area, column, bar and scatter) |
 
 ## Time window
 
@@ -644,6 +644,7 @@ sources:
 - For a number (a light's brightness, a power reading), `states` takes a range instead: `above:50`, `below:20`, `between:20:80`, `at_least:50` or `at_most:20` shades the times the value was in it. In Chart Studio, set Shade when to "Its value is in a range".
 - Bands take the theme's state colours, as Home Assistant's history does: HA-LCARS shades heating orange and cooling blue. `color` sets one colour or a colour per state, with the same keys as the other cards' state colours.
 - `label: true` writes the state at the top of each band.
+- A band with `place` instead of `entity` shades the nights at a place of LCARdS Config, worked out from its position, so the hours ahead have theirs too.
 
 ```yaml live
 # when the thermostat heated and cooled, behind the room's temperature
@@ -678,6 +679,26 @@ state_bands:
     label: true
 ```
 
+```yaml
+# the nights in Toronto, behind its temperature so far and ahead
+type: custom:lcards-chart
+chart_type: line
+graph_span: 48h
+span:
+  offset: +24h
+sources:
+  - place: toronto
+    attribute: temperature
+    name: Toronto
+  - place: toronto
+    attribute: temperature
+    forecast:
+      type: hourly
+    name: Forecast
+state_bands:
+  - place: toronto
+```
+
 ::: details More about state bands
 - **Several bands** overlap where their states do; give each its own `color` and a lower `opacity` to tell them apart.
 - **An attribute** can be shaded instead of the state, as `hvac_action` above. A light's brightness can't be: Home Assistant doesn't keep it in its history (see [Entity history](#entity-history)).
@@ -688,13 +709,52 @@ state_bands:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `state_bands` | list | - | The bands, each with the keys below |
-| `state_bands[].entity` | string | required | The entity whose states are shaded |
+| `state_bands[].entity` | string | required, or a place | The entity whose states are shaded |
+| `state_bands[].place` | string | - | The id of a place of LCARdS Config: its nights are shaded. `states` is then `below_horizon` (the nights, the default) or `above_horizon` (the days), and only `color` (one colour) and `opacity` go with it |
+| `state_bands[].place_key` | string | - | A [console key](../../core/console-state) that holds the place's id; while it has no value the band is `place`'s |
 | `state_bands[].attribute` | string | - | Shade this attribute's values instead of the state |
 | `state_bands[].states` | list | `[active]` | The states to shade: exact states and `active`, `inactive`, `unavailable`, or a range of a number (`above:50`, `below:20`, `between:20:80`, `at_least:N`, `at_most:N`) |
 | `state_bands[].min_duration` | string | - | A state shorter than this joins the one before it (`30s`, `10min`) |
 | `state_bands[].color` | colour / map | the theme's state colours | One colour, or a colour per state (`heat`, `active`, `inactive`, `unavailable`, `default`) |
 | `state_bands[].opacity` | number | `0.2` | How strongly the bands are shaded (0 to 1) |
 | `state_bands[].label` | boolean | `false` | Write the state at the top of each band |
+
+## Value bands
+
+**`value_bands` shades a range of values across the plot: a comfort zone, or the day's normal temperatures at a place.**
+
+- A band goes from `min` to `max` on the first Y axis, behind the series. The axis stretches so that every band is on the chart.
+- `label` is written at the band's right end, followed by its two values ("Comfort 19 TO 22").
+- With `place` instead of `min` and `max`, the band is the day's normal low to high temperature at a place of LCARdS Config. It is drawn where a weather integration linked to the place reports normals (Environment Canada does); elsewhere there is no band.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: line
+graph_span: 24h
+sources:
+  - entity: sensor.demo_temperature
+    name: Hall
+value_bands:
+  - min: 19
+    max: 22
+    label: Comfort
+```
+
+::: details More about value bands
+- **A line at one value** is a [reference line](./labels#reference-lines); a band is a stretch between two.
+- **Horizontal bars, timelines and heatmaps** have no bands: their scale is not a height.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `value_bands` | list | - | The bands, each with the keys below |
+| `value_bands[].min` | number | required, or a place | The band's lower edge |
+| `value_bands[].max` | number | required, or a place | The band's upper edge |
+| `value_bands[].place` | string | - | The id of a place of LCARdS Config: the band is its normal low to high temperature today |
+| `value_bands[].place_key` | string | - | A [console key](../../core/console-state) that holds the place's id; while it has no value the band is `place`'s |
+| `value_bands[].label` | string | - | Text at the band's right end, followed by its two values |
+| `value_bands[].color` | colour | the theme's grey | The band's colour |
+| `value_bands[].opacity` | number | `0.2` | How strongly the band is shaded (0 to 1) |
 
 ## Cursor
 

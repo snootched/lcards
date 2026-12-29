@@ -24,7 +24,7 @@
  * @property {Object} config - Initial card configuration
  */
 
-import { LitElement, html, css, svg } from 'lit';
+import { LitElement, html, css, svg, nothing } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { appliesAlong } from '../utils/applies-when.js';
@@ -94,7 +94,7 @@ import '../components/shared/lcards-color-list.js';
 import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.js';
 import { renderInfoGuide } from '../components/shared/info-guide.js';
 import { migrateChartConfig, isTargetSource } from '../../charts/chart-config-migration.js';
-import { normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
+import { normalizeChartSources, readsPlace, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { resolveTarget, orderTargetIds, filterTargetIds } from '../../utils/ha-targets.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
@@ -153,6 +153,8 @@ export class LCARdSChartStudioDialog extends LitElement {
         this._bandModes = new Map();
         /** @type {Map<number, {op: string, a: any, b: any}>} */
         this._bandDrafts = new Map();
+        /** @type {any} the places service, undefined until asked for */
+        this._placesService = undefined;
         this._previewError = null;
 
         this._showDataSourceEditor = false;
@@ -1198,6 +1200,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._showsTimeWindow() ? this._renderTimeAndAxes() : ''}
 
                 ${this._applies('state_bands') ? this._renderStateBands() : ''}
+
+                ${this._applies('value_bands') ? this._renderValueBands() : ''}
             </div>
         `;
     }
@@ -1713,6 +1717,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     </ha-selector>` : ''}
                     ${this._field('cursor.offset')}
                     ${this._workingConfig.cursor ? this._field('cursor.color') : ''}
+                    ${this._field('count_key', { label: 'Count key', helper: 'A console key that gets how many series are drawn now, so a layout can close the chart\'s row while there are none' })}
                 </div>
 
                 ${this._applies('yaxis') ? html`
@@ -2496,8 +2501,9 @@ export class LCARdSChartStudioDialog extends LitElement {
                 description="Shade the times an entity was in a state (a thermostat heating) behind the series"
                 ?expanded=${bands.length > 0}>
                 ${bands.map((band, index) => html`
-                    <lcards-form-section header=${band.entity || `Band ${index + 1}`} icon="mdi:texture-box" nested outlined ?expanded=${true}>
-                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Entity'} .value=${band.entity ?? ''}
+                    <lcards-form-section header=${band.entity || (readsPlace(band) ? `Nights: ${this._placeName(band)}` : `Band ${index + 1}`)} icon="mdi:texture-box" nested outlined ?expanded=${true}>
+                        ${this._renderBandPlace(band, 'The nights there are shaded, in the hours ahead too', (place) => setBands(bands.map((b, i) => (i !== index ? b : place ? { place, ...(b.opacity !== undefined && { opacity: b.opacity }) } : {}))), '(An entity\'s states)')}
+                        ${readsPlace(band) ? nothing : html`<ha-selector .required=${false} .hass=${this.hass} .label=${'Entity'} .value=${band.entity ?? ''}
                             .selector=${{ entity: {} }}
                             @value-changed=${(e) => patch(index, { entity: e.detail.value })}>
                         </ha-selector>
@@ -2513,9 +2519,9 @@ export class LCARdSChartStudioDialog extends LitElement {
                             .helper=${'Shorter states join the run before them, e.g. 30s, 5min'}
                             .selector=${{ text: {} }}
                             @value-changed=${(e) => patch(index, { min_duration: e.detail.value })}>
-                        </ha-selector>
+                        </ha-selector>`}
                         <label class="field-label">Colour</label>
-                        <div class="hint">Blank: the theme's state colours, as Home Assistant's history uses</div>
+                        <div class="hint">${readsPlace(band) ? 'Blank: the theme\'s grey' : 'Blank: the theme\'s state colours, as Home Assistant\'s history uses'}</div>
                         <lcards-color-picker .hass=${this.hass}
                             .value=${typeof band.color === 'string' ? band.color : ''}
                             @value-changed=${(e) => patch(index, { color: e.detail.value })}>
@@ -2525,10 +2531,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                             .selector=${{ number: { mode: 'slider', min: 0, max: 1, step: 0.05 } }}
                             @value-changed=${(e) => patch(index, { opacity: e.detail.value === 0.2 ? undefined : e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Write the state on each band'} .value=${band.label ?? false}
+                        ${readsPlace(band) ? nothing : html`<ha-selector .required=${false} .hass=${this.hass} .label=${'Write the state on each band'} .value=${band.label ?? false}
                             .selector=${{ boolean: {} }}
                             @value-changed=${(e) => patch(index, { label: e.detail.value || undefined })}>
-                        </ha-selector>
+                        </ha-selector>`}
                         <ha-button variant="danger" appearance="plain" @click=${() => { this._bandModes.clear(); this._bandDrafts.clear(); setBands(bands.filter((_, i) => i !== index)); }}>
                             <ha-icon icon="mdi:delete" slot="start"></ha-icon>
                             Remove band
@@ -2538,6 +2544,92 @@ export class LCARdSChartStudioDialog extends LitElement {
                 <ha-button appearance="outlined" @click=${() => setBands([...bands, {}])}>
                     <ha-icon icon="mdi:plus" slot="start"></ha-icon>
                     Add state band
+                </ha-button>
+            </lcards-form-section>
+        `;
+    }
+
+    /** The places of LCARdS Config, read the first time a band is shown @returns {any[]} @private */
+    _bandPlaces() {
+        if (this._placesService === undefined) {
+            this._placesService = null;
+            window.lcards?.core?.placesService?.load().then(async (/** @type {any} */ service) => { await service?.load(); this._placesService = service; this.requestUpdate(); }, () => { /* no list: bands of entities and values */ });
+        }
+        return this._placesService?.places ?? [];
+    }
+
+    /** @param {any} band @returns {string} @private */
+    _placeName(band) {
+        return this._bandPlaces().find((p) => p.id === band.place)?.name ?? band.place ?? 'the selected place';
+    }
+
+    /**
+     * What a band takes: something of its own, or a place of LCARdS Config.
+     * @param {any} band @param {string} helper @param {(place: string) => void} pick @param {string} none
+     * @private
+     */
+    _renderBandPlace(band, helper, pick, none) {
+        const places = this._bandPlaces();
+        if (!places.length && !readsPlace(band)) return nothing;
+        const options = [{ value: '', label: none }, ...places.map((p) => ({ value: p.id, label: p.name }))];
+        if (band.place && !options.some((o) => o.value === band.place)) options.push({ value: band.place, label: band.place });
+        return html`
+            <ha-selector .required=${false} .hass=${this.hass} .label=${'Place'} .value=${band.place ?? ''} .helper=${helper} data-band-place
+                .selector=${{ select: { mode: 'dropdown', options } }}
+                @value-changed=${(/** @type {CustomEvent} */ e) => { if ((e.detail.value ?? '') !== (band.place ?? '')) pick(e.detail.value ?? ''); }}>
+            </ha-selector>
+            ${band.place_key ? html`<div class="hint">Follows the console key ${band.place_key} (set in YAML).</div>` : nothing}`;
+    }
+
+    /**
+     * Value bands (value_bands[]): ranges of values shaded behind the series.
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderValueBands() {
+        const bands = Array.isArray(this._workingConfig.value_bands) ? this._workingConfig.value_bands : [];
+        const setBands = (/** @type {any[]} */ next) => this._updateConfig('value_bands', next.length ? next : undefined);
+        const patch = (/** @type {number} */ index, /** @type {Record<string, any>} */ change) => setBands(bands.map((b, i) => (i !== index ? b
+            : Object.fromEntries(Object.entries({ ...b, ...change }).filter(([, v]) => v !== undefined && v !== '' && v !== null)))));
+        const edge = (/** @type {number} */ index, /** @type {'min' | 'max'} */ key, /** @type {string} */ label) => html`
+            <ha-selector .required=${false} .hass=${this.hass} .label=${label} .value=${bands[index][key]}
+                .selector=${{ number: { mode: 'box', step: 'any' } }}
+                @value-changed=${(/** @type {CustomEvent} */ e) => patch(index, { [key]: e.detail.value })}>
+            </ha-selector>`;
+        return html`
+            <lcards-form-section header="Value bands" icon="mdi:arrow-expand-vertical" data-section="value-bands"
+                description="Shade a range of values behind the series: a comfort zone, or a place's normal temperatures"
+                ?expanded=${bands.length > 0}>
+                ${bands.map((band, index) => html`
+                    <lcards-form-section header=${band.label || (readsPlace(band) ? `Normals: ${this._placeName(band)}` : `Band ${index + 1}`)} icon="mdi:arrow-expand-vertical" nested outlined ?expanded=${true}>
+                        ${this._renderBandPlace(band, 'Its normal low to high temperature, where its weather integration reports them', (place) => setBands(bands.map((b, i) => {
+                            if (i !== index) return b;
+                            const { min: _min, max: _max, place: _place, place_key: _key, ...look } = b;
+                            return place ? { place, ...look } : { min: 0, max: 10, ...look };
+                        })), '(Values of my own)')}
+                        ${readsPlace(band) ? nothing : html`${edge(index, 'min', 'From')}${edge(index, 'max', 'To')}`}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Label'} .value=${band.label ?? ''} .helper=${'Written at its right end, with its two values'}
+                            .selector=${{ text: {} }}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => patch(index, { label: e.detail.value })}>
+                        </ha-selector>
+                        <label class="field-label">Colour</label>
+                        <div class="hint">Blank: the theme's grey</div>
+                        <lcards-color-picker .hass=${this.hass} .value=${band.color ?? ''}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => patch(index, { color: e.detail.value })}>
+                        </lcards-color-picker>
+                        <ha-selector .hass=${this.hass} .label=${'Opacity'} .required=${false} .value=${band.opacity ?? 0.2}
+                            .selector=${{ number: { mode: 'slider', min: 0, max: 1, step: 0.05 } }}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => patch(index, { opacity: e.detail.value === 0.2 ? undefined : e.detail.value })}>
+                        </ha-selector>
+                        <ha-button variant="danger" appearance="plain" @click=${() => setBands(bands.filter((_, i) => i !== index))}>
+                            <ha-icon icon="mdi:delete" slot="start"></ha-icon>
+                            Remove band
+                        </ha-button>
+                    </lcards-form-section>
+                `)}
+                <ha-button appearance="outlined" data-action="add-value-band" @click=${() => setBands([...bands, { min: 0, max: 10 }])}>
+                    <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+                    Add value band
                 </ha-button>
             </lcards-form-section>
         `;
@@ -3258,6 +3350,8 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.yaxis.labels.width', { label: 'Label width', helper: 'Room for the labels in px; longer ones are cut. Charts in one Sync group get the same width (default 60), so their plots line up' })}
 
+                ${this._field('style.yaxis.show_range', { label: 'Write the scale\'s range', helper: 'Its lowest and highest value in the plot\'s top right corner, for a chart with its labels off' })}
+
                 ${this._field('style.yaxis.border.show', {
                     label: 'Show Y-Axis Border'
                 })}
@@ -3298,6 +3392,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     label: 'Horizontal Alignment'
                 })}
 
+                ${this._field('style.legend.show_icon', { label: 'Mark beside each name', helper: 'Off: the names alone, each in its series\' colour, as a title' })}
                 ${this._field('style.legend.font_size', { label: 'Font size', helper: 'Default: the chart\'s font size plus 2' })}
             </lcards-form-section>
             ` : ''}

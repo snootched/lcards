@@ -784,6 +784,10 @@ test('a place: the button, elbow and slider show one, a chart source plots one; 
     assert.deepEqual(check(chart), []);
     const { console: _c, ...bare } = chart;
     assert.deepEqual(check(bare).filter(i => i.code === 'console-key').map(i => i.path), ['sources[0].place_key']);
+    // a band of a place that a key names, too
+    const band = { type: 'custom:lcards-chart', sources: [{ entity: 'sensor.a' }], state_bands: [{ place_key: 'place' }], value_bands: [{ min: 1, max: 2 }, { place_key: 'place' }] };
+    assert.deepEqual(check(band).map(i => i.path), ['state_bands[0].place_key', 'value_bands[1].place_key']);
+    assert.deepEqual(check({ ...band, console: 'wx' }), []);
 });
 
 test('console keys: a card with console checks clean; a key, a set-state or a slider key with no console to belong to warns', () => {

@@ -412,7 +412,7 @@ export class ChartSeriesFetcher {
         // (a timeline's entry is its figures and its sky: the source is the one that forecasts the temperature)
         const reading = series.entries ? 'temperature' : series.attribute;
         state.raw = places.forecast(series.place, reading, series.forecast.type)
-          .map((/** @type {any} */ entry) => ({ t: Date.parse(entry.datetime), v: series.entries ? forecastEntryText(entry) : toNumericValue(entry[reading]) }))
+          .map((/** @type {any} */ entry) => ({ t: Date.parse(entry.datetime), v: series.entries ? forecastEntryText(entry) : toNumericValue(entry[reading]), source: entry.source }))
           .filter((/** @type {any} */ p) => Number.isFinite(p.t) && p.v !== null);
       } else {
         state.raw = places.recorded(series.place, series.attribute)

@@ -11,6 +11,7 @@ import {
   markerSymbol, fillStyle, lineType, asArray, valuePieces
 } from '../style.js';
 import { tooltipHeader, tooltipRow } from '../tooltip.js';
+import { blockSeries, arrowSeries, ARROW_ROOM } from './strips.js';
 import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 import { formatDate, formatValue, timeLabelFormat, createLabelFormatter, createTooltipTemplate } from '../../chart-format.js';
 import { tooltipTimeFormatter, useAmPm } from '../../chart-time-labels.js';
@@ -54,8 +55,13 @@ function drawType(chartType, seriesType) {
   if (type === 'column' || type === 'bar') return 'bar';
   if (type === 'area') return 'area';
   if (type === 'scatter') return 'scatter';
+  // (along a time axis: a horizontal bar chart has none)
+  if ((type === 'blocks' || type === 'arrows') && chartType !== 'bar') return type;
   return 'line';
 }
+
+/** Drawings with no height to read: they take no part in the value axis. */
+const STRIPS = new Set(['blocks', 'arrows']);
 
 /**
  * style.stroke.curve / a series' curve, in ECharts line options.
@@ -179,6 +185,9 @@ export function buildCartesian(ctx) {
   const rowColors = asArray(style.grid?.row_colors)?.map((c) => color(c, c));
   const columnColors = asArray(style.grid?.column_colors)?.map((c) => color(c, c));
   const synced = !!config.sync_group;
+  const arrowsShown = series.some((s) => drawType(chartType, s.type) === 'arrows');
+  // a chart of blocks or arrows alone has no scale to write
+  const stripsOnly = series.length > 0 && series.every((s) => STRIPS.has(drawType(chartType, s.type)));
   const sideCount = { left: 0, right: 0 };
 
   const valueAxes = axisConfigs.map((axisConfig, index) => {
@@ -197,8 +206,9 @@ export function buildCartesian(ctx) {
       scale: !zeroBased && !logarithmic,
       ...(axisConfig.min !== undefined && { min: axisConfig.min }),
       ...(axisConfig.max !== undefined && { max: axisConfig.max }),
+      ...(stripsOnly && !logarithmic && { min: 0, max: 1 }),
       axisLabel: {
-        show: style.yaxis?.labels?.show ?? true,
+        show: !stripsOnly && (style.yaxis?.labels?.show ?? true),
         color: horizontal ? xColor : yColor,
         ...labelFont,
         hideOverlap: true,
@@ -207,7 +217,7 @@ export function buildCartesian(ctx) {
       },
       axisLine: { show: horizontal ? (style.xaxis?.border?.show ?? false) : (style.yaxis?.border?.show ?? false), lineStyle: { color: axisBorder } },
       axisTick: { show: horizontal ? (style.xaxis?.ticks?.show ?? false) : (style.yaxis?.ticks?.show ?? false), lineStyle: { color: axisTicks } },
-      splitLine: index === 0 ? gridLine : { show: false },
+      splitLine: index === 0 && !stripsOnly ? gridLine : { show: false },
       ...(index === 0 && rowColors?.length && !horizontal && { splitArea: { show: true, areaStyle: { color: rowColors, opacity: 0.5 } } })
     };
   });
@@ -223,6 +233,8 @@ export function buildCartesian(ctx) {
     axisLabel: {
       show: style.xaxis?.labels?.show ?? true,
       rotate: Number(style.xaxis?.labels?.rotate ?? 0),
+      // (arrows stand between the plot and the times)
+      ...(arrowsShown && { margin: 8 + ARROW_ROOM }),
       color: horizontal ? yColor : xColor,
       ...labelFont,
       hideOverlap: true,
@@ -296,6 +308,8 @@ export function buildCartesian(ctx) {
     return null;
   };
 
+  /** A series' points as they are (marksFor has a list of its own by that name) @param {number} i @returns {any[]} */
+  const pointsOf = (i) => points[i] ?? [];
   /** @type {Map<number, {pieces: Array<Record<string, any>>, fallback: string|undefined}>} series colour maps by value */
   const valueColors = new Map();
   const labelText = color('var(--lcars-text-dark, #000000)', '#000000');
@@ -331,11 +345,22 @@ export function buildCartesian(ctx) {
         }
       }
     }
+    // (where another source of the place carries the forecast on: a thin line with its name. Near the
+    // right edge the name has no room: before its line there, or none where the scale's range is written)
+    const from = Number(ctx.axis?.min), to = Number(ctx.axis?.max);
+    const handed = wanted.includes('source') && !categories
+      ? pointsOf(i).flatMap((p, n, list) => {
+        if (!n || !p.source || !list[n - 1].source || p.source === list[n - 1].source || p.t <= from || p.t >= to) return [];
+        const late = (p.t - from) / (to - from) > 0.85;
+        const label = { ...pill, show: !(late && style.yaxis?.show_range === true), distance: 2, position: 'insideEndTop', rotate: 0, align: late ? 'right' : 'left', backgroundColor: 'transparent', color: text.axisColor, padding: [0, 4], formatter: String(p.source).toUpperCase().replace(/[{}]/g, '') };
+        return [{ name: 'source', xAxis: p.t, label, lineStyle: { color: text.axisColor, type: [2, 3], width: 1, opacity: 0.6 } }];
+      })
+      : [];
     return {
       ...(points.length && { markPoint: { symbol: 'circle', symbolSize: 7, itemStyle: { color: c }, label: pill, data: points, animation: false } }),
-      ...(wanted.includes('average') && {
+      ...((wanted.includes('average') || handed.length) && {
         markLine: { silent: true, symbol: ['none', 'none'], animation: false, lineStyle: { color: c, type: [6, 4], width: 1 },
-          label: { ...pill, position: 'insideEndTop' }, data: [{ type: 'average', name: 'average' }] }
+          label: { ...pill, position: 'insideEndTop' }, data: [...(wanted.includes('average') ? [{ type: 'average', name: 'average' }] : []), ...handed] }
       })
     };
   };
@@ -421,9 +446,9 @@ export function buildCartesian(ctx) {
   const echartsSeries = series.flatMap((s, i) => {
     const kind = drawType(chartType, s.type);
     // a colour by value (above:N, below:N, ...) on a line or area
-    const pieces = kind === 'line' || kind === 'area' ? valuePieces(ctx, s.color) : null;
+    const pieces = kind === 'line' || kind === 'area' || kind === 'blocks' ? valuePieces(ctx, s.color) : null;
     // values in no band take the other values' colour, else the series' own (they were left undrawn)
-    if (pieces) valueColors.set(i, { ...pieces, fallback: pieces.fallback ?? seriesColor(ctx, colors, i) });
+    if (pieces && kind !== 'blocks') valueColors.set(i, { ...pieces, fallback: pieces.fallback ?? seriesColor(ctx, colors, i) });
     const c = pieces?.fallback ?? seriesColor(ctx, colors, i);
     const stroke = strokeColors?.[i % strokeColors.length] ?? c;
     const fillBase = fillColors?.[i % fillColors.length] ?? c;
@@ -464,6 +489,14 @@ export function buildCartesian(ctx) {
       animationDelay: anim.seriesDelay(i),
       emphasis: { focus: 'none' }
     };
+    if (kind === 'arrows') return arrowSeries(ctx, { base, points: points[i] ?? [], color: c, plotWidth: Math.max(40, Number(ctx.size?.[0] ?? 600) - (synced ? Number(style.yaxis?.labels?.width ?? SYNC_GROUP_LABEL_WIDTH) + 24 : 60)) });
+    if (kind === 'blocks') {
+      const own = axisConfigs[axisIndexOf(s)] ?? {};
+      return blockSeries(ctx, {
+        base, points: points[i] ?? [], color: c, scale: { min: own.min, max: own.max }, decimals: seriesDecimals, text,
+        colorAt: (v) => pieces?.pieces.find((p) => (p.gt === undefined || v > p.gt) && (p.gte === undefined || v >= p.gte) && (p.lt === undefined || v < p.lt) && (p.lte === undefined || v <= p.lte))?.color
+      });
+    }
     if (kind === 'bar' && segments) {
       const fill = fillStyle(ctx, fillBase, opacity);
       // blocks of `size` px along the value, `gap` px apart, counted along the whole
@@ -669,7 +702,9 @@ export function buildCartesian(ctx) {
 
   // ---- legend and layout -------------------------------------------------
   // several series name themselves in a legend (one doesn't need it)
-  const legend = legendOption(ctx, series.map((s) => s.name), series.length > 1);
+  // (arrows have no name of their own there: they belong to the line over them)
+  const named = series.filter((s) => stripsOnly || drawType(chartType, s.type) !== 'arrows');
+  const legend = legendOption(ctx, named.map((s) => s.name), named.length > 1);
   const room = legendRoom(ctx, legend);
   const labelsLeft = !horizontal && synced;
   // end labels sit right of the plot: room for the longest, up to 40% of the width
@@ -681,7 +716,7 @@ export function buildCartesian(ctx) {
     right: 16 + endRoom + (sideCount.right > 1 ? (sideCount.right - 1) * (SYNC_GROUP_LABEL_WIDTH + 4) : 0),
     top: 12 + (room.top ?? 0),
     // a fixed grid (sync_group) leaves the x labels' room itself
-    bottom: 8 + (room.bottom ?? 0) + (labelsLeft && (style.xaxis?.labels?.show ?? true) ? text.fontSize + 12 : 0),
+    bottom: 8 + (room.bottom ?? 0) + (arrowsShown && (labelsLeft || style.xaxis?.labels?.show === false) ? ARROW_ROOM : 0) + (labelsLeft && (style.xaxis?.labels?.show ?? true) ? text.fontSize + 12 : 0),
     ...(labelsLeft
       ? { outerBoundsMode: 'none' }
       : { outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' })
@@ -689,14 +724,15 @@ export function buildCartesian(ctx) {
 
   // What the chart says in its own plot: the scale's range in the top right corner (style.yaxis.show_range, for a
   // chart with its axis numbers off), and where its data ends while the cursor stands past it
-  const rangeUnit = series.length && series.every((s) => s.unit === series[0].unit) ? series[0].unit : undefined;
+  const rangeUnit = named.length && named.every((s) => s.unit === named[0].unit) ? named[0].unit : undefined;
   const rangeDecimals = axisConfigs[0]?.decimals ?? decimals;
   const titled = !!legend.show && style.legend?.show_icon === false && style.legend?.position === 'top';
   // (a title over the plot starts at the plot's own edge, and the range stands in the same line)
   if (titled) Object.assign(legend, { top: 0, ...(!['center', 'right'].includes(style.legend?.align) ? { left: grid.left } : {}) });
-  const notes = (style.yaxis?.show_range === true && !horizontal) || config.cursor ? {
+  const showRange = style.yaxis?.show_range === true && !horizontal && !stripsOnly;
+  const notes = showRange || config.cursor ? {
     color: yColor, fontFamily: text.fontFamily, fontSize: text.fontSize, above: titled,
-    ...(style.yaxis?.show_range === true && !horizontal && { range: (/** @type {number} */ low, /** @type {number} */ high) => `${formatValue(hass, low, { decimals: rangeDecimals })} TO ${formatValue(hass, high, { decimals: rangeDecimals, unit: rangeUnit })}`.toUpperCase() }),
+    ...(showRange && { range: (/** @type {number} */ low, /** @type {number} */ high) => `${formatValue(hass, low, { decimals: rangeDecimals })} TO ${formatValue(hass, high, { decimals: rangeDecimals, unit: rangeUnit })}`.toUpperCase() }),
     ...(config.cursor && { noData: (/** @type {number} */ last) => `NO DATA PAST ${hoursFromNowText(1, last - 3600000, !!ctx.wallClock)}` })
   } : null;
 
@@ -704,7 +740,7 @@ export function buildCartesian(ctx) {
   // config gives the names colours: a name is then told from the others as its line is. Series that share a
   // name (what was recorded and what is forecast) are one entry, in the colour of the last of them
   if (legend.show && style.legend?.show_icon === false && !asArray(style.colors?.legend?.items)?.length) {
-    const byName = new Map(series.map((s, i) => [s.name, seriesColor(ctx, colors, i)]));
+    const byName = new Map(series.flatMap((s, i) => (named.includes(s) ? [[s.name, seriesColor(ctx, colors, i)]] : [])));
     legend.data = [...byName].map(([name, c]) => ({ name, textStyle: { color: c } }));
   }
 

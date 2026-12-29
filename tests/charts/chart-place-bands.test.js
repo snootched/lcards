@@ -1,0 +1,101 @@
+/**
+ * What the weather console's charts draw besides lines (2026.12): a place's nights, value bands,
+ * blocks (an index), arrows (a direction) and the mark where another weather source carries on.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.document ??= /** @type {any} */ ({ documentElement: {} });
+globalThis.getComputedStyle ??= /** @type {any} */ (() => ({ getPropertyValue: () => '' }));
+const { buildChartOptions } = await import('../../src/charts/chart-options-builder.js');
+const { blocksOf, arrowsOf, roundCeiling, ARROW_ROOM } = await import('../../src/charts/echarts/families/strips.js');
+const { placeBands, nightBands, normalizeStateBands } = await import('../../src/charts/chart-sources.js');
+const { sunStates, sunElevation } = await import('../../src/core/places/place-sun.js');
+
+const H = 3_600_000;
+const at = (...v) => v.map((value, i) => ({ t: i * H, v: value }));
+const build = (series, points, extra = {}) => buildChartOptions({
+    config: { chart_type: 'line', ...extra.config }, style: extra.style ?? {}, series, points, size: [600, 200],
+    span: { start: 0, end: 6 * H }, bands: extra.bands, bandPoints: extra.bandPoints, valueBands: extra.valueBands
+});
+const marks = (o) => o.series.find((s) => s.markArea);
+
+test('sunrise and sunset: Ottawa on 29 December, to a few minutes', () => {
+    const day = Date.UTC(2026, 11, 29, 5);
+    const states = sunStates(45.42, -75.7, day, day + 24 * H);
+    assert.deepEqual(states.map((s) => s.v), ['below_horizon', 'above_horizon', 'below_horizon', 'below_horizon']);
+    // 07:42 and 16:28 in Ottawa (UTC-5)
+    assert.ok(Math.abs(states[1].t - Date.UTC(2026, 11, 29, 12, 42)) < 4 * 60_000, new Date(states[1].t).toISOString());
+    assert.ok(Math.abs(states[2].t - Date.UTC(2026, 11, 29, 21, 28)) < 4 * 60_000, new Date(states[2].t).toISOString());
+});
+
+test('sun: no rise in a polar night, high at noon on the equator, nothing without a position', () => {
+    const day = Date.UTC(2026, 11, 29);
+    assert.deepEqual([...new Set(sunStates(78, 15, day, day + 48 * H).map((s) => s.v))], ['below_horizon']);
+    assert.ok(sunElevation(0, 0, Date.UTC(2026, 2, 20, 12)) > 85);
+    assert.deepEqual(sunStates(NaN, 0, day, day + H), []);
+    assert.deepEqual(sunStates(0, 0, day, day), []);
+});
+
+test('bands of a place: the key before the place, an unknown place left out, an entity band kept apart', () => {
+    const list = [{ place_key: 'place', place: 'home' }, { place: 'gone' }, { entity: 'climate.hall' }];
+    const known = (id) => ['home', 'toronto'].includes(id);
+    assert.deepEqual(placeBands(list, () => 'toronto', known).map((b) => b.place), ['toronto']);
+    assert.deepEqual(placeBands(list, () => undefined, known).map((b) => b.place), ['home']);
+    assert.deepEqual(placeBands(undefined, () => null, known), []);
+    assert.deepEqual(normalizeStateBands({ state_bands: list }).map((b) => b.entity), ['climate.hall']);
+});
+
+test('nights are shaded areas behind the series', () => {
+    const { bands, points } = nightBands([{ place: 'home', opacity: 0.1 }], () => [{ t: 0, v: 'below_horizon' }, { t: 2 * H, v: 'above_horizon' }, { t: 5 * H, v: 'below_horizon' }, { t: 6 * H, v: 'below_horizon' }]);
+    const o = build([{ name: 'A' }], [at(1, 2, 3)], { bands, bandPoints: points });
+    const areas = marks(o).markArea.data;
+    assert.equal(areas.length, 2);
+    assert.deepEqual(areas.map(([a, b]) => b.xAxis - a.xAxis), [2 * H, H]);
+});
+
+test('value bands: shaded between two values with their label, and the axis reaches them', () => {
+    const o = build([{ name: 'A' }], [at(20, 21, 22)], { valueBands: [{ min: 1, max: 6.04, label: 'NORMAL' }, { min: 5, max: 5 }, { min: undefined, max: 3 }] });
+    const areas = marks(o).markArea.data;
+    assert.equal(areas.length, 1);
+    assert.equal(areas[0][0].yAxis, 1);
+    assert.equal(areas[0][1].yAxis, 6.04);
+    assert.equal(areas[0][0].label.formatter, 'NORMAL 1 TO 6');
+    const axis = Array.isArray(o.yAxis) ? o.yAxis[0] : o.yAxis;
+    assert.equal(typeof axis.min === 'function' ? axis.min({ min: 20, max: 22 }) <= 1 : axis.dataMin <= 1, true);
+});
+
+test('blocks: equal neighbours are one, a gap ends a block, the last one holds', () => {
+    const text = (v) => String(v);
+    assert.deepEqual(blocksOf(at(1, 1, 2, null, 3), text).map((b) => [b.start / H, b.end / H, b.value]), [[0, 2, 1], [2, 3, 2], [4, 5, 3]]);
+    assert.deepEqual(blocksOf([], text), []);
+    assert.deepEqual([0, 0.7, 1, 3, 7, 11, 42].map(roundCeiling), [1, 1, 1, 5, 10, 20, 50]);
+});
+
+test('arrows: on whole hours, wider apart when there is less room, pointing where the wind goes', () => {
+    assert.deepEqual(arrowsOf(at(0, 90, 270), 30), [[0, 180], [H, 270], [2 * H, 90]]);
+    assert.deepEqual(arrowsOf(at(0, 90, 270), 12).map(([t]) => t / H), [0, 2]);
+    assert.deepEqual(arrowsOf([{ t: 0, v: 'NW' }], 30), []);
+});
+
+test('blocks and arrows take no part in the value axis, and arrows have no legend entry', () => {
+    const o = build([{ name: 'Wind', unit: 'km/h' }, { name: 'DIRECTION', type: 'arrows', unit: '°' }], [at(10, 20, 15), at(300, 310, 320)], { style: { legend: { show: true }, xaxis: { labels: { show: false } } } });
+    const arrows = o.series.find((s) => s.type === 'custom');
+    assert.equal(arrows.data.length, 3);
+    assert.ok(arrows.data.every((d) => Number.isNaN(d[arrows.encode.y])));
+    assert.deepEqual((o.legend.data ?? []).map((d) => d.name ?? d), ['Wind']);
+    const plain = build([{ name: 'Wind', unit: 'km/h' }], [at(10, 20, 15)], { style: { legend: { show: true }, xaxis: { labels: { show: false } } } });
+    assert.equal(o.grid.bottom - plain.grid.bottom, ARROW_ROOM);
+    const alone = build([{ name: 'UV', type: 'blocks' }], [at(1, 1, 3)]);
+    const axis = Array.isArray(alone.yAxis) ? alone.yAxis[0] : alone.yAxis;
+    assert.equal(axis.axisLabel.show, false);
+    assert.equal(alone.series[0].data.length, 2);
+});
+
+test('marks source: a line where the next weather source carries on; near the right edge no name over the range', () => {
+    const points = [[{ t: 0, v: 1, source: 'Toronto' }, { t: H, v: 2, source: 'Toronto' }, { t: 2 * H, v: 3, source: 'Home' }, { t: 5.5 * H, v: 3, source: 'Pier' }]];
+    const lines = (style) => build([{ name: 'A', marks: ['source'] }], points, { style }).series[0].markLine.data;
+    assert.deepEqual(lines({}).map((d) => [d.xAxis / H, d.label.formatter, d.label.align]), [[2, 'HOME', 'left'], [5.5, 'PIER', 'right']]);
+    assert.deepEqual(lines({ yaxis: { show_range: true } }).map((d) => d.label.show), [true, false]);
+    assert.equal(build([{ name: 'A' }], points).series[0].markLine, undefined);
+});

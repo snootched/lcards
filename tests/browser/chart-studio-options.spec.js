@@ -19,7 +19,7 @@ const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { ty
     xaxis: { ticks: { show: true }, border: { show: true } }, yaxis: { ticks: { show: true }, border: { show: true } } };
 
 /** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
-const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',
+const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands', 'value_bands',
     // (the monochrome colour is a picker of its own, but asks for its schema: it can follow an entity, 2026-12-19)
     'style.thresholds', 'style.echarts_options', 'style.sankey.boxes',
     // the sankey board's Group by pills (2026-12-18)
@@ -89,8 +89,8 @@ for (const type of VALID_CHART_TYPES) {
     test(`${type}: the studio shows the options that apply and no others`, async ({ page }) => {
         await mountCase(page, 'chart-line', { height: '300' });
         const sources = [{ entity: 'sensor.demo_temperature', name: 'A' }, { entity: 'sensor.demo_humidity', name: 'B' }];
-        // split: {} reveals the split settings (the Can split switch adds it)
-        const r = await page.evaluate(record, { type: 'custom:lcards-chart', chart_type: type, sources, split: {}, style: REVEAL });
+        // split: {} reveals the split settings (the Can split switch adds it), cursor: {} the cursor's colour
+        const r = await page.evaluate(record, { type: 'custom:lcards-chart', chart_type: type, sources, split: {}, cursor: {}, style: REVEAL });
         // on line, area, column, bar and scatter charts, line and marker options show when a series
         // draws lines (or points); here every series draws as the chart type
         const mixed = ['line', 'area', 'bar', 'column', 'scatter'].includes(type);
