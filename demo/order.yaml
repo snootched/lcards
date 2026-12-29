@@ -52,7 +52,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map, astro-geo, astro-areas, layout-drawers]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, weather-console-places, astro-map, astro-geo, astro-areas, layout-drawers]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -193,6 +193,15 @@ releases:
         session: "Weather console W8 round 2"
         public: false
         header: false
+      - file: weather-console-places
+        header: false
+        summary: "The weather console on the places of LCARdS Config > Weather > Places: its readings, charts and instruments come from what each place links"
+        description:
+          - "The same starter as the weather console, with places ticked in place of typed ones."
+          - "LOCAL has a column for what the place has: the week's wind rose, pressure, air quality, daylight and its own entities. A tap on one of those puts it in the deck's charts, a hold opens its dialog."
+          - "The deck has HOURS, PLACES and WEEK."
+        session: "Weather console: local sensors"
+        public: false
       - file: keypad
         summary: "Keypad: keys type a code on the card, a send key sends it once; presets, roles, your own keys"
         description:
