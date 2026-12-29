@@ -615,12 +615,27 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     ${arrow}
                     ${box('4 · Your displays', 'A weather console or an Astrometrics card asks the integration for what it shows. A display never contacts a source itself.')}
                 </div>
-                <p>Not here: lightning, earthquakes and trackers are entities your Home Assistant already has. A console draws them directly, with nothing to switch on in this tab.</p>`
+                <p class="lead">Not here: lightning, earthquakes and trackers are entities your Home Assistant already has. A console draws them directly, with nothing to switch on in this tab.</p>`
         });
     }
 
     /**
-     * A sub-tab's own guide, at its top, closed until it is opened.
+     * A guide's topics: titled blocks side by side, as many in a row as fit, each with a sentence or two.
+     * @param {[string, string, any][]} topics - an icon, a title, the text
+     */
+    _topics(topics) {
+        return html`<div class="topics">
+            ${topics.map(([icon, title, body]) => html`
+                <section class="topic">
+                    <h4><ha-icon icon=${icon} aria-hidden="true"></ha-icon>${title}</h4>
+                    <div>${body}</div>
+                </section>`)}
+        </div>`;
+    }
+
+    /**
+     * A sub-tab's own guide, at its top, closed until it is opened: what the sub-tab is about in a
+     * sentence, then its topics.
      * @param {string} tab
      */
     _renderGuide(tab) {
@@ -629,14 +644,31 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 id: 'weather-areas',
                 header: 'How alert feeds work',
                 body: html`
-                    <ul>
-                        <li><strong>What a feed is:</strong> a list of outlined areas, each with a text: weather alerts. A console draws each outline in the colour of its severity, lists the alerts, and says which lie over a place.</li>
-                        <li><strong>For showing, not for automations:</strong> a feed draws alerts in LCARdS and makes no entities. For a notification or an automation, add an alert integration to Home Assistant (Settings > Devices &amp; services). You can have both.</li>
-                        <li><strong>On and off:</strong> a feed is off until you switch it on. The integration then reads it as often as <em>Check for changes</em> says.</li>
-                        <li><strong>A feed of your own:</strong> a link that answers with GeoJSON whose features are polygons (Polygon or MultiPolygon). An alert's title is read from the property <code>headline</code> or <code>title</code>, its level from <code>severity</code>, and its times from <code>onset</code> and <code>expires</code>, in capitals or not. A feature with no polygon is left out.</li>
-                        <li><strong>From an entity:</strong> an alert sensor of an integration you already have gives a text and no outline. You name the place it speaks for: a map draws a dashed ring round it, and the alert is in the list, the band and the timeline as any other.</li>
-                        <li><strong>Points are not areas:</strong> a service that gives a place and no outline (earthquakes, lightning strikes) is an event source of Home Assistant, not an alert feed.</li>
-                    </ul>`
+                    <p class="lead">An alert feed brings weather alerts to your consoles. A console draws them on the map, lists them, and tells you which ones lie over your places.</p>
+                    ${this._topics([
+                        ['mdi:toggle-switch-outline', 'Switch it on', html`Every feed starts switched off. Once it is on, LCARdS reads it as often as <em>Check for changes</em> says.`],
+                        ['mdi:eye-outline', 'For looking, not for notifying', html`A feed makes no entities. For a notification or an automation, add an alert integration under Settings > Devices &amp; services as well.`],
+                    ])}
+                    <h4>Three ways to get alerts</h4>
+                    <table class="guide-table">
+                        <thead><tr><th>Use</th><th>When</th><th>On the map</th></tr></thead>
+                        <tbody>
+                            <tr><td>A built-in feed</td><td>Your country is in the list below</td><td>The alert's outline</td></tr>
+                            <tr><td>A feed of your own</td><td>Your weather service has a link to its alerts as GeoJSON</td><td>The alert's outline</td></tr>
+                            <tr><td>An entity</td><td>An integration already gives you an alert sensor</td><td>A dashed ring round the place you name</td></tr>
+                        </tbody>
+                    </table>
+                    <h4>What a feed of your own needs</h4>
+                    <p class="lead">Each alert needs an outline (a Polygon or MultiPolygon); one without an outline is left out. LCARdS reads the rest from these properties, in capitals or not:</p>
+                    <table class="guide-table">
+                        <thead><tr><th>For the alert's</th><th>Property</th></tr></thead>
+                        <tbody>
+                            <tr><td>Title</td><td><code>headline</code> or <code>title</code></td></tr>
+                            <tr><td>Severity</td><td><code>severity</code></td></tr>
+                            <tr><td>Start and end</td><td><code>onset</code> and <code>expires</code></td></tr>
+                        </tbody>
+                    </table>
+                    <p class="lead">Earthquakes and lightning are points, not areas. Add them to Home Assistant as an integration, and a console shows them as events.</p>`
             });
         }
         if (tab === 'sources') {
@@ -644,12 +676,13 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 id: 'weather-sources',
                 header: 'How sources work',
                 body: html`
-                    <ul>
-                        <li><strong>What a source is:</strong> who publishes the data, with its terms and its credit. Each source lists the layers and feeds it gives, and whether one of them is in use.</li>
-                        <li><strong>A key:</strong> a source that needs a key of your own has a field for it. The key is stored by Home Assistant and is never sent back to a browser.</li>
-                        <li><strong>A source of your own:</strong> allow your own layers first, then add one: its name, its address, what to ask it for and how often, and the credit it asks for. The integration fetches it as it does a built-in one, under more guards.</li>
-                        <li><strong>Standing in for a built-in layer:</strong> where your source gives a layer the catalogue already has, you are asked whether to use it now. The layer's own page says which source is in use, and lets you pick.</li>
-                    </ul>`
+                    <p class="lead">A source is whoever publishes the data: a weather service, or an address you add yourself.</p>
+                    ${this._topics([
+                        ['mdi:format-list-bulleted', 'What the list shows', 'Each source with the layers and feeds it gives, whether they are in use, its terms, and the credit it asks for.'],
+                        ['mdi:key-outline', 'Sources that need a key', 'Type your key in the source\'s own field. Home Assistant stores it and never sends it back to a browser.'],
+                        ['mdi:plus-circle-outline', 'Add your own', 'First allow your own layers, then add one: a name, an address, what to ask for, how often, and the credit.'],
+                        ['mdi:swap-horizontal', 'Replace a built-in layer', 'If your source gives a layer LCARdS already has, you are asked which one to use. You can change it later on the layer\'s page.'],
+                    ])}`
             });
         }
         if (tab === 'usage') {
@@ -657,24 +690,25 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 id: 'weather-usage',
                 header: 'How to read usage',
                 body: html`
-                    <ul>
-                        <li><strong>What is counted:</strong> every request the integration made to a source, what came back, and what the cache holds on disk, by source and by layer.</li>
-                        <li><strong>In use:</strong> a display is showing the layer or the feed now. Only what is switched on is ever fetched.</li>
-                        <li><strong>Limits:</strong> LCARdS holds itself to limits towards each provider (requests in a day and in a minute, and how many at a time). They are listed on this page.</li>
-                    </ul>`
+                    <p class="lead">This page shows how much LCARdS has fetched from each source, and how much of it is kept on disk.</p>
+                    ${this._topics([
+                        ['mdi:chart-bar', 'What is counted', 'Every request to a source, what came back, and the size of the pictures kept, by source and by layer.'],
+                        ['mdi:monitor-eye', 'In use', 'A display is showing the layer or feed right now. Something switched off is never fetched.'],
+                        ['mdi:speedometer', 'Limits', 'LCARdS holds itself to a number of requests a day and a minute for each provider, so it stays a polite guest. The limits are listed on this page.'],
+                    ])}`
             });
         }
         return renderInfoGuide({
             id: 'weather-layers',
             header: 'How layers work',
             body: html`
-                <ul>
-                    <li><strong>Fields and overlays:</strong> a field covers the ground (air temperature, pressure); an overlay is drawn over it with the ground showing through (clouds, radar). A console can show several, each at its own level.</li>
-                    <li><strong>On and off:</strong> every layer is off on a new installation, and nothing is fetched for a layer that is off. Switch on the ones you want; a console then lists them.</li>
-                    <li><strong>A layer's source:</strong> where a layer has more than one source, its page has a picker, and the layer is drawn from the one you pick.</li>
-                    <li><strong>On the timeline:</strong> how far back a console's timeline can go for the layer. <em>Keep</em> changes how much history is kept: more history is more disk.</li>
-                    <li><strong>Refresh and Clear:</strong> Refresh fetches the layer now. Clear deletes its cached pictures; they are fetched again while a display shows the layer.</li>
-                </ul>`
+                <p class="lead">A layer is one kind of weather drawn on the globe and the maps: clouds, radar, air temperature. Switch on the ones you want, and your consoles list them. Nothing is fetched for a layer that is off.</p>
+                ${this._topics([
+                    ['mdi:layers-outline', 'Two kinds', 'A field colours the whole ground, such as air temperature. An overlay lies on top and lets the ground show through, such as clouds or radar. A console can show several at once.'],
+                    ['mdi:satellite-uplink', 'Where it comes from', 'Some layers have more than one source. Pick a layer to see its page, and choose the source there.'],
+                    ['mdi:history', 'How far back it goes', html`<em>On the timeline</em> says how far back you can move a console for this layer. <em>Keep</em> changes it: more history takes more disk.`],
+                    ['mdi:refresh', 'Refresh and Clear', 'Refresh fetches the layer now. Clear deletes its stored pictures; they come back while a display shows the layer.'],
+                ])}`
         });
     }
 
@@ -1794,6 +1828,15 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .flow-title { font-weight: var(--ha-font-weight-medium); margin-bottom: var(--ha-space-1); }
         .flow-arrow { align-self: center; flex: none; color: var(--secondary-text-color); --mdc-icon-size: 20px; }
         .info-guide { margin-bottom: var(--ha-space-3); }
+        /* a guide's text: the frame is as wide as the page, so its topics stand side by side and use it */
+        .info-guide-body .lead { max-width: none; font-size: var(--ha-font-size-l); }
+        .info-guide-body .flow { margin-bottom: var(--ha-space-3); }
+        .info-guide-body h4 { display: flex; align-items: center; gap: var(--ha-space-2); margin: 0 0 var(--ha-space-1); font-size: var(--ha-font-size-l); font-weight: var(--ha-font-weight-medium); color: var(--primary-color); --mdc-icon-size: 20px; }
+        .topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--ha-space-4) var(--ha-space-6); margin: var(--ha-space-4) 0; }
+        .topic { min-width: 0; padding-left: var(--ha-space-3); border-left: var(--ha-border-width-lg) solid var(--outline-color, var(--divider-color)); }
+        .guide-table { width: 100%; border-collapse: collapse; margin: var(--ha-space-2) 0 var(--ha-space-5); }
+        .guide-table th, .guide-table td { padding: var(--ha-space-2) var(--ha-space-3) var(--ha-space-2) 0; text-align: left; vertical-align: top; border-bottom: var(--ha-border-width-sm) solid var(--outline-color, var(--divider-color)); }
+        .guide-table th { font-weight: var(--ha-font-weight-normal); color: var(--secondary-text-color); }
 
         :host {
             flex: 1;
