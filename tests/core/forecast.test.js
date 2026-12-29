@@ -185,3 +185,18 @@ test('stateAt: the entity as the forecast has it at a time, from the lists held'
     const none = service.stateAt(now, Date.now() + 500 * H);
     assert.deepEqual([none.entry, none.state.state], [null, 'unavailable']);
 });
+
+test('a subscription made again with the same callback stays when the old one is left', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const service = new ForecastService({ connection: () => ({ subscribeMessage: async () => () => {} }) });
+    const callback = () => {};
+    const old = service.subscribe('weather.home', 'hourly', callback);
+    const off = service.subscribe('weather.home', 'hourly', callback);
+    old();
+    mock.timers.tick(RELEASE_DELAY + 1);
+    assert.equal(service._records.size, 1);
+    off();
+    mock.timers.tick(RELEASE_DELAY + 1);
+    assert.equal(service._records.size, 0);
+    mock.timers.reset();
+});

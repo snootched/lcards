@@ -38,13 +38,14 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 
 ## Places
 
-**A place is somewhere you want to know the weather: your home, a cottage, a city.** You set it up once, and an administrator's change reaches every open page.
+**A place is somewhere you want to know the weather: your home, a cottage, a city.** You set it up once. **Save** stores your changes and every open page takes them; **Discard** goes back.
 
 - **The first time**, your Home Assistant zones are offered as places, each with the weather entity of the same name. Check that it is the right one: a name can mislead.
 - **Where it is:** a place follows a zone, a person or a tracker, or stands at coordinates you type. It needs no zone, and it can have several: one gives its position.
 - **What it links:** a weather entity brings the sensors of its service along. **Zone**, **Area**, **Label**, **Device** and **Entity** add more. From an area or a label only sensors and weather entities are taken, and what joins it later joins the place.
 - **Weather, in this order:** for each reading the first source that has a value gives it, and the next one fills the gaps. A station of your own stands before the weather services. Drag a source by its handle to change the order.
-- **One source for one reading:** choose it in the table under **What the consoles will show**. The arrow beside your choice goes back to the order.
+- **One source for one reading:** choose it in the table under **What the consoles will show**, for now and for the forecast apart. The arrow beside your choice goes back to the order.
+- **A place that moves:** with a person or a tracker as its position, the map, its layers and the alerts follow. A linked weather service stays the weather of its own location.
 - **Leaving a sensor out:** open a source and choose **leave out** beside the sensor.
 
 ::: details How the table is worked out

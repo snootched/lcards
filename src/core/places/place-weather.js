@@ -63,10 +63,11 @@ function merge(resolved, units, kind, read, condition, readings = Object.keys(PL
     const attributes = {};
     /** @type {Record<string, string>} */
     const from = {};
+    const choice = kind === 'forecast' ? 'forecasts' : 'readings';
     for (const reading of readings) {
-        let sources = sourcesFor(resolved, reading);
+        let sources = sourcesFor(resolved, reading, choice);
         // the way the wind blows belongs to the wind that is shown
-        if (reading === 'wind_bearing' && !resolved.place.readings.wind_bearing && from.wind_speed) sources = [...sources].sort((a, b) => Number(b.id === from.wind_speed) - Number(a.id === from.wind_speed));
+        if (reading === 'wind_bearing' && !resolved.place[choice].wind_bearing && from.wind_speed) sources = [...sources].sort((a, b) => Number(b.id === from.wind_speed) - Number(a.id === from.wind_speed));
         for (const source of sources) {
             const value = read(source, reading);
             if (value === null) continue;
@@ -76,7 +77,7 @@ function merge(resolved, units, kind, read, condition, readings = Object.keys(PL
         }
     }
     let sky = null;
-    for (const source of sourcesFor(resolved, 'condition')) {
+    for (const source of sourcesFor(resolved, 'condition', choice)) {
         sky = condition(source);
         if (sky) { from.condition = source.id; break; }
     }
@@ -138,6 +139,24 @@ export function weatherAhead(resolved, hass, time, lists) {
         return out;
     }
     return merge(resolved, units, 'forecast', () => null, () => null);
+}
+
+/**
+ * The sources whose forecasts have a reading, in the place's order.
+ * @param {ResolvedPlace} resolved
+ * @param {(entityId: string, type: string) => any[] | null} lists
+ * @returns {Record<string, string[]>} reading → source ids
+ */
+export function forecastSources(resolved, lists) {
+    /** @type {Record<string, string[]>} */
+    const out = {};
+    for (const source of resolved.sources) {
+        if (!source.weather) continue;
+        const weather = source.weather;
+        const entries = Object.keys(FORECAST_TYPES).flatMap((type) => lists(weather, type) ?? []);
+        for (const reading of Object.keys(PLACE_READINGS)) if (entries.some((e) => e?.[reading] != null)) (out[reading] ??= []).push(source.id);
+    }
+    return out;
 }
 
 /**

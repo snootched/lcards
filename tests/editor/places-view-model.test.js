@@ -70,3 +70,11 @@ test('the order is stored whole; a reading\'s own source only when it differs fr
     // the first of the order does not have the cloud: the one that has it is no choice of its own
     assert.deepEqual(withReading(r, 'cloud_coverage', 'b', r.sources.filter((s) => s.id === 'b')).readings, {});
 });
+
+test('a forecast has its own choice, apart from the reading now', () => {
+    const r = resolvePlace(place, hass), rows = readingRows(r, null, null, hass.states, { temperature: ['a', 'b'] });
+    assert.deepEqual(rows.find((x) => x.reading === 'temperature')?.choicesAhead.map((s) => s.id), ['a', 'b']);
+    const next = withReading(r, 'temperature', 'b', undefined, 'forecasts');
+    assert.deepEqual([next.readings, next.forecasts], [{}, { temperature: 'b' }]);
+    assert.deepEqual(withoutSource(next, r.sources.filter((s) => s.id === 'b')[0], hass).forecasts, {});
+});

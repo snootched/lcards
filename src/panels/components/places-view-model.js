@@ -61,13 +61,14 @@ export const integrationWords = (id) => id.split('_').filter(Boolean).map((w) =>
  * The table's rows: every reading a source of the place has, or that it shows now or ahead.
  * @param {ResolvedPlace} resolved @param {any} now @param {any} ahead - weatherAt() answers
  * @param {Record<string, any>} states - hass.states
- * @returns {{ reading: string, name: string, from: string | null, fromAhead: string | null, choices: Source[], own: boolean }[]}
+ * @param {Record<string, string[]>} [forecasts] - the sources whose forecasts have each reading
+ * @returns {{ reading: string, name: string, from: string | null, fromAhead: string | null, choices: Source[], choicesAhead: Source[] }[]}
  */
-export function readingRows(resolved, now, ahead, states) {
+export function readingRows(resolved, now, ahead, states, forecasts = {}) {
     return Object.entries(READING_NAMES).map(([reading, name]) => {
         const choices = resolved.sources.filter((s) => s.readings[reading] || (s.weather && states?.[s.weather]?.attributes?.[reading] != null));
-        return { reading, name, from: now?.from[reading] ?? null, fromAhead: ahead?.from[reading] ?? null, choices, own: choices.some((s) => s.id === resolved.place.readings[reading]) };
-    }).filter((row) => row.from || row.fromAhead || row.choices.length);
+        return { reading, name, from: now?.from[reading] ?? null, fromAhead: ahead?.from[reading] ?? null, choices, choicesAhead: resolved.sources.filter((s) => forecasts[reading]?.includes(s.id)) };
+    }).filter((row) => row.from || row.fromAhead || row.choices.length || row.choicesAhead.length);
 }
 
 /**
@@ -107,12 +108,13 @@ export function withoutLink(place, kind, id) {
 
 /** Take a source linked by hand off a place, with its place in the order @param {Place} place @param {Source} source @param {any} hass @returns {Place} */
 export function withoutSource(place, source, hass) {
+    const without = (/** @type {Record<string, string>} */ choices) => Object.fromEntries(Object.entries(choices).filter(([, s]) => s !== source.id));
     return {
         ...place,
         devices: place.devices.filter((d) => d !== source.id),
         entities: place.entities.filter((e) => (hass?.entities?.[e]?.device_id ?? e) !== source.id),
         order: place.order.filter((s) => s !== source.id),
-        readings: Object.fromEntries(Object.entries(place.readings).filter(([, s]) => s !== source.id)),
+        readings: without(place.readings), forecasts: without(place.forecasts),
     };
 }
 
@@ -127,10 +129,11 @@ export function withOrder(resolved, from, to) {
  * Choose a reading's first source. The one the place's order gives anyway is no choice of its own.
  * @param {ResolvedPlace} resolved @param {string} reading @param {string | null} source - null: as the order says
  * @param {Source[]} [choices] - the sources that have the reading
+ * @param {'readings' | 'forecasts'} [choice] - the reading's source, or its forecast's
  * @returns {Place}
  */
-export function withReading(resolved, reading, source, choices = resolved.sources) {
-    const { [reading]: _was, ...readings } = resolved.place.readings;
-    const first = sourcesFor({ ...resolved, place: { ...resolved.place, readings } }, reading).find((s) => choices.includes(s));
-    return { ...resolved.place, readings: source && source !== first?.id ? { ...readings, [reading]: source } : readings };
+export function withReading(resolved, reading, source, choices = resolved.sources, choice = 'readings') {
+    const { [reading]: _was, ...rest } = resolved.place[choice];
+    const first = sourcesFor({ ...resolved, place: { ...resolved.place, [choice]: rest } }, reading, choice).find((s) => choices.includes(s));
+    return { ...resolved.place, [choice]: source && source !== first?.id ? { ...rest, [reading]: source } : rest };
 }

@@ -67,11 +67,13 @@ export class ForecastService extends BaseService {
             this._records.set(key, rec);
         }
         if (rec.timer) { clearTimeout(rec.timer); rec.timer = null; }
-        rec.listeners.add(callback);
+        // (a listener of its own per subscription: one that is made again before the old one is left stays)
+        const listener = () => callback();
+        rec.listeners.add(listener);
         this._open(rec);
         const record = rec;
         return () => {
-            record.listeners.delete(callback);
+            record.listeners.delete(listener);
             if (!record.listeners.size && !record.timer) record.timer = setTimeout(() => this._release(key), RELEASE_DELAY);
         };
     }

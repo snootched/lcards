@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readingOf, convertUnit, readingValue } from '../../src/core/places/readings.js';
 import { readPlaces, resolvePlace, placesFromZones, placeId } from '../../src/core/places/place-record.js';
-import { weatherNow, weatherAhead, weatherRecorded, recordedAt } from '../../src/core/places/place-weather.js';
+import { weatherNow, weatherAhead, weatherRecorded, recordedAt, forecastSources } from '../../src/core/places/place-weather.js';
 import { PlacesService } from '../../src/core/places/PlacesService.js';
 import { PlacesLoader } from '../../src/core/places/PlacesLoader.js';
 
@@ -133,6 +133,10 @@ test('ahead: an hour of the second source comes before the first one\'s whole da
     assert.deepEqual([ahead(1).state.attributes.temperature, ahead(1).state.attributes.dew_point, ahead(1).state.state], [2, 0, 'rainy']);
     assert.deepEqual([ahead(2).state.attributes.temperature, ahead(2).from.temperature, ahead(2).state.attributes.templow], [6, 'owm', undefined]);
     assert.deepEqual([ahead(27).state.attributes.temperature, ahead(27).state.attributes.templow, ahead(27).state.state], [8, -2, 'fog']);
+    // a forecast's own source, apart from the reading's; and which sources forecast what
+    const own = resolvePlace(place({ readings: { temperature: 'ec' }, forecasts: { temperature: 'owm' } }), hass);
+    assert.equal(weatherAhead(own, hass, NOW + H, (e, t) => lists[`${e}|${t}`] ?? null).state.attributes.temperature, 5);
+    assert.deepEqual(forecastSources(r, (e, t) => lists[`${e}|${t}`] ?? null), { temperature: ['ec', 'owm'], dew_point: ['owm'] });
     // a reading of now is never shown as a forecast
     assert.equal(ahead(1).state.attributes.humidity, undefined);
     assert.deepEqual([ahead(200).kind, ahead(200).state.state], ['none', 'unavailable']);
@@ -250,4 +254,15 @@ test('the stand-in loads the service when asked, with the latest hass', async ()
     const s = await loader.load();
     assert.equal(s._hass, hass);
     assert.equal(await loader.load(), s);
+});
+
+test('a draft is edited without storing, and hears states and forecasts as the service does', async () => {
+    const { s, box, hass } = service({ places: [{ id: 'toronto', name: 'Toronto', entities: ['weather.island'] }] });
+    await s.load();
+    const draft = s.draft();
+    draft.replace([...draft.places, { name: 'Ottawa' }]);
+    await draft.load();
+    assert.deepEqual([draft.places.length, s.places.length, box.stored.places.length], [2, 1, 1]);
+    draft.updateHass(set(hass, 'sensor.ec_dew', '-1'));
+    assert.equal(draft.weatherAt('toronto')?.state.attributes.dew_point, -1);
 });

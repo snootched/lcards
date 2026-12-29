@@ -4,14 +4,16 @@
  * areas and labels it follows, its sources in the order they are asked, and every reading with
  * the source it comes from.
  *
- * An edit is stored at once (administrators), and open consoles take it. What the page says is
- * worked out in places-view-model.js.
+ * Edits are made on a draft (PlacesService.draft()), so the page shows what they do; Save stores
+ * them (administrators) and open consoles take them, Discard goes back. A draft outlives a change of
+ * tab. What the page says is worked out in places-view-model.js.
  *
  * @element lcards-places-view
  * @property {any} hass
  */
 import { LitElement, html, css, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
+import { live } from 'lit/directives/live.js';
 import { fetchLabelRegistry } from '../../utils/ha-targets.js';
 import { placeId, placesFromZones, sensorsFor } from '../../core/places/place-record.js';
 import { showConfirmDeleteDialog, showPromptDialog } from '../../views/layout-edit-dialogs.js';
@@ -34,6 +36,9 @@ const ADD = /** @type {const} */ ({
     entity: { name: 'Entity', selector: { entity: { filter: { domain: ['weather', 'sensor', 'binary_sensor'] } } }, help: 'A weather entity brings the sensors of its service along.' },
 });
 
+/** A draft left unsaved when the page's tab was changed: its places, and the stored ones it began from @type {{ places: Place[], base: string } | null} */
+let kept = null;
+
 export class LCARdSPlacesView extends LitElement {
     static get properties() {
         return {
@@ -45,6 +50,7 @@ export class LCARdSPlacesView extends LitElement {
             _all: { type: Boolean, state: true },
             _open: { type: String, state: true },
             _error: { type: String, state: true },
+            _saving: { type: Boolean, state: true },
             _zones: { type: Object, state: true },
             _labels: { type: Object, state: true },
         };
@@ -65,11 +71,16 @@ export class LCARdSPlacesView extends LitElement {
         /** The source whose sensors are listed */
         this._open = '';
         this._error = '';
+        this._saving = false;
+        /** The stored places the draft began from, as text */
+        this._base = '[]';
         /** Zones ticked or unticked in the first-time list, by id (the rest are as suggested) @type {Record<string, boolean>} */
         this._zones = {};
         /** @type {Map<string, any>} label names */
         this._labels = new Map();
         /** @type {any} the places service, once loaded */
+        this._stored = null;
+        /** @type {any} its draft: what the page shows and edits */
         this._service = null;
         /** @type {(() => void)[]} */
         this._offs = [];
@@ -85,6 +96,7 @@ export class LCARdSPlacesView extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        kept = this._ready && this._dirty ? { places: this._service.places, base: this._base } : null;
         this._offs.forEach((off) => off());
         this._offs = [];
         this._followed = '';
@@ -93,9 +105,14 @@ export class LCARdSPlacesView extends LitElement {
     async _start() {
         const service = await window.lcards?.core?.placesService?.load();
         if (!service || !this.isConnected) return;
-        this._service = service;
-        this._offs.push(service.onChange(() => this._changed()));
         await service.load();
+        if (!this.isConnected) return;
+        this._stored = service;
+        this._service = service.draft();
+        this._base = JSON.stringify(service.places);
+        if (kept) { this._service.replace(kept.places); this._base = kept.base; kept = null; }
+        const offs = [service.onChange(() => this._storedChanged()), this._service.onChange(() => this._changed())];
+        this._offs.push(() => offs.forEach((off) => off()));
         this._ready = true;
         this._changed();
         if (!this.hass) return;
@@ -103,6 +120,35 @@ export class LCARdSPlacesView extends LitElement {
         // (the names of the integrations: Home Assistant loads them when a page asks)
         await this.hass.loadBackendTranslation?.('title');
         this.requestUpdate();
+    }
+
+    /** @param {Map<string, any>} changed @override */
+    willUpdate(changed) {
+        if (changed.has('hass') && this.hass) this._service?.updateHass(this.hass);
+    }
+
+    get _dirty() { return JSON.stringify(this._service.places) !== JSON.stringify(this._stored.places); }
+
+    /** The stored places changed (on another page, or by Save): taken, unless there are edits here */
+    _storedChanged() {
+        if (JSON.stringify(this._service.places) === this._base) this._discard();
+        else this.requestUpdate();
+    }
+
+    /** Back to the stored places */
+    _discard() {
+        this._base = JSON.stringify(this._stored.places);
+        this._error = '';
+        this._service.replace(this._stored.places);
+        this.requestUpdate();
+    }
+
+    async _commit() {
+        this._saving = true;
+        const ok = await this._stored.save(this._service.places);
+        this._saving = false;
+        if (ok) this._discard();
+        else this._error = 'The places could not be stored. Check that Home Assistant is reachable and that you are an administrator.';
     }
 
     /** Follow every place in the list: each shows its temperature */
@@ -116,25 +162,25 @@ export class LCARdSPlacesView extends LitElement {
         this.requestUpdate();
     }
 
-    /** @param {Place[]} places @returns {Promise<boolean>} */
-    async _save(places) {
-        const ok = await this._service.save(places);
-        this._error = ok ? '' : 'The places could not be stored. Check that Home Assistant is reachable and that you are an administrator.';
+    /** An edit, on the draft @param {Place[]} places */
+    _edit(places) {
+        this._service.replace(places);
         this.requestUpdate();
-        return ok;
     }
 
     /** @param {Place} place */
     _store(place) {
-        return this._save(this._service.places.map((/** @type {Place} */ p) => (p.id === place.id ? place : p)));
+        this._edit(this._service.places.map((/** @type {Place} */ p) => (p.id === place.id ? place : p)));
     }
 
     async _addPlace() {
         const name = await showPromptDialog({ title: 'New place', message: 'What is it called? The name shows on your consoles.', label: 'Name', confirmText: 'Create' });
         if (!name?.trim()) return;
         const id = placeId(name.trim(), new Set(this._service.places.map((/** @type {Place} */ p) => p.id)));
-        const place = { id, name: name.trim(), position: null, zones: [], areas: [], labels: [], devices: [], entities: [], exclude: [], order: [], readings: {} };
-        if (await this._save([...this._service.places, place])) { this._pick(id); this._moving = true; }
+        const place = { id, name: name.trim(), position: null, zones: [], areas: [], labels: [], devices: [], entities: [], exclude: [], order: [], readings: {}, forecasts: {} };
+        this._edit([...this._service.places, place]);
+        this._pick(id);
+        this._moving = true;
     }
 
     /** @param {Place} place */
@@ -145,8 +191,10 @@ export class LCARdSPlacesView extends LitElement {
 
     /** @param {Place} place */
     async _delete(place) {
-        const ok = await showConfirmDeleteDialog({ title: `Delete ${place.name}?`, message: 'The place is deleted for every console that shows it. Its zones, areas, labels, devices and entities stay in Home Assistant.' });
-        if (ok && await this._save(this._service.places.filter((/** @type {Place} */ p) => p.id !== place.id))) this._pick('');
+        const ok = await showConfirmDeleteDialog({ title: `Delete ${place.name}?`, message: 'When you save, the place is deleted for every console that shows it. Its zones, areas, labels, devices and entities stay in Home Assistant.' });
+        if (!ok) return;
+        this._edit(this._service.places.filter((/** @type {Place} */ p) => p.id !== place.id));
+        this._pick('');
     }
 
     /** @param {string} id */
@@ -177,7 +225,19 @@ export class LCARdSPlacesView extends LitElement {
                     ${this._renderZones(places)}
                 </div>
                 ${picked ? this._renderDetail(picked) : nothing}
-            </div>` : nothing}`;
+            </div>` : nothing}
+            ${this._admin ? this._renderBar() : nothing}`;
+    }
+
+    /** Save and Discard, as the Connectivity tab has them; in view while the page scrolls */
+    _renderBar() {
+        const dirty = this._dirty, elsewhere = dirty && this._base !== JSON.stringify(this._stored.places);
+        return html`<div class="bar" data-dirty=${dirty ? 'yes' : 'no'}>
+            <span class="grow">${elsewhere ? 'The places were changed on another page meanwhile. Save keeps yours, Discard takes theirs.' : nothing}</span>
+            ${dirty ? html`<span class="unsaved">Unsaved changes</span>` : nothing}
+            <ha-button appearance="plain" data-action="discard" ?disabled=${this._saving || !dirty} @click=${this._discard}>Discard</ha-button>
+            <ha-button variant="brand" data-action="save" ?disabled=${this._saving || !dirty} @click=${this._commit}>${this._saving ? 'Saving…' : 'Save'}</ha-button>
+        </div>`;
     }
 
     /** The zones that are in no place yet, offered as places @param {Place[]} places */
@@ -199,7 +259,7 @@ export class LCARdSPlacesView extends LitElement {
                     <span class="hint">${p.entities.length ? `weather: ${p.entities.map((e) => this._name(e)).join(', ')}` : 'no weather entity of that name'}</span>
                 </label>`)}</div>
             <div class="end">${places.length ? nothing : own}
-                <ha-button size="s" data-action="make-places" ?disabled=${!chosen.length} @click=${async () => { if (await this._save([...places, ...chosen])) this._zones = {}; }}>${chosen.length === 1 ? 'Make 1 place' : `Make ${chosen.length} places`}</ha-button></div>`;
+                <ha-button size="s" data-action="make-places" ?disabled=${!chosen.length} @click=${() => { this._edit([...places, ...chosen]); this._zones = {}; }}>${chosen.length === 1 ? 'Make 1 place' : `Make ${chosen.length} places`}</ha-button></div>`;
         if (places.length) return html`<details class="box more-zones"><summary>${offered.length === 1 ? '1 more zone' : `${offered.length} more zones`}</summary>${list}</details>`;
         return html`<div class="box first">
             <h3>Start from your zones</h3>
@@ -234,6 +294,7 @@ export class LCARdSPlacesView extends LitElement {
                 <span class="where">${this._where(place, resolved)}${admin ? html` · <button class="link" data-action="move" aria-expanded=${this._moving ? 'true' : 'false'} @click=${() => { this._moving = !this._moving; }}>${this._moving ? 'done' : resolved.position ? 'change' : 'set'}</button>` : nothing}</span>
             </div>
             ${this._moving && admin ? this._renderPosition(place) : nothing}
+            ${at && !at.startsWith('zone.') ? html`<p class="hint" data-moves>This place moves with ${this._name(at)}: the map, its layers and the alerts follow. The weather linked below stays that of its own location.</p>` : nothing}
 
             ${resolved.zones.length ? html`<h3>Zones on its map</h3>
                 ${resolved.zones.map((id) => html`<div class="row" data-zone=${id}>
@@ -333,6 +394,7 @@ export class LCARdSPlacesView extends LitElement {
             @item-moved=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); this._store(withOrder(resolved, e.detail.oldIndex, e.detail.newIndex)); }}>
             <div class="sources">${repeat(sources, (s) => s.id, (s, i) => {
                 const origin = sourceOrigin(resolved, s, this.hass), open = this._open === s.id;
+                const toggle = () => { this._open = open ? '' : s.id; };
                 const how = origin.linked ? '' : origin.area ? `with ${this.hass.areas?.[origin.area]?.name ?? origin.area}` : origin.label ? `with the label ${this._labels.get(origin.label)?.name ?? origin.label}` : '';
                 const entities = [...(s.weather ? [s.weather] : []), ...Object.keys(s.readings).flatMap((r) => sensorsFor(s, r)), ...s.others];
                 const reads = Object.fromEntries(Object.keys(s.readings).flatMap((r) => sensorsFor(s, r).map((e) => [e, READING_NAMES[r]])));
@@ -340,10 +402,10 @@ export class LCARdSPlacesView extends LitElement {
                     <div class="row">
                         ${many ? html`<ha-icon class="grip" icon="mdi:drag-vertical" title="Drag to change the order"></ha-icon>` : nothing}
                         <span class="number">${i + 1}</span>
-                        <button class="grow open" aria-expanded=${open ? 'true' : 'false'} @click=${() => { this._open = open ? '' : s.id; }}><span>${s.name}</span><span class="hint">${sourceLine(s, this._integration(s.integration))}</span></button>
+                        <button class="grow open" aria-expanded=${open ? 'true' : 'false'} @click=${toggle}><span>${s.name}</span><span class="hint">${sourceLine(s, this._integration(s.integration))}</span></button>
                         <span class="hint">${how}</span>
                         ${origin.linked ? this._removeButton(s.name, () => this._store(withoutSource(place, s, this.hass))) : nothing}
-                        <ha-icon class="chevron" icon=${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}></ha-icon>
+                        <ha-icon-button class="chevron" .label=${open ? `Hide the sensors of ${s.name}` : `Show the sensors of ${s.name}`} @click=${toggle}><ha-icon icon=${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}></ha-icon></ha-icon-button>
                     </div>
                     ${open ? html`<div class="sensors">${entities.map((id) => html`<div class="sensor" data-entity=${id}>
                         <span class="grow">${this._name(id)}</span>
@@ -365,22 +427,31 @@ export class LCARdSPlacesView extends LitElement {
     _renderReadings(resolved) {
         const id = resolved.place.id, language = this.hass.locale?.language;
         const now = this._service.weatherAt(id), ahead = this._service.weatherAt(id, Date.now() + AHEAD * HOUR);
-        const rows = readingRows(resolved, now, ahead, this.hass.states), shown = this._all ? rows : rows.slice(0, FIRST_READINGS);
+        const rows = readingRows(resolved, now, ahead, this.hass.states, this._service.forecastSources(id)), shown = this._all ? rows : rows.slice(0, FIRST_READINGS);
         const nameOf = (/** @type {string | null} */ s) => { const source = resolved.sources.find((x) => x.id === s); return source ? this._integration(source.integration) || source.name : ''; };
         // (two sources of one integration are told apart by their own names)
         const label = (/** @type {string | null} */ s) => { const name = nameOf(s); return resolved.sources.filter((x) => nameOf(x.id) === name).length > 1 ? resolved.sources.find((x) => x.id === s)?.name ?? '' : name; };
+        // (a column's source: a choice where several sources have the reading, else its name)
+        const cell = (/** @type {ReturnType<typeof readingRows>[number]} */ r, /** @type {'readings' | 'forecasts'} */ which) => {
+            const ahead = which === 'forecasts', choices = ahead ? r.choicesAhead : r.choices, from = ahead ? r.fromAhead : r.from;
+            const own = choices.find((s) => s.id === resolved.place[which][r.reading])?.id ?? null;
+            if (choices.length < 2 || !this._admin) return from ? label(from) : html`<span class="hint">${choices.length ? (ahead ? 'not for this hour' : 'not reported now') : ahead ? 'no forecast' : '-'}</span>`;
+            const picked = own ?? from ?? choices[0].id;
+            return html`<span class="choice"><select aria-label=${`${ahead ? 'Forecast source' : 'Source'} of ${r.name}`} .value=${live(picked)} @change=${(/** @type {any} */ e) => this._store(withReading(resolved, r.reading, e.target.value, choices, which))}>
+                    ${choices.map((s) => html`<option value=${s.id} ?selected=${s.id === picked}>${label(s.id)}</option>`)}
+                </select>
+                ${own ? html`<button class="link" title="Your choice. Go back to the order of the sources" aria-label=${`${r.name}: go back to the order of the sources`} @click=${() => this._store(withReading(resolved, r.reading, null, choices, which))}>↺</button>` : nothing}
+                ${own && from && from !== own ? html`<span class="hint">has none, so ${label(from)}</span>` : nothing}</span>`;
+        };
         return html`<h3>What the consoles will show</h3>
             <table>
                 <thead><tr><th>Reading</th><th>Now</th><th>From</th><th>In ${AHEAD} h</th><th>From</th></tr></thead>
                 <tbody>${shown.map((r) => r.reading === 'summary' ? html`<tr data-reading="summary"><td>${r.name}</td><td class="words" colspan="4">${readingLabel('summary', now?.state.attributes)}${r.from ? html` <span class="hint">${label(r.from)}</span>` : nothing}</td></tr>` : html`<tr data-reading=${r.reading}>
                     <td>${r.name}</td>
                     <td>${readingLabel(r.reading, now?.state.attributes, language)}</td>
-                    <td>${r.choices.length > 1 && this._admin ? html`<select aria-label=${`Source of ${r.name}`} @change=${(/** @type {any} */ e) => this._store(withReading(resolved, r.reading, e.target.value, r.choices))}>
-                            ${r.choices.map((s) => html`<option value=${s.id} ?selected=${s.id === (r.own ? resolved.place.readings[r.reading] : r.from ?? r.choices[0].id)}>${label(s.id)}</option>`)}
-                        </select>${r.own ? html`<span class="hint"> your choice · </span><button class="link" aria-label=${`${r.name}: as the order says`} title="As the order says" @click=${() => this._store(withReading(resolved, r.reading, null))}>↺</button>` : nothing}`
-                        : r.from ? label(r.from) : html`<span class="hint">${r.choices.length ? 'not reported now' : '-'}</span>`}</td>
+                    <td>${cell(r, 'readings')}</td>
                     <td>${readingLabel(r.reading, ahead?.state.attributes, language)}</td>
-                    <td>${r.fromAhead ? label(r.fromAhead) : html`<span class="hint">no forecast</span>`}</td>
+                    <td>${cell(r, 'forecasts')}</td>
                 </tr>`)}</tbody>
             </table>
             ${rows.length > FIRST_READINGS ? html`<button class="link" data-action="all-readings" @click=${() => { this._all = !this._all; }}>${this._all ? 'Fewer readings' : `${rows.length - FIRST_READINGS} more readings`}</button>` : nothing}`;
@@ -441,11 +512,16 @@ export class LCARdSPlacesView extends LitElement {
         td:nth-child(3), td:nth-child(5) { color: var(--primary-color); }
         td.words { white-space: normal; }
         td .hint { color: var(--secondary-text-color); }
-        select { font: inherit; color: var(--primary-color); background: none; border: 0; padding: 0; max-width: 100%; cursor: pointer; }
+        select { font: inherit; color: var(--primary-color); background: none; border: 0; padding: 0; width: 180px; max-width: 100%; text-overflow: ellipsis; cursor: pointer; }
+        /* (as far from the edge as a source that is no choice) */
+        select { margin-inline-start: -4px; }
+        .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ha-space-2); }
+        .bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-2); padding: var(--ha-space-2) 0; background: var(--primary-background-color); border-top: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); }
+        .unsaved { color: var(--warning-color); font-size: var(--ha-font-size-s); }
         option { color: var(--primary-text-color); background: var(--card-background-color); }
         table + .link { display: block; margin-top: var(--ha-space-2); }
         @container places (max-width: 760px) { .page { grid-template-columns: minmax(0, 1fr); } }
-        @container places (max-width: 560px) { th, td { padding-inline-end: var(--ha-space-1); font-size: var(--ha-font-size-s); } select { max-width: 76px; text-overflow: ellipsis; } .detail { padding: var(--ha-space-3); } }
+        @container places (max-width: 560px) { th, td { padding-inline-end: var(--ha-space-1); font-size: var(--ha-font-size-s); } select { width: 76px; } .detail { padding: var(--ha-space-3); } }
     `;
 }
 

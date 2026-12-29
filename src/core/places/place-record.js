@@ -27,7 +27,8 @@ export const PLACES_VERSION = 1;
  * @property {string[]} areas @property {string[]} labels @property {string[]} devices @property {string[]} entities
  * @property {string[]} exclude - entities left out of what the links bring
  * @property {string[]} order - source ids, the first asked first; a source not named follows
- * @property {Record<string, string>} readings - a reading's own first source: reading → source id
+ * @property {Record<string, string>} readings - a reading's own first source, now and in the record: reading → source id
+ * @property {Record<string, string>} forecasts - the same for its forecast
  *
  * @typedef {Object} Source
  * @property {string} id - the device's id, or the entity's
@@ -50,6 +51,7 @@ export const PLACES_VERSION = 1;
 const isId = (/** @type {any} */ v) => typeof v === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(v);
 const strings = (/** @type {any} */ v) => (Array.isArray(v) ? [...new Set(v.filter((/** @type {any} */ x) => typeof x === 'string' && x.trim()).map((/** @type {string} */ x) => x.trim()))] : []);
 const ids = (/** @type {any} */ v) => strings(v).filter(isId);
+const choices = (/** @type {any} */ v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, s]) => typeof s === 'string' && s));
 /** What a place takes from an area, a device or a label: a room's lights are not weather */
 const TAKES = ['sensor', 'binary_sensor', 'weather'];
 
@@ -85,7 +87,7 @@ export function readPlaces(stored) {
             zones: ids(row.zones).filter((z) => z.startsWith('zone.')),
             areas: strings(row.areas), labels: strings(row.labels), devices: strings(row.devices), entities: ids(row.entities),
             exclude: ids(row.exclude), order: strings(row.order),
-            readings: Object.fromEntries(Object.entries(row.readings && typeof row.readings === 'object' ? row.readings : {}).filter(([, v]) => typeof v === 'string' && v)),
+            readings: choices(row.readings), forecasts: choices(row.forecasts),
         });
     }
     return out;
@@ -164,10 +166,11 @@ export function resolvePlace(place, hass) {
 /**
  * The sources to ask for a reading, in order: the reading's own first source, then the place's.
  * @param {ResolvedPlace} resolved @param {string} reading
+ * @param {'readings' | 'forecasts'} [choice] - whose choices count: the readings' or the forecasts'
  * @returns {Source[]}
  */
-export function sourcesFor(resolved, reading) {
-    const own = resolved.place.readings[reading];
+export function sourcesFor(resolved, reading, choice = 'readings') {
+    const own = resolved.place[choice][reading];
     return own ? [...resolved.sources].sort((a, b) => Number(b.id === own) - Number(a.id === own)) : resolved.sources;
 }
 
@@ -193,6 +196,6 @@ export function placesFromZones(hass, zoneIds, weatherIds, existing = []) {
         const name = nameOf(zone), id = placeId(name, used);
         used.add(id);
         const entities = bare(name) ? weatherIds.filter((w) => bare(nameOf(w)) === bare(name)) : [];
-        return { id, name, position: { entity: zone }, zones: [zone], areas: [], labels: [], devices: [], entities, exclude: [], order: [], readings: {} };
+        return { id, name, position: { entity: zone }, zones: [zone], areas: [], labels: [], devices: [], entities, exclude: [], order: [], readings: {}, forecasts: {} };
     });
 }

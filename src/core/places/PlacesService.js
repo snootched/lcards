@@ -15,7 +15,7 @@ import { BaseService } from '../BaseService.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { registryKey, sameRegistries } from '../../utils/ha-targets.js';
 import { PLACES_KEY, PLACES_VERSION, readPlaces, resolvePlace, placePosition } from './place-record.js';
-import { NOW_MARGIN, weatherNow, weatherAhead, weatherRecorded } from './place-weather.js';
+import { NOW_MARGIN, weatherNow, weatherAhead, weatherRecorded, forecastSources } from './place-weather.js';
 
 /** @typedef {import('./place-record.js').Place} Place */
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
@@ -105,6 +105,22 @@ export class PlacesService extends BaseService {
         return !!ok;
     }
 
+    /**
+     * A copy with a list of its own that nothing stores: what an editor shows until it is saved.
+     * The caller hands it each new hass.
+     * @returns {PlacesService}
+     */
+    draft() {
+        const copy = new PlacesService({ integration: () => null, forecasts: this._forecasts });
+        copy._reading = Promise.resolve(this._places);
+        copy._hass = this._hass;
+        copy.replace(this._places);
+        return copy;
+    }
+
+    /** Put another list in this copy's place, unstored @param {any[]} places */
+    replace(places) { this._take(readPlaces({ places })); }
+
     /** @param {() => void} callback - the list, or what a place's links hold, changed @returns {() => void} */
     onChange(callback) {
         this._listListeners.add(callback);
@@ -149,6 +165,12 @@ export class PlacesService extends BaseService {
         if (last?.text === text) return last.weather;
         this._last.set(key, { text, weather });
         return weather;
+    }
+
+    /** The sources whose forecasts have a reading, by reading @param {string} id @returns {Record<string, string[]>} */
+    forecastSources(id) {
+        const resolved = this.resolve(id);
+        return resolved ? forecastSources(resolved, (entity, type) => this._forecasts()?.get(entity, type) ?? null) : {};
     }
 
     /**

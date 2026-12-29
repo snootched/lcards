@@ -27,7 +27,8 @@ One global storage key, `places`: `{ version: 1, places: [...] }`. Administrator
 | `devices`, `entities` | Linked by hand. A weather entity brings its device's sensors along |
 | `exclude` | Entities left out of what the links bring |
 | `order` | Source ids, the first asked first |
-| `readings` | A reading's own first source: `{ wind_speed: '<source id>' }` |
+| `readings` | A reading's own first source, now and in the record: `{ wind_speed: '<source id>' }` |
+| `forecasts` | The same for its forecast |
 
 ---
 
@@ -67,6 +68,8 @@ The rules are pure, in `readings.js` and `place-record.js`.
 | `places`, `get(id)` | The list, one place |
 | `save(places)` | Stores the list; `false` when refused (not an administrator) |
 | `onChange(callback)` | The list, or what links hold, changed. Returns the unsubscribe function |
+| `draft()`, `replace(places)` | A copy with a list of its own that nothing stores, for an editor. Hand it each new `hass` |
+| `forecastSources(id)` | The sources whose forecasts have a reading, by reading |
 | `resolve(id)` | `{ position, zones, sources, entities, missing }`, kept until the registries change |
 | `weatherAt(id, time)` | `{ kind, state, from }`. The same object while nothing changed |
 | `follow(id, callback, { back })` | Follows the place's states and forecasts, and loads `back` hours of record. Returns the unsubscribe function |

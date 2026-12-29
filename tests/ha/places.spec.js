@@ -28,7 +28,7 @@ test.afterAll(async () => {
     client.close();
 });
 
-test('places from zones, a second service, a source for one reading, a sensor left out, and another page follows', async ({ page, context }) => {
+test('places from zones, a second service, a source for one reading and for its forecast, a sensor left out, and another page follows', async ({ page, context }) => {
     /** @type {string[]} */
     const errors = [];
     // (Home Assistant's own bundle throws on a page that opens with a token alone: only ours count)
@@ -49,6 +49,17 @@ test('places from zones, a second service, a source for one reading, a sensor le
     // its position is the zone's
     await expect(detail.locator('.row[data-zone="zone.toronto_islands"]')).toContainText('its position');
 
+    // nothing is stored until Save; Discard goes back
+    expect(await stored()).toBeNull();
+    await expect(view.locator('.bar')).toContainText('Unsaved changes');
+    await view.locator('[data-action="discard"]').click();
+    await expect(islands).toBeVisible();
+    for (const box of await view.locator('.tick input').all()) await box.setChecked(false);
+    await islands.locator('input').check();
+    await view.locator('[data-action="make-places"]').click();
+    const save = async () => { await view.locator('[data-action="save"]').click(); await expect(view.locator('.bar')).toHaveAttribute('data-dirty', 'no'); };
+    await save();
+
     // another page is open: it takes what is changed here
     const other = await context.newPage();
     await other.goto('/lcards-config?tab=weather');
@@ -62,19 +73,35 @@ test('places from zones, a second service, a source for one reading, a sensor le
     await picker.evaluate((el) => el.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'weather.toronto' }, bubbles: true, composed: true })));
     await expect(detail.locator('.source')).toHaveCount(2);
     await expect(detail.locator('[data-form="add"]')).toHaveCount(0);
+    await expect(other.locator('lcards-places-view .source')).toHaveCount(1);
+    // (the draft is there after a look at another sub-tab)
+    await page.locator('ha-tab-group-tab[data-sub-tab="sources"]').click();
+    await expect(view).toHaveCount(0);
+    await page.locator('ha-tab-group-tab[data-sub-tab="places"]').click();
+    await expect(detail.locator('.source')).toHaveCount(2);
+    await save();
     await expect(other.locator('lcards-places-view .source')).toHaveCount(2);
 
     // the temperature from the second source: the page says it is a choice, and it can be taken back
     const row = detail.locator('[data-reading="temperature"]');
     const second = await detail.locator('.source').nth(1).getAttribute('data-source');
-    await row.locator('select').selectOption(/** @type {string} */ (second));
-    await expect(row).toContainText('your choice');
-    expect((await stored()).places[0].readings).toEqual({ temperature: second });
-    await row.locator('button.link').click();
-    await expect(row).not.toContainText('your choice');
+    await row.locator('select').first().selectOption(/** @type {string} */ (second));
+    await expect(row.locator('button.link')).toHaveCount(1);
+    // its forecast has a choice of its own; both services forecast it, also after the wait in which an unused forecast is let go
+    await page.waitForTimeout(11_000);
+    await expect(row.locator('select')).toHaveCount(2);
+    await expect(row.locator('select').nth(1)).not.toHaveValue(/** @type {string} */ (second));
+    await row.locator('select').nth(1).selectOption(/** @type {string} */ (second));
+    await save();
+    expect((await stored()).places[0]).toMatchObject({ readings: { temperature: second }, forecasts: { temperature: second } });
+    await row.locator('button.link').first().click();
+    await row.locator('button.link').first().click();
+    await expect(row.locator('button.link')).toHaveCount(0);
+    // every choice is as wide as the others
+    expect(new Set(await detail.locator('select').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))).size).toBe(1);
 
     // a sensor left out, and taken back
-    await detail.locator('.source .open').first().click();
+    await detail.locator('.source .chevron').first().click();
     await detail.locator('.sensor').nth(1).locator('button.link').click();
     await expect(detail.locator('.left-out')).toBeVisible();
     await detail.locator('.left-out button.link').click();
@@ -89,7 +116,8 @@ test('places from zones, a second service, a source for one reading, a sensor le
     await page.mouse.move(from.x + from.width / 2, to.y + 10, { steps: 12 });
     await page.mouse.move(from.x + from.width / 2, to.y - 6, { steps: 6 });
     await page.mouse.up();
-    await expect.poll(async () => (await stored()).places[0].order[0]).toBe(second);
     await expect(detail.locator('.source').first()).toHaveAttribute('data-source', /** @type {string} */ (second));
+    await save();
+    expect((await stored()).places[0].order[0]).toBe(second);
     expect(errors).toEqual([]);
 });
