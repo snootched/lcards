@@ -14,6 +14,7 @@ reset_keys:
   - drawer.marks
   - drawer.place
   - drawer.alert
+  - list.places
 layout:
   height: calc(100dvh - var(--header-height, 56px))
   padding: 8px
@@ -80,40 +81,172 @@ layout:
 cards:
   - type: custom:lcards-layout-card
     id: weather_console_header
+    console: weather_console
     view_layout:
       grid-area: header
     layout:
       grid-gap: 6px
-      grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 8fr) 144px 208px
-      grid-template-rows: minmax(0, 1fr)
+      grid-template-columns: 67px minmax(0, 1fr) 178px 144px 67px 251px 22px
+      grid-template-rows: 19px 3px minmax(0, 1fr)
+      grid-template-areas: |-
+        "cap bar showing level when_now when_moved end"
+        ". rule showing level when_now when_moved end"
+        ". chips showing level when_now when_moved end"
+      areas:
+        when_now:
+          visible:
+            when:
+              key: time.offset_h
+              state: 0
+              default: true
+        when_moved:
+          visible:
+            when:
+              key: time.offset_h
+              not_state: 0
+              default: false
     cards:
       - type: custom:lcards-button
-        id: weather_console_bar
+        id: weather_console_bar_cap
         preset: filled
         min_height: 0
-        height: 14
         view_layout:
-          align-self: start
+          grid-area: cap
         style:
           card:
             color:
               background: theme:colors.card.buttonOff
+          border:
+            radius: 0
       - type: custom:lcards-button
-        id: weather_console_bar_2
+        id: weather_console_bar
         preset: filled
         min_height: 0
-        height: 14
         view_layout:
-          align-self: start
+          grid-area: bar
         style:
           card:
             color:
-              background: theme:colors.card.topColor
+              background: theme:colors.card.buttonOff
+          border:
+            radius: 0
+      - type: custom:lcards-button
+        id: weather_console_bar_rule
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: rule
+        style:
+          card:
+            color:
+              background: theme:colors.card.buttonOff
+          border:
+            radius: 0
+      - type: custom:lcards-button
+        id: weather_console_bar_end
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: end
+        style:
+          card:
+            color:
+              background: theme:colors.card.buttonOff
+          border:
+            radius: 0
+      - type: custom:lcards-layout-card
+        id: weather_console_chips
+        view_layout:
+          grid-area: chips
+        layout:
+          grid-gap: 5px
+          grid-template-columns: 5px 88px 88px 53px minmax(0, 1fr)
+          grid-template-rows: minmax(0, 1fr)
+          grid-template-areas: '"k_tick k_name k_date k_clock ."'
+        cards:
+          - type: custom:lcards-button
+            id: weather_console_chip_tick
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: k_tick
+            style:
+              card:
+                color:
+                  background: theme:colors.card.buttonOn
+              border:
+                radius: 0
+          - type: custom:lcards-button
+            id: weather_console_chip_name
+            preset: outline
+            min_height: 0
+            view_layout:
+              grid-area: k_name
+            text:
+              name:
+                show: false
+              label:
+                content: ':: WEATHER'
+                show: true
+                position: center
+                font_size: 14
+                color: theme:colors.card.buttonOn
+            style:
+              card:
+                color:
+                  background: var(--primary-background-color)
+              border:
+                radius: 0
+                color: theme:colors.card.buttonOn
+          - type: custom:lcards-button
+            id: weather_console_chip_date
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: k_date
+            text:
+              name:
+                show: false
+              label:
+                content: '{{ now().strftime(''%a %-d %b'') | upper }}'
+                show: true
+                position: center
+                font_size: 14
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+          - type: custom:lcards-button
+            id: weather_console_chip_clock
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: k_clock
+            text:
+              name:
+                show: false
+              label:
+                content: '{{ now().strftime(''%H:%M'') }}'
+                show: true
+                position: center
+                font_size: 14
+                color: theme:colors.card.buttonOff
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
       - type: custom:lcards-button
         id: weather_console_showing
         console: weather_console
         preset: text-only
         min_height: 0
+        view_layout:
+          grid-area: showing
         text:
           place:
             content: '{console:place.name}'
@@ -129,63 +262,151 @@ cards:
                 key: place
                 state: ''
                 default: true
-      - type: custom:lcards-button
+        tap_action:
+          action: set-state
+          key: list.places
+          toggle: true
+          default: false
+      - type: custom:lcards-layout-card
         id: weather_console_level
         console: weather_console
-        preset: text-only
-        min_height: 0
-        text:
-          level_0:
-            content: · ORBIT ·
-            position: center
-            font_size: 40
-            show:
-              when:
-                key: view.level
-                above: -0.5
-                below: 0.5
-                default: true
-          level_1:
-            content: · REGION ·
-            position: center
-            font_size: 40
-            show:
-              when:
-                key: view.level
-                above: 0.5
-                below: 1.5
-                default: false
-          level_2:
-            content: · AREA ·
-            position: center
-            font_size: 40
-            show:
-              when:
-                key: view.level
-                above: 1.5
-                below: 2.5
-                default: false
-          level_3:
-            content: · LOCAL ·
-            position: center
-            font_size: 40
-            show:
-              when:
-                key: view.level
-                above: 2.5
-                below: 3.5
-                default: false
+        view_layout:
+          grid-area: level
+        layout:
+          grid-gap: 0px
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-rows: minmax(0, 1fr)
+          grid-template-areas: '"s_0 s_1 s_2 s_3"'
+          areas:
+            s_0:
+              visible:
+                when:
+                  key: view.level
+                  state: 0
+                  default: true
+            s_1:
+              visible:
+                when:
+                  key: view.level
+                  state: 1
+                  default: false
+            s_2:
+              visible:
+                when:
+                  key: view.level
+                  state: 2
+                  default: false
+            s_3:
+              visible:
+                when:
+                  key: view.level
+                  state: 3
+                  default: false
+        cards:
+          - type: custom:lcards-button
+            id: weather_console_word_level_0
+            console: weather_console
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: s_0
+            text:
+              label:
+                content: · ORBIT ·
+                show: true
+                position: center
+                font_size: 40
+            tap_action:
+              action: set-state
+              key: view.level
+              value: 1
+          - type: custom:lcards-button
+            id: weather_console_word_level_1
+            console: weather_console
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: s_1
+            text:
+              label:
+                content: · REGION ·
+                show: true
+                position: center
+                font_size: 40
+            tap_action:
+              action: set-state
+              key: view.level
+              value: 2
+          - type: custom:lcards-button
+            id: weather_console_word_level_2
+            console: weather_console
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: s_2
+            text:
+              label:
+                content: · AREA ·
+                show: true
+                position: center
+                font_size: 40
+            tap_action:
+              action: set-state
+              key: view.level
+              value: 3
+          - type: custom:lcards-button
+            id: weather_console_word_level_3
+            console: weather_console
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: s_3
+            text:
+              label:
+                content: · LOCAL ·
+                show: true
+                position: center
+                font_size: 40
+            tap_action:
+              action: set-state
+              key: view.level
+              value: 0
       - type: custom:lcards-button
         id: weather_console_when
         console: weather_console
         preset: text-only
         min_height: 0
+        view_layout:
+          grid-area: when_now
         text:
           shown:
             content: '{console:time.offset_h:hours_from_now}'
             show: true
-            position: center-left
+            position: center-right
             font_size: 40
+            color: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          key: time.offset_h
+          value: 0
+      - type: custom:lcards-button
+        id: weather_console_when_moved
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        view_layout:
+          grid-area: when_moved
+        text:
+          shown:
+            content: '{console:time.offset_h:hours_from_now}'
+            show: true
+            position: center-right
+            font_size: 40
+            color: var(--lcars-orange, var(--lcards-orange-medium))
+        tap_action:
+          action: set-state
+          key: time.offset_h
+          value: 0
   - type: custom:lcards-layout-card
     id: weather_console_layers
     console: weather_console
@@ -10155,6 +10376,275 @@ cards:
             - key: marks.on
               state: true
               default: true
+  - type: custom:lcards-layout-card
+    id: weather_console_places_list
+    console: weather_console
+    view_layout:
+      grid-area: globe
+      align-self: start
+      z-index: '3'
+      margin: 0 251px 0 max(0px, calc(100% - 510px))
+    layout:
+      height: auto
+      grid-gap: 3px
+      grid-template-columns: minmax(0, 1fr)
+      grid-template-rows: 42px 42px 42px 34px
+      grid-template-areas: |-
+        "pl_toronto"
+        "pl_vancouver"
+        "pl_halifax"
+        "pl_deck"
+      areas:
+        pl_toronto:
+          visible:
+            when:
+              key: list.places
+              state: true
+              default: false
+        pl_vancouver:
+          visible:
+            when:
+              key: list.places
+              state: true
+              default: false
+        pl_halifax:
+          visible:
+            when:
+              key: list.places
+              state: true
+              default: false
+        pl_deck:
+          visible:
+            when:
+              key: list.places
+              state: true
+              default: false
+    cards:
+      - type: custom:lcards-button
+        id: weather_console_list_toronto
+        console: weather_console
+        entity: weather.toronto
+        preset: outline
+        min_height: 0
+        view_layout:
+          grid-area: pl_toronto
+        text:
+          name:
+            show: false
+          label:
+            content: TORONTO
+            show: true
+            position: center-left
+            font_size: 24
+            color:
+              map_range:
+                key: place
+                toronto: theme:colors.card.buttonOn
+                vancouver: var(--primary-text-color)
+                halifax: var(--primary-text-color)
+                default: theme:colors.card.buttonOn
+            fit: true
+          value:
+            content: >-
+              [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a ===
+              null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || ''; const
+              places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text =
+              n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+            show: true
+            position: center-right
+            font_size: 24
+            color:
+              map_range:
+                key: place
+                toronto: theme:colors.card.buttonOn
+                vancouver: var(--primary-text-color)
+                halifax: var(--primary-text-color)
+                default: theme:colors.card.buttonOn
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: place
+                  toronto: var(--primary-background-color)
+                  vancouver: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  halifax: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  default: var(--primary-background-color)
+          border:
+            radius: 0
+            color:
+              map_range:
+                key: place
+                toronto: theme:colors.card.buttonOn
+                vancouver: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                halifax: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                default: theme:colors.card.buttonOn
+        tap_action:
+          action: set-state
+          values:
+            place: toronto
+            place.weather: weather.toronto
+            place.name: TORONTO
+            place.point: weather_console_place_toronto
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            list.places: false
+        hold_action:
+          action: more-info
+      - type: custom:lcards-button
+        id: weather_console_list_vancouver
+        console: weather_console
+        entity: weather.engineering_vancouver_forecast
+        preset: outline
+        min_height: 0
+        view_layout:
+          grid-area: pl_vancouver
+        text:
+          name:
+            show: false
+          label:
+            content: VANCOUVER
+            show: true
+            position: center-left
+            font_size: 24
+            color:
+              map_range:
+                key: place
+                toronto: var(--primary-text-color)
+                vancouver: theme:colors.card.buttonOn
+                halifax: var(--primary-text-color)
+                default: var(--primary-text-color)
+            fit: true
+          value:
+            content: >-
+              [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined || a ===
+              null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] || ''; const
+              places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text =
+              n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+            show: true
+            position: center-right
+            font_size: 24
+            color:
+              map_range:
+                key: place
+                toronto: var(--primary-text-color)
+                vancouver: theme:colors.card.buttonOn
+                halifax: var(--primary-text-color)
+                default: var(--primary-text-color)
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: place
+                  toronto: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  vancouver: var(--primary-background-color)
+                  halifax: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+          border:
+            radius: 0
+            color:
+              map_range:
+                key: place
+                toronto: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                vancouver: theme:colors.card.buttonOn
+                halifax: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+        tap_action:
+          action: set-state
+          values:
+            place: vancouver
+            place.weather: weather.engineering_vancouver_forecast
+            place.name: VANCOUVER
+            place.point: weather_console_place_vancouver
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            list.places: false
+        hold_action:
+          action: more-info
+      - type: custom:lcards-button
+        id: weather_console_list_halifax
+        console: weather_console
+        preset: outline
+        min_height: 0
+        view_layout:
+          grid-area: pl_halifax
+        text:
+          name:
+            show: false
+          label:
+            content: HALIFAX
+            show: true
+            position: center-left
+            font_size: 24
+            color:
+              map_range:
+                key: place
+                toronto: var(--primary-text-color)
+                vancouver: var(--primary-text-color)
+                halifax: theme:colors.card.buttonOn
+                default: var(--primary-text-color)
+            fit: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: place
+                  toronto: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  vancouver: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  halifax: var(--primary-background-color)
+                  default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+          border:
+            radius: 0
+            color:
+              map_range:
+                key: place
+                toronto: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                vancouver: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                halifax: theme:colors.card.buttonOn
+                default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+        tap_action:
+          action: set-state
+          values:
+            place: halifax
+            place.weather: none
+            place.name: HALIFAX
+            place.point: weather_console_place_halifax
+            tracker: null
+            tracker.point: null
+            alert.point: null
+            list.places: false
+      - type: custom:lcards-button
+        id: weather_console_list_deck
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: pl_deck
+        text:
+          name:
+            show: false
+          label:
+            content: PLACE DECK ▸
+            show: true
+            position: center-right
+            font_size: 16
+        style:
+          card:
+            color:
+              background: theme:colors.card.buttonOff
+          border:
+            radius: 0
+        tap_action:
+          action: set-state
+          values:
+            drawer.place: true
+            list.places: false
+            drawer.layers: false
+            drawer.marks: false
   - type: custom:lcards-layout-card
     id: weather_console_rail
     console: weather_console

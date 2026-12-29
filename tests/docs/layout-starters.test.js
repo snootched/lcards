@@ -484,6 +484,52 @@ test('no card with an entity is left to a button\'s default tap, which toggles: 
     }
 });
 
+test('the header: a bar, chips with the console\'s name, and three words that are taps; a list of places drops from the first', () => {
+    const out = build({ console_id: 'wx', places: PLACES, title: 'Sky watch', zoom: 'area' });
+    const cards = flat(out.view.cards);
+    const header = cards.find((c) => c.id === 'wx_header');
+    // a cap, a bar that takes what the words leave, a thin rule under it and the chips under that; a square cap at the end
+    const rows = header.layout['grid-template-areas'].split('\n').map((r) => r.replace(/"/g, '').split(' '));
+    assert.deepEqual(rows, [['cap', 'bar', 'showing', 'level', 'when_now', 'when_moved', 'end'], ['.', 'rule', 'showing', 'level', 'when_now', 'when_moved', 'end'], ['.', 'chips', 'showing', 'level', 'when_now', 'when_moved', 'end']]);
+    assert.equal(header.layout['grid-template-columns'].split(' ').filter((t) => t === 'minmax(0,' ).length, 1, 'one track takes the rest: the bar');
+    // the console's name is asked, and stands as the first chip; the day and the clock are Home Assistant's own
+    assert.ok(starter.params.some((p) => p.key === 'title' && p.default === 'Weather'));
+    assert.deepEqual(['name', 'date', 'clock'].map((n) => cards.find((c) => c.id === `wx_chip_${n}`).text.label.content), [':: SKY WATCH', "{{ now().strftime('%a %-d %b') | upper }}", "{{ now().strftime('%H:%M') }}"]);
+    assert.equal(flat(build({ console_id: 'wx', places: PLACES }).view.cards).find((c) => c.id === 'wx_chip_name').text.label.content, ':: WEATHER');
+    // the place: a tap opens the list of places (a key of this display, never saved, that returns with the drawers)
+    assert.deepEqual(cards.find((c) => c.id === 'wx_showing').tap_action, { action: 'set-state', key: 'list.places', toggle: true, default: false });
+    assert.deepEqual(out.declaration.keys['list.places'], { type: 'boolean', default: false, saved: false });
+    assert.ok(out.view.reset_keys.includes('list.places'));
+    // the level: a word a level, of which the level shows its own; a tap goes to the next and from the last to the first
+    assert.deepEqual(cards.filter((c) => /^wx_word_level_\d$/.test(c.id)).map((c) => [c.text.label.content, c.tap_action.value, c.console]), [['· ORBIT ·', 1, 'wx'], ['· REGION ·', 2, 'wx'], ['· AREA ·', 3, 'wx'], ['· LOCAL ·', 0, 'wx']]);
+    // the time: NOW in a narrow cell and the day and hour in a wide one, in the map's orange; the time shows one of
+    // the two and a tap on either returns the timeline to now
+    assert.deepEqual(header.layout.areas, { when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } });
+    assert.deepEqual(['wx_when', 'wx_when_moved'].map((i) => { const c = cards.find((x) => x.id === i); return [c.text.shown.content, c.text.shown.color, c.tap_action]; }), [
+        ['{console:time.offset_h:hours_from_now}', 'theme:colors.card.buttonOn', { action: 'set-state', key: 'time.offset_h', value: 0 }],
+        ['{console:time.offset_h:hours_from_now}', 'var(--lcars-orange, var(--lcards-orange-medium))', { action: 'set-state', key: 'time.offset_h', value: 0 }]
+    ]);
+    // The list: in the map's own cell, over its corner. A row for each place (its reading now, the selected one
+    // outlined), which selects the place and closes the list; a last row opens the place deck. Each row is an area
+    // that closes with the key, so the shut list has no height and the map takes every tap
+    const list = cards.find((c) => c.id === 'wx_places_list');
+    assert.deepEqual([list.view_layout['grid-area'], list.view_layout['align-self'], list.layout.height], ['globe', 'start', 'auto']);
+    const shown = { visible: { when: { key: 'list.places', state: true, default: false } } };
+    assert.deepEqual(list.layout.areas, { pl_home: shown, pl_the_cottage: shown, pl_jay: shown, pl_deck: shown });
+    const cottage = list.cards.find((c) => c.id === 'wx_list_the_cottage');
+    assert.deepEqual(cottage.tap_action.values, { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage', 'list.places': false });
+    assert.deepEqual([cottage.entity, cottage.text.value.content, cottage.hold_action], ['weather.cottage', readingText('temperature'), { action: 'more-info' }]);
+    // (a place with no weather entity has its name and no reading)
+    assert.deepEqual([list.cards.find((c) => c.id === 'wx_list_jay').entity, list.cards.find((c) => c.id === 'wx_list_jay').text.value], [undefined, undefined]);
+    assert.deepEqual(list.cards.at(-1).tap_action, { action: 'set-state', values: { 'drawer.place': true, 'list.places': false, 'drawer.layers': false, 'drawer.marks': false } });
+    // one place: nothing to list, the word opens the deck
+    const one = build({ console_id: 'wx', places: PLACES.slice(0, 1) });
+    assert.equal(flat(one.view.cards).find((c) => c.id === 'wx_places_list'), undefined);
+    assert.deepEqual(flat(one.view.cards).find((c) => c.id === 'wx_showing').tap_action, { action: 'set-state', values: { 'drawer.place': true, 'drawer.layers': false, 'drawer.marks': false } });
+    assert.equal(one.declaration.keys['list.places'], undefined);
+    assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
 test('the transport: NOW over the span, PLAY over what it does while playing', () => {
     // (the three spans and the rate were four equal blocks in a row, and the rate read as a fourth span, 2026-12-28)
     const cards = flat(build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view.cards);
@@ -1110,8 +1156,8 @@ test('the starter\'s own defaults: four levels, and at rest only the drawers ret
     assert.deepEqual(cards.find((c) => c.type === 'custom:lcards-astrometrics-card').camera.view.views, ['orbit', 'region', 'area', 'local']);
     // left alone, the drawers close and nothing else returns: the layout's areas also follow the selected place and
     // the level, and returning one key of a selection without the others left the highlight on one place and the map on another
-    assert.deepEqual([out.view.reset_after, out.view.reset_keys], [300, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert']]);
-    assert.deepEqual([out.card.reset_after, out.card.reset_keys], [300, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert']]);
+    assert.deepEqual([out.view.reset_after, out.view.reset_keys], [300, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert', 'list.places']]);
+    assert.deepEqual([out.card.reset_after, out.card.reset_keys], [300, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert', 'list.places']]);
     // the switches for what stands on the map are the marks drawer's rows; the rail has the two switches over all
     // (the layers, the marks), each in its drawer's own pair, and the alerts' pair at its foot
     const rail = out.view.cards.find((c) => c.id === 'wx_rail');
@@ -1138,7 +1184,7 @@ test('the resting level and what returns when the console is left alone are aske
     const globeOf = (out) => flat(out.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
     // as asked by default: the drawers close after five minutes, the timeline returns to now, a display opens on the globe
     const plain = build({ console_id: 'wx', places: PLACES, zoom: 'area', alerts: 'alerts_canada', trackers: 'person.anna' });
-    assert.deepEqual([plain.view.reset_after, plain.view.reset_keys], [300, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert']]);
+    assert.deepEqual([plain.view.reset_after, plain.view.reset_keys], [300, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert', 'list.places']]);
     assert.equal(flat(plain.view.cards).find((c) => c.id === 'wx_timeline').control.reset_after, 300);
     assert.equal(plain.declaration.keys['view.level'].default, 0);
     // nothing returns: no reset on the layout, none on the timeline
@@ -1149,7 +1195,7 @@ test('the resting level and what returns when the console is left alone are aske
     // no tracker and no alert
     const home = build({ console_id: 'wx', places: PLACES, zoom: 'area', alerts: 'alerts_canada', trackers: 'person.anna', rest: 'view', rest_after: 10, rest_level: 'local' });
     assert.equal(home.view.reset_after, 600);
-    assert.deepEqual(home.view.reset_keys, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert', 'view.level', 'place', 'place.weather', 'place.name', 'place.point', 'tracker', 'tracker.point', 'alert.index']);
+    assert.deepEqual(home.view.reset_keys, ['drawer.layers', 'drawer.marks', 'drawer.place', 'drawer.alert', 'list.places', 'view.level', 'place', 'place.weather', 'place.name', 'place.point', 'tracker', 'tracker.point', 'alert.index']);
     // the resting level is the level key's default everywhere: in the declaration (a display opens there), and in
     // every setting that reads the key (what it shows while the key has no value)
     assert.deepEqual(home.declaration.keys['view.level'], { type: 'number', default: 3, saved: false });

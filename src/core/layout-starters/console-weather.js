@@ -358,7 +358,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display, unless `extras.place` names another
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alerts?: boolean, lightning?: boolean, events?: string[], layersOn?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
+ * @param {{ alerts?: boolean, lightning?: boolean, events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -409,6 +409,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   }
   // the drawers are never saved: a display opens at rest, the map alone
   for (const drawer of extras.drawers ?? []) keys[`drawer.${drawer}`] = { type: 'boolean', default: false, saved: false };
+  // (nor is the list of places that drops from the header's place)
+  if (extras.placeList) keys['list.places'] = { type: 'boolean', default: false, saved: false };
   // the time offset is never saved: a display left in the past starts at now again
   keys['time.offset_h'] = { type: 'number', default: 0, saved: false };
   // how PLAY runs: hours a second, and whether it starts over at the end
@@ -504,6 +506,7 @@ export default {
     { key: 'rest_place', group: 'console', when: { key: 'rest_level', not: 'orbit' }, label: 'Resting place', type: 'text', default: '', choicesOf: (/** @type {Record<string, any>} */ values) => consolePlaces(values.places).map((p) => ({ value: p.id, label: p.name })), helper: 'The place the resting level shows: the one selected on a fresh display, and the one the map returns to when it is left alone (if you ask for that below). One of the names under Places. Empty: the first place' },
     { key: 'rest', group: 'console', label: 'When it is left alone', type: 'text', default: 'drawers', options: [{ value: 'none', label: 'Nothing returns' }, { value: 'drawers', label: 'The drawers close' }, { value: 'view', label: 'The drawers close and the map returns' }], helper: 'What happens once nobody has touched the console for a while. The drawers close: and the timeline goes back to now. The map returns: also the resting level with its resting place (from orbit, the first place), and no tracker or alert selected' },
     { key: 'rest_after', group: 'console', when: { key: 'rest', not: 'none' }, label: 'After how many minutes', type: 'number', default: 5, helper: 'Minutes without a touch before it returns' },
+    { key: 'title', group: 'console', label: 'Name on the header', type: 'text', default: 'Weather', helper: 'The word the console is headed with, as a small chip on its header (the phone arrangement: its title bar)' },
     { key: 'text_size', group: 'console', label: 'Text size', type: 'text', default: 'standard', options: [{ value: 'standard', label: 'Standard' }, { value: 'large', label: 'Large' }], helper: 'Standard is read from about two metres; large from further away, with taller rows. The sizes are written into the cards: change any of them afterwards' },
     { key: 'longitude', group: 'map', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', group: 'map', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
@@ -604,6 +607,8 @@ export default {
     // (people and devices: on a wide console)
     const trackers = params.arrangement !== 'phone' ? consoleTrackers(params.trackers) : [];
     const wide = params.arrangement !== 'phone';
+    /** The console's name on its header (in capitals, as every word of the chrome) */
+    const title = (String(params.title ?? '').trim() || 'Weather').toUpperCase().slice(0, 24);
     const T = TEXT[params.text_size === 'large' ? 'large' : 'standard'];
     /** The drawers of the wide arrangement: each an area of the layout that follows `drawer.<name>` */
     /** A wide console with anything that stands on the map has a marks drawer, and a master switch over the marks */
@@ -621,7 +626,7 @@ export default {
     const placesShown = wide && places.length ? marked('places.on') : [];
     /** While the cards on the map show: a place's, and a tracker's open one */
     const cardsShown = wide && places.length ? [{ key: 'cards.on', state: true, default: true }] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0 && !wide, events: wide ? sources : [], layersOn: wide && layers.length > 0, trackers: trackers.length > 0, cards: wide && places.length > 0, marks: hasMarks, placeList: wide && places.length > 1, level: rest, place: resting ?? undefined, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -1099,6 +1104,14 @@ export default {
 
     // ── The level: a block for each stop (the highest on top), and a step either side. On a phone, a
     // row of buttons under the globe ──
+    /** One of several cards in a row of which the key's state shows one: each in a track that closes */
+    const oneOf = (/** @type {string} */ key, /** @type {[string | number, Record<string, any>][]} */ byState, /** @type {string | number} */ first) => ({
+      'grid-gap': '0px',
+      'grid-template-columns': byState.map(() => 'minmax(0, 1fr)').join(' '),
+      'grid-template-rows': 'minmax(0, 1fr)',
+      'grid-template-areas': `"${byState.map(([state]) => `s_${state}`).join(' ')}"`,
+      areas: Object.fromEntries(byState.map(([state]) => [`s_${state}`, { visible: { when: { key, state, default: state === first } } }]))
+    });
     const levelNames = ['Orbit', ...maps.map((m) => m[0].toUpperCase() + m.slice(1))];
     // (lit while its level shows. `default` is what a number that matches no key gets too, so every level is
     // named: its own, zero and any other; only a key with no value falls to the default, the resting level's)
@@ -1316,32 +1329,119 @@ export default {
     // ── Header: the title, and what the map shows now (the place, the level, the time) ──
     // (the moment the timeline is at: NOW, or its day and hour)
     const shown = { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-right', font_size: T.control };
-    const levelTitle = Object.fromEntries(levelNames.map((name, n) => [`level_${n}`, { content: `· ${name.toUpperCase()} ·`, position: 'center', font_size: T.place, show: { when: { key: 'view.level', above: n - 0.5, below: n + 0.5, default: n === rest } } }]));
     const firstName = (/** @type {string} */ position, /** @type {number} */ size) => (resting ? { first: { content: resting.name.toUpperCase(), position, font_size: size, show: { when: { key: 'place', state: '', default: true } } } } : {});
-    const header = wide ? {
-      // the wide console's title: two bars, and what the map shows in large text at the right (the
-      // place, the level and the time, each in a cell of its own so they read as one line)
-      type: 'custom:lcards-layout-card', id: `${id}_header`, ...place('header'),
+    // ── The list of places (a wide console with more than one): it drops over the map's corner under the header's
+    // place while `list.places` is on. Each place with its reading now, the selected one outlined; a tap selects
+    // it and closes the list. A last row opens the place deck. Every row is an area that closes with the key, so
+    // the shut list has no height and the map under it takes every tap ──
+    const listShown = { visible: { when: { key: 'list.places', state: true, default: false } } };
+    /** The header's parts at the right of the place, px: the level's word, the time (NOW) and the end cap, with their gaps */
+    const wordWidth = (/** @type {number} */ letters) => Math.round(letters * T.place * 0.46 + 12);
+    const HEAD = { level: levels ? Math.round(T.place * 3.6) : 0, now: wordWidth(3), moved: wordWidth(13), end: Math.round(T.row * 0.45), gap: 6 };
+    const listRight = HEAD.end + HEAD.gap + HEAD.now + HEAD.gap + (levels ? HEAD.level + HEAD.gap : 0);
+    const placesList = wide && places.length > 1 ? {
+      type: 'custom:lcards-layout-card', id: `${id}_places_list`, console: id,
+      // (as wide as LIST_WIDTH, its right edge under the header's place: the margin at its left is the rest of the map's cell)
+      view_layout: { 'grid-area': 'globe', 'align-self': 'start', 'z-index': '3', margin: `0 ${listRight}px 0 max(0px, calc(100% - ${Math.round(T.glance * 2.7) + listRight}px))` },
       layout: {
-        'grid-gap': '6px',
-        'grid-template-columns': `minmax(0, 5fr) minmax(0, 2fr) minmax(0, 8fr)${levels ? ` ${Math.round(T.place * 3.6)}px` : ''} ${Math.round(T.place * 5.2)}px`,
-        'grid-template-rows': 'minmax(0, 1fr)'
+        height: 'auto', 'grid-gap': '3px', 'grid-template-columns': 'minmax(0, 1fr)',
+        'grid-template-rows': [...places.map(() => `${T.row - 6}px`), `${Math.round(T.row * 0.7)}px`].join(' '),
+        'grid-template-areas': [...places.map((p) => `"pl_${p.id}"`), '"pl_deck"'].join('\n'),
+        areas: Object.fromEntries([...places.map((p) => `pl_${p.id}`), 'pl_deck'].map((a) => [a, listShown]))
       },
       cards: [
-        { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, height: Math.round(T.row * 0.3), view_layout: { 'align-self': 'start' }, style: { card: { color: { background: OFF } } } },
-        { type: 'custom:lcards-button', id: `${id}_bar_2`, preset: 'filled', min_height: 0, height: Math.round(T.row * 0.3), view_layout: { 'align-self': 'start' }, style: { card: { color: { background: DARK } } } },
+        ...places.map((p) => {
+          const bySelected = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? lit : quiet])), default: p === resting ? lit : quiet } });
+          const picks = selectPlace(p);
+          return {
+            type: 'custom:lcards-button', id: `${id}_list_${p.id}`, console: id, ...(p.weather ? { entity: p.weather } : {}), preset: 'outline', min_height: 0, view_layout: { 'grid-area': `pl_${p.id}` },
+            text: {
+              name: { show: false },
+              label: { content: p.name.toUpperCase(), show: true, position: 'center-left', font_size: T.control + 4, color: bySelected(ON, LIGHT), fit: true },
+              ...(p.weather ? { value: { content: readingText('temperature'), show: true, position: 'center-right', font_size: T.control + 4, color: bySelected(ON, LIGHT) } } : {})
+            },
+            style: { card: { color: { background: bySelected('var(--primary-background-color)', DEEP) } }, border: { radius: 0, color: bySelected(ON, DEEP) } },
+            tap_action: { ...picks, values: { ...picks.values, 'list.places': false } },
+            ...(p.weather ? { hold_action: { action: 'more-info' } } : {})
+          };
+        }),
         {
-          type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0,
-          text: { place: { content: '{console:place.name}', show: true, position: 'center-right', font_size: T.place }, ...firstName('center-right', T.place) }
+          type: 'custom:lcards-button', id: `${id}_list_deck`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'pl_deck' },
+          text: { name: { show: false }, label: { content: 'PLACE DECK ▸', show: true, position: 'center-right', font_size: T.fine } },
+          style: { card: { color: { background: OFF } }, border: { radius: 0 } },
+          tap_action: { action: 'set-state', values: { 'drawer.place': true, 'list.places': false, ...Object.fromEntries(SIDE_DRAWERS.filter((d) => d !== 'place' && drawers.includes(d)).map((d) => [`drawer.${d}`, false])) } }
+        }
+      ]
+    } : null;
+
+    // The wide console's header, as the references' (Titan.DS): a short cap, a long bar with a thin rule under it,
+    // small chips under the bar (the console's name, the date, the clock), and where the references have their
+    // title, what the map shows in large text: the place, the level and the time. Each of the three is a tap: the
+    // place opens the list of places (or, with one place, its deck), the level steps to the next and round again,
+    // the time returns to now. A square cap ends it.
+    const chip = (/** @type {string} */ name, /** @type {string} */ content, /** @type {boolean} */ outlined = false) => ({
+      type: 'custom:lcards-button', id: `${id}_chip_${name}`, preset: outlined ? 'outline' : 'filled', min_height: 0, view_layout: { 'grid-area': `k_${name}` },
+      text: { name: { show: false }, label: { content, show: true, position: 'center', font_size: T.fine - 2, color: outlined ? ON : OFF } },
+      style: { card: { color: { background: outlined ? 'var(--primary-background-color)' : DEEP } }, border: { radius: 0, ...(outlined ? { color: ON } : {}) } }
+    });
+    /** A chip is as wide as its words need (the header is one row of fixed parts and one bar that takes the rest) */
+    const chipWidth = (/** @type {number} */ letters) => Math.round(letters * (T.fine - 2) * 0.5 + 18);
+    const sideDrawersShut = Object.fromEntries(SIDE_DRAWERS.filter((d) => d !== 'place' && drawers.includes(d)).map((d) => [`drawer.${d}`, false]));
+    const hasList = wide && places.length > 1;
+    /** The time's word: NOW in a narrow cell, the day and hour in a wide one. The time shows one of the two, and the bar takes what the other leaves */
+    const whenWord = (/** @type {string} */ name) => ({
+      // (in the map's orange while the timeline is away from now: a tap returns it)
+      type: 'custom:lcards-button', id: `${id}_when${name === 'moved' ? '_moved' : ''}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `when_${name}` },
+      text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-right', font_size: T.place, color: name === 'moved' ? MARK : ON } },
+      tap_action: { action: 'set-state', key: 'time.offset_h', value: 0 }
+    });
+    const header = wide ? {
+      type: 'custom:lcards-layout-card', id: `${id}_header`, console: id, ...place('header'),
+      layout: {
+        'grid-gap': '6px',
+        'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr)${places.length ? ` ${wordWidth(Math.max(4, ...places.map((p) => p.name.length)))}px` : ''}${levels ? ` ${HEAD.level}px` : ''} ${HEAD.now}px ${HEAD.moved}px ${HEAD.end}px`,
+        'grid-template-rows': `${Math.round(T.row * 0.4)}px 3px minmax(0, 1fr)`,
+        'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'chips']].map((left) => `"${[...left, ...(places.length ? ['showing'] : []), ...(levels ? ['level'] : []), 'when_now', 'when_moved', 'end'].join(' ')}"`).join('\n'),
+        areas: { when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
+      },
+      cards: [
+        { type: 'custom:lcards-button', id: `${id}_bar_cap`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'cap' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'bar' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar_end`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'end' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
+        {
+          type: 'custom:lcards-layout-card', id: `${id}_chips`, view_layout: { 'grid-area': 'chips' },
+          layout: { 'grid-gap': '5px', 'grid-template-columns': `5px ${chipWidth(title.length + 3)}px ${chipWidth(10)}px ${chipWidth(5)}px minmax(0, 1fr)`, 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"k_tick k_name k_date k_clock ."' },
+          cards: [
+            { type: 'custom:lcards-button', id: `${id}_chip_tick`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'k_tick' }, style: { card: { color: { background: ON } }, border: { radius: 0 } } },
+            chip('name', `:: ${title}`, true),
+            // (the day and the clock, as Home Assistant has them: it renders the two again every minute)
+            chip('date', "{{ now().strftime('%a %-d %b') | upper }}"),
+            chip('clock', "{{ now().strftime('%H:%M') }}")
+          ]
         },
-        ...(levels ? [{ type: 'custom:lcards-button', id: `${id}_level`, console: id, preset: 'text-only', min_height: 0, text: levelTitle }] : []),
-        { type: 'custom:lcards-button', id: `${id}_when`, console: id, preset: 'text-only', min_height: 0, text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-left', font_size: T.place } } }
+        ...(places.length ? [{
+          type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'showing' },
+          text: { place: { content: '{console:place.name}', show: true, position: 'center-right', font_size: T.place }, ...firstName('center-right', T.place) },
+          tap_action: hasList ? { action: 'set-state', key: 'list.places', toggle: true, default: false } : { action: 'set-state', values: { 'drawer.place': true, ...sideDrawersShut } }
+        }] : []),
+        // (a word for each level, of which the level shows its own: a tap goes to the next, and from the last to the first)
+        ...(levels ? [{
+          type: 'custom:lcards-layout-card', id: `${id}_level`, console: id, view_layout: { 'grid-area': 'level' },
+          layout: oneOf('view.level', levelNames.map((_, n) => [n, {}]), rest),
+          cards: levelNames.map((name, n) => ({
+            type: 'custom:lcards-button', id: `${id}_word_level_${n}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `s_${n}` },
+            text: { label: { content: `· ${name.toUpperCase()} ·`, show: true, position: 'center', font_size: T.place } },
+            tap_action: { action: 'set-state', key: 'view.level', value: (n + 1) % levelNames.length }
+          }))
+        }] : []),
+        whenWord('now'), whenWord('moved')
       ]
     } : {
       type: 'custom:lcards-layout-card', id: `${id}_header`, ...place('header'),
       layout: { 'grid-gap': '8px', 'grid-template-columns': 'minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
       cards: [
-        { type: 'custom:lcards-button', id: `${id}_title`, preset: 'bar-label-left', text: { label: { content: 'WEATHER', show: true } } },
+        { type: 'custom:lcards-button', id: `${id}_title`, preset: 'bar-label-left', text: { label: { content: title, show: true } } },
         {
           type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0,
           text: {
@@ -1781,14 +1881,6 @@ export default {
     const play = (/** @type {number} */ low, /** @type {number} */ high) => ({ key: 'time.offset_h', play: 'toggle', step: 1, interval: PLAY_INTERVAL, min: low, max: ahead ? high : 0, default: 0 });
     const playLit = { key: 'time.offset_h.playing', active: ON, inactive: OFF, default: OFF };
     const nowButton = button('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 });
-    /** One of several cards in a row of which the key's state shows one: each in a track that closes */
-    const oneOf = (/** @type {string} */ key, /** @type {[string | number, Record<string, any>][]} */ byState, /** @type {string | number} */ first) => ({
-      'grid-gap': '0px',
-      'grid-template-columns': byState.map(() => 'minmax(0, 1fr)').join(' '),
-      'grid-template-rows': 'minmax(0, 1fr)',
-      'grid-template-areas': `"${byState.map(([state]) => `s_${state}`).join(' ')}"`,
-      areas: Object.fromEntries(byState.map(([state]) => [`s_${state}`, { visible: { when: { key, state, default: state === first } } }]))
-    });
     // PLAY runs to the end of the span that is chosen: a button for each span, of which the one in use shows
     const playButton = spans.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_play_spans`, console: id,
@@ -1975,7 +2067,7 @@ export default {
     } : null;
 
     const cards = wide
-      ? [header, wideLayerColumn, ...(marksColumn ? [marksColumn] : []), ...(instColumn ? [instColumn] : []), ...(band ? [band] : []), globe, .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time, ...(lanesBlock ? [lanesBlock] : [])]
+      ? [header, wideLayerColumn, ...(marksColumn ? [marksColumn] : []), ...(instColumn ? [instColumn] : []), ...(band ? [band] : []), globe, ...(placesList ? [placesList] : []), .../** @type {any[]} */ (rail ? [rail] : []), ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : []), time, ...(lanesBlock ? [lanesBlock] : [])]
       : [header, globe, ...(levelRow ? [levelRow] : []), time, layerColumn, ...(deck ? [deck] : []), ...(alertDrawer ? [alertDrawer] : [])];
     const open = (/** @type {string} */ name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     const layout = {
@@ -1995,6 +2087,7 @@ export default {
       reset_after: restSeconds,
       reset_keys: [
         ...drawers.map((d) => `drawer.${d}`),
+        ...(placesList ? ['list.places'] : []),
         ...(params.rest === 'view' ? [
           ...(levels ? ['view.level'] : []),
           ...(places.length ? ['place', 'place.weather', 'place.name', 'place.point'] : []),

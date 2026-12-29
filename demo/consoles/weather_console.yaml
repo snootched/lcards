@@ -192,6 +192,10 @@ keys:
     type: boolean
     default: false
     saved: false
+  list.places:
+    type: boolean
+    default: false
+    saved: false
   time.offset_h:
     type: number
     default: 0
