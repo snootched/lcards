@@ -12,7 +12,7 @@ import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
 import { AREA_COLORS } from '../../src/core/astrometrics/names.js';
-import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, feedCovering, readingText, eventLook, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, consoleRings, feedCovering, readingText, eventLook, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 // an alert's colour by its severity: the map's own (yellow, orange, red), the resting colour without a level
@@ -41,7 +41,7 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
         for (const p of s.params) assert.ok(['text', 'number', 'entity', 'entities', 'choices', 'layers', 'places', 'area_feed'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         // (questions in groups: every one is in a group the starter names, and one that hangs on another's answer names a real question)
         if (s.groups) for (const p of s.params) assert.ok(s.groups.some((g) => g.id === p.group), `${s.id}.${p.key}: in a group`);
-        for (const p of s.params) if (p.when) assert.ok(s.params.some((o) => o.key === p.when.key && (o.options ?? []).some((opt) => opt.value === (p.when.not ?? p.when.equals))), `${s.id}.${p.key}: its condition names a question and one of its answers`);
+        for (const p of s.params) if (p.when) assert.ok(s.params.some((o) => o.key === p.when.key && [p.when.not ?? p.when.equals, ...(p.when.in ?? [])].filter((v) => v !== undefined).every((v) => (o.options ?? []).some((opt) => opt.value === v))), `${s.id}.${p.key}: its condition names a question and its answers`);
         for (const k of ['title', 'summary', 'description', 'icon']) assert.equal(typeof s[k], 'string', `${s.id}.${k}`);
         assert.ok(!/\u2014/.test(JSON.stringify(s)), 'no em dashes in what a user reads');
         assert.equal(typeof s.build, 'function');
@@ -1075,13 +1075,31 @@ test('the local level: rings round the selected place, zones, events and the ale
     // rings round it (the street map is 8 km across 60 units): a solid one at a kilometre and a dashed one at three,
     // each named on it, with the compass points just outside the outer one
     const rings = globe.objects.filter((o) => o.type === 'ring');
-    assert.deepEqual(rings.map((o) => [o.id, o.at, o.radius, o.dash]), [['wx_ring_near', 'wx_street_selected', 7.5, undefined], ['wx_ring_far', 'wx_street_selected', 22.5, [3, 6]]]);
+    // (each on a wider ring of the page's colour, a casing, so it reads over busy streets)
+    assert.deepEqual(rings.map((o) => [o.id, o.at, o.radius, o.dash, o.width, o.color]), [
+        ['wx_ring_near_case', 'wx_street_selected', 7.5, undefined, 5, 'var(--primary-background-color, black)'], ['wx_ring_near', 'wx_street_selected', 7.5, undefined, 2, 'var(--primary-text-color)'],
+        ['wx_ring_far_case', 'wx_street_selected', 22.5, undefined, 5, 'var(--primary-background-color, black)'], ['wx_ring_far', 'wx_street_selected', 22.5, [3, 6], 2, 'var(--primary-text-color)']
+    ]);
     for (const o of rings) assert.deepEqual(o.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [0, 0.8], default: 0 } });
     const words = globe.points.filter((p) => /^wx_ring_/.test(p.id));
     assert.deepEqual(words.map((p) => [p.label, p.object, p.polar]), [
-        ['N', 'wx_ring_far', [25.13, 0]], ['E', 'wx_ring_far', [25.13, 90]], ['S', 'wx_ring_far', [25.13, 180]], ['W', 'wx_ring_far', [25.13, 270]],
+        ['N', 'wx_ring_far', [25.5, 0]], ['E', 'wx_ring_far', [25.5, 90]], ['S', 'wx_ring_far', [25.5, 180]], ['W', 'wx_ring_far', [25.5, 270]],
         ['1 KM', 'wx_ring_near', [7.5, 45]], ['3 KM', 'wx_ring_far', [22.5, 45]]
     ]);
+    // (each word on a plate of the page's colour, in the controls' size)
+    for (const p of words) assert.deepEqual(p.text.label, { position: 'center', font_size: 20, background: 'var(--primary-background-color, black)', background_padding: 4, background_radius: 0 });
+    // The distances are asked, in kilometres or miles (from Home Assistant's unit system); a ring stays inside the
+    // street map, and its name says where it is drawn
+    assert.deepEqual(consoleRings('1, 3', 'km'), { near: 1, far: 3, words: ['1 KM', '3 KM'] });
+    assert.deepEqual(consoleRings('2 0.5', 'km').words, ['0.5 KM', '2 KM']);
+    assert.deepEqual(consoleRings('', 'mi').words, ['1 MI', '2 MI']);
+    assert.deepEqual(consoleRings('1, 9', 'km'), { near: 1, far: 3.6, words: ['1 KM', '3.6 KM'] });
+    assert.deepEqual([Math.round(consoleRings('1, 2', 'mi').far * 1000) / 1000, consoleRings('1, 3', 'mi').words[1]], [3.219, '2.24 MI']);
+    assert.deepEqual(consoleRings('x', 'km').words, ['1 KM', '3 KM']);
+    const miles = starter.defaults({ hass: { config: { unit_system: { length: 'mi' } }, states: {} } });
+    assert.deepEqual([miles.ring_unit, miles.rings], ['mi', '1, 2']);
+    const inMiles = flat(build({ console_id: 'wx', places: PLACES, zoom: 'local', rings: '1, 2', ring_unit: 'mi' }).view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    assert.deepEqual(inMiles.points.filter((p) => /^wx_ring_word_(near|far)$/.test(p.id)).map((p) => p.label), ['1 MI', '2 MI']);
     // (with the places' marks: the rings are part of what stands round the place)
     const withPlaces = [{ key: 'places.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }];
     for (const p of words) assert.deepEqual([p.marker, p.visible], ['none', { when: [{ key: 'view.level', above: 1.5, default: false }, ...withPlaces] }]);

@@ -98,7 +98,8 @@ export function renderStartersTab(studio) {
  */
 function renderField(studio, starter, p, values) {
     // (a question that only applies with another one's answer: the list of layers, when the console keeps to a list)
-    if (p.when && (p.when.not !== undefined ? values[p.when.key] === p.when.not : values[p.when.key] !== p.when.equals)) return nothing;
+    // (a question that hangs on another's answer: `not`, `in` a list, or `equals`)
+    if (p.when && (p.when.not !== undefined ? values[p.when.key] === p.when.not : Array.isArray(p.when.in) ? !p.when.in.includes(values[p.when.key]) : values[p.when.key] !== p.when.equals)) return nothing;
     if (p.type === 'places') return renderPlaces(studio, starter, p, values);
     const enabled = enabledLayers(studio._catalogue);
     let value = values[p.key];

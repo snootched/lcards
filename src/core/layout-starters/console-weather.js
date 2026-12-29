@@ -188,6 +188,24 @@ export function consoleInstruments(typed) {
 const LOCAL_SPAN = 8;
 /** How far the rings round the place reach on the street map, km (a ring each kilometre) */
 const LOCAL_RINGS = 3;
+/** A mile, in kilometres */
+const MILE = 1.609344;
+/**
+ * The range rings of the local level: two distances from the selected place, in kilometres or
+ * miles. Fewer than two typed, or nothing that is a distance: 1 and 3 km, 1 and 2 miles. A ring
+ * stays inside the street map (LOCAL_SPAN across), and its name says the distance it is drawn at.
+ * @param {any} typed - two numbers ("1, 3")
+ * @param {any} unit - 'km' or 'mi'
+ * @returns {{ near: number, far: number, words: [string, string] }} the distances in kilometres, and each ring's name
+ */
+export function consoleRings(typed, unit) {
+  const miles = unit === 'mi';
+  const most = (LOCAL_SPAN * 0.45) / (miles ? MILE : 1);
+  const given = (Array.isArray(typed) ? typed : String(typed ?? '').split(/[,;\s]+/)).map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  const [near, far] = (given.length >= 2 && given[0] !== given[1] ? [given[0], given[given.length - 1]] : miles ? [1, 2] : [1, LOCAL_RINGS]).map((n) => Math.round(Math.min(n, most) * 100) / 100);
+  const word = (/** @type {number} */ n) => `${n} ${miles ? 'MI' : 'KM'}`;
+  return { near: near * (miles ? MILE : 1), far: far * (miles ? MILE : 1), words: [word(near), word(far)] };
+}
 /** The most event dots a map draws (the object's own limit): the rail's count says no more than this */
 const EVENTS_MAX = 1000;
 /** The colours of the sources of events, in the order the sources are given: theme colours, the first the map's orange */
@@ -517,6 +535,8 @@ export default {
     { key: 'latitude', group: 'map', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
     { key: 'places', group: 'map', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts show that place\'s weather; hold one to go a level closer. The first place is the one selected to begin with, unless a resting level below orbit names another. A place can have instruments of its own (an outdoor sensor, a rain gauge): they are listed beside its street map at the local level, in the wide arrangement' },
     { key: 'zones', group: 'map', label: 'Zones on the street map', type: 'entities', domain: ['zone'], default: '', helper: 'Zones to mark at the local level, each with its radius and its name (work, school). A place that is a zone is marked already. Empty: none' },
+    { key: 'rings', group: 'map', when: { key: 'zoom', in: ['area', 'local'] }, label: 'Ring distances', type: 'text', default: '1, 3', helper: 'Two distances for the range rings round the selected place at the local level, in the unit below. The street map is 8 km across, so a ring past 3.6 km (2.2 miles) is drawn there' },
+    { key: 'ring_unit', group: 'map', when: { key: 'zoom', in: ['area', 'local'] }, label: 'Ring unit', type: 'text', default: 'km', options: [{ value: 'km', label: 'Kilometres' }, { value: 'mi', label: 'Miles' }], helper: 'Filled in from the unit system of your Home Assistant' },
     { key: 'zoom', group: 'map', label: 'Zoom levels', type: 'text', default: 'area', options: [{ value: 'area', label: 'Orbit, region, area and local' }, { value: 'local', label: 'Orbit, region and local' }, { value: 'region', label: 'Orbit and region' }, { value: 'none', label: 'Orbit only' }], helper: 'Orbit is the globe. Region adds a regional map, local also a street map of the selected place, and area a map of about 150 km between the two (where a radar shows what is coming). The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
     { key: 'detail', group: 'map', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], helper: 'Low: coast, large lakes, borders, a few names. Medium: also rivers, state borders, motorways. High: smaller lakes, finer lines, trunk roads, more names' },
     { key: 'region_width', group: 'map', label: 'Region width', type: 'text', default: '1500', options: [{ value: '500', label: '500 km' }, { value: '1000', label: '1,000 km' }, { value: '1500', label: '1,500 km' }, { value: '2500', label: '2,500 km' }], helper: 'How wide the regional map is: the frame the map shows of the selected place and returns to. 500 km: a city and its surroundings. 1,000 km: a province or a small country. 1,500 km: a region, a weather system across it. 2,500 km: most of a continent' },
@@ -540,6 +560,8 @@ export default {
     // (the HA-LCARS font scale helper, when it is set: the console's text and rows are built at that scale)
     const fontScale = Number(hass?.states?.['input_number.lcars_font_scale']?.state);
     if (Number.isFinite(fontScale) && fontScale > 0 && fontScale !== 1) out.text_scale = Math.min(2, Math.max(0.5, fontScale));
+    // (miles where Home Assistant measures in miles: the rings of the local level at 1 and 2)
+    if (hass?.config?.unit_system?.length === 'mi') { out.ring_unit = 'mi'; out.rings = '1, 2'; }
     const weather = Object.keys(hass?.states ?? {}).find((id) => id.startsWith('weather.'));
     const home = hass?.states?.['zone.home'];
     if (home || weather) out.places = [{ entity: home ? 'zone.home' : '', ...(home ? {} : { latitude: Number(hass?.config?.latitude) || 0, longitude: Number(hass?.config?.longitude) || 0 }), name: home?.attributes?.friendly_name || 'Home', weather: weather ?? '' }];
@@ -846,6 +868,8 @@ export default {
     /** The rings show with the street map, fainter than it */
     const ringsShown = { map_range: shownAt(LV.local, 0.8) };
     /** (and with the places' marks: they are part of what stands round the place) */
+    /** The two rings' distances, as asked, in kilometres (a ring is held inside the street map), and their names */
+    const rings = consoleRings(params.rings, params.ring_unit);
     const ringsVisible = placesShown.length ? { visible: { when: allOf(placesShown) } } : {};
     const zones = hasStreets ? consoleZones(params.zones, places.map((p) => p.entity).filter(Boolean)) : [];
     const overStreets = hasStreets ? [
@@ -853,22 +877,25 @@ export default {
       // band over the map. Not selectable here: a tap anywhere would select it and take the map to its middle
       ...(feed ? [{ type: 'areas', id: `${id}_alerts_streets`, object: `${id}_streets`, feed, ...onStreets, visible: { when: allOf(marked('alerts.on')) } }] : []),
       ...dotsOn('streets', onStreets),
-      // range rings round the place: a street map has no scale of its own. A solid ring at one kilometre
-      // and a dashed one at three, each named, with the compass points outside the outer one
-      { type: 'ring', id: `${id}_ring_near`, at: streetSelected, radius: Math.round(KM * 100) / 100, width: 1.5, color: 'theme:colors.ui.secondary', opacity: ringsShown, ...ringsVisible },
-      { type: 'ring', id: `${id}_ring_far`, at: streetSelected, radius: Math.round(LOCAL_RINGS * KM * 100) / 100, width: 1.5, dash: [3, 6], color: 'theme:colors.ui.secondary', opacity: ringsShown, ...ringsVisible }
+      // range rings round the place: a street map has no scale of its own. A solid ring at the nearer distance and
+      // a dashed one at the farther, each named, with the compass points outside the outer one. Each lies on a
+      // wider dark ring (a casing, as a road has on a map), so it reads over the busiest streets
+      ...[['near', rings.near, undefined], ['far', rings.far, [3, 6]]].flatMap(([name, km, dash]) => [
+        { type: 'ring', id: `${id}_ring_${name}_case`, at: streetSelected, radius: Math.round(Number(km) * KM * 100) / 100, width: 5, color: PAGE, opacity: ringsShown, ...ringsVisible },
+        { type: 'ring', id: `${id}_ring_${name}`, at: streetSelected, radius: Math.round(Number(km) * KM * 100) / 100, width: 2, ...(dash ? { dash } : {}), color: LIGHT, opacity: ringsShown, ...ringsVisible }
+      ])
     ] : [];
     /** A word on the rings: it stands at a distance and a bearing from the selected place (on the ring it names) */
     const ringWord = (/** @type {string} */ name, /** @type {string} */ text, /** @type {number} */ km, /** @type {number} */ bearing, /** @type {string} */ ring) => ({
-      // (in the fine print's size and the light colour: read at a glance over the map's lines)
-      id: `${id}_ring_${name}`, object: `${id}_ring_${ring}`, polar: [Math.round(km * KM * 100) / 100, bearing], marker: 'none', label: text, style: 'tiny', overlap: true,
-      text: { label: { position: 'center', font_size: T.fine } }, color: LIGHT, visible: { when: allOf(atLevel(LV.local), placesShown) }
+      // (on a plate of the page's own colour, in the controls' size: read at a glance over the map's lines)
+      id: `${id}_ring_word_${name}`, object: `${id}_ring_${ring}`, polar: [Math.round(km * KM * 100) / 100, bearing], marker: 'none', label: text, style: 'tiny', overlap: true,
+      text: { label: { position: 'center', font_size: T.control, background: PAGE, background_padding: 4, background_radius: 0 } }, color: LIGHT, visible: { when: allOf(atLevel(LV.local), placesShown) }
     });
     const streetPoints = hasStreets ? [
       { id: streetSelected, object: `${id}_streets`, latlon: { point_key: 'place.point', point: pointOf(resting) }, marker: 'none' },
       // (north, east, south and west just outside the outer ring; each ring's distance on it, to the north-east)
-      ringWord('n', 'N', LOCAL_RINGS + 0.35, 0, 'far'), ringWord('e', 'E', LOCAL_RINGS + 0.35, 90, 'far'), ringWord('s', 'S', LOCAL_RINGS + 0.35, 180, 'far'), ringWord('w', 'W', LOCAL_RINGS + 0.35, 270, 'far'),
-      ringWord('near_km', '1 KM', 1, 45, 'near'), ringWord('far_km', `${LOCAL_RINGS} KM`, LOCAL_RINGS, 45, 'far'),
+      ringWord('n', 'N', rings.far + 0.4, 0, 'far'), ringWord('e', 'E', rings.far + 0.4, 90, 'far'), ringWord('s', 'S', rings.far + 0.4, 180, 'far'), ringWord('w', 'W', rings.far + 0.4, 270, 'far'),
+      ringWord('near', rings.words[0], rings.near, 45, 'near'), ringWord('far', rings.words[1], rings.far, 45, 'far'),
       // the other zones, each with its radius and its name
       ...zones.map((z) => ({
         id: `${id}_zone_${z.id}`, entity: z.entity, latlon: { entity: z.entity }, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 4) }, label: z.name, style: 'place',

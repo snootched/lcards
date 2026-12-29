@@ -9270,10 +9270,10 @@ cards:
           point_key: place.point
           point: weather_console_place_toronto
         marker: none
-      - id: weather_console_ring_n
+      - id: weather_console_ring_word_n
         object: weather_console_ring_far
         polar:
-          - 25.13
+          - 25.5
           - 0
         marker: none
         label: 'N'
@@ -9282,7 +9282,10 @@ cards:
         text:
           label:
             position: center
-            font_size: 16
+            font_size: 20
+            background: var(--primary-background-color, black)
+            background_padding: 4
+            background_radius: 0
         color: var(--primary-text-color)
         visible:
           when:
@@ -9295,10 +9298,10 @@ cards:
             - key: marks.on
               state: true
               default: true
-      - id: weather_console_ring_e
+      - id: weather_console_ring_word_e
         object: weather_console_ring_far
         polar:
-          - 25.13
+          - 25.5
           - 90
         marker: none
         label: E
@@ -9307,7 +9310,10 @@ cards:
         text:
           label:
             position: center
-            font_size: 16
+            font_size: 20
+            background: var(--primary-background-color, black)
+            background_padding: 4
+            background_radius: 0
         color: var(--primary-text-color)
         visible:
           when:
@@ -9320,10 +9326,10 @@ cards:
             - key: marks.on
               state: true
               default: true
-      - id: weather_console_ring_s
+      - id: weather_console_ring_word_s
         object: weather_console_ring_far
         polar:
-          - 25.13
+          - 25.5
           - 180
         marker: none
         label: S
@@ -9332,7 +9338,10 @@ cards:
         text:
           label:
             position: center
-            font_size: 16
+            font_size: 20
+            background: var(--primary-background-color, black)
+            background_padding: 4
+            background_radius: 0
         color: var(--primary-text-color)
         visible:
           when:
@@ -9345,10 +9354,10 @@ cards:
             - key: marks.on
               state: true
               default: true
-      - id: weather_console_ring_w
+      - id: weather_console_ring_word_w
         object: weather_console_ring_far
         polar:
-          - 25.13
+          - 25.5
           - 270
         marker: none
         label: W
@@ -9357,7 +9366,10 @@ cards:
         text:
           label:
             position: center
-            font_size: 16
+            font_size: 20
+            background: var(--primary-background-color, black)
+            background_padding: 4
+            background_radius: 0
         color: var(--primary-text-color)
         visible:
           when:
@@ -9370,7 +9382,7 @@ cards:
             - key: marks.on
               state: true
               default: true
-      - id: weather_console_ring_near_km
+      - id: weather_console_ring_word_near
         object: weather_console_ring_near
         polar:
           - 7.5
@@ -9382,7 +9394,10 @@ cards:
         text:
           label:
             position: center
-            font_size: 16
+            font_size: 20
+            background: var(--primary-background-color, black)
+            background_padding: 4
+            background_radius: 0
         color: var(--primary-text-color)
         visible:
           when:
@@ -9395,7 +9410,7 @@ cards:
             - key: marks.on
               state: true
               default: true
-      - id: weather_console_ring_far_km
+      - id: weather_console_ring_word_far
         object: weather_console_ring_far
         polar:
           - 22.5
@@ -9407,7 +9422,10 @@ cards:
         text:
           label:
             position: center
-            font_size: 16
+            font_size: 20
+            background: var(--primary-background-color, black)
+            background_padding: 4
+            background_radius: 0
         color: var(--primary-text-color)
         visible:
           when:
@@ -10710,11 +10728,59 @@ cards:
               state: true
               default: true
       - type: ring
+        id: weather_console_ring_near_case
+        at: weather_console_street_selected
+        radius: 7.5
+        width: 5
+        color: var(--primary-background-color, black)
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 2
+              - 3
+            output:
+              - 0
+              - 0.8
+            default: 0
+        visible:
+          when:
+            - key: places.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+      - type: ring
         id: weather_console_ring_near
         at: weather_console_street_selected
         radius: 7.5
-        width: 1.5
-        color: theme:colors.ui.secondary
+        width: 2
+        color: var(--primary-text-color)
+        opacity:
+          map_range:
+            key: view.level
+            input:
+              - 2
+              - 3
+            output:
+              - 0
+              - 0.8
+            default: 0
+        visible:
+          when:
+            - key: places.on
+              state: true
+              default: true
+            - key: marks.on
+              state: true
+              default: true
+      - type: ring
+        id: weather_console_ring_far_case
+        at: weather_console_street_selected
+        radius: 22.5
+        width: 5
+        color: var(--primary-background-color, black)
         opacity:
           map_range:
             key: view.level
@@ -10737,11 +10803,11 @@ cards:
         id: weather_console_ring_far
         at: weather_console_street_selected
         radius: 22.5
-        width: 1.5
+        width: 2
         dash:
           - 3
           - 6
-        color: theme:colors.ui.secondary
+        color: var(--primary-text-color)
         opacity:
           map_range:
             key: view.level
