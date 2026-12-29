@@ -278,3 +278,27 @@ test('weather: the service is told when Home Assistant is back, and when the int
         delete window.lcards;
     }
 });
+
+test('storage: a listener of a global key hears of its changes, of a reset and of a reconnect, until it stops', async () => {
+    const conn = fakeConnection([INFO]);
+    const svc = new IntegrationService();
+    svc.updateHass({ connection: conn });
+    await svc.onReady();
+    await flush();
+    const heard = [];
+    svc.onStorageChanged('places', () => { throw new Error('a broken listener'); });
+    const stop = svc.onStorageChanged('places', () => heard.push('places'));
+    svc.onStorageChanged('other', () => heard.push('other'));
+    svc._handleLcardsEvent({ action: 'storage_changed', keys: ['places', 'unheard'] });
+    assert.deepEqual(heard, ['places'], 'only its own key, and a broken listener stops nobody');
+    svc._handleLcardsEvent({ action: 'storage_changed', keys: [], all: true });
+    assert.deepEqual(heard, ['places', 'places', 'other']);
+    conn.fire('disconnected');
+    conn.fire('ready');
+    await flush();
+    assert.deepEqual(heard.slice(3), ['places', 'other']);
+    stop();
+    svc._handleLcardsEvent({ action: 'storage_changed', keys: ['places'] });
+    svc._handleLcardsEvent({ action: 'storage_changed' });
+    assert.equal(heard.length, 5);
+});

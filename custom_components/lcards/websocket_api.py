@@ -133,6 +133,21 @@ def _require_admin(connection, msg: dict) -> bool:
     return True
 
 
+def _announce_storage(hass: HomeAssistant, keys: list[str] | None) -> None:
+    """Tell every open page which shared settings changed (``storage_changed``).
+
+    Names of global keys only, never a value: a page that uses one reads it
+    again. A user's or a device's own record is left out (a non-admin may not
+    learn of it). None: everything may have changed (the store was reset).
+    """
+    if keys is None:
+        hass.bus.async_fire("lcards_event", {"action": "storage_changed", "keys": [], "all": True})
+        return
+    shared = [k for k in keys if not k.startswith((f"{STORAGE_NS_USER}_", f"{STORAGE_NS_DEVICE}_"))]
+    if shared:
+        hass.bus.async_fire("lcards_event", {"action": "storage_changed", "keys": shared})
+
+
 async def _owner_exists(hass: HomeAssistant, record) -> bool:
     """False when the record's owner is no longer a Home Assistant user."""
     owner = record_owner(record)
@@ -261,10 +276,11 @@ async def ws_lcards_info(
             # own_user_reload: a non-admin may relay reload_connection_config to
             # their own sessions through lcards/fire_event.
             # storage_get_many: lcards/storage/get_many reads several global keys at once.
+            # storage_events: the storage_changed event names the shared keys that changed.
             # kiosk_palette: lcards/palette/get and the palette_changed event.
             # console_state: the lcards/console/* commands (console.py).
             # weather_layers: the layer endpoint and the lcards/weather/* commands (weather_layers/).
-            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", console_state.CAPABILITY, weather_layers.CAPABILITY, weather_layers.PEEK_CAPABILITY, weather_layers.AREAS_PEEK_CAPABILITY, weather_layers.AREAS_ENTITY_CAPABILITY],
+            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "storage_events", "kiosk_palette", "fonts", "fonts_native", console_state.CAPABILITY, weather_layers.CAPABILITY, weather_layers.PEEK_CAPABILITY, weather_layers.AREAS_PEEK_CAPABILITY, weather_layers.AREAS_ENTITY_CAPABILITY],
         },
     )
 
@@ -381,6 +397,7 @@ async def ws_storage_set(
     if storage is None:
         return
     await storage.async_set(msg["data"])
+    _announce_storage(hass, list(msg["data"]))
     connection.send_result(msg["id"], {"ok": True, "keys": list(msg["data"].keys())})
 
 
@@ -406,6 +423,8 @@ async def ws_storage_delete(
     if storage is None:
         return
     existed = await storage.async_delete(msg["key"])
+    if existed:
+        _announce_storage(hass, [msg["key"]])
     connection.send_result(msg["id"], {"ok": True, "existed": existed})
 
 
@@ -432,6 +451,8 @@ async def ws_storage_delete_many(
     if storage is None:
         return
     removed = await storage.async_delete_many(msg["keys"])
+    if removed:
+        _announce_storage(hass, msg["keys"])
     connection.send_result(msg["id"], {"ok": True, "removed": removed})
 
 
@@ -456,6 +477,7 @@ async def ws_storage_reset(
     if storage is None:
         return
     await storage.async_reset()
+    _announce_storage(hass, None)
     connection.send_result(msg["id"], {"ok": True})
 
 

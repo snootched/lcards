@@ -50,11 +50,15 @@ export class IntegrationService extends BaseService {
          * Known capabilities:
          *   - ``scoped_storage`` — per-user / per-device namespaced WS commands
          *   - ``storage_get_many``: lcards/storage/get_many reads several global keys at once
+         *   - ``storage_events``: the storage_changed event says which global keys changed (onStorageChanged)
          *   - ``kiosk_palette``: lcards/palette/get and the palette_changed event (KioskSatelliteBridge)
          *
          * @type {Set<string>}
          */
         this.capabilities = new Set();
+
+        /** @private - who wants to hear of a changed global key: key → callbacks @type {Map<string, Set<() => void>>} */
+        this._storageListeners = new Map();
 
         /** @private — cached HASS reference updated on every updateHass() call */
         this._hass = null;
@@ -308,6 +312,7 @@ export class IntegrationService extends BaseService {
             this._startEventListener();
             // the weather layers this page holds were held in the Home Assistant that has gone
             window.lcards?.core?.weatherLayerService?.restarted?.();
+            this._tellStorage(null);
             // consoles subscribe again, now that the integration answers (the library's own one try comes too early)
             window.lcards?.core?.consoleStateService?.restarted?.();
             // fonts may have changed while the connection was down (a restart, another tab)
@@ -399,6 +404,35 @@ export class IntegrationService extends BaseService {
             .then((r) => r?.value, () => undefined)));
         keys.forEach((key, i) => { out[key] = values[i]; });
         return out;
+    }
+
+    /**
+     * Hear when a global key was changed on any page, and after Home Assistant was away (it may have
+     * changed meanwhile). The value is not sent: read it again. Without the `storage_events`
+     * capability only the second is heard.
+     * @param {string} key @param {() => void} callback
+     * @returns {() => void} stop
+     */
+    onStorageChanged(key, callback) {
+        const set = this._storageListeners.get(key) ?? new Set();
+        this._storageListeners.set(key, set.add(callback));
+        return () => {
+            set.delete(callback);
+            if (!set.size && this._storageListeners.get(key) === set) this._storageListeners.delete(key);
+        };
+    }
+
+    /** @param {string[] | null} keys - the keys that changed (null: any may have) @private */
+    _tellStorage(keys) {
+        for (const key of keys ?? [...this._storageListeners.keys()]) {
+            for (const callback of [...(this._storageListeners.get(key) ?? [])]) {
+                try {
+                    callback();
+                } catch (err) {
+                    lcardsLog.warn(`[IntegrationService] a listener of storage key '${key}' failed:`, err);
+                }
+            }
+        }
     }
 
     /**
@@ -594,6 +628,11 @@ export class IntegrationService extends BaseService {
             case 'weather_started':
                 // a weather layer has a new frame, its settings changed, or the integration was reloaded (WeatherLayerService)
                 window.lcards?.core?.weatherLayerService?.handleEvent(payload);
+                break;
+
+            case 'storage_changed':
+                // a shared setting was saved or deleted on some page (its name only: who uses it reads it again)
+                this._tellStorage(payload.all === true ? null : Array.isArray(payload.keys) ? payload.keys : []);
                 break;
 
             case 'fonts_changed':

@@ -558,11 +558,12 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const layers = /** @type {[string, any][]} */ (Object.entries(this._catalogue?.layers ?? {}));
         const tiles = layerTiles(this._catalogue, this._status, { search: this._search, filter: this._filter });
         const feeds = Object.values(this._areaFeeds);
+        // (in the order of the guide above them: who publishes, what they give, what it costs)
         const tabs = [
-            { id: 'layers', icon: 'mdi:layers-outline', label: `Layers · ${tiles.enabled} on` },
-            ...(feeds.length ? [{ id: 'areas', icon: 'mdi:vector-polygon', label: `Alert feeds · ${feeds.filter((f) => f.enabled).length} on` }] : []),
             // (every source: the built-in providers, and for an administrator the sources of their own)
             { id: 'sources', icon: 'mdi:satellite-uplink', label: `Sources · ${new Set([...Object.keys(this._catalogue?.sources ?? {}), ...(admin ? Object.keys(this._settings?.user?.layers ?? {}) : [])]).size}` },
+            { id: 'layers', icon: 'mdi:layers-outline', label: `Layers · ${tiles.enabled} on` },
+            ...(feeds.length ? [{ id: 'areas', icon: 'mdi:vector-polygon', label: `Alert feeds · ${feeds.filter((f) => f.enabled).length} on` }] : []),
             ...(admin && this._stats ? [{ id: 'usage', icon: 'mdi:chart-box-outline', label: 'Usage' }] : []),
         ];
         const tab = tabs.some((t) => t.id === this._subTab) ? this._subTab : 'layers';

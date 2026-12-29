@@ -26,14 +26,14 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 
 | Sub-tab | What it is for |
 |---|---|
+| [Sources](#sources) | Every provider with what it feeds, its key and its credit, and the [sources of your own](#your-own-sources) (administrators) |
 | [Layers](#layers) | Every weather layer as a picture tile with its switch, and the detail of the one you pick: its source and how much of it is kept |
 | [Alert feeds](#alert-feeds) | Feeds of outlined areas, such as weather alert areas |
-| [Sources](#sources) | Every provider with what it feeds, its key and its credit, and the [sources of your own](#your-own-sources) (administrators) |
 | [Usage](#usage) | What was asked of each provider, what each layer was sent and what the cache holds (administrators) |
 
 Every sub-tab works the same way: tiles on the left, and the picked tile's detail beside them. On a narrow page the detail opens under the picked tile, and a second pick closes it.
 
-An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage` (`layers`, `areas`, `sources` or `usage`).
+An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage` (`sources`, `layers`, `areas` or `usage`).
 
 ## Layers
 

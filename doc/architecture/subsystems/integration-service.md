@@ -117,6 +117,7 @@ Use `onReady()` rather than reading `available` early or the private `_probed` /
 ```javascript
 integration.capabilities.has('scoped_storage')          // per-user / per-device storage commands exist
 integration.capabilities.has('scoped_storage_replace')  // their set commands take replace: true
+integration.capabilities.has('storage_events')          // storage_changed names the global keys that changed
 integration.capabilities.has('own_user_reload')         // a non-admin may fire reload_connection_config to their own sessions
 ```
 
@@ -203,6 +204,7 @@ Both lists together mean union: matching either is enough. The Python side resol
 
 | `payload.action` | What the browser does |
 |---|---|
+| `storage_changed` | Every callback registered with `onStorageChanged(key, callback)` for one of `payload.keys` (all of them with `all: true`, and after a reconnect): the listener reads its key again |
 | `fonts_changed` | `assetManager.reloadUserFonts(hass, payload.revision)` when the backend has the `fonts` capability: the user fonts stylesheet is fetched again and the fonts record re-read (LCARdS Config > Fonts saved, or a file was added or deleted). After the probe the record is read once (`loadUserFontSettings`), and again after a reconnect |
 | `reload` | `window.location.reload()` |
 | `set_log_level` | `window.lcards.setGlobalLogLevel(payload.level)`; levels include `off` |

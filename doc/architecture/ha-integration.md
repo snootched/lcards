@@ -367,13 +367,14 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `version` | `DOMAIN_VERSION`, the full version with any `-dev.N` suffix |
 | `storage_key_count` | number of top-level keys in the store (scoped records included), or `null` before `async_setup_entry` |
 | `options` | the five options with defaults filled in, or `null` when there is no config entry |
-| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", "console_state", "weather_layers", "weather_peek", "weather_areas_peek", "weather_areas_entity"]` |
+| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "storage_events", "kiosk_palette", "fonts", "fonts_native", "console_state", "weather_layers", "weather_peek", "weather_areas_peek", "weather_areas_entity"]` |
 
 | Capability | Meaning |
 |---|---|
 | `scoped_storage` | The `storage/user/*`, `users/*`, `device/*` and `devices/*` commands exist |
 | `scoped_storage_replace` | The four scoped `set` commands accept `replace: true`; `ScopedSettingsService.write()` sends it only when this is advertised |
 | `storage_get_many` | `lcards/storage/get_many` reads several global keys in one call; `IntegrationService.readStorageMany()` falls back to one `storage/get` per key without it. `ScopedSettingsService.readMany()` uses it to read the connection overlay's settings in one call per scope (2026-11-18) |
+| `storage_events` | `storage/set`, `delete`, `delete_many` and `reset` fire `lcards_event` with `{ action: "storage_changed", keys }`: the names of the global keys that changed, never a value; a user's or a device's record is left out; `all: true` after a reset |
 | `own_user_reload` | A non-admin may send `reload_connection_config` to their own sessions through `lcards/fire_event` |
 | `fonts` | The font manager: `lcards/fonts/*`, `/api/lcards/fonts.css` and the upload view |
 | `fonts_native` | `lcards/fonts/native`, the font list for native apps |
