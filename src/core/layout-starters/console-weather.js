@@ -106,6 +106,8 @@ const READING_FORMAT = /** @type {Record<string, [number, string]>} */ ({
   wind_speed: [0, 'wind_speed_unit'], wind_gust_speed: [0, 'wind_speed_unit'], pressure: [0, 'pressure_unit'],
   precipitation: [1, 'precipitation_unit'], humidity: [0, '%'], cloud_coverage: [0, '%'], uv_index: [0, '']
 });
+/** The way the wind blows from, as a compass point (nothing where the entity does not say) */
+const WIND_FROM = "[[[ const b = entity && entity.attributes ? entity.attributes.wind_bearing : null; if (b === undefined || b === null || b === '') return ''; return Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b); ]]]";
 /** The readings a deck has unless the starter is told otherwise */
 const READINGS_DEFAULT = 'temperature, precipitation, wind, humidity, pressure, cloud';
 
@@ -290,12 +292,12 @@ export const NO_WEATHER = 'none';
  * (a temperature to a tenth, a wind or a pressure to a whole number) with its unit, the wind with
  * the way it blows from (9 km/h NW); or `-` where there is none: no weather entity for the place,
  * no forecast for the timeline's time, or an attribute the entity does not report.
- * @param {string} attribute @returns {string} a JavaScript template
+ * @param {string} attribute @param {boolean} [from] - with the way the wind blows from @returns {string} a JavaScript template
  */
-export const readingText = (attribute) => {
+export const readingText = (attribute, from = true) => {
   const [digits, unit] = READING_FORMAT[attribute] ?? [1, ''];
   // (a unit is one of the entity's own unit attributes, or written here; inches of mercury keep two places)
-  return `[[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['${attribute}'] : undefined; if (a === undefined || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = ${unit.endsWith('_unit') ? `at['${unit}'] || ''` : `'${unit}'`}; const places = unit === 'inHg' ? 2 : ${digits}; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : '');${attribute === 'wind_speed' ? " const b = at.wind_bearing; if (b !== undefined && b !== null && b !== '') text += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b));" : ''} return text; ]]]`;
+  return `[[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['${attribute}'] : undefined; if (a === undefined || a === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = ${unit.endsWith('_unit') ? `at['${unit}'] || ''` : `'${unit}'`}; const places = unit === 'inHg' ? 2 : ${digits}; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : '');${attribute === 'wind_speed' && from ? " const b = at.wind_bearing; if (b !== undefined && b !== null && b !== '') text += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b));" : ''} return text; ]]]`;
 };
 
 /** An entity id @param {any} v @returns {string} */
@@ -499,6 +501,13 @@ const wideGrid = (text, alert, deck, lanes = 0, inst = false, marks = false) => 
   };
 };
 
+/** The widths of the chrome font's capitals, in parts of its size (Antonio; a letter that is not here counts 0.47) */
+const LETTERS = /** @type {Record<string, number>} */ ({
+  ...Object.fromEntries([...'0123456789'].map((d) => [d, 0.417])), ' ': 0.241, '·': 0.234, ':': 0.239, '-': 0.34,
+  A: 0.443, B: 0.448, C: 0.448, D: 0.466, E: 0.369, F: 0.365, G: 0.458, H: 0.48, I: 0.242, J: 0.428, K: 0.444, L: 0.339, M: 0.633,
+  N: 0.495, O: 0.461, P: 0.437, Q: 0.461, R: 0.458, S: 0.404, T: 0.307, U: 0.466, V: 0.431, W: 0.654, X: 0.389, Y: 0.404, Z: 0.337
+});
+
 /** The column the timeline's NOW and PLAY stand in, and the deck's readings above them: the deck's chart then lies over the timeline's own hours */
 const TIME_SIDE = 'clamp(190px, 19%, 300px)';
 
@@ -507,7 +516,9 @@ const CHART_AXIS = 44;
 /** The tab at a pane's left (a group's split and join), px: it comes out of the axis room, so the plots keep their edge */
 const PANE_TAB = 22;
 /** The least a pane of the deck is high, px: with more panes than fit the block scrolls */
-const PANE_MIN = 56;
+const PANE_MIN = 72;
+/** A text that shrinks to its room and never breaks into a second line */
+const ONE_LINE = { max_lines: 1 };
 /** Readings that share a unit: one pane of several lines, or split, a pane each */
 const UNIT_GROUPS = [['temperature', 'feels_like', 'dew_point'], ['wind', 'gusts'], ['humidity', 'cloud']];
 /** The colours of a group's lines, in the readings' order: the lit colour, the light text, the structure's grey */
@@ -1236,17 +1247,17 @@ export default {
     const byLevel = (/** @type {number} */ n, /** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: n === 0
       ? { key: 'view.level', zero: lit, non_zero: quiet, default: rest === 0 ? lit : quiet }
       : { key: 'view.level', [String(n)]: lit, zero: quiet, non_zero: quiet, default: rest === n ? lit : quiet } });
-    /** A small square in a block's corner, as the references' blocks have */
-    const corner = (/** @type {any} */ color, /** @type {string} */ position = 'top-left') => ({ mark: { content: '■', show: true, position, font_size: 8, color } });
     /** A level's block on the rail: dark, and the selected one outlined in the lit colour (the references' selected module) */
     const levelBlock = (/** @type {string} */ name, /** @type {number} */ n) => ({
       type: 'custom:lcards-button', id: `${id}_level_${name.toLowerCase()}`, console: id, preset: 'outline', min_height: 0, view_layout: { 'grid-area': `l_${n}` },
-      text: { name: { show: false }, label: { content: name.toUpperCase(), show: true, position: 'bottom-right', font_size: T.control, color: byLevel(n, ON, OFF) }, ...corner(byLevel(n, ON, DARK)) },
+      text: { name: { show: false }, label: { content: name.toUpperCase(), show: true, position: 'bottom-right', font_size: T.control, color: byLevel(n, ON, OFF) } },
       style: { card: { color: { background: byLevel(n, 'var(--primary-background-color)', DEEP) } }, border: { color: byLevel(n, ON, DEEP) } },
       tap_action: { action: 'set-state', key: 'view.level', value: n }
     });
     /** A deep block of the rail with light text: a step of the level */
     const deep = (/** @type {Record<string, any>} */ card) => ({ ...card, text: { name: { show: false }, label: { ...card.text.label, color: OFF } }, style: { card: { color: { background: DEEP } } } });
+    /** What stands between two groups of the rail, over the grid's own gap, px */
+    const GROUP = 10;
     const zoom = levels ? [
       ...levelNames.map((name, n) => levelBlock(name, n)),
       deep(step('zoom_in', '+', 1, 'zin')),
@@ -1254,7 +1265,7 @@ export default {
       // north up again after a twist: the map's heading alone (its row is there on the maps, not over the globe).
       // A small dark pill, as the references' utility pills
       {
-        type: 'custom:lcards-button', id: `${id}_north`, preset: 'lozenge', min_height: 0, view_layout: { 'grid-area': 'north' },
+        type: 'custom:lcards-button', id: `${id}_north`, preset: 'lozenge', min_height: 0, view_layout: { 'grid-area': 'north', margin: `0 0 ${GROUP}px 0` },
         text: { name: { show: false }, label: { content: 'NORTH UP', show: true, position: 'center', font_size: T.fine, color: OFF } },
         style: { card: { color: { background: DEEP } } },
         tap_action: { action: 'fly-to', card: `${id}_globe`, view: 'north', duration: 600 }
@@ -1348,8 +1359,7 @@ export default {
           type: 'custom:lcards-button', id: `${id}_${name}_all`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `c_${name}` },
           text: {
             name: { show: false },
-            label: { content: drawerNames[name].count, show: true, position: 'center', font_size: T.value, color: { map_range: { key: all, active: dark, inactive: OFF, default: dark } } },
-            ...corner({ map_range: { key: all, active: dark, inactive: DARK, default: dark } })
+            label: { content: drawerNames[name].count, show: true, position: 'center', font_size: T.value, color: { map_range: { key: all, active: dark, inactive: OFF, default: dark } } }
           },
           style: { card: { color: { background: { map_range: { key: all, active: ON, inactive: DEEP, default: ON } } } } },
           tap_action: { action: 'set-state', key: all, toggle: true, default: true }
@@ -1370,14 +1380,13 @@ export default {
     };
     // (twelve columns: a count or a switch takes five and its name seven; the two steps take six each)
     const twelve = (/** @type {string} */ a, /** @type {string} */ b = a, /** @type {number} */ first = 5) => `${Array(first).fill(a).join(' ')} ${Array(12 - first).fill(b).join(' ')}`;
-    /** A block that only fills the rail: an elbow at its top or foot (with the references' small square), or what is left between */
-    const fill = (/** @type {string} */ name, /** @type {string} */ colour, /** @type {Record<string, number> | null} */ radius = null, /** @type {string | null} */ square = null) => ({
+    /** A block that only fills the rail: an elbow at its top or foot, or what is left between */
+    const fill = (/** @type {string} */ name, /** @type {string} */ colour, /** @type {Record<string, number> | null} */ radius = null) => ({
       type: 'custom:lcards-button', id: `${id}_rail_${name}`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': name },
-      ...(square ? { text: { name: { show: false }, ...corner('var(--primary-background-color)', square) } } : {}),
       style: { card: { color: { background: colour } }, ...(radius ? { border: { radius: { top_left: 0, top_right: 0, bottom_right: 0, bottom_left: 0, ...radius } } } : {}) }
     });
     /** A gap between two groups of the rail: the references tell groups apart by a gap, with no caption */
-    const gap = [twelve('.'), '6px'];
+    const gap = [twelve('.'), `${GROUP - 4}px`];
     const pairRow = (/** @type {string} */ d) => [twelve(`c_${d}`, `d_${d}`), `${T.row + 4}px`];
     const railRows = [
       [twelve('cap_t'), `${T.row}px`],
@@ -1387,13 +1396,13 @@ export default {
       ...(levels ? [gap] : []),
       // (the highest level on top, as the view goes down to the ground)
       ...levelNames.map((_, n) => [twelve(`l_${n}`), `${T.row - 8}px`]).reverse(),
-      ...(levels ? [[twelve('zin', 'zout', 6), `${T.row - 12}px`], gap, [twelve('north'), `${Math.round(T.row * 0.62)}px`]] : []),
+      ...(levels ? [[twelve('zin', 'zout', 6), `${T.row - 12}px`], gap, [twelve('north'), `${Math.round(T.row * 0.62) + GROUP}px`]] : []),
       [twelve('fill'), 'minmax(0, 1fr)'],
       // (the alerts at the foot, where the references keep their alert)
-      ...(drawers.includes('alert') ? [pairRow('alert')] : []),
+      ...(drawers.includes('alert') ? [gap, pairRow('alert')] : []),
       [twelve('cap_b'), `${Math.round(T.row * 0.7)}px`]
     ];
-    const railFills = [fill('cap_t', OFF, { top_left: Math.round(T.row * 0.6) }, 'bottom-right'), fill('fill', DARK), fill('cap_b', DARK, { bottom_left: Math.round(T.row * 0.6) }, 'top-right')];
+    const railFills = [fill('cap_t', OFF, { top_left: Math.round(T.row * 0.6) }), fill('fill', DARK), fill('cap_b', DARK, { bottom_left: Math.round(T.row * 0.6) })];
     const rail = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_rail`, ...(levels ? { console: id } : {}), ...place('rail'),
       layout: {
@@ -1430,9 +1439,14 @@ export default {
     // it and closes the list. A last row opens the place deck. Every row is an area that closes with the key, so
     // the shut list has no height and the map under it takes every tap ──
     const listShown = { visible: { when: { key: 'list.places', state: true, default: false } } };
-    /** The header's parts at the right of the place, px: the level's word, the time (NOW) and the end cap, with their gaps */
-    const wordWidth = (/** @type {number} */ letters) => Math.round(letters * T.place * 0.46 + 12);
-    const HEAD = { level: levels ? Math.round(T.place * 3.6) : 0, now: wordWidth(3), moved: wordWidth(13), end: Math.round(T.row * 0.45), gap: 6 };
+    /**
+     * How wide a word of the header is, px: by its letters (Antonio's widths; a wider font shrinks to the cell),
+     * with a text's own 8 px at either side. The words then stand evenly whatever they say
+     */
+    const wordWidth = (/** @type {string} */ word) => Math.ceil([...word.toUpperCase()].reduce((sum, ch) => sum + (LETTERS[ch] ?? 0.47), 0) * T.place) + 18;
+    const levelWord = (/** @type {string} */ name) => `· ${name.toUpperCase()} ·`;
+    // (moved: the widest day and hour there is)
+    const HEAD = { level: levels ? wordWidth(levelWord(levelNames[rest])) : 0, now: wordWidth('NOW'), moved: wordWidth('MON 30 00:00'), end: Math.round(T.row * 0.45), gap: 6 };
     const listRight = HEAD.end + HEAD.gap + HEAD.now + HEAD.gap + (levels ? HEAD.level + HEAD.gap : 0);
     const placesList = wide && places.length > 1 ? {
       type: 'custom:lcards-layout-card', id: `${id}_places_list`, console: id,
@@ -1483,21 +1497,24 @@ export default {
     const chipWidth = (/** @type {number} */ letters) => Math.round(letters * (T.fine - 2) * 0.5 + 18);
     const sideDrawersShut = Object.fromEntries(SIDE_DRAWERS.filter((d) => d !== 'place' && drawers.includes(d)).map((d) => [`drawer.${d}`, false]));
     const hasList = wide && places.length > 1;
+    /** A word of the header is a tap with no block behind it: none on hover or press either */
+    const bare = { style: { card: { color: { background: { default: 'transparent', hover: 'transparent', pressed: 'transparent' } } } } };
     /** The time's word: NOW in a narrow cell, the day and hour in a wide one. The time shows one of the two, and the bar takes what the other leaves */
     const whenWord = (/** @type {string} */ name) => ({
       // (in the map's orange while the timeline is away from now: a tap returns it)
       type: 'custom:lcards-button', id: `${id}_when${name === 'moved' ? '_moved' : ''}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `when_${name}` },
-      text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-right', font_size: T.place, color: name === 'moved' ? MARK : ON } },
+      text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-left', font_size: T.place, fit: ONE_LINE, color: name === 'moved' ? MARK : ON } }, ...bare,
       tap_action: { action: 'set-state', key: 'time.offset_h', value: 0 }
     });
     const header = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_header`, console: id, ...place('header'),
       layout: {
         'grid-gap': '6px',
-        'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr)${places.length ? ` ${wordWidth(Math.max(4, ...places.map((p) => p.name.length)))}px` : ''}${levels ? ` ${HEAD.level}px` : ''} ${HEAD.now}px ${HEAD.moved}px ${HEAD.end}px`,
+        'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr)${places.length ? ` ${Math.max(...places.map((p) => wordWidth(p.name)))}px` : ''}${levels ? levelNames.map((name) => ` ${wordWidth(levelWord(name))}px`).join('') : ''} ${HEAD.now}px ${HEAD.moved}px ${HEAD.end}px`,
         'grid-template-rows': `${Math.round(T.row * 0.4)}px 3px minmax(0, 1fr)`,
-        'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'chips']].map((left) => `"${[...left, ...(places.length ? ['showing'] : []), ...(levels ? ['level'] : []), 'when_now', 'when_moved', 'end'].join(' ')}"`).join('\n'),
-        areas: { when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
+        'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'chips']].map((left) => `"${[...left, ...(places.length ? ['showing'] : []), ...(levels ? levelNames.map((_, n) => `level_${n}`) : []), 'when_now', 'when_moved', 'end'].join(' ')}"`).join('\n'),
+        // (a cell for each word the level and the time can show, each as wide as its word: the one shown is open)
+        areas: { ...(levels ? Object.fromEntries(levelNames.map((_, n) => [`level_${n}`, { visible: { when: { key: 'view.level', state: n, default: n === rest } } }])) : {}), when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
       },
       cards: [
         { type: 'custom:lcards-button', id: `${id}_bar_cap`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'cap' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
@@ -1517,19 +1534,15 @@ export default {
         },
         ...(places.length ? [{
           type: 'custom:lcards-button', id: `${id}_showing`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'showing' },
-          text: { place: { content: '{console:place.name}', show: true, position: 'center-right', font_size: T.place }, ...firstName('center-right', T.place) },
+          text: { place: { content: '{console:place.name}', show: true, position: 'center-right', font_size: T.place, fit: ONE_LINE }, ...firstName('center-right', T.place) }, ...bare,
           tap_action: hasList ? { action: 'set-state', key: 'list.places', toggle: true, default: false } : { action: 'set-state', values: { 'drawer.place': true, ...sideDrawersShut } }
         }] : []),
         // (a word for each level, of which the level shows its own: a tap goes to the next, and from the last to the first)
-        ...(levels ? [{
-          type: 'custom:lcards-layout-card', id: `${id}_level`, console: id, view_layout: { 'grid-area': 'level' },
-          layout: oneOf('view.level', levelNames.map((_, n) => [n, {}]), rest),
-          cards: levelNames.map((name, n) => ({
-            type: 'custom:lcards-button', id: `${id}_word_level_${n}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `s_${n}` },
-            text: { label: { content: `· ${name.toUpperCase()} ·`, show: true, position: 'center', font_size: T.place } },
-            tap_action: { action: 'set-state', key: 'view.level', value: (n + 1) % levelNames.length }
-          }))
-        }] : []),
+        ...(levels ? levelNames.map((name, n) => ({
+          type: 'custom:lcards-button', id: `${id}_word_level_${n}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `level_${n}` },
+          text: { label: { content: levelWord(name), show: true, position: 'center', font_size: T.place, fit: ONE_LINE } }, ...bare,
+          tap_action: { action: 'set-state', key: 'view.level', value: (n + 1) % levelNames.length }
+        })) : []),
         whenWord('now'), whenWord('moved')
       ]
     } : {
@@ -1690,6 +1703,8 @@ export default {
         };
       })]
     };
+    /** A tile's value: beside three rows of tiles there is room for the size read across the room, more rows are lower */
+    const tileValue = picked.length > 6 ? Math.round(T.value * 0.75) : T.value;
     const readingSwitch = (/** @type {keyof typeof READINGS} */ name) => {
       const r = /** @type {any} */ (READINGS[name]);
       return {
@@ -1698,7 +1713,9 @@ export default {
           name: { show: false },
           label: { content: r.label.toUpperCase(), show: true, position: 'top-left', font_size: T.fine, color: { map_range: { key: `deck.${name}`, active: ON, inactive: OFF, default: r.on ? ON : OFF } } },
           // (a long value, a pressure with its unit, shrinks to the tile)
-          value: { content: readingText(r.attribute), show: true, position: 'bottom-right', font_size: T.value, fit: true, color: LIGHT }
+          value: { content: readingText(r.attribute, false), show: true, position: 'bottom-right', font_size: tileValue, padding: { bottom: 5 }, fit: ONE_LINE, color: LIGHT },
+          // (the way the wind blows from, across from the name: beside the number it took the name's room)
+          ...(name === 'wind' ? { from: { content: WIND_FROM, show: true, position: 'top-right', font_size: T.fine, color: LIGHT } } : {})
         },
         // (a deep tile; the line on top says whether its chart is on)
         style: { card: { color: { background: DEEP } }, border: { color: { map_range: { key: `deck.${name}`, active: ON, inactive: DARK, default: r.on ? ON : DARK } } } },
@@ -1710,11 +1727,11 @@ export default {
     const pairs = picked.reduce((/** @type {string[][]} */ rows, name, n) => { if (n % 2) rows[rows.length - 1].push(`r_${name}`); else rows.push([`r_${name}`]); return rows; }, []);
     const readingBlock = {
       type: 'custom:lcards-layout-card', id: `${id}_readings`, console: id,
-      // (more readings than fit: the block scrolls)
+      // (the tiles share the room there is; more than fit at TILE_MIN: the block scrolls)
       view_layout: { 'grid-area': 'readings', 'overflow-y': 'auto' },
       layout: {
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)',
-        'grid-template-rows': `${T.fine + 12}px${pairs.map(() => ` ${Math.round(T.row * 1.4)}px`).join('')}${pairs.length ? '' : ' minmax(0, 1fr)'}`,
+        'grid-template-rows': `${T.fine + 2}px${pairs.map(() => ` minmax(${T.row + 2}px, ${Math.round(T.row * 1.4)}px)`).join('')}${pairs.length ? '' : ' minmax(0, 1fr)'}`,
         'grid-template-areas': ['"status status"', ...pairs.map((row) => `"${row[0]} ${row[1] ?? row[0]}"`), ...(pairs.length ? [] : ['". ."'])].join('\n')
       },
       cards: [{ ...status, view_layout: { 'grid-area': 'status' } }, ...picked.map(readingSwitch)]
@@ -1722,11 +1739,11 @@ export default {
     /** While the selected place has a weather entity */
     const hasWeather = { key: 'place.weather', not_state: NO_WEATHER, default: !!resting?.weather };
     const window = { graph_span: bySpan((sp) => `${sp.to - sp.from}h`, `${to - from}h`), span: { offset: bySpan((sp) => `+${sp.to}h`, `+${to}h`) } };
-    // A pane of the deck: a chart on the timeline's own hours, with nothing but its lines. Its name stands in
-    // the plot's corner in its line's colour (no mark beside it), the scale's range in the other corner, and
+    // A pane of the deck: a chart on the timeline's own hours, with nothing but its lines. Its name stands
+    // over the plot in its line's colour (no mark beside it), the scale's range at the other end, and
     // no axis numbers: a tab's width at the pane's left comes out of the room the axis numbers had, so every
     // plot still starts where the timeline's hours start.
-    const paneStyle = { typography: { font_size: T.fine }, colors: { grid: 'alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)' }, yaxis: { labels: { show: false, width: CHART_AXIS - PANE_TAB - 4 }, show_range: true }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'inside', show_icon: false } };
+    const paneStyle = { typography: { font_size: T.fine }, colors: { grid: 'alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)' }, yaxis: { labels: { show: false, width: CHART_AXIS - PANE_TAB - 4 }, show_range: true }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'top', align: 'left', show_icon: false, font_size: T.fine } };
     /** A reading's lines: what was recorded and what is forecast, as one name */
     const readingSources = (/** @type {keyof typeof READINGS} */ name, /** @type {string} */ colour, /** @type {Record<string, any>} */ more = {}) => {
       const r = /** @type {any} */ (READINGS[name]);
@@ -1776,21 +1793,21 @@ export default {
       if (placed.has(g.id)) continue;
       placed.add(g.id);
       const split = (/** @type {boolean} */ yes) => ({ key: `deck.split.${g.id}`, state: yes, default: !yes });
-      const first = paneRows.length + 1;
       // joined: the group's one pane, with a tab at its left that splits it
       paneRows.push({ areas: `t_${g.id} j_${g.id}`, on: [split(false), { key: `deck.shown.${g.id}`, above: 0, default: g.members.some((m) => /** @type {any} */ (READINGS[m]).on === true) }, hasWeather] });
       paneCards.push(groupChart(g), {
-        type: 'custom:lcards-button', id: `${id}_split_${g.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `t_${g.id}` },
+        type: 'custom:lcards-button', id: `${id}_split_${g.id}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `t_${g.id}`, margin: '2px 0' },
         text: { name: { show: false }, label: { content: '⋮', show: true, position: 'center', font_size: T.control, color: LIGHT } },
         style: { card: { color: { background: DARK } }, border: { radius: 0 } },
         tap_action: { action: 'set-state', key: `deck.split.${g.id}`, value: true }
       });
       // split: a pane a reading, and a lit bracket down their left side that joins them again
-      for (const m of g.members) { paneRows.push({ areas: `. p_${m}`, on: [split(true), isOn(m), hasWeather] }); paneCards.push(readingChart(m)); }
+      for (const m of g.members) { paneRows.push({ areas: `b_${g.id} p_${m}`, on: [split(true), isOn(m), hasWeather] }); paneCards.push(readingChart(m)); }
       paneCards.push({
-        // (it spans the group's rows: as high as the panes that are open. A layout of its own, whose one
+        // (it spans the group's rows: as high as the panes that are open. A named area with no condition of its own, so
+        // its column stays open when every group is split. A layout of its own, whose one
         // area is there while the group is split, so nothing of it is drawn while the group is joined)
-        type: 'custom:lcards-layout-card', id: `${id}_join_${g.id}_states`, console: id, view_layout: { 'grid-column': '1', 'grid-row': `${first + 1} / ${first + 1 + g.members.length}` },
+        type: 'custom:lcards-layout-card', id: `${id}_join_${g.id}_states`, console: id, view_layout: { 'grid-area': `b_${g.id}`, margin: '2px 0' },
         layout: { 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"bracket"', areas: { bracket: { visible: { when: split(true) } } } },
         cards: [{
           type: 'custom:lcards-button', id: `${id}_join_${g.id}`, console: id, preset: 'outline', min_height: 0, view_layout: { 'grid-area': 'bracket' },
@@ -1804,12 +1821,13 @@ export default {
       // (more panes than fit: none is lower than PANE_MIN, and the block scrolls under the days' lane)
       type: 'custom:lcards-layout-card', id: `${id}_panes`, console: id, view_layout: { 'grid-area': 'panes', 'overflow-y': 'auto' },
       layout: {
-        'grid-gap': '4px', 'grid-template-columns': `${PANE_TAB}px minmax(0, 1fr)`,
+        // (no gap between the rows: each closed one would leave its gap behind. A chart has its own edges, the tabs a margin)
+        'grid-gap': '0px 4px', 'grid-template-columns': `${PANE_TAB}px minmax(0, 1fr)`,
         'grid-template-rows': paneRows.map(() => `minmax(${PANE_MIN}px, 1fr)`).join(' '),
         'grid-template-areas': paneRows.map((r) => `"${r.areas}"`).join('\n'),
         // a pane's row is open while its reading is switched on (a group's: while one of its readings is)
         // (and while the place has a weather entity: without one a line over the readings says so)
-        areas: Object.fromEntries(paneRows.flatMap((r) => r.areas.split(' ').filter((a) => a !== '.').map((a) => [a, { visible: { when: r.on } }])))
+        areas: Object.fromEntries(paneRows.flatMap((r) => r.areas.split(' ').filter((a) => a !== '.' && !a.startsWith('b_')).map((a) => [a, { visible: { when: r.on } }])))
       },
       cards: paneCards
     };
@@ -2053,11 +2071,6 @@ export default {
         tap_action: { action: 'set-state', key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }
       }))
     };
-    /** The name of a group of the transport, over a rule */
-    const caption = (/** @type {string} */ name, /** @type {string} */ text) => ({
-      type: 'custom:lcards-button', id: `${id}_cap_${name}`, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `cap_${name}` },
-      text: { label: { content: text, show: true, position: 'bottom-left', font_size: T.fine - 3, color: LIGHT } }
-    });
     const loopSwitch = {
       type: 'custom:lcards-button', id: `${id}_loop`, console: id, preset: 'toggle-tab', min_height: 0,
       text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.fine, color: { map_range: { key: 'time.offset_h.loop', active: ON, inactive: OFF, default: OFF } } } },
@@ -2070,15 +2083,14 @@ export default {
     const transport = spans.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_transport`,
       // Two groups, each under the button it belongs to: NOW over the SPAN (both say where the timeline is),
-      // PLAY over what it does WHILE PLAYING (LOOP and the rate). Twelve columns, six a group
+      // PLAY over what it does (LOOP and the rate). Twelve columns, six a group
       layout: {
         'grid-gap': '3px',
         'grid-template-columns': 'repeat(12, minmax(0, 1fr))',
-        'grid-template-rows': `minmax(0, 3fr) ${T.fine - 2}px 3px minmax(0, 2fr)`,
+        'grid-template-rows': `minmax(0, 3fr) 3px minmax(0, 2fr)`,
         'grid-template-areas': [
           `"${[...Array(6).fill('now'), ...Array(6).fill('play')].join(' ')}"`,
-          `"${[...Array(6).fill('cap_span'), ...Array(6).fill('cap_play')].join(' ')}"`,
-          // (the tabs under WHILE PLAYING carry their own line: the rule is the spans')
+          // (the tabs under PLAY carry their own line: the rule is the spans')
           `"${[...Array(6).fill('rule_span'), ...Array(6).fill('.')].join(' ')}"`,
           `"${[...spans.flatMap((n) => Array(6 / spans.length).fill(`span_${n}`)), ...Array(3).fill('loop'), ...Array(3).fill('rate')].join(' ')}"`
         ].join('\n')
@@ -2086,7 +2098,6 @@ export default {
       cards: [
         { ...nowButton, view_layout: { 'grid-area': 'now' } },
         { ...playButton, view_layout: { 'grid-area': 'play' } },
-        caption('span', 'SPAN'), caption('play', 'WHILE PLAYING'),
         { type: 'custom:lcards-button', id: `${id}_rule_span`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule_span' }, text: { name: { show: false } }, style: { card: { color: { background: DARK } }, border: { radius: 0 } } },
         ...spanButtons,
         { ...loopSwitch, view_layout: { 'grid-area': 'loop' } },

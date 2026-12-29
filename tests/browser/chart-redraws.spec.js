@@ -271,6 +271,9 @@ test('a pane of several lines: a series is drawn while its switch is on, the cha
     // the cursor past the last point: the plot says where its data ends; back inside it says nothing
     await set({ 'time.offset_h': 2 });
     await expect.poll(async () => (await state()).notes['lcards-note-no-data'] ?? '', { timeout: 5000 }).toMatch(/^NO DATA PAST [A-Z]{3} \d+ \d\d:\d\d$/);
+    // (the note ends before the cursor's line, which ran through it at the plot's edge, 2026-12-28)
+    const [noteRight, line] = await page.evaluate(() => { const h = /** @type {any} */ (window).__card._chart; const e = h.chart.getOption().graphic[0].elements.find((/** @type {any} */ x) => x.id === 'lcards-note-no-data'); return [e.x, h.chart.convertToPixel({ xAxisIndex: 0 }, h._cursorTime)]; });
+    expect(noteRight).toBeLessThan(line);
     // (and a linked chart's hover shows no crosshair there: the host says the time is past its data)
     expect(await page.evaluate(() => { const h = /** @type {any} */ (window).__card._chart; const d = h._dataWindow; return [h.pastData(d.max + 2 * 3600000), h.pastData((d.min + d.max) / 2), h.pastData(d.min - 2 * 3600000)]; })).toEqual([true, false, true]);
     await set({ 'time.offset_h': -1 });

@@ -86,13 +86,37 @@ cards:
       grid-area: header
     layout:
       grid-gap: 6px
-      grid-template-columns: 67px minmax(0, 1fr) 178px 144px 67px 251px 22px
+      grid-template-columns: 67px minmax(0, 1fr) 179px 133px 156px 125px 138px 83px 211px 22px
       grid-template-rows: 19px 3px minmax(0, 1fr)
       grid-template-areas: |-
-        "cap bar showing level when_now when_moved end"
-        ". rule showing level when_now when_moved end"
-        ". chips showing level when_now when_moved end"
+        "cap bar showing level_0 level_1 level_2 level_3 when_now when_moved end"
+        ". rule showing level_0 level_1 level_2 level_3 when_now when_moved end"
+        ". chips showing level_0 level_1 level_2 level_3 when_now when_moved end"
       areas:
+        level_0:
+          visible:
+            when:
+              key: view.level
+              state: 0
+              default: true
+        level_1:
+          visible:
+            when:
+              key: view.level
+              state: 1
+              default: false
+        level_2:
+          visible:
+            when:
+              key: view.level
+              state: 2
+              default: false
+        level_3:
+          visible:
+            when:
+              key: view.level
+              state: 3
+              default: false
         when_now:
           visible:
             when:
@@ -253,6 +277,8 @@ cards:
             show: true
             position: center-right
             font_size: 40
+            fit:
+              max_lines: 1
           first:
             content: TORONTO
             position: center-right
@@ -262,115 +288,122 @@ cards:
                 key: place
                 state: ''
                 default: true
+        style:
+          card:
+            color:
+              background:
+                default: transparent
+                hover: transparent
+                pressed: transparent
         tap_action:
           action: set-state
           key: list.places
           toggle: true
           default: false
-      - type: custom:lcards-layout-card
-        id: weather_console_level
+      - type: custom:lcards-button
+        id: weather_console_word_level_0
         console: weather_console
+        preset: text-only
+        min_height: 0
         view_layout:
-          grid-area: level
-        layout:
-          grid-gap: 0px
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
-          grid-template-rows: minmax(0, 1fr)
-          grid-template-areas: '"s_0 s_1 s_2 s_3"'
-          areas:
-            s_0:
-              visible:
-                when:
-                  key: view.level
-                  state: 0
-                  default: true
-            s_1:
-              visible:
-                when:
-                  key: view.level
-                  state: 1
-                  default: false
-            s_2:
-              visible:
-                when:
-                  key: view.level
-                  state: 2
-                  default: false
-            s_3:
-              visible:
-                when:
-                  key: view.level
-                  state: 3
-                  default: false
-        cards:
-          - type: custom:lcards-button
-            id: weather_console_word_level_0
-            console: weather_console
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: s_0
-            text:
-              label:
-                content: · ORBIT ·
-                show: true
-                position: center
-                font_size: 40
-            tap_action:
-              action: set-state
-              key: view.level
-              value: 1
-          - type: custom:lcards-button
-            id: weather_console_word_level_1
-            console: weather_console
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: s_1
-            text:
-              label:
-                content: · REGION ·
-                show: true
-                position: center
-                font_size: 40
-            tap_action:
-              action: set-state
-              key: view.level
-              value: 2
-          - type: custom:lcards-button
-            id: weather_console_word_level_2
-            console: weather_console
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: s_2
-            text:
-              label:
-                content: · AREA ·
-                show: true
-                position: center
-                font_size: 40
-            tap_action:
-              action: set-state
-              key: view.level
-              value: 3
-          - type: custom:lcards-button
-            id: weather_console_word_level_3
-            console: weather_console
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: s_3
-            text:
-              label:
-                content: · LOCAL ·
-                show: true
-                position: center
-                font_size: 40
-            tap_action:
-              action: set-state
-              key: view.level
-              value: 0
+          grid-area: level_0
+        text:
+          label:
+            content: · ORBIT ·
+            show: true
+            position: center
+            font_size: 40
+            fit:
+              max_lines: 1
+        style:
+          card:
+            color:
+              background:
+                default: transparent
+                hover: transparent
+                pressed: transparent
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 1
+      - type: custom:lcards-button
+        id: weather_console_word_level_1
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        view_layout:
+          grid-area: level_1
+        text:
+          label:
+            content: · REGION ·
+            show: true
+            position: center
+            font_size: 40
+            fit:
+              max_lines: 1
+        style:
+          card:
+            color:
+              background:
+                default: transparent
+                hover: transparent
+                pressed: transparent
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 2
+      - type: custom:lcards-button
+        id: weather_console_word_level_2
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        view_layout:
+          grid-area: level_2
+        text:
+          label:
+            content: · AREA ·
+            show: true
+            position: center
+            font_size: 40
+            fit:
+              max_lines: 1
+        style:
+          card:
+            color:
+              background:
+                default: transparent
+                hover: transparent
+                pressed: transparent
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 3
+      - type: custom:lcards-button
+        id: weather_console_word_level_3
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        view_layout:
+          grid-area: level_3
+        text:
+          label:
+            content: · LOCAL ·
+            show: true
+            position: center
+            font_size: 40
+            fit:
+              max_lines: 1
+        style:
+          card:
+            color:
+              background:
+                default: transparent
+                hover: transparent
+                pressed: transparent
+        tap_action:
+          action: set-state
+          key: view.level
+          value: 0
       - type: custom:lcards-button
         id: weather_console_when
         console: weather_console
@@ -382,9 +415,18 @@ cards:
           shown:
             content: '{console:time.offset_h:hours_from_now}'
             show: true
-            position: center-right
+            position: center-left
             font_size: 40
+            fit:
+              max_lines: 1
             color: theme:colors.card.buttonOn
+        style:
+          card:
+            color:
+              background:
+                default: transparent
+                hover: transparent
+                pressed: transparent
         tap_action:
           action: set-state
           key: time.offset_h
@@ -400,9 +442,18 @@ cards:
           shown:
             content: '{console:time.offset_h:hours_from_now}'
             show: true
-            position: center-right
+            position: center-left
             font_size: 40
+            fit:
+              max_lines: 1
             color: var(--lcars-orange, var(--lcards-orange-medium))
+        style:
+          card:
+            color:
+              background:
+                default: transparent
+                hover: transparent
+                pressed: transparent
         tap_action:
           action: set-state
           key: time.offset_h
@@ -10845,7 +10896,7 @@ cards:
       grid-area: globe
       align-self: start
       z-index: '3'
-      margin: 0 251px 0 max(0px, calc(100% - 510px))
+      margin: 0 256px 0 max(0px, calc(100% - 515px))
     layout:
       height: auto
       grid-gap: 3px
@@ -11115,7 +11166,7 @@ cards:
     layout:
       grid-gap: 4px
       grid-template-columns: repeat(12, minmax(0, 1fr))
-      grid-template-rows: 48px 52px 52px 6px 52px 6px 40px 40px 40px 40px 36px 6px 30px minmax(0, 1fr) 52px 34px
+      grid-template-rows: 48px 52px 52px 6px 52px 6px 40px 40px 40px 40px 36px 6px 40px minmax(0, 1fr) 6px 52px 34px
       grid-template-areas: |-
         "cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t"
         "c_layers c_layers c_layers c_layers c_layers d_layers d_layers d_layers d_layers d_layers d_layers d_layers"
@@ -11131,6 +11182,7 @@ cards:
         ". . . . . . . . . . . ."
         "north north north north north north north north north north north north"
         "fill fill fill fill fill fill fill fill fill fill fill fill"
+        ". . . . . . . . . . . ."
         "c_alert c_alert c_alert c_alert c_alert d_alert d_alert d_alert d_alert d_alert d_alert d_alert"
         "cap_b cap_b cap_b cap_b cap_b cap_b cap_b cap_b cap_b cap_b cap_b cap_b"
       areas:
@@ -11147,15 +11199,6 @@ cards:
         min_height: 0
         view_layout:
           grid-area: cap_t
-        text:
-          name:
-            show: false
-          mark:
-            content: ■
-            show: true
-            position: bottom-right
-            font_size: 8
-            color: var(--primary-background-color)
         style:
           card:
             color:
@@ -11186,17 +11229,6 @@ cards:
                 key: layers.on
                 active: var(--primary-background-color)
                 inactive: theme:colors.card.buttonOff
-                default: var(--primary-background-color)
-          mark:
-            content: ■
-            show: true
-            position: top-left
-            font_size: 8
-            color:
-              map_range:
-                key: layers.on
-                active: var(--primary-background-color)
-                inactive: theme:colors.card.topColor
                 default: var(--primary-background-color)
         style:
           card:
@@ -11310,17 +11342,6 @@ cards:
                 key: marks.on
                 active: var(--primary-background-color)
                 inactive: theme:colors.card.buttonOff
-                default: var(--primary-background-color)
-          mark:
-            content: ■
-            show: true
-            position: top-left
-            font_size: 8
-            color:
-              map_range:
-                key: marks.on
-                active: var(--primary-background-color)
-                inactive: theme:colors.card.topColor
                 default: var(--primary-background-color)
         style:
           card:
@@ -11639,17 +11660,6 @@ cards:
                 zero: theme:colors.card.buttonOn
                 non_zero: theme:colors.card.buttonOff
                 default: theme:colors.card.buttonOn
-          mark:
-            content: ■
-            show: true
-            position: top-left
-            font_size: 8
-            color:
-              map_range:
-                key: view.level
-                zero: theme:colors.card.buttonOn
-                non_zero: theme:colors.card.topColor
-                default: theme:colors.card.buttonOn
         style:
           card:
             color:
@@ -11692,18 +11702,6 @@ cards:
                 zero: theme:colors.card.buttonOff
                 non_zero: theme:colors.card.buttonOff
                 default: theme:colors.card.buttonOff
-          mark:
-            content: ■
-            show: true
-            position: top-left
-            font_size: 8
-            color:
-              map_range:
-                '1': theme:colors.card.buttonOn
-                key: view.level
-                zero: theme:colors.card.topColor
-                non_zero: theme:colors.card.topColor
-                default: theme:colors.card.topColor
         style:
           card:
             color:
@@ -11748,18 +11746,6 @@ cards:
                 zero: theme:colors.card.buttonOff
                 non_zero: theme:colors.card.buttonOff
                 default: theme:colors.card.buttonOff
-          mark:
-            content: ■
-            show: true
-            position: top-left
-            font_size: 8
-            color:
-              map_range:
-                '2': theme:colors.card.buttonOn
-                key: view.level
-                zero: theme:colors.card.topColor
-                non_zero: theme:colors.card.topColor
-                default: theme:colors.card.topColor
         style:
           card:
             color:
@@ -11804,18 +11790,6 @@ cards:
                 zero: theme:colors.card.buttonOff
                 non_zero: theme:colors.card.buttonOff
                 default: theme:colors.card.buttonOff
-          mark:
-            content: ■
-            show: true
-            position: top-left
-            font_size: 8
-            color:
-              map_range:
-                '3': theme:colors.card.buttonOn
-                key: view.level
-                zero: theme:colors.card.topColor
-                non_zero: theme:colors.card.topColor
-                default: theme:colors.card.topColor
         style:
           card:
             color:
@@ -11898,6 +11872,7 @@ cards:
         min_height: 0
         view_layout:
           grid-area: north
+          margin: 0 0 10px 0
         text:
           name:
             show: false
@@ -11932,15 +11907,6 @@ cards:
         min_height: 0
         view_layout:
           grid-area: cap_b
-        text:
-          name:
-            show: false
-          mark:
-            content: ■
-            show: true
-            position: top-right
-            font_size: 8
-            color: var(--primary-background-color)
         style:
           card:
             color:
@@ -12715,7 +12681,7 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
-          grid-template-rows: 28px 67px 67px 67px 67px 67px
+          grid-template-rows: 18px minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px) minmax(50px, 67px)
           grid-template-areas: |-
             "status status"
             "r_temperature r_feels_like"
@@ -12795,8 +12761,11 @@ cards:
                   = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -12854,8 +12823,11 @@ cards:
                   unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -12912,8 +12884,11 @@ cards:
                   = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -12970,8 +12945,11 @@ cards:
                   text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -13025,13 +13003,23 @@ cards:
                   [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_speed'] : undefined; if (a === undefined || a
                   === null || a === '') return '-'; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['wind_speed_unit'] || '';
                   const places = unit === 'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text
-                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); const b = at.wind_bearing; if (b
-                  !== undefined && b !== null && b !== '') text += ' ' + (Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W',
-                  'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] : String(b)); return text; ]]]
+                  = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
+                color: var(--primary-text-color)
+              from:
+                content: >-
+                  [[[ const b = entity && entity.attributes ? entity.attributes.wind_bearing : null; if (b === undefined || b === null || b === '') return '';
+                  return Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] :
+                  String(b); ]]]
+                show: true
+                position: top-right
+                font_size: 16
                 color: var(--primary-text-color)
             style:
               card:
@@ -13088,8 +13076,11 @@ cards:
                   text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -13146,8 +13137,11 @@ cards:
                   maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -13204,8 +13198,11 @@ cards:
                   { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -13262,8 +13259,11 @@ cards:
                   n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -13320,8 +13320,11 @@ cards:
                   maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
                 show: true
                 position: bottom-right
-                font_size: 32
-                fit: true
+                font_size: 24
+                padding:
+                  bottom: 5
+                fit:
+                  max_lines: 1
                 color: var(--primary-text-color)
             style:
               card:
@@ -13418,23 +13421,23 @@ cards:
               grid-area: panes
               overflow-y: auto
             layout:
-              grid-gap: 4px
+              grid-gap: 0px 4px
               grid-template-columns: 22px minmax(0, 1fr)
               grid-template-rows: >-
-                minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr)
-                minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr) minmax(56px, 1fr)
+                minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr)
+                minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr)
               grid-template-areas: |-
                 "t_temperature j_temperature"
-                ". p_temperature"
-                ". p_feels_like"
-                ". p_dew_point"
+                "b_temperature p_temperature"
+                "b_temperature p_feels_like"
+                "b_temperature p_dew_point"
                 ". p_precipitation"
                 "t_wind j_wind"
-                ". p_wind"
-                ". p_gusts"
+                "b_wind p_wind"
+                "b_wind p_gusts"
                 "t_humidity j_humidity"
-                ". p_humidity"
-                ". p_cloud"
+                "b_humidity p_humidity"
+                "b_humidity p_cloud"
                 ". p_pressure"
                 ". p_uv"
               areas:
@@ -13666,8 +13669,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 count_key: deck.shown.temperature
                 sources:
@@ -13746,6 +13751,7 @@ cards:
                 min_height: 0
                 view_layout:
                   grid-area: t_temperature
+                  margin: 2px 0
                 text:
                   name:
                     show: false
@@ -13809,8 +13815,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -13869,8 +13877,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -13929,8 +13939,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -13949,8 +13961,8 @@ cards:
                 id: weather_console_join_temperature_states
                 console: weather_console
                 view_layout:
-                  grid-column: '1'
-                  grid-row: 2 / 5
+                  grid-area: b_temperature
+                  margin: 2px 0
                 layout:
                   grid-gap: 0px
                   grid-template-columns: minmax(0, 1fr)
@@ -14039,8 +14051,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: column
                 sources:
                   - entity: weather.toronto
@@ -14094,8 +14108,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 count_key: deck.shown.wind
                 sources:
@@ -14150,6 +14166,7 @@ cards:
                 min_height: 0
                 view_layout:
                   grid-area: t_wind
+                  margin: 2px 0
                 text:
                   name:
                     show: false
@@ -14213,8 +14230,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -14273,8 +14292,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -14293,8 +14314,8 @@ cards:
                 id: weather_console_join_wind_states
                 console: weather_console
                 view_layout:
-                  grid-column: '1'
-                  grid-row: 7 / 9
+                  grid-area: b_wind
+                  margin: 2px 0
                 layout:
                   grid-gap: 0px
                   grid-template-columns: minmax(0, 1fr)
@@ -14383,8 +14404,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 count_key: deck.shown.humidity
                 sources:
@@ -14439,6 +14462,7 @@ cards:
                 min_height: 0
                 view_layout:
                   grid-area: t_humidity
+                  margin: 2px 0
                 text:
                   name:
                     show: false
@@ -14502,8 +14526,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -14562,8 +14588,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -14582,8 +14610,8 @@ cards:
                 id: weather_console_join_humidity_states
                 console: weather_console
                 view_layout:
-                  grid-column: '1'
-                  grid-row: 10 / 12
+                  grid-area: b_humidity
+                  margin: 2px 0
                 layout:
                   grid-gap: 0px
                   grid-template-columns: minmax(0, 1fr)
@@ -14672,8 +14700,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -14732,8 +14762,10 @@ cards:
                       show: false
                   legend:
                     show: true
-                    position: inside
+                    position: top
+                    align: left
                     show_icon: false
+                    font_size: 16
                 chart_type: line
                 sources:
                   - entity: weather.toronto
@@ -16422,10 +16454,9 @@ cards:
         layout:
           grid-gap: 3px
           grid-template-columns: repeat(12, minmax(0, 1fr))
-          grid-template-rows: minmax(0, 3fr) 14px 3px minmax(0, 2fr)
+          grid-template-rows: minmax(0, 3fr) 3px minmax(0, 2fr)
           grid-template-areas: |-
             "now now now now now now play play play play play play"
-            "cap_span cap_span cap_span cap_span cap_span cap_span cap_play cap_play cap_play cap_play cap_play cap_play"
             "rule_span rule_span rule_span rule_span rule_span rule_span . . . . . ."
             "span_24h span_24h span_3d span_3d span_10d span_10d loop loop loop rate rate rate"
         cards:
@@ -16578,32 +16609,6 @@ cards:
                   grid-area: s_10d
             view_layout:
               grid-area: play
-          - type: custom:lcards-button
-            id: weather_console_cap_span
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: cap_span
-            text:
-              label:
-                content: SPAN
-                show: true
-                position: bottom-left
-                font_size: 13
-                color: var(--primary-text-color)
-          - type: custom:lcards-button
-            id: weather_console_cap_play
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: cap_play
-            text:
-              label:
-                content: WHILE PLAYING
-                show: true
-                position: bottom-left
-                font_size: 13
-                color: var(--primary-text-color)
           - type: custom:lcards-button
             id: weather_console_rule_span
             preset: filled

@@ -691,8 +691,11 @@ export function buildCartesian(ctx) {
   // chart with its axis numbers off), and where its data ends while the cursor stands past it
   const rangeUnit = series.length && series.every((s) => s.unit === series[0].unit) ? series[0].unit : undefined;
   const rangeDecimals = axisConfigs[0]?.decimals ?? decimals;
+  const titled = !!legend.show && style.legend?.show_icon === false && style.legend?.position === 'top';
+  // (a title over the plot starts at the plot's own edge, and the range stands in the same line)
+  if (titled) Object.assign(legend, { top: 0, ...(!['center', 'right'].includes(style.legend?.align) ? { left: grid.left } : {}) });
   const notes = (style.yaxis?.show_range === true && !horizontal) || config.cursor ? {
-    color: yColor, fontFamily: text.fontFamily, fontSize: text.fontSize,
+    color: yColor, fontFamily: text.fontFamily, fontSize: text.fontSize, above: titled,
     ...(style.yaxis?.show_range === true && !horizontal && { range: (/** @type {number} */ low, /** @type {number} */ high) => `${formatValue(hass, low, { decimals: rangeDecimals })} TO ${formatValue(hass, high, { decimals: rangeDecimals, unit: rangeUnit })}`.toUpperCase() }),
     ...(config.cursor && { noData: (/** @type {number} */ last) => `NO DATA PAST ${hoursFromNowText(1, last - 3600000, !!ctx.wallClock)}` })
   } : null;

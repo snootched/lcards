@@ -1255,7 +1255,7 @@ opacityTo: {
                             show_icon: scoped({ key: '/style.legend.show', equals: true }, {
                                 type: 'boolean',
                                 default: true,
-                                description: 'Show the coloured mark beside each name. false leaves the names alone, each in its colour (style.colors.legend.items): with position: inside, a title in the plot\'s corner. Default true.',
+                                description: 'Show the coloured mark beside each name. false leaves the names alone, each in its colour (style.colors.legend.items): with position: inside, a title in the plot\'s corner; with position: top, a title in one line over the plot. Default true.',
                                 'x-ui-hints': { label: 'Marks beside the names', selector: { boolean: {} } }
                             }),
                             horizontalAlign: {
@@ -1482,7 +1482,7 @@ opacityTo: {
                             show_range: {
                                 type: 'boolean',
                                 default: false,
-                                description: 'Write the scale\'s range in the plot\'s top right corner (its lowest and highest value, with the unit when every series has the same one), for a chart whose axis numbers are off (style.yaxis.labels.show: false). Default false.',
+                                description: 'Write the scale\'s range in the plot\'s top right corner (its lowest and highest value, with the unit when every series has the same one; beside the names when they stand over the plot with no marks), for a chart whose axis numbers are off (style.yaxis.labels.show: false). Default false.',
                                 'x-ui-hints': { label: 'Range in the corner', helper: 'The scale\'s lowest and highest value, written in the plot\'s corner', selector: { boolean: {} } }
                             },
                             labels: {

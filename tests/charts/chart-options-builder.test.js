@@ -196,6 +196,15 @@ test('a positive data_labels.offset_y moves the labels down', () => {
     assert.deepEqual(opts.series[0].label.offset, [0, 6]);
 });
 
+test('names with no mark at the top are a title: one line over the plot, at the plot\'s own edge, with the range beside it', () => {
+    const at = (style) => buildChartOptions({ config: { chart_type: 'line', sync_group: 'g' }, style: { typography: { font_size: 16 }, yaxis: { labels: { show: false, width: 18 }, show_range: true }, legend: { show: true, position: 'top', align: 'left', font_size: 16, ...style } }, series: [{ name: 'A' }], points: [[{ t: 1, v: 1 }, { t: 2, v: 3 }]] });
+    const title = at({ show_icon: false }), marks = at({});
+    // the line stands clear of the plot, and takes less room than a legend with its marks
+    assert.deepEqual([title.legend.top, title.legend.left, title.grid.top], [0, title.grid.left, 25]);
+    assert.ok(title.grid.top > title.legend.textStyle.fontSize && title.grid.top < marks.grid.top);
+    assert.deepEqual([title.lcardsNotes.above, marks.lcardsNotes.above], [true, false]);
+});
+
 test('a legend inside the plot: in its top left corner, and the plot keeps the room', () => {
     const series = [{ name: 'A' }, { name: 'B' }];
     const points = [[{ t: 1, v: 1 }], [{ t: 1, v: 2 }]];

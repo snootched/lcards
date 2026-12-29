@@ -144,6 +144,8 @@ export function legendRoom(ctx, legend) {
   const position = ctx.style.legend?.position ?? 'bottom';
   const fontSize = legend.textStyle.fontSize;
   if (position === 'left' || position === 'right' || position === 'inside') return {};
+  // (names with no mark at the top are a title: one line close over the plot, whose own top margin is 12 px)
+  if (position === 'top' && ctx.style.legend?.show_icon === false) return { top: Math.max(0, fontSize - 3) };
   return { [position]: fontSize + 16 };
 }
 

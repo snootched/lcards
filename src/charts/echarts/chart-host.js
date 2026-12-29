@@ -262,7 +262,7 @@ export class ChartHost {
   }
 
   /**
-   * Write the chart's own notes into its plot: the scale's range in the top right corner
+   * Write the chart's own notes into its plot: the scale's range in the top right corner (over the plot when the names stand there)
    * (style.yaxis.show_range), and, while the cursor stands past the data, where the data ends.
    * Written again only when a text or the plot's place changed.
    * @private
@@ -273,19 +273,22 @@ export class ChartHost {
     const rect = notes ? this.plotRect() : null;
     /** @type {Array<Record<string, any>>} */
     const elements = [];
-    const text = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ y, /** @type {string} */ vertical) => ({
-      id, type: 'text', silent: true, z: 6, x: /** @type {any} */ (rect).x + /** @type {any} */ (rect).width - 4, y,
+    const text = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ y, /** @type {string} */ vertical, x = /** @type {any} */ (rect).x + /** @type {any} */ (rect).width - 4) => ({
+      id, type: 'text', silent: true, z: 6, x, y,
       style: { text: words, fill: notes.color, font: `${notes.fontSize}px ${notes.fontFamily}`, textAlign: 'right', textVerticalAlign: vertical }
     });
     if (notes && rect) {
       if (notes.range) {
         let extent = null;
         try { extent = this.chart.getModel()?.getComponent('yAxis', 0)?.axis?.scale?.getExtent?.(); } catch { /* no value axis */ }
-        if (Array.isArray(extent) && extent.every(Number.isFinite) && extent[1] > extent[0]) elements.push(text(NOTE_RANGE, notes.range(extent[0], extent[1]), rect.y + 2, 'top'));
+        if (Array.isArray(extent) && extent.every(Number.isFinite) && extent[1] > extent[0]) elements.push(text(NOTE_RANGE, notes.range(extent[0], extent[1]), notes.above ? rect.y - 6 : rect.y + 2, notes.above ? 'bottom' : 'top'));
       }
       const data = this._dataWindow;
       if (notes.noData && data && this._cursorTime !== null && this._cursorTime !== undefined && this._cursorTime > data.max + data.step) {
-        elements.push(text(NOTE_NO_DATA, notes.noData(data.max), rect.y + rect.height - 3, 'bottom'));
+        // (it ends before the cursor's line, so the line never runs through it: the room there is past the data)
+        const at = this.chart.convertToPixel({ xAxisIndex: 0 }, this._cursorTime);
+        const right = rect.x + rect.width - 4;
+        elements.push(text(NOTE_NO_DATA, notes.noData(data.max), rect.y + rect.height - 3, 'bottom', Number.isFinite(at) ? Math.min(right, Math.round(at) - 8) : right));
       }
     }
     const key = JSON.stringify(elements.map((e) => [e.id, e.style.text, e.x, e.y, e.style.fill, e.style.font]));
