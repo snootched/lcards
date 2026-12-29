@@ -10681,6 +10681,7 @@ cards:
         object: weather_console_region
         feed: alerts_canada
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -10712,6 +10713,7 @@ cards:
         object: weather_console_region
         feed: alerts_germany
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -10743,6 +10745,7 @@ cards:
         object: weather_console_region
         feed: alerts_norway
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -10774,6 +10777,7 @@ cards:
         object: weather_console_region
         feed: alerts_united_states
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -10810,6 +10814,7 @@ cards:
           - alerts_norway
           - alerts_united_states
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -11195,6 +11200,7 @@ cards:
         object: weather_console_area
         feed: alerts_canada
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -11226,6 +11232,7 @@ cards:
         object: weather_console_area
         feed: alerts_germany
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -11257,6 +11264,7 @@ cards:
         object: weather_console_area
         feed: alerts_norway
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -11288,6 +11296,7 @@ cards:
         object: weather_console_area
         feed: alerts_united_states
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -11324,6 +11333,7 @@ cards:
           - alerts_norway
           - alerts_united_states
         select_key: alert
+        list: in_view
         opacity:
           map_range:
             key: view.level
@@ -15923,11 +15933,25 @@ cards:
               name:
                 show: false
               label:
-                content: '{console:alert.place.count} OVER THE PLACE · THEN THE MOST SEVERE'
-                show: true
+                content: '{console:alert.count} IN FORCE · {console:alert.place.count} OVER THE PLACE'
                 position: bottom-left
                 font_size: 14
                 color: theme:colors.card.buttonOff
+                show:
+                  when:
+                    key: view.level
+                    at_most: 0
+                    default: true
+              on_map:
+                content: '{console:alert.list.total} ON THE MAP · {console:alert.count} IN FORCE'
+                position: bottom-left
+                font_size: 14
+                color: theme:colors.card.buttonOff
+                show:
+                  when:
+                    key: view.level
+                    above: 0
+                    default: false
           - type: custom:lcards-button
             id: weather_console_alert_row_1
             console: weather_console
@@ -15963,7 +15987,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16021,7 +16048,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16079,7 +16109,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16137,7 +16170,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16195,7 +16231,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16253,7 +16292,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16311,7 +16353,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16369,7 +16414,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16427,7 +16475,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16485,7 +16536,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16543,7 +16597,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16601,7 +16658,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16659,7 +16719,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16717,7 +16780,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16775,7 +16841,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16833,7 +16902,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16891,7 +16963,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -16949,7 +17024,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -17007,7 +17085,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -17065,7 +17146,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -17123,7 +17207,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -17181,7 +17268,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -17239,7 +17329,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -17297,7 +17390,10 @@ cards:
                 show: true
                 position: top-right
                 font_size: 12
-                color: theme:colors.card.buttonOff
+                color: var(--primary-background-color, black)
+                background: theme:colors.card.buttonOff
+                background_padding: 6
+                background_radius: 0
             style:
               card:
                 color:
@@ -17474,7 +17570,7 @@ cards:
                   name:
                     show: false
                   value:
-                    content: '{console:alert.index} / {console:alert.count}'
+                    content: '{console:alert.index} / {console:alert.list.total}'
                     show: true
                     position: center
                     font_size: 20

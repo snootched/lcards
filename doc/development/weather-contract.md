@@ -226,7 +226,7 @@ The same data is available over the WebSocket connection:
 | `lcards/weather/catalogue` | Any signed-in user | The catalogue with `enabled` and `available` |
 | `lcards/weather/frames` | Any signed-in user | The frame list of one layer |
 | `lcards/weather/request` | any signed-in user | Asks for the frame at `time` (left out: the newest) without loading it: `{ state: cached, time }`, `{ state: fetching }` (the source offers it; `weather_frame` announces it), `{ state: none }` or `{ state: disabled }`. What a display uses for a time the cache lacks, in place of polling the frame's address |
-| `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included. The error of a user layer can name its host, so anyone but an administrator reads `the last fetch failed` in its place; the same holds for an area feed of the user's own |
+| `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included. The error of a user layer can name its host, so anyone but an administrator reads `the last fetch failed` in its place; the same holds for an alert feed of the user's own |
 | `lcards/weather/subscribe` | Any signed-in user | Holds the named `layers` in use for as long as the subscription is open |
 
 When a new frame is stored the integration fires `lcards_event` with `action: weather_frame`, `layer`, `time` and `run`, so cards refresh without polling. When a layer's fetch starts to fail, and when it works again, it fires `action: weather_status` with `layer` (once each, not per attempt), and consumers read the layer's frame list again. A layer whose cache was cleared fires it with `time: null`. When an administrator changes the weather settings (a layer enabled, another source chosen) it fires `action: weather_settings`, and consumers read the catalogue again.
@@ -312,7 +312,7 @@ CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10
 | `· STALE` | The frame is older than twice the layer's `step` plus its delay |
 | `· LOADING` | Until a frame arrives |
 | `· NO DATA` | The layer has no frame within `max_gap` of the scene time |
-| `· UPDATE FAILED` | A layer or an area feed whose last fetch failed: what is drawn is from the time in the tag. A layer's frame list carries `"failing": true` while that is so |
+| `· UPDATE FAILED` | A layer or an alert feed whose last fetch failed: what is drawn is from the time in the tag. A layer's frame list carries `"failing": true` while that is so |
 | `· NO SERVICE` | The integration lacks `weather_layers` |
 | `· NOT ENABLED` | The layer is not enabled on the Weather sources page, or its source needs a key |
 
@@ -320,7 +320,7 @@ The providers and their credit lines are also listed on the [About page](../cred
 
 A tap on a tag opens a credits panel on the card listing, for every visible layer, the full `credit` text, the provider's page and its licence. The links are also shown as text to copy, so a kiosk is never taken off its dashboard by a tap.
 
-## Area Feeds
+## Alert Feeds
 
 Outlines on a map (weather alert areas and other shapes) are a second kind of entry, in the catalogue's `areas` section. The integration fetches a feed's GeoJSON, reads it into the shape below and serves it thinned.
 
@@ -349,7 +349,7 @@ Outlines on a map (weather alert areas and other shapes) are a second kind of en
 
 The answer carries an `ETag`; a request with `If-None-Match` gets 304 when nothing changed. `X-LCARdS-Fetched` carries the fetch time on both, so a page knows that an unchanged feed was received again. A feed that is off answers 404 with `X-LCARdS-Reason: disabled`, one the integration does not have with `unknown`. `lcards/weather/areas` lists the feeds, `lcards/weather/subscribe` holds a feed in use by its id, and `lcards_event {action: weather_areas, feed}` says it was fetched, or that a fetch failed. `lcards_event {action: weather_started}` says the integration started again: subscriptions made before it hold nothing any more.
 
-An area feed has a source tag like a layer's, with the time it was received:
+An alert feed has a source tag like a layer's, with the time it was received:
 
 ```
 ENVIRONMENT AND CLIMATE CHANGE CANADA · WEATHER ALERTS, CANADA · RECEIVED 26 DEC 12:10

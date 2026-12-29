@@ -15,7 +15,7 @@
  *   narrow one): a larger picture with the legend, labelled facts, the source in
  *   use (a picker where a layer has several), how much history is kept, Refresh
  *   and Clear, the layer's own use over 48 hours, and its credit.
- * - Area feeds: outlines on a map (alert areas), each with its switch.
+ * - Alert feeds: outlines on a map (alert areas), each with its switch.
  * - Your own layers: off until an administrator allows them. A layer the user
  *   adds is fetched by the integration like a built-in one, under more guards
  *   (weather_layers/policy.py); the form's draft is turned into a catalogue
@@ -53,7 +53,7 @@ import { emptyAreaDraft, areaDraftProblems, emptyEntityDraft, entityDraftProblem
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
 const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 day'], ['P3D', '3 days'], ['P7D', '7 days']];
-/** How often an area feed is checked, seconds (areas.py REFRESH_CHOICES) */
+/** How often an alert feed is checked, seconds (areas.py REFRESH_CHOICES) */
 const AREA_REFRESH_CHOICES = [5, 10, 15, 30].map((m) => ({ value: String(m * 60), label: `Every ${m} minutes` }));
 const MB = 1024 * 1024;
 /** Home Assistant's own log page, filtered to LCARdS (its address takes the filter) */
@@ -133,9 +133,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._tried = false;
         /** A test of the form's layer: { busy } while it runs, then the server's answer @type {any} */
         this._trial = null;
-        /** The area feeds (outlines on a map), as lcards/weather/areas lists them @type {Record<string, any>} */
+        /** The alert feeds (outlines on a map), as lcards/weather/areas lists them @type {Record<string, any>} */
         this._areaFeeds = {};
-        /** An area feed of the user's own being added, null when its form is closed @type {any} */
+        /** An alert feed of the user's own being added, null when its form is closed @type {any} */
         this._areaDraft = null;
         this._areaTried = false;
         /** A feed made of an entity's alerts being added, null when its form is closed @type {{ name: string, entity: string, place: string } | null} */
@@ -158,7 +158,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._subTab = /** @type {Record<string, string>} */ ({ own: 'sources', settings: 'sources', use: 'usage' })[sub] ?? sub;
         /** The tile picked in the Sources gallery: a source id, `own:<layer id>`, or `new` (the form for a new one) */
         this._pickedSource = '';
-        /** The feed picked in the Area feeds gallery (an id, or `new` while the form is open) */
+        /** The feed picked in the Alert feeds gallery (an id, or `new` while the form is open) */
         this._pickedArea = '';
         /** A picture for each feed that is on: its areas over its coverage (weather-layer-gallery.js areaPicture) */
         this._areaPictures = {};
@@ -298,7 +298,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             this._catalogue = catalogue;
             this._status = status;
             this._settings = settings;
-            // (an integration from before area feeds has no such command: the section then stays away)
+            // (an integration from before alert feeds has no such command: the section then stays away)
             this._areaFeeds = await this._send({ type: 'lcards/weather/areas' }).then((/** @type {any} */ r) => r?.feeds ?? {}, () => ({}));
             this._watchStats();
             this._loaded = true;
@@ -560,7 +560,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const feeds = Object.values(this._areaFeeds);
         const tabs = [
             { id: 'layers', icon: 'mdi:layers-outline', label: `Layers · ${tiles.enabled} on` },
-            ...(feeds.length ? [{ id: 'areas', icon: 'mdi:vector-polygon', label: `Area feeds · ${feeds.filter((f) => f.enabled).length} on` }] : []),
+            ...(feeds.length ? [{ id: 'areas', icon: 'mdi:vector-polygon', label: `Alert feeds · ${feeds.filter((f) => f.enabled).length} on` }] : []),
             // (every source: the built-in providers, and for an administrator the sources of their own)
             { id: 'sources', icon: 'mdi:satellite-uplink', label: `Sources · ${new Set([...Object.keys(this._catalogue?.sources ?? {}), ...(admin ? Object.keys(this._settings?.user?.layers ?? {}) : [])]).size}` },
             ...(admin && this._stats ? [{ id: 'usage', icon: 'mdi:chart-box-outline', label: 'Usage' }] : []),
@@ -591,7 +591,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     }
 
     /**
-     * The guide above the sub-tabs, closed until it is opened: how a source becomes a layer or an area feed,
+     * The guide above the sub-tabs, closed until it is opened: how a source becomes a layer or an alert feed,
      * how the integration fetches and keeps it, and how a display uses it. Four boxes, each naming the
      * sub-tab that deals with it.
      * @param {{ id: string }[]} tabs - the sub-tabs there are (a box links only to one that is there)
@@ -609,7 +609,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 <div class="flow" role="list">
                     ${box('1 · Sources', html`Who publishes the data: weather services, and addresses of your own. ${to('sources', 'Sources')} lists them with their terms and credits.`)}
                     ${arrow}
-                    ${box('2 · Layers and area feeds', html`What a source gives: a picture of the weather over the globe (a ${to('layers', 'layer')}), or outlined areas with a text (an ${to('areas', 'area feed')}). Each is off until you switch it on.`)}
+                    ${box('2 · Layers and alert feeds', html`What a source gives: a picture of the weather over the globe (a ${to('layers', 'layer')}), or outlined areas with a text (an ${to('areas', 'alert feed')}). Each is off until you switch it on.`)}
                     ${arrow}
                     ${box('3 · The integration', html`The LCARdS integration fetches what is switched on, on each one's own schedule, and keeps it in a cache. ${to('usage', 'Usage')} shows the traffic and the disk.`)}
                     ${arrow}
@@ -627,14 +627,15 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         if (tab === 'areas') {
             return renderInfoGuide({
                 id: 'weather-areas',
-                header: 'How area feeds work',
+                header: 'How alert feeds work',
                 body: html`
                     <ul>
                         <li><strong>What a feed is:</strong> a list of outlined areas, each with a text: weather alerts. A console draws each outline in the colour of its severity, lists the alerts, and says which lie over a place.</li>
+                        <li><strong>For showing, not for automations:</strong> a feed draws alerts in LCARdS and makes no entities. For a notification or an automation, add an alert integration to Home Assistant (Settings > Devices &amp; services). You can have both.</li>
                         <li><strong>On and off:</strong> a feed is off until you switch it on. The integration then reads it as often as <em>Check for changes</em> says.</li>
                         <li><strong>A feed of your own:</strong> a link that answers with GeoJSON whose features are polygons (Polygon or MultiPolygon). An alert's title is read from the property <code>headline</code> or <code>title</code>, its level from <code>severity</code>, and its times from <code>onset</code> and <code>expires</code>, in capitals or not. A feature with no polygon is left out.</li>
                         <li><strong>From an entity:</strong> an alert sensor of an integration you already have gives a text and no outline. You name the place it speaks for: a map draws a dashed ring round it, and the alert is in the list, the band and the timeline as any other.</li>
-                        <li><strong>Points are not areas:</strong> a service that gives a place and no outline (earthquakes, lightning strikes) is an event source of Home Assistant, not an area feed.</li>
+                        <li><strong>Points are not areas:</strong> a service that gives a place and no outline (earthquakes, lightning strikes) is an event source of Home Assistant, not an alert feed.</li>
                     </ul>`
             });
         }
@@ -917,7 +918,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const allowed = !!this._settings?.allow_user_layers;
         const local = !!this._settings?.allow_local_sources;
         const areaFeeds = /** @type {any[]} */ (Object.values(this._areaFeeds ?? {}));
-        /** What a source feeds: the layers that can take it, the ones that are on and take it now, and its area feeds */
+        /** What a source feeds: the layers that can take it, the ones that are on and take it now, and its alert feeds */
         const feeds = (/** @type {string} */ sid) => {
             const can = builtIn.filter(([, l]) => (l.sources ?? []).some((/** @type {any} */ f) => f.source === sid));
             return { can, now: can.filter(([, l]) => l.enabled && l.source === sid), areas: areaFeeds.filter((f) => f.source === sid) };
@@ -1004,7 +1005,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
 
     /**
      * What a source was asked in the last 24 hours: the requests of every layer fed from it and
-     * of its area feeds, from the server's counters.
+     * of its alert feeds, from the server's counters.
      * @param {string} id @returns {number}
      */
     _sourceRequests(id) {
@@ -1076,7 +1077,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                             <div class="feed-row" data-feeds-area=${feed.id ?? ''}>
                                 <ha-icon class="thumb" icon="mdi:vector-polygon"></ha-icon>
                                 <span class="feed-name">${feed.name ?? feed.id}</span>
-                                <span class="facts">Area feed · ${feed.enabled ? 'on' : 'off'}</span>
+                                <span class="facts">Alert feed · ${feed.enabled ? 'on' : 'off'}</span>
                             </div>`)}
                     </div>
                     <div class="panel" data-source-credit>
@@ -1525,7 +1526,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             const open = (/** @type {Event} */ e) => { e.preventDefault(); if (t.area) { this._pickedArea = t.source; this._subTab = 'areas'; } else { this._picked = t.layer; this._subTab = 'layers'; } };
             return html`
                 <div class="detail-head"><span class="detail-name">${t.name}</span>${t.inUse ? nothing : html`<span class="chip" data-tone="idle">Not the source in use</span>`}</div>
-                <div class="facts">${source ?? ''}${source ? ' · ' : ''}<a href="#" data-action="use-open" @click=${open}>${t.area ? 'Open in Area feeds' : 'Open in Layers'}</a></div>
+                <div class="facts">${source ?? ''}${source ? ' · ' : ''}<a href="#" data-action="use-open" @click=${open}>${t.area ? 'Open in Alert feeds' : 'Open in Layers'}</a></div>
                 <div class="panel">
                     <div class="panel-head">Received, ${spanWords}</div>
                     ${chart('feed-bytes', feedChart(stats, t.key, 'bytes', span, theme), 170, 'Nothing received in this time.')}
@@ -1604,7 +1605,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     }
 
     /**
-     * Area feeds: outlines on a map (weather alert areas), each with a switch: the built-in ones, the
+     * Alert feeds: outlines on a map (weather alert areas), each with a switch: the built-in ones, the
      * user's own (a GeoJSON address), and the alerts of an entity, which have no outline and speak for
      * a place. A feed in more than one language has a choice.
      * @param {boolean} admin
@@ -1645,7 +1646,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 @click=${(/** @type {Event} */ e) => e.stopPropagation()}
                 @change=${(/** @type {any} */ e) => this._set({ areas: { [id]: { enabled: e.target.checked } } }, `area:${id}`)}></ha-switch>`;
         const form = () => html`
-            <lcards-form-section header="New area feed" icon="mdi:vector-polygon-variant" ?expanded=${true} ?outlined=${true} class="user-form area-form">
+            <lcards-form-section header="New alert feed" icon="mdi:vector-polygon-variant" ?expanded=${true} ?outlined=${true} class="user-form area-form">
                 ${field('name', 'Name', { text: {} }, `Cards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
                 ${field('url', 'Address', { text: {} }, 'The address of a GeoJSON feature collection with polygons, such as https://alerts.example.org/active.geojson. Never put a key in the address.')}
                 ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show.')}

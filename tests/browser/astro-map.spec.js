@@ -67,7 +67,7 @@ test('detail changes what is drawn, without asking for the tiles again', async (
     await expectNoErrors(page);
 });
 
-test('names off, and a map whose tiles are not there stays empty without an error', async ({ page }) => {
+test('names off, and a map whose tiles are not there says so without an error', async ({ page }) => {
     await mountCase(page, 'astro-map');
     await expect.poll(async () => (await info(page))?.names, { timeout: 30_000 }).toBeGreaterThan(0);
     await reconfigure(page, { names: false });
@@ -76,9 +76,34 @@ test('names off, and a map whose tiles are not there stays empty without an erro
     await reconfigure(page, { span: 200000, latlon: [0, 0], names: true });
     await expect.poll(async () => { const i = await info(page); return i && i.zoom === 0 && i.missing === i.tiles; }, { timeout: 15_000 }).toBe(true);
     expect((await info(page)).pieces).toBe(0);
+    await expect.poll(() => said(page), { timeout: 10_000 }).toEqual(['MAP NOT AVAILABLE']);
+    // a view with a map again: the line goes
+    await reconfigure(page, { span: 1200, latlon: [43.65, -79.38], names: false });
+    await expect.poll(async () => (await info(page)).drawn, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect.poll(() => said(page), { timeout: 10_000 }).toEqual([]);
     await expectNoErrors(page);
 });
 
+test('a map shown before draws from the browser while its tiles cannot be had', async ({ page }) => {
+    await mountCase(page, 'astro-map');
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const drawn = (await info(page)).drawn;
+    // Home Assistant is there, its map server is not (502); a new page, so nothing is in memory
+    let asked = 0;
+    await page.route('**/api/map_tiles/vector/**', (route) => { asked++; return route.fulfill({ status: 502, body: '' }); });
+    await mountCase(page, 'astro-map');
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    expect((await info(page)).drawn).toBe(drawn);
+    expect((await info(page)).missing).toBe(0);
+    expect(asked).toBe(0);
+    // a place that was never shown has nothing to draw, and says so
+    await reconfigure(page, { latlon: [-30, 140] });
+    await expect.poll(() => said(page), { timeout: 15_000 }).toEqual(['MAP NOT AVAILABLE']);
+    expect(asked).toBeGreaterThan(0);
+});
+
+/** What the map says of itself */
+const said = (page) => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().labelItems.filter((l) => l.id.endsWith('.state')).map((l) => l.fields?.[0]?.text ?? ''));
 const fly = (page, keys) => page.evaluate((keys) => /** @type {any} */ (document.querySelector('#mount > *'))._scene.flyTo(keys, { duration: 0 }), keys);
 const settled = async (page) => { const i = await info(page); return !!i && i.tiles > 0 && i.drawn + i.missing === i.tiles && i.level === i.zoom && i.held === i.drawn; };
 

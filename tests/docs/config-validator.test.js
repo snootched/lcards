@@ -850,7 +850,7 @@ test('astrometrics: a layer on a map is checked as one on a sphere is, and an ar
     }));
     assert.deepEqual(out.filter((m) => m.includes('layer') || m.includes('feed')), [
         'warning objects[0].layers[2].layer: unknown weather layer "raddar"',
-        'warning objects[2].feed: unknown area feed "alerts_canda" (did you mean "alerts_canada"?)',
+        'warning objects[2].feed: unknown alert feed "alerts_canda" (did you mean "alerts_canada"?)',
     ], out.join('\n'));
     assert.equal(out.filter((m) => m.startsWith('error')).length, 0, out.join('\n'));
 });

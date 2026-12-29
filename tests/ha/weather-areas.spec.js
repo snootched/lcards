@@ -1,6 +1,6 @@
 /**
- * Area feeds (outlines on a map: alert areas) on the dev Home Assistant: the real
- * integration fetching, thinning and serving a feed, the Weather sources page's Area feeds
+ * Alert feeds (outlines on a map: alert areas) on the dev Home Assistant: the real
+ * integration fetching, thinning and serving a feed, the Weather sources page's Alert feeds
  * section, and an astrometrics card drawing the areas and selecting one with a real click.
  *
  * The feed under test is one of the user's own, pointed at the suite's own GeoJSON
@@ -48,7 +48,7 @@ async function reset() {
 test.beforeAll(async () => {
     admin = await HAClient.connect(TOKEN);
     const list = await admin.call({ type: 'lcards/weather/areas' }).catch((e) => e);
-    test.skip(list?.code === 'unknown_command' || !list?.feeds, 'this Home Assistant runs the integration from before area feeds: restart it');
+    test.skip(list?.code === 'unknown_command' || !list?.feeds, 'this Home Assistant runs the integration from before alert feeds: restart it');
     before = await admin.call({ type: 'lcards/weather/settings/get' });
     test.skip(Object.keys(before.areas?.user?.feeds ?? {}).some((id) => !OWN.includes(id)) || Object.keys(before.user?.layers ?? {}).length > 0, 'this Home Assistant has feeds or layers of its own: the spec leaves them alone and does not run');
     provider = await startWeatherFixture();
@@ -108,7 +108,7 @@ test('a feed of your own: fetched while held, read into the common shape, thinne
     expect((await get('areas/user_test_alerts')).status).toBe(404);
 });
 
-test('the Weather sources page: the Area feeds section lists the feeds, and a feed of your own is added through its form', async ({ page }) => {
+test('the Weather sources page: the Alert feeds section lists the feeds, and a feed of your own is added through its form', async ({ page }) => {
     await settings({ allow_user_layers: true });
     await settings({ allow_local_sources: true });
     await login(page);

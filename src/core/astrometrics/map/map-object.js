@@ -25,8 +25,8 @@ import { BufferGeometry, CanvasTexture, Color, Matrix4, Vector3, Float32BufferAt
 import { built, num, pair } from '../objects/common.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
-import { TOKEN_HEADER, MAP_TILES_PATH, MAP_TAG, retryDelay } from './map-tiles.js';
-import { mapDetail, tileFeatures, mapNames } from './map-features.js';
+import { MAP_TAG, retryDelay } from './map-tiles.js';
+import { mapDetail, tileFeatures, mapNames, MAP_EXTENT } from './map-features.js';
 import { mapFrame, lonLatOnPlane, planeToLonLat, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface, worldRect } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
 
@@ -309,12 +309,32 @@ export function buildMap(cfg, ctx) {
         shown.delete(key);
     };
 
+    /**
+     * What the map says of itself where it has nothing to draw: a line a little above the middle of the view.
+     * @param {string} word
+     */
+    const stateLine = (word) => [{
+        id: `${cfg.id ?? 'map'}.state`, object: cfg.id, xyz: [seen?.x ?? 0, 0, seen ? seen.z - seen.w * 0.12 : 0], label: word, style: 'minor',
+        color: COLORS.names, marker: 'none', priority: 90, overlap: true, tap_action: { action: 'none' }
+    }];
+
+    /** Whether nothing of the map can be drawn where the view is: none of its tiles could be had, and none on show reaches into it */
+    const nothingHere = () => {
+        if (!want.size || [...want.keys()].some((key) => !failed.has(key))) return false;
+        for (const { tile, group } of shown.values()) {
+            const at = tileOnPlane(frame, tile), [x0, z0] = at(0, 0), [x1, z1] = at(MAP_EXTENT, MAP_EXTENT);
+            if (group.visible && x1 > nameRect.x0 && x0 < nameRect.x1 && z1 > nameRect.z0 && z0 < nameRect.z1) return false;
+        }
+        return true;
+    };
+
     /** The place names in view, as points of this object: the card's label layer draws and spaces them */
     const namePoints = () => {
+        if (!streets && nothingHere()) return stateLine('MAP NOT AVAILABLE');
         if (streets) {
             const id = String(cfg.id ?? 'map');
-            const word = { loading: 'LOADING STREET MAP', busy: 'STREET MAP IN USE ON ANOTHER CARD', failed: 'NO STREET MAP', lost: 'NO STREET MAP' }[streetWas];
-            if (word) return [{ id: `${id}.state`, object: cfg.id, xyz: [0, 0, 0], label: word, style: 'minor', color: COLORS.names, marker: 'none', priority: 90, tap_action: { action: 'none' } }];
+            const word = { loading: 'LOADING STREET MAP', busy: 'STREET MAP IN USE ON ANOTHER CARD', failed: 'MAP NOT AVAILABLE', lost: 'MAP NOT AVAILABLE' }[streetWas];
+            if (word) return stateLine(word);
             if (parts.names.show === false || !street || !streetChunk || !streetWant) return [];
             // The names of places are the card's own labels: level and readable however the map is
             // turned (street names are in the map's picture and turn with their streets)
@@ -361,7 +381,7 @@ export function buildMap(cfg, ctx) {
     const publishNames = () => {
         namesDue = false;
         const points = namePoints();
-        const sig = points.map((p) => `${p.id}@${p.xyz[0].toFixed(3)},${p.xyz[2].toFixed(3)}`).join('|');
+        const sig = points.map((p) => `${p.id}@${p.xyz[0].toFixed(3)},${p.xyz[2].toFixed(3)}=${p.label}`).join('|');
         namesCount = points.length;
         if (sig === namesShown) return;
         namesShown = sig;
@@ -385,7 +405,8 @@ export function buildMap(cfg, ctx) {
         while (loadingNow < MAX_LOADING && queue.length) {
             const tile = queue.shift();
             const key = drawKey(tile);
-            if (!want.has(key) || shown.has(key)) { retrying.delete(key); continue; }
+            // (one that failed while it waited here has its own time to be asked for again)
+            if (!want.has(key) || shown.has(key) || (failed.has(key) && !retrying.has(key))) { retrying.delete(key); continue; }
             loadingNow++;
             loadTile(adapter, tile).then((layers) => {
                 loadingNow--;
@@ -450,7 +471,6 @@ export function buildMap(cfg, ctx) {
     let streetAsked = false, streetBusy = false, streetWas = '';
     /** A street map that did not start is started again: how often it failed, and when */
     let streetTries = 0, streetRetryAt = 0;
-    /** @type {string | null} */ let tokenNow = null;
     /** @type {{ x0: number, z0: number, side: number } | null} the square of the plane the canvas shows once it has drawn */
     let square = null;
     /** @type {{ lon: number, lat: number, zoom: number } | null} */ let streetWant = null;
@@ -484,7 +504,7 @@ export function buildMap(cfg, ctx) {
         const root = globalThis.getComputedStyle?.(globalThis.document?.documentElement);
         const named = (/** @type {string} */ name) => root?.getPropertyValue(name)?.split(',')[0].trim().replace(/^['"]|['"]$/g, '') ?? '';
         const font = [...new Set([named('--lcars-font'), named('--lcars-fallback-font'), 'Antonio'].filter(Boolean))];
-        const tiles = adapter?.tilesTemplate?.() ?? '';
+        const tiles = streetChunk.STREET_TILES;
         return { key: JSON.stringify([colors, show, font, tiles]), font, style: () => streetChunk.streetStyle({ tiles, colors, font, show }) };
     };
 
@@ -501,9 +521,17 @@ export function buildMap(cfg, ctx) {
         position.needsUpdate = uv.needsUpdate = true;
         streetTexture.needsUpdate = true;
         streetMesh.visible = x1 > x0 && z1 > z0 && !street.lost();
-        const state = street.lost() ? 'lost' : 'ready';
-        if (state !== streetWas) { streetWas = state; namesDue = true; }
+        streetState();
         ctx.requestFrame();
+    };
+    /** How the street map is doing; one whose tiles cannot be had is asked for them again, later each time (`lod`) */
+    const streetState = () => {
+        if (!street) return;
+        const state = street.lost() ? 'lost' : street.missing() ? 'failed' : 'ready';
+        if (state === streetWas) return;
+        if (state === 'failed') { streetTries = 1; streetRetryAt = Date.now() + retryDelay(1); } else streetTries = 0;
+        streetWas = state;
+        namesDue = true;
     };
 
     /** Start the street map, or take it back: the chunk, the font, a token, then MapLibre */
@@ -515,15 +543,13 @@ export function buildMap(cfg, ctx) {
         try {
             if (!adapter?.available?.()) throw new Error('Home Assistant\'s map tiles integration is not there');
             streetChunk ??= await import('./street/index.js');
-            tokenNow = await adapter.accessToken();
-            if (!tokenNow) throw new Error('no map tiles token');
             const now = streetStyleNow();
             // the names are drawn with a font of the page: it has to be loaded before the first letter is
             await Promise.all(now.font.map((family) => globalThis.document?.fonts?.load?.(`16px "${family}"`).catch(() => {})));
             if (gone || !streetWant) { streetAsked = false; return; }
             street = streetChunk.acquireStreetMap(out, {
-                style: now.style(), styleKey: now.key, view: streetWant, onRender: streetDrawn, onIdle: () => { if (!gone) { namesDue = true; ctx.requestFrame(); } },
-                request: (/** @type {string} */ url) => (tokenNow && url.includes(`${MAP_TILES_PATH}/`) ? { url, headers: { [TOKEN_HEADER]: tokenNow } } : { url })
+                style: now.style(), styleKey: now.key, view: streetWant, onRender: streetDrawn, onIdle: () => { if (!gone) { streetState(); namesDue = true; ctx.requestFrame(); } },
+                tile: (/** @type {{ z: number, x: number, y: number }} */ t) => Promise.resolve(adapter.vectorTile(t))
             });
             if (!street) {
                 // another map on the page has the one street map: this one waits for it
@@ -562,8 +588,6 @@ export function buildMap(cfg, ctx) {
         };
         if (!street) { startStreet(); return; }
         street.show(streetWant);
-        // the token is renewed before it lapses (the adapter keeps it; this only reads it)
-        adapter?.accessToken?.().then((/** @type {string | null} */ t) => { if (t) tokenNow = t; });
     };
 
 
@@ -618,6 +642,7 @@ export function buildMap(cfg, ctx) {
             if (!street && !((ctx.objectAlpha?.(String(cfg.id ?? '')) ?? 1) > 0)) return;
             // one that did not start is tried again, later each time
             if (!street && streetWas === 'failed' && Date.now() >= streetRetryAt) { streetAsked = false; startStreet(); }
+            else if (street && streetWas === 'failed' && Date.now() >= streetRetryAt) { streetRetryAt = Date.now() + retryDelay(++streetTries); street.retry(); }
             // an alert mode or a theme: the same map in the new colours (looked at about once a second)
             if (street && streetChunk && ++styleChecked % 60 === 0) { const now = streetStyleNow(); street.setStyle(now.style(), now.key); }
         }
@@ -632,6 +657,8 @@ export function buildMap(cfg, ctx) {
             // a small move changes nothing: the tiles and names are chosen again once the view has moved a tenth of its width, or zoomed that much
             if (!seen || Math.hypot(centre[0] - seen.x, centre[1] - seen.z) > w * 0.1 || Math.abs(Math.log2(w / seen.w)) > 0.12) {
                 seen = { x: centre[0], z: centre[1], w };
+                // (an areas object built before this map reads the new view in the next frame)
+                ctx.requestFrame?.();
                 const all = viewRect([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => meet(camera, x, y)), centre, w);
                 const rect = rectMeet(all, edge ?? world);
                 if (rect) {
@@ -665,7 +692,7 @@ export function buildMap(cfg, ctx) {
     out.nextChange = () => {
         let at = Infinity;
         for (const [key, f] of failed) if (want.has(key) && !retrying.has(key)) at = Math.min(at, f.at);
-        if (streets && !street && streetWas === 'failed') at = Math.min(at, streetRetryAt);
+        if (streets && streetWas === 'failed') at = Math.min(at, streetRetryAt);
         return at < Infinity ? { at } : null;
     };
 
@@ -715,6 +742,17 @@ export function buildMap(cfg, ctx) {
         const half = Math.min((seen?.w ?? 0) / 2, frame.k * 0.45);
         const z0 = world.z0 + half, z1 = world.z1 - half;
         return { x: [e[12] + world.x0 + half, e[12] + world.x1 - half], z: z0 < z1 ? [e[14] + z0, e[14] + z1] : [e[14] + (world.z0 + world.z1) / 2, e[14] + (world.z0 + world.z1) / 2] };
+    };
+
+    /**
+     * The part of the world the view shows of this map, in degrees; `e` is east of `w`, so past 180 where it
+     * crosses the date line. An areas object lists what is in it (`list: in_view`). null while that is not known.
+     * @returns {{ w: number, s: number, e: number, n: number } | null}
+     */
+    /** @type {any} */ (out).viewBounds = () => {
+        if (!known || !seen) return null;
+        const [w, n] = planeToLonLat(frame, nameRect.x0, nameRect.z0), [, s] = planeToLonLat(frame, nameRect.x1, nameRect.z1);
+        return { w, s, n, e: w + Math.min(360, ((nameRect.x1 - nameRect.x0) / frame.k) * 360) };
     };
 
     /** What the map holds now (tests and the debug API) */

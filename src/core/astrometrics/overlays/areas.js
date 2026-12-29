@@ -153,30 +153,62 @@ export function areasInOrder(inForce, place) {
  * @param {[number, number] | null} place - [lat, lon], or null when there is none (or it is not known)
  * @param {any[]} [known] - the areas of the feed that pass its kinds and severity, at any time (default: those in force)
  * @param {Record<string, [number, number] | null> | null} [places] - named places (`places`), each [lat, lon] or null while it is not known: how many areas in force cover each, and the most severe one's severity
- * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source: string }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }> }}
+ * @param {any[]} [listed] - the areas the list is of (`list: in_view`: those on the map); default: all in force
+ * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source: string }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, listed: number }} `listed`: how many areas the list is the first of
  */
-export function areasReport(inForce, place, known = inForce, places = null) {
+export function areasReport(inForce, place, known = inForce, places = null, listed = inForce) {
   if (places) {
     const each = Object.fromEntries(Object.entries(places).map(([name, at]) => {
       const over = at ? inForce.filter((a) => areaHolds(a, at[1], at[0])) : [];
       return [name, { count: over.length, severity: over.reduce((most, a) => Math.max(most, Number(a.severity ?? 0)), 0) }];
     }));
-    return { ...areasReport(inForce, place, known), places: each };
+    return { ...areasReport(inForce, place, known, null, listed), places: each };
   }
   const count = inForce.length;
   const over = place ? inForce.filter((a) => areaHolds(a, place[1], place[0])) : [];
   const held = new Set(over);
-  const list = areasInOrder(inForce, place).slice(0, AREAS_LIST_MAX).map((a) => ({
+  const list = areasInOrder(listed, place).slice(0, AREAS_LIST_MAX).map((a) => ({
     id: String(a.id), title: String(a.short ?? a.title ?? ''), area: areaName(a), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a), source: String(a.source ?? '')
   }));
-  if (!place) return { count, list, place: null };
+  if (!place) return { count, list, listed: listed.length, place: null };
   const first = areasInOrder(over, null)[0];
   // (its hours: of the most severe area the feed has over the place, in force at the scene's time or not)
   const ever = known === inForce ? areasInOrder(over, null) : areasInOrder(known.filter((a) => areaHolds(a, place[1], place[0])), null);
   const timed = ever[0];
-  return { count, list, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: timed?.from ?? null, until: timed?.until ?? null,
+  return { count, list, listed: listed.length, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: timed?.from ?? null, until: timed?.until ?? null,
     // (each of them with its hours, the most severe first)
     list: ever.slice(0, PLACE_LIST_MAX).map((a) => ({ title: String(a.short ?? a.title ?? ''), severity: Number(a.severity ?? 0), from: a.from ?? null, until: a.until ?? null })) } };
+}
+
+/**
+ * Whether some of an area lies in a view of a map: `list: in_view` lists those.
+ * @param {any} area
+ * @param {{ w: number, s: number, e: number, n: number }} view - degrees; `e` may be past 180
+ * @returns {boolean}
+ */
+export function areaInView(area, { w, s, e, n }) {
+  // (a longitude as the view counts it: from its west edge on)
+  const at = (/** @type {number} */ lon) => w + ((((lon - w) % 360) + 360) % 360);
+  const within = (/** @type {number} */ lon, /** @type {number} */ lat) => lat >= s && lat <= n && at(lon) <= e;
+  if (!area.shape?.length) return Array.isArray(area.at) && within(area.at[0], area.at[1]);
+  // a point of the outline is in it, or the view lies inside the area, or an edge goes across it
+  if (area.shape.some((/** @type {number[][][]} */ polygon) => (polygon[0] ?? []).some(([lon, lat]) => within(lon, lat)))) return true;
+  const mid = (w + e) / 2;
+  if (areaHolds(area, ((mid + 540) % 360) - 180, (s + n) / 2)) return true;
+  return area.shape.some((/** @type {number[][][]} */ polygon) => {
+    const ring = polygon[0] ?? [];
+    for (let i = 0; i + 1 < ring.length; i++) {
+      const y0 = ring[i][1], y1 = ring[i + 1][1], dx = ring[i + 1][0] - ring[i][0];
+      // (counted from the middle of the view, the way round that is nearer)
+      const x0 = mid + ((((ring[i][0] - mid + 180) % 360) + 360) % 360) - 180, x1 = x0 + dx;
+      let t0 = 0, t1 = 1;
+      for (const [p, q] of [[x0 - x1, x0 - w], [x1 - x0, e - x0], [y0 - y1, y0 - s], [y1 - y0, n - y0]]) {
+        if (p === 0) { if (q < 0) t0 = 2; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+      }
+      if (t0 <= t1) return true;
+    }
+    return false;
+  });
 }
 
 /** The middle of an area's box: [lat, lon] (where its label stands); the place it speaks for when it has no outline */
@@ -277,27 +309,53 @@ export function buildAreas(cfg, ctx) {
   /** Another feed is in the group: one that is switched off is then nothing to speak of */
   const among = () => every || typeof cfg.select_key === 'string' && group().some((o) => o.config?.feed !== feed);
 
+  /** The view of the map the list is of; null: every area in force @type {{ w: number, s: number, e: number, n: number } | null} */
+  let view = null;
+  /**
+   * The list follows the map on show (`list: in_view` on an object of the group). Not while the camera
+   * flies, nor while an area is selected: the camera goes to that one, and BACK and NEXT keep their list.
+   * @returns {boolean} it changed
+   */
+  const viewMoved = () => {
+    const peers = group();
+    let next = null;
+    if (peers.some((o) => o.config?.list === 'in_view')) {
+      if (peers.some((o) => o.hasSelected())) return false;
+      next = ctx.mapView?.();
+      if (next === undefined) return false;
+    }
+    if (JSON.stringify(next) === JSON.stringify(view)) return false;
+    view = next;
+    return true;
+  };
+  /** Those of the areas that the list is of */
+  const listed = (/** @type {any[]} */ areas) => (view ? areas.filter((a) => areaInView(a, /** @type {any} */ (view))) : areas);
+
+  /** Tell the card what is in force: how many, which of them cover the place it watches, the list (it writes them to the console) */
+  const tell = () => {
+    if (typeof cfg.select_key !== 'string') return;
+    const { at, each, key } = placesNow();
+    placeWas = key;
+    const peers = group().map((o) => o.areasNow());
+    const place = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
+    const all = mergeAreas(peers.map((x) => x.inForce));
+    const report = { ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(all)), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
+    // (its hours are written as hours from now: told again as they pass, when the feed is received again)
+    const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
+    if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
+  };
+
   /** Draw the areas that show now on the host as it is now */
   const fill = () => {
     due = false;
     const h = /** @type {any} */ (host());
     const set = every ? { status: 'ok' } : feedNow();
-    if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog[among() ? 'debug' : 'warn'](`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Area feeds)' : 'not a feed the integration has'}`);
+    if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog[among() ? 'debug' : 'warn'](`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Alert feeds)' : 'not a feed the integration has'}`);
     status = set.status;
     const choice = choiceNow();
     const inForce = chooseAreas(allAreas(), choice);
     shown = h ? inForce : [];
-    // beside the drawing: how many are in force, and which cover the place it watches (the card writes them to the console)
-    if (typeof cfg.select_key === 'string') {
-      const { at, each, key } = placesNow();
-      placeWas = key;
-      const peers = group().map((o) => o.areasNow());
-      const place = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
-      const report = { ...areasReport(mergeAreas(peers.map((x) => x.inForce)), place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each)), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
-      // (its hours are written as hours from now: told again as they pass, when the feed is received again)
-      const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
-      if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
-    }
+    tell();
     span = areaSpan(allAreas(), choice);
     placedOn = h;
     /** @type {number[][]} */ const linePos = [[], [], [], []];
@@ -399,6 +457,7 @@ export function buildAreas(cfg, ctx) {
     const date = ctx.date?.() ?? Date.now();
     // (the place it watches moved: another one was selected; or a named place did: a zone was moved)
     if ((cfg.place !== undefined || placeNames) && typeof cfg.select_key === 'string' && placesNow().key !== placeWas) due = true;
+    if (typeof cfg.select_key === 'string' && viewMoved()) tell();
     if (due || h !== placedOn || key !== placedKey || date < span[0] || date >= span[1]) { placedKey = key; fill(); }
     // the feed was received again, went out of date, or fails: the card reads the source tags again
     const now = [...watched.keys()].map((f) => { const set = feedNow(f), at = feedState(set, service(), Date.now()); return `${f}|${at.state}|${at.stale}|${set.fetched}|${set.name}`; }).join(' ');
@@ -449,6 +508,8 @@ export function buildAreas(cfg, ctx) {
     if (!place) return [];
     return [...shown].reverse().filter((a) => areaHolds(a, /** @type {number[]} */ (place)[0], /** @type {number[]} */ (place)[1]));
   };
+  /** Whether one of its areas is the selected one */
+  /** @type {any} */ (out).hasSelected = () => selected !== null;
   /** What it adds to its group's list: its areas in force and all it has, whether its feed is switched on (null: not known yet) */
   /** @type {any} */ (out).areasNow = () => {
     const areas = allAreas(), known = chooseAreas(areas, { kinds, minSeverity, at: NaN });
@@ -460,7 +521,7 @@ export function buildAreas(cfg, ctx) {
   /** The group's areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them */
   /** @type {any} */ (out).areasList = () => {
     const at = placesNow().at;
-    return areasInOrder(mergeAreas(group().map((o) => o.areasNow().inForce)), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
+    return areasInOrder(listed(mergeAreas(group().map((o) => o.areasNow().inForce))), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null);
   };
   /** Whether it draws an area now */
   /** @type {any} */ (out).showsArea = (/** @type {any} */ area) => !!area && shown.some((a) => a.id === area.id && a.feed === area.feed);

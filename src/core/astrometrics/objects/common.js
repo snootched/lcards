@@ -60,6 +60,7 @@ export const DEFAULT_COLORS = {
  * @property {(objectId: string) => { id: string, lat: number, lon: number, metres: number }[]} [zoneRings] - the zone rings of the points on a map
  * @property {(objectId: string, defs: any[]) => void} [objectPoints] - points an object adds after the build (a map's place names): they replace the ones it added before
  * @property {(config: any) => string | null} [areaConsole] - the console an areas object writes to
+ * @property {() => ({ w: number, s: number, e: number, n: number } | null | undefined)} [mapView] - what the camera shows of the map on show, in degrees; null when no map shows, undefined while the camera flies
  * @property {() => void} [layersChanged] - a catalogue layer's source tag changed (the card draws the tags)
  * @property {(src: string) => (Promise<import('three/examples/jsm/loaders/GLTFLoader.js').GLTF> | null)} [loadModel] - a model file, parsed (once per src)
  * @property {() => Map<string, BuiltObject>} [objects] - the scene's objects by id, live (set by buildScene)

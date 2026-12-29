@@ -508,6 +508,8 @@ export function createAstroScene(host, config, options = {}) {
     areasReport: (config, report) => options.onAreas?.({ config, ...report }),
     // the console an areas object writes to: those that write the same keys are one list
     areaConsole: (config) => options.areaConsole?.(config) ?? null,
+    // what the camera shows of the map on show: an areas object lists what is on it (`list: in_view`)
+    mapView: () => mapView(),
     // a geo_locations object's count of events (count_key): the card writes it to its console
     geoReport: (config, report) => options.onGeo?.({ config, ...report }),
     // how much an object shows now (its `opacity`, live or as written): a street map starts only once it does
@@ -810,6 +812,26 @@ export function createAstroScene(host, config, options = {}) {
   let roam = false;
   /** @type {string | null} the map and box the target is held in now */
   let roamKey = null;
+  /**
+   * The part of the world the camera shows of the map on show, in degrees. null when no map shows (a globe
+   * does); undefined while that is changing: the camera flies, or one map fades into another.
+   * @returns {{ w: number, s: number, e: number, n: number } | null | undefined}
+   */
+  function mapView() {
+    if (rig.flying) return undefined;
+    /** @type {any} */
+    let best = null;
+    let most = 0.02;
+    for (const b of world?.list ?? []) {
+      if (b.type !== 'map' || !(/** @type {any} */ (b).viewBounds) || b.config?.visible === false) continue;
+      for (const e of live.values()) if (e.id === b.id && e.key === 'opacity' && e.value !== e.to) return undefined;
+      const alpha = Math.min(ctx.objectAlpha?.(b.id) ?? 1, fader.alphas.get(b.id) ?? 1);
+      if (alpha > most) { best = b; most = alpha; }
+    }
+    // (a map that shows and has not looked at its view yet says so: the list waits for it)
+    return best ? best.viewBounds() ?? undefined : null;
+  }
+
   /** Hold the camera's target inside the world of the endless map that shows (its own `targetBox`). */
   function roamLimit() {
     /** @type {any} */
@@ -1191,6 +1213,22 @@ export function createAstroScene(host, config, options = {}) {
     requestFrame();
   }
 
+  /** Whether a map's centre follows a point that is no longer where the map was built @param {any} b */
+  const centreMoved = (b) => b.centreSeen !== undefined && !Array.isArray(b.config?.latlon) && JSON.stringify(latlonOf(b.config.latlon)) !== b.centreSeen;
+
+  /** A look at the maps' centres is coming */
+  let centresDue = false;
+  /**
+   * An object gave its points again (an alert was selected: its middle is a point from the next frame
+   * on, after the key that names it): the maps centred on one of them are built again. Not at once:
+   * this runs inside a frame, which goes through the objects a rebuild would replace.
+   */
+  function centresLater() {
+    if (centresDue || !world?.list.some(centreMoved)) return;
+    centresDue = true;
+    queueMicrotask(() => { centresDue = false; refreshCentres(); });
+  }
+
   /** A map whose centre follows a point: built again when that place changed (the selected place, a zone that moved) */
   function refreshCentres() {
     if (!world) return;
@@ -1198,9 +1236,7 @@ export function createAstroScene(host, config, options = {}) {
     // (first the points that stand in for another: a map may be centred on one)
     refreshStandIns();
     for (const b of [...w.list]) {
-      const seen = /** @type {any} */ (b).centreSeen;
-      if (seen === undefined || Array.isArray(b.config?.latlon)) continue;
-      if (JSON.stringify(latlonOf(b.config.latlon)) === seen) continue;
+      if (!centreMoved(b)) continue;
       if (w.rebuildObject(b.id, b.config)) {
         objectBuilds++;
         const nb = w.objects.get(b.id);
@@ -1249,6 +1285,8 @@ export function createAstroScene(host, config, options = {}) {
     w.places.invalidate();
     // (a point that stands in for one of these, an alert's centre, moves with it)
     refreshStandIns();
+    // (and so does a map centred on it)
+    centresLater();
     requestFrame();
   }
 

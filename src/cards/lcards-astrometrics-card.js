@@ -1884,7 +1884,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * Areas objects with the same key are one report, whatever feed each draws: `<key>.feeds.<feed>.count` and `.enabled`
      * say how much of it is each feed's, and `<key>.list.<n>.source` whose a row is. `<key>.place.list.<n>.title`, `.severity`,
      * `.from_h` and `.until_h` are every alert the feeds have over the place, at any time.
-     * @param {{ config: any, count: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source?: string }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
+     * @param {{ config: any, count: number, listed?: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source?: string }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
      */
     _onAreasReport(report) {
         const consoleId = this._areaConsole(report.config);
@@ -1943,7 +1943,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             [`${key}.count`]: report.count,
             [`${key}.list.count`]: list.length,
             // (how many areas in force the list leaves out)
-            [`${key}.list.more`]: Math.max(0, Number(report.count ?? 0) - list.length),
+            [`${key}.list.more`]: Math.max(0, Number(report.listed ?? report.count ?? 0) - list.length),
+            // (and how many it is the first of: those in force, or with `list: in_view` those on the map)
+            [`${key}.list.total`]: Number(report.listed ?? report.count ?? 0),
             ...rows,
             ...(here ? {
                 [`${key}.place.count`]: here.count,

@@ -67,7 +67,7 @@ They make tinkering with Home Assistant dashboards genuinely fun.
 
 ## Data Feeds
 
-Weather layers are fetched by the LCARdS integration from these providers, and only for the layers and area feeds an administrator has turned on. Every visible layer shows its provider's credit line on the card. LCARdS is not affiliated with or endorsed by any of them.
+Weather layers are fetched by the LCARdS integration from these providers, and only for the layers and alert feeds an administrator has turned on. Every visible layer shows its provider's credit line on the card. LCARdS is not affiliated with or endorsed by any of them.
 
 | Provider | Used for | Credit | Terms |
 | --- | --- | --- | --- |

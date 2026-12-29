@@ -112,3 +112,18 @@ test('a street map that fails to start is started again by itself', async ({ pag
     await expect.poll(async () => (await info(page)).street.shown, { timeout: 60_000 }).toBe(true);
     expect((await info(page)).retries).toBe(0);
 });
+
+test('a street map whose tiles cannot be had says so, and draws when they can', async ({ page }) => {
+    test.setTimeout(90_000);
+    let away = true;
+    await page.route('**/api/map_tiles/vector/**', (route) => (away ? route.fulfill({ status: 502, body: '' }) : route.continue()));
+    await mountCase(page, 'astro-map-streets');
+    const said = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene?.debug().labelItems.filter((l) => l.id === 'town.state').map((l) => l.fields?.[0]?.text ?? '') ?? []);
+    await expect.poll(async () => (await info(page))?.street?.state, { timeout: 60_000 }).toBe('failed');
+    await expect.poll(said, { timeout: 10_000 }).toEqual(['MAP NOT AVAILABLE']);
+    // the server is back: the tiles are asked for again without a touch
+    away = false;
+    await expect.poll(async () => (await info(page)).street.state, { timeout: 40_000 }).toBe('ready');
+    await expect.poll(said, { timeout: 10_000 }).toEqual([]);
+    expect((await info(page)).retries).toBe(0);
+});

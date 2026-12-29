@@ -925,7 +925,7 @@ export default {
     // (and count the alerts over each place, `alert.places.<place>.count` and `.severity`: the mark on a place's tile)
     // (each also reports on the selected place: which alerts cover it, for the band)
     const areasOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => feeds.map((f, n) => ({
-      type: 'areas', id: `${id}_alerts_${host}${n ? `_${f.id}` : ''}`, object: `${id}_${host}`, feed: f.id, ...(f.exclude ? { exclude: f.exclude } : {}), select_key: 'alert', ...shows,
+      type: 'areas', id: `${id}_alerts_${host}${n ? `_${f.id}` : ''}`, object: `${id}_${host}`, feed: f.id, ...(f.exclude ? { exclude: f.exclude } : {}), select_key: 'alert', ...(host === 'earth' ? {} : { list: 'in_view' }), ...shows,
       ...(wide && places.length ? { places: Object.fromEntries(places.map((p) => [p.id, pointOf(p)])) } : {}),
       visible: { when: allOf(marked(feedOn(f))) },
       ...(resting ? { place: { point_key: 'place.point', point: pointOf(resting) } } : {})
@@ -1983,7 +1983,7 @@ export default {
             {
               type: 'custom:lcards-button', id: `${id}_alert_which`, console: id, preset: 'text-only', min_height: 0,
               text: {
-                value: { content: '{console:alert.index} / {console:alert.count}', position: 'center', font_size: T.control, show: { when: { key: 'alert.index', above: 0, default: false } } },
+                value: { content: '{console:alert.index} / {console:alert.list.total}', position: 'center', font_size: T.control, show: { when: { key: 'alert.index', above: 0, default: false } } },
                 // (none selected: how many there are)
                 none: { content: '{console:alert.count}', position: 'center', font_size: T.control, show: { when: { key: 'alert.index', at_most: 0, default: true } } }
               }
@@ -2006,8 +2006,8 @@ export default {
         label: { content: `{console:alert.list.${n}.title}`, show: true, position: 'top-left', font_size: T.control, color: LIGHT, fit: true },
         // (lit while the alert covers the selected place)
         where: { content: `{console:alert.list.${n}.where}`, show: true, position: 'bottom-left', font_size: T.fine - 2, fit: { min_font_size: 11 }, color: { map_range: { key: `alert.list.${n}.over`, active: ON, inactive: OFF, default: OFF } } },
-        // (whose alert it is, where the list can hold several feeds')
-        ...(feeds.length > 1 ? { source: { content: `{console:alert.list.${n}.source}`, show: true, position: 'top-right', font_size: T.fine - 4, color: OFF } } : {})
+        // (whose alert it is, on a plate of its own, where the list can hold several feeds')
+        ...(feeds.length > 1 ? { source: { content: `{console:alert.list.${n}.source}`, show: true, position: 'top-right', font_size: T.fine - 4, color: PAGE, background: OFF, background_padding: 6, background_radius: 0 } } : {})
       },
       // a deep tile with its severity's colour along its left edge
       style: {
@@ -2035,7 +2035,12 @@ export default {
       cards: [
         {
           type: 'custom:lcards-button', id: `${id}_alert_list_head`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'head' },
-          text: { name: { show: false }, label: { content: first ? '{console:alert.place.count} OVER THE PLACE · THEN THE MOST SEVERE' : '{console:alert.count} IN FORCE · THE MOST SEVERE FIRST', show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF } }
+          text: {
+            name: { show: false },
+            label: { content: first ? '{console:alert.count} IN FORCE · {console:alert.place.count} OVER THE PLACE' : '{console:alert.count} IN FORCE · THE MOST SEVERE FIRST', position: 'bottom-left', font_size: T.fine - 2, color: OFF, ...(hasRegion ? { show: { when: { key: 'view.level', at_most: 0, default: rest === 0 } } } : { show: true }) },
+            // (from the region down the list holds what is on the map)
+            ...(hasRegion ? { on_map: { content: '{console:alert.list.total} ON THE MAP · {console:alert.count} IN FORCE', position: 'bottom-left', font_size: T.fine - 2, color: OFF, show: { when: { key: 'view.level', above: 0, default: rest > 0 } } } } : {})
+          }
         },
         ...rowNumbers.map(alertRow),
         {
@@ -2086,7 +2091,7 @@ export default {
             alertStepBlock('back', 'BACK', { key: 'alert.index', step: -1, min: 0, default: 0 }),
             {
               type: 'custom:lcards-button', id: `${id}_alert_which`, console: id, preset: 'text-only', min_height: 0,
-              text: { name: { show: false }, value: { content: '{console:alert.index} / {console:alert.count}', show: true, position: 'center', font_size: T.control, color: ON } }
+              text: { name: { show: false }, value: { content: '{console:alert.index} / {console:alert.list.total}', show: true, position: 'center', font_size: T.control, color: ON } }
             },
             alertStepBlock('next', 'NEXT', { key: 'alert.index', step: 1, min: 0, default: 0 })
           ]

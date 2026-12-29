@@ -133,10 +133,35 @@ test('a failed tile is asked for again after 5 seconds, then three times as long
     assert.equal(retryDelay(0), 5000);
 });
 
-test('the tile address for a map library keeps its {z}, {x} and {y}, on this Home Assistant', () => {
-    // Home Assistant's hassUrl() encodes a path's braces; a map library needs them as written
-    const encoding = { config: { components: ['map_tiles'] }, hassUrl: (path) => new URL(path, 'http://ha.local:8123').href };
-    assert.equal(createMapTiles({ hass: () => encoding }).tilesTemplate(), 'http://ha.local:8123/api/map_tiles/vector/{z}/{x}/{y}.mvt');
-    // with no hassUrl (a test page) the path stands as it is
-    assert.equal(createMapTiles({ hass: () => ({ config: { components: ['map_tiles'] } }) }).tilesTemplate(), '/api/map_tiles/vector/{z}/{x}/{y}.mvt');
+test('a tile kept in the browser is used for a week without asking, then whenever there is no newer one', async () => {
+    const DAY = 24 * 3600 * 1000;
+    let clock = 0, code = 200, hang = false, asked = 0;
+    /** @type {Map<string, any>} */
+    const kept = new Map();
+    const tiles = createMapTiles({
+        hass: () => ({ config: { components: ['map_tiles'] }, connection: { sendMessagePromise: async () => ({ token: 't' }) } }),
+        now: () => clock, patience: 20,
+        store: { get: async (key) => kept.get(key) ?? null, put: async (key, bytes) => { kept.set(key, { bytes, at: clock }); } },
+        fetch: async () => { asked++; if (hang) return new Promise(() => {}); return /** @type {any} */ ({ ok: code === 200, status: code, arrayBuffer: async () => new Uint8Array([asked]).buffer }); }
+    });
+    const get = async () => { const b = await tiles.vectorTile({ z: 6, x: 17, y: 23 }); return b && new Uint8Array(b)[0]; };
+    // the server is away and nothing is kept: no tile
+    code = 502;
+    assert.equal(await get(), null);
+    code = 200;
+    assert.equal(await get(), 2);
+    assert.deepEqual([...kept.keys()], ['6/17/23']);
+    clock = 6 * DAY;
+    assert.equal(await get(), 2);
+    assert.equal(asked, 2);
+    // older than a week: asked for again; the kept one stands in when the server fails or is slow
+    clock = 8 * DAY;
+    code = 502;
+    assert.equal(await get(), 2);
+    assert.equal(asked, 3);
+    hang = true;
+    assert.equal(await get(), 2);
+    hang = false; code = 200;
+    assert.equal(await get(), 5);
+    assert.equal(kept.get('6/17/23').at, 8 * DAY);
 });

@@ -1,5 +1,5 @@
 ---
-description: "Weather sources in LCARdS: enabling the weather layers your dashboards show, choosing a source, area feeds such as weather alert areas, adding a source of your own from map tiles or a WMS, how much history is kept, usage and the cache, and the credit each provider asks for. In LCARdS Config > Weather sources."
+description: "Weather sources in LCARdS: enabling the weather layers your dashboards show, choosing a source, alert feeds such as weather alert areas, adding a source of your own from map tiles or a WMS, how much history is kept, usage and the cache, and the credit each provider asks for. In LCARdS Config > Weather sources."
 ---
 
 # Weather Sources
@@ -27,7 +27,7 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 | Sub-tab | What it is for |
 |---|---|
 | [Layers](#layers) | Every weather layer as a picture tile with its switch, and the detail of the one you pick: its source and how much of it is kept |
-| [Area feeds](#area-feeds) | Feeds of outlined areas, such as weather alert areas |
+| [Alert feeds](#alert-feeds) | Feeds of outlined areas, such as weather alert areas |
 | [Sources](#sources) | Every provider with what it feeds, its key and its credit, and the [sources of your own](#your-own-sources) (administrators) |
 | [Usage](#usage) | What was asked of each provider, what each layer was sent and what the cache holds (administrators) |
 
@@ -81,10 +81,11 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 - **How often:** each layer is checked as often as its provider publishes, never faster, and LCARdS keeps well inside each provider's request limits.
 :::
 
-## Area Feeds
+## Alert Feeds
 
-**The Area feeds sub-tab switches on feeds of outlined areas, such as weather alert areas, which an astrometrics card draws on a map or a globe.** A feed is fetched like a layer: on your Home Assistant server, and only while a display shows it.
+**The Alert feeds sub-tab switches on feeds of outlined areas, such as weather alert areas, which an astrometrics card draws on a map or a globe.** A feed is fetched like a layer: on your Home Assistant server, and only while a display shows it.
 
+- **A feed is for showing.** It draws alerts in LCARdS and makes no entities. For a notification or an automation, use an alert integration of Home Assistant; the two work side by side.
 - **A tile for each feed** has its switch, its source and how many areas it holds now. Its picture is the feed's own areas, drawn in the colour of their severity over the ground the feed covers.
 - **Four countries are built in**, each off until you switch it on. None needs a key.
 
@@ -94,6 +95,16 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 | Weather alerts, Germany | `alerts_germany` | Deutscher Wetterdienst | German |
 | Weather alerts, Norway | `alerts_norway` | MET Norway | English, Norwegian |
 | Weather alerts, United States | `alerts_united_states` | National Weather Service | English |
+
+**Which one to use:**
+
+| You want | Use |
+|---|---|
+| Alerts outlined on the map, in one of the four countries | The built-in feed |
+| Alerts outlined on the map, from a service that publishes GeoJSON polygons | A feed of your own |
+| Alerts of a country without a feed, or of an integration you already have | [Alerts from an entity](#alerts-from-an-entity): a ring round the place, no outline |
+| A notification or an automation when an alert comes | A Home Assistant integration, such as MeteoAlarm or NWS Alerts |
+| Earthquakes, lightning and other points | A Home Assistant integration that adds geolocation entities, shown as [events](../cards/astrometrics/objects/surfaces) |
 
 - **Alerts from an entity** come from an integration you already have, such as MeteoAlarm. See [Alerts from an Entity](#alerts-from-an-entity).
 - **The detail** of the picked feed says how many areas it holds, when it was last checked and when it is checked next, on how many displays it shows, and how many alert checks the last 24 hours took.
@@ -114,10 +125,10 @@ objects:
     feed: alerts_canada
 ```
 
-::: details More about area feeds
+::: details More about alert feeds
 - **For display only.** Alerts are shown as received, unchanged, and can be late or missing. Follow your official weather service.
 - **Looking costs nothing:** the page draws a feed's picture from the areas your server already holds. Opening the page never makes the server ask the source.
-- **Alerts go first:** LCARdS sends a provider at most 2,000 requests a day. When that is used up pictures wait, and area feeds are still checked (up to 600 times a day for one provider).
+- **Alerts go first:** LCARdS sends a provider at most 2,000 requests a day. When that is used up pictures wait, and alert feeds are still checked (up to 600 times a day for one provider).
 - **What is fetched:** the whole feed in one request, as often as **Check for changes** says and only while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
 - **The United States:** a storm warning has an outline of its own, and most other alerts name forecast zones. Each zone's outline is fetched once and kept for months, a few at a time and those near your home first; where your home is never leaves your server. The first time that can take most of an hour while a display shows the feed, and the detail says how many alerts are waiting for an outline. An alert shows when its whole outline is there.
 - **Germany's levels** are drawn in the nearest colours: level 1 yellow, level 2 orange, levels 3 and 4 red.
@@ -153,7 +164,7 @@ objects:
 **The Sources sub-tab shows every provider as a tile with what it feeds, and is where its key and its credit are.** Use it to see where your pictures come from, to give a provider the key it needs, and to add a source of your own.
 
 - **A tile** shows pictures of the layers the source can feed, how many of them are on, and a word: **In use**, **Not used** or **Needs a key**.
-- **Feeds** in the picked source's detail lists each layer the source can feed, with the layer's switch. A layer that takes its pictures from another source says which, and **Use this source** switches it over. The source's area feeds are listed too.
+- **Feeds** in the picked source's detail lists each layer the source can feed, with the layer's switch. A layer that takes its pictures from another source says which, and **Use this source** switches it over. The source's alert feeds are listed too.
 - **Key:** a source that needs a key of your own has a key field in its detail. The key is stored on the server and never shown again, to anyone; **Replace** stores another and **Delete** removes it, after asking.
 - **Credit** has the words the provider asks you to show, with links to its page, its terms and its licence. The providers let you use their pictures on the condition that the credit is shown with them.
 - **Requests** (administrators) says how many requests the source's layers and feeds made in the last 24 hours, with a link to [Usage](#usage).

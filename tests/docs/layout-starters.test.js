@@ -983,7 +983,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
         ['wx_alert_which', null],
         ['wx_alert_next', { action: 'set-state', key: 'alert.index', step: 1, min: 0, default: 0 }]
     ]);
-    assert.equal(steps.cards[2].text.value.content, '{console:alert.index} / {console:alert.count}');
+    assert.equal(steps.cards[2].text.value.content, '{console:alert.index} / {console:alert.list.total}');
 
     // (every id is its own, with the alerts too)
     assert.equal(new Set(cards.map((c) => c.id)).size, cards.length);

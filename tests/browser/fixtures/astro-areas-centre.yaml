@@ -1,0 +1,52 @@
+# A map centred on the alert being read (astro-areas.spec.js), else on the place: the weather
+# console's Area level. The sample service (?weather=1) has alerts_canada.
+type: custom:lcards-astrometrics-card
+height: 460
+console: centre_test
+camera:
+  controls: false
+  view: map
+  views:
+    map:
+      target: focus
+      yaw: 0
+      tilt: 90
+      distance: 90
+points:
+  - id: toronto
+    latlon: [43.7, -79.4]
+    object: region
+  - id: focus
+    object: region
+    marker: none
+    latlon:
+      point_key: alert.point
+      point: toronto
+objects:
+  - type: map
+    id: region
+    latlon: [45, -84]
+    span: 1400
+    size: 60
+    names: false
+    endless: true
+  - type: areas
+    id: canada
+    object: region
+    feed: alerts_canada
+    select_key: alert
+    place:
+      point: toronto
+  - type: map
+    id: near
+    at: focus
+    latlon:
+      point: focus
+    span: 150
+    size: 60
+    names: false
+  - type: areas
+    id: near_alerts
+    object: near
+    feed: alerts_canada
+    select_key: alert

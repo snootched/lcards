@@ -297,6 +297,65 @@ test('an alert with no outline is a dashed ring round its place, over that place
     await expectNoErrors(page);
 });
 
+test('list: in_view lists what is on the map, and stands still while an alert is read', async ({ page }) => {
+    await mountCase(page, 'astro-areas-feeds', { weather: '1' });
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        const config = JSON.parse(JSON.stringify(w.__card._rawConfig));
+        config.objects[1].list = 'in_view';
+        w.__reconfigure(config);
+    });
+    const value = (key) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('feeds_test', k), key);
+    const lists = async () => [await value('alert.count'), await value('alert.list.total'), await value('alert.list.count')];
+    const fly = (distance) => page.evaluate((distance) => { const s = /** @type {any} */ (document.querySelector('#mount > *'))._scene, p = s.debug().world.places.get('toronto'); s.flyTo({ target: [p.x, p.y, p.z], yaw: 0, tilt: 90, distance }, { duration: 200 }); }, distance);
+    await expect.poll(lists, { timeout: 30_000 }).toEqual([3, 3, 3]);
+    // close over Toronto: one alert is on the map, all three are in force
+    await fly(6);
+    await expect.poll(lists, { timeout: 15_000 }).toEqual([3, 1, 1]);
+    expect(await value('alert.list.1.title')).toBe('snow squall warning');
+    expect(await value('alert.list.2.title') ?? null).toBe(null);
+    // it is read: the list stays as it is wherever the camera goes, and a step stays in it
+    const step = (n) => page.evaluate((i) => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.index': i }), n);
+    await step(1);
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('snow squall warning');
+    await fly(90);
+    await page.waitForTimeout(1500);
+    expect(await lists()).toEqual([3, 1, 1]);
+    await step(2);
+    await expect.poll(() => value('alert.index'), { timeout: 10_000 }).toBe(1);
+    // put away: the list is of the map again
+    await step(null);
+    await expect.poll(lists, { timeout: 10_000 }).toEqual([3, 3, 3]);
+    await expectNoErrors(page);
+});
+
+test('a map centred on the alert being read goes to it, to the next one, and back to the place', async ({ page }) => {
+    await mountCase(page, 'astro-areas-centre', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'canada'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    const centre = async () => (await info(page, 'near')).centre.map((n) => Math.round(n * 10) / 10);
+    const builds = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().objectBuilds);
+    const point = () => page.evaluate(() => { const at = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world.places.configs.get('canada.selected')?.latlon; return at ? at.map((/** @type {number} */ n) => Math.round(n * 10) / 10) : null; });
+    const step = (n) => page.evaluate((i) => /** @type {any} */ (window).lcards.core.consoleStateService.set('centre_test', { 'alert.index': i }), n);
+    await expect.poll(centre, { timeout: 15_000 }).toEqual([43.7, -79.4]);
+    /** @type {any[]} */
+    const seen = [];
+    for (const n of [2, 3]) {
+        await step(n);
+        await expect.poll(async () => { const p = await point(); return p !== null && String(p) !== String(seen.at(-1)) && String(await centre()) === String(p); }, { timeout: 10_000 }).toBe(true);
+        seen.push(await point());
+        // the alert stays the selected one on the map that was built again
+        await expect.poll(async () => (await info(page, 'near_alerts')).selected).toBe((await info(page, 'canada')).selected);
+    }
+    expect(seen[0]).not.toEqual([43.7, -79.4]);
+    // it is built once for each alert, not over and over
+    const built = await builds();
+    await page.waitForTimeout(1500);
+    expect(await builds()).toBe(built);
+    await step(null);
+    await expect.poll(centre, { timeout: 10_000 }).toEqual([43.7, -79.4]);
+    await expectNoErrors(page);
+});
+
 test('two feeds with one select_key are one list: one count, one selection, a count for each feed', async ({ page }) => {
     await mountCase(page, 'astro-areas-feeds', { weather: '1' });
     await expect.poll(async () => (await info(page, 'canada'))?.shown?.length, { timeout: 30_000 }).toBe(3);

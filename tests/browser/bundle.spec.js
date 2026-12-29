@@ -92,7 +92,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // every card and the astrometrics card, set-state, the slider's key target) took it to 2.5016 MB.
     // 2,550,000 until 2026-12-26: the console after a restart (ConsoleStateService subscribes again itself, sends
     // a failed save again and saves on page exit) and a live setting let go on a config change took it to 2.5516 MB.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_600_000);
+    // 2,600,000 until 2026-12-29: the layout card's scroll with its edge marks, bands with a border and the weather
+    // alert feeds in the weather layer service took it to 2.614 MB.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_650_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that
