@@ -358,7 +358,8 @@ export function buildCartesian(ctx) {
       : [];
     return {
       ...(points.length && { markPoint: { symbol: 'circle', symbolSize: 7, itemStyle: { color: c }, label: pill, data: points, animation: false } }),
-      ...((wanted.includes('average') || handed.length) && {
+      // (an update merges into the line that is drawn: with no change of source any more, only an empty list takes the old mark off)
+      ...((wanted.includes('average') || (wanted.includes('source') && !categories)) && {
         markLine: { silent: true, symbol: ['none', 'none'], animation: false, lineStyle: { color: c, type: [6, 4], width: 1 },
           label: { ...pill, position: 'insideEndTop' }, data: [...(wanted.includes('average') ? [{ type: 'average', name: 'average' }] : []), ...handed] }
       })

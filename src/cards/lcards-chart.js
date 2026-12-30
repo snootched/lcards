@@ -1451,6 +1451,9 @@ export class LCARdSChart extends LCARdSCard {
     this._leaveSyncGroup();
     this._resizeObserverChart?.disconnect();
     this._resizeObserverChart = null;
+    // (it watches the container of this chart: the next one, with a container of its own, must wait for that)
+    this._sizeWait?.disconnect();
+    this._sizeWait = null;
     this._chart?.dispose();
     this._chart = null;
     this._zoomed = false;

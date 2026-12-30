@@ -6,7 +6,7 @@
  * times a minute while idle. Now once per flush (one ChartHost.setOption).
  */
 import { test, expect } from '@playwright/test';
-import { mountCase, expectNoErrors } from './support.js';
+import { mountCase, expectNoErrors, cardErrors } from './support.js';
 
 test('four series: the minute tick moves the window to now and redraws once, with every series', async ({ page }) => {
     await mountCase(page, 'chart-four-series', { width: '600', height: '300' });
@@ -223,6 +223,26 @@ test('sources on a console key: no entity behind the key is "No data", not a dat
     await page.evaluate((kept) => /** @type {any} */ (window).__card._onSeriesUpdate(0, kept), points);
     await expect(card.locator('.chart-empty')).toHaveCount(0, { timeout: 2000 });
     await expectNoErrors(page);
+});
+
+test('a chart with no size yet (a closed pane) whose key loses its entity and gets one again still draws when it opens', async ({ page }) => {
+    await mountCase(page, 'chart-source-key', { width: '600', height: '300' });
+    const set = (/** @type {any} */ keys) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.set(/** @type {any} */ (window).__card.config.console, k), keys);
+    const shut = (/** @type {boolean} */ yes) => page.evaluate((y) => { /** @type {any} */ (document.querySelector('#mount')).style.display = y ? 'none' : ''; }, yes);
+    await shut(true);
+    await set({ 'place.sensor': 'none' });
+    await page.waitForTimeout(300);
+    await set({ 'place.sensor': 'sensor.demo_temperature' });
+    // closed: it waits for its container's size
+    await expect.poll(() => page.evaluate(() => !!(/** @type {any} */ (window).__card._sizeWait)), { timeout: 8000 }).toBe(true);
+    await set({ 'place.sensor': 'none' });
+    await page.waitForTimeout(500);
+    await set({ 'place.sensor': 'sensor.demo_temperature' });
+    await page.waitForTimeout(1500);
+    await shut(false);
+    await page.waitForFunction(() => /** @type {any} */ (window).__card?._chartReady, null, { timeout: 8000 });
+    // (shown from one moment to the next, the browser reports a size that changed within a frame: a notice, no error)
+    expect((await cardErrors(page)).filter((e) => !/ResizeObserver loop/.test(e))).toEqual([]);
 });
 
 test('a pane of several lines: a series is drawn while its switch is on, the chart counts them, and its plot says its range and where its data ends', async ({ page }) => {

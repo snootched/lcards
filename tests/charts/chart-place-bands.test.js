@@ -98,6 +98,8 @@ test('marks source: a line where the next weather source carries on; near the ri
     assert.deepEqual(lines({}).map((d) => [d.xAxis / H, d.label.formatter, d.label.align]), [[2, 'HOME', 'left'], [5.5, 'PIER', 'right']]);
     assert.deepEqual(lines({ yaxis: { show_range: true } }).map((d) => d.label.show), [true, false]);
     assert.equal(build([{ name: 'A' }], points).series[0].markLine, undefined);
+    // (a place with one source: an empty list, or the mark of the place shown before stayed on the chart)
+    assert.deepEqual(build([{ name: 'A', marks: ['source'] }], [points[0].slice(0, 2)]).series[0].markLine.data, []);
 });
 
 test('compare: a line for each source of the place, recorded and ahead in one colour, under a heading', () => {
