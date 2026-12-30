@@ -85,8 +85,8 @@ cards:
     view_layout:
       grid-area: header
     layout:
-      grid-gap: 6px
-      grid-template-columns: 67px minmax(0, 1fr) 179px 133px 156px 125px 138px 83px 211px 22px
+      grid-gap: 6px 0px
+      grid-template-columns: 67px minmax(0, 1fr) 179px 133px 156px 125px 138px 83px 211px 28px
       grid-template-rows: 19px 3px minmax(0, 1fr)
       grid-template-areas: |-
         "cap bar showing level_0 level_1 level_2 level_3 when_now when_moved end"
@@ -136,6 +136,7 @@ cards:
         min_height: 0
         view_layout:
           grid-area: bar
+          margin: 0 6px
         style:
           card:
             color:
@@ -148,6 +149,7 @@ cards:
         min_height: 0
         view_layout:
           grid-area: rule
+          margin: 0 6px
         style:
           card:
             color:
@@ -160,6 +162,7 @@ cards:
         min_height: 0
         view_layout:
           grid-area: end
+          margin: 0 0 0 6px
         style:
           card:
             color:
@@ -172,6 +175,7 @@ cards:
         view_layout:
           grid-area: ages
           overflow: hidden
+          margin: 0 6px
         layout:
           glide_changes: false
           grid-gap: 0px
@@ -13122,7 +13126,7 @@ cards:
       grid-area: globe
       align-self: start
       z-index: '3'
-      margin: 0 256px 0 max(0px, calc(100% - 515px))
+      margin: 0 244px 0 max(0px, calc(100% - 503px))
     layout:
       height: auto
       grid-gap: 3px
@@ -13743,7 +13747,7 @@ cards:
               grid-area: s_shut
             text:
               label:
-                content: PLACE
+                content: PLACES
                 show: true
                 position: bottom-right
                 font_size: 20
@@ -13777,7 +13781,7 @@ cards:
               grid-area: s_open
             text:
               label:
-                content: PLACE
+                content: PLACES
                 show: true
                 position: bottom-right
                 font_size: 20

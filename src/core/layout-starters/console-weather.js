@@ -1526,7 +1526,7 @@ export default {
       layers: { text: 'Layers', count: '{console:layer.count}' },
       // (how many kinds of mark the drawer has a switch for)
       marks: { text: 'Marks', count: String(markRows.filter((r) => r.when?.default !== false).length) },
-      place: { text: 'Place', count: String(places.length) },
+      place: { text: 'Places', count: String(places.length) },
       // (how many alerts are in force: the areas object counts them)
       alert: { text: 'Alerts', count: '{console:alert.count}' }
     };
@@ -1730,7 +1730,7 @@ export default {
     const levelWord = (/** @type {string} */ name) => `· ${name.toUpperCase()} ·`;
     // (moved: the widest day and hour there is)
     const HEAD = { level: levels ? wordWidth(levelWord(levelNames[rest])) : 0, now: wordWidth('NOW'), moved: wordWidth('MON 30 00:00'), end: Math.round(T.row * 0.45), gap: 6 };
-    const listRight = HEAD.end + HEAD.gap + HEAD.now + HEAD.gap + (levels ? HEAD.level + HEAD.gap : 0);
+    const listRight = HEAD.end + HEAD.gap + HEAD.now + (levels ? HEAD.level : 0);
     const placesList = wide && places.length > 1 ? {
       type: 'custom:lcards-layout-card', id: `${id}_places_list`, console: id,
       // (as wide as LIST_WIDTH, its right edge under the header's place: the margin at its left is the rest of the map's cell)
@@ -1797,22 +1797,24 @@ export default {
       text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-left', font_size: T.place, fit: ONE_LINE, color: name === 'moved' ? MARK : ON } }, ...bare,
       tap_action: { action: 'set-state', key: 'time.offset_h', value: 0 }
     });
+    const beside = `0 ${HEAD.gap}px`;
     const header = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_header`, console: id, ...place('header'),
       layout: {
-        'grid-gap': '6px',
-        'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr)${places.length ? ` ${Math.max(...places.map((p) => wordWidth(p.name)))}px` : ''}${levels ? levelNames.map((name) => ` ${wordWidth(levelWord(name))}px`).join('') : ''} ${HEAD.now}px ${HEAD.moved}px ${HEAD.end}px`,
+        // (no gap between the columns: each closed word would leave its own behind. The bar and the end cap have a margin)
+        'grid-gap': '6px 0px',
+        'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr)${places.length ? ` ${Math.max(...places.map((p) => wordWidth(p.name)))}px` : ''}${levels ? levelNames.map((name) => ` ${wordWidth(levelWord(name))}px`).join('') : ''} ${HEAD.now}px ${HEAD.moved}px ${HEAD.gap + HEAD.end}px`,
         'grid-template-rows': `${Math.round(T.row * 0.4)}px 3px minmax(0, 1fr)`,
         'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'ages']].map((left) => `"${[...left, ...(places.length ? ['showing'] : []), ...(levels ? levelNames.map((_, n) => `level_${n}`) : []), 'when_now', 'when_moved', 'end'].join(' ')}"`).join('\n'),
         // (a cell for each word the level and the time can show, each as wide as its word: the one shown is open)
         areas: { ...(levels ? Object.fromEntries(levelNames.map((_, n) => [`level_${n}`, { visible: { when: { key: 'view.level', state: n, default: n === rest } } }])) : {}), when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
       },
       cards: [
-        { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'bar' }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
-        { type: 'custom:lcards-button', id: `${id}_bar_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule' }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
-        { type: 'custom:lcards-button', id: `${id}_bar_end`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'end' }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'bar', margin: beside }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule', margin: beside }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar_end`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'end', margin: `0 0 0 ${HEAD.gap}px` }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
         {
-          type: 'custom:lcards-layout-card', id: `${id}_ages`, console: id, view_layout: { 'grid-area': 'ages', overflow: 'hidden' },
+          type: 'custom:lcards-layout-card', id: `${id}_ages`, console: id, view_layout: { 'grid-area': 'ages', overflow: 'hidden', margin: beside },
           layout: {
             glide_changes: false, 'grid-gap': '0px', 'grid-template-columns': [...ages.map((a) => `minmax(0, ${ageWidth(a)}px)`), 'minmax(0, 0fr)'].join(' '), 'grid-template-rows': 'minmax(0, 1fr)',
             'grid-template-areas': `"${[...ages.map((a) => `a_${a.name}`), '.'].join(' ')}"`,
