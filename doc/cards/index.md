@@ -63,6 +63,17 @@ description: "Every LCARdS card at a glance (button, elbow, slider, chart, data 
 
 [Select Menu Documentation](select-menu/)
 
+=== Forecast
+
+#### **`lcards-forecast`**
+**The days ahead side by side, from a weather entity or a place: sky, high and low, rain, and the readings you pick.**
+
+- All days share one temperature scale, so the bars show which day is warmer.
+- Lines for wind, humidity, pressure and more, which a switch can add and take away.
+- Follows a timeline: the day it stands on is lit, and a tap on a day moves it there.
+
+[Forecast Documentation](forecast/)
+
 === Keypad
 
 #### **`lcards-keypad`**

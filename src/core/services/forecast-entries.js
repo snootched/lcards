@@ -57,6 +57,36 @@ export function entryAt(list, type, time) {
     return best?.entry ?? null;
 }
 
+/** The calendar day a time falls on, as a key @param {number} t - ms @param {boolean} [utc] - tests */
+export function dayKey(t, utc = false) {
+    const d = new Date(t);
+    return utc ? `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}` : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+/**
+ * A moment of a day counted from today: `hour` o'clock (noon by default) of the day `day` days from now's.
+ * @param {number} day - 0 today, 1 tomorrow @param {number} [hour] @param {number} [now] - ms @returns {number} ms
+ */
+export function momentOfDay(day, hour = 12, now = Date.now()) {
+    const d = new Date(now);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, hour).getTime();
+}
+
+/**
+ * How many days from today a moment is, by the calendar (0 today, -1 yesterday).
+ * @param {number} t - ms @param {number} [now] - ms @returns {number}
+ */
+export const daysFromToday = (t, now = Date.now()) => Math.round((momentOfDay(0, 12, t) - momentOfDay(0, 12, now)) / 86_400_000);
+
+/**
+ * The entry of a daily forecast for a day counted from today.
+ * @param {any[] | null | undefined} list @param {number} day - 0 today @param {number} [now] - ms @returns {any | null}
+ */
+export function entryOfDay(list, day, now = Date.now()) {
+    const wanted = dayKey(momentOfDay(day, 12, now));
+    return (Array.isArray(list) ? list : []).find((entry) => dayKey(Date.parse(entry?.datetime)) === wanted) ?? null;
+}
+
 /**
  * The entry that covers a time, from the lists an entity has: of one kind, or with
  * `auto` the finest kind that reaches that time (hourly for the next two days or so,

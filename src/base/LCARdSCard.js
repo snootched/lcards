@@ -2185,6 +2185,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (id) {
             // (what it has now, whatever the hour the card shows: a forecast has fewer readings)
             for (const [name, value] of Object.entries(this._places.weatherAt(id)?.from ?? {})) if (value) next[`${key}.${name}`] = true;
+            // (and what its daily forecast says: a display of the days ahead has a line for each)
+            for (const name of this._places.dailyReadings(id)) next[`${key}.daily.${name}`] = true;
             if (this._places.sun(id, Date.now(), Date.now() + 3_600_000).length) next[`${key}.sun`] = true;
             const own = this._places.ownEntities(id);
             own.slice(0, OWN_ENTITIES).forEach((/** @type {string} */ e, /** @type {number} */ n) => { next[`${key}.entity.${n + 1}`] = e; });

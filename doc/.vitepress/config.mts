@@ -537,6 +537,7 @@ export default withMermaid(defineConfig({
               { text: 'Chart',         link: '/cards/chart/' },
               { text: 'Data Grid',     link: '/cards/data-grid/' },
               { text: 'Elbow',         link: '/cards/elbow/' },
+              { text: 'Forecast',      link: '/cards/forecast/' },
               { text: 'Keypad',        link: '/cards/keypad/' },
               { text: 'Layout Card',   link: '/cards/layout-card/' },
               { text: 'Layout View',   link: '/cards/layout-view/' },
@@ -809,6 +810,7 @@ export default withMermaid(defineConfig({
                 { text: 'Playground', link: '/cards/select-menu/playground' },
               ],
             },
+            { text: 'Forecast', link: '/cards/forecast/' },
             {
               text: 'Keypad',
               collapsed: true,

@@ -1040,7 +1040,7 @@ export const placeKeySchema = {
 export const placeStateKeySchema = {
     type: 'string',
     pattern: '^[a-z0-9_.-]{1,48}$',
-    description: 'Writes what the place this card shows has to the card\'s console (the card needs console), so other cards and a layout\'s areas can follow it: <key>.<reading> is true for each reading the place has now (<key>.wind_speed, <key>.air_quality), <key>.sun is true while its position is known, <key>.entity.1 to <key>.entity.8 are its entities that are not weather readings, and <key>.entity.count is how many it has. On this display only; what the next place does not have loses its key.',
+    description: 'Writes what the place this card shows has to the card\'s console (the card needs console), so other cards and a layout\'s areas can follow it: <key>.<reading> is true for each reading the place has now (<key>.wind_speed, <key>.air_quality), <key>.daily.<reading> is true for each reading its daily forecast has, <key>.sun is true while its position is known, <key>.entity.1 to <key>.entity.8 are its entities that are not weather readings, and <key>.entity.count is how many it has. On this display only; what the next place does not have loses its key.',
     examples: ['local'],
     'x-ui-hints': {
         label: 'Tell the console what the place has',

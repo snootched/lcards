@@ -64,7 +64,11 @@ const ALERT_BAR = 6;
 /** A button inside the content area that is not the chosen one (a view, a span, a switch that is off): nearly the page's own background. What only shows data has none: it stands on the page (the maintainer, 2026-12-30) */
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 /** The ways the Place deck shows the selected place, in the order of their buttons: the first is the one a display opens on */
-const VIEWS = ['charts', 'history', 'compare'];
+const VIEWS = ['forecast', 'charts', 'history', 'compare'];
+/** How many days FORECAST has a column for: as far as a weather service's daily forecast goes */
+const FORECAST_DAYS = 8;
+/** The readings FORECAST always shows, whatever is switched on: the high and the low, and the rain */
+const IN_FORECAST = new Set(['temperature', 'precipitation_chance', 'precipitation']);
 /** The bar at the left of what shows data (a reading, a place, an instrument), lit while it is chosen, px */
 const SIDE_BAR = 5;
 /** Where the words beside that bar start: the padding of a field at the left, px */
@@ -589,11 +593,11 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   if (extras.span) keys['time.span'] = { type: 'string', default: SPAN, saved: false };
   // which readings are on the deck's chart: kept, as the layers' switches are
   for (const name of extras.readings ?? []) keys[`deck.${name}`] = { type: 'boolean', default: READINGS[name].on === true };
-  // how the deck shows its readings: charts on the timeline's hours, the week behind, every place; and in the last two, which one
-  // (its attribute, its name, and how it moves: a landscape or a skyline). A display opens on the charts
+  // how the deck shows its readings: the days ahead, charts on the timeline's hours, the week behind, every place; and in the last two, which one
+  // (its attribute, its name, and how it moves: a landscape or a skyline). A display opens on the days
   if (extras.views) {
     const first = extras.readings?.[0] ?? 'temperature';
-    keys['deck.view'] = { type: 'string', default: 'charts', saved: false };
+    keys['deck.view'] = { type: 'string', default: VIEWS[0], saved: false };
     for (const [key, value] of Object.entries(readingShown(first))) keys[key] = { type: 'string', default: value, saved: false };
   }
   // (which of a place's own entities have a pane in the deck: by their number at the place)
@@ -1906,8 +1910,8 @@ export default {
     // what the readouts are (a forecast, or nothing: no weather entity, or no forecast for the timeline's time)
     const status = {
       type: 'custom:lcards-button', id: `${id}_place_status`, console: id, ...own, forecast, preset: 'text-only', min_height: 0,
-      // (what the selected place has, for the column at LOCAL and its card: `local.<reading>`, `local.entity.<n>`)
-      ...(wide && hasLocal && anyCentral ? { state_key: 'local' } : {}),
+      // (what the selected place has, for the column at LOCAL and its card, and for FORECAST: `local.<reading>`, `local.entity.<n>`, `local.daily.<reading>`)
+      ...(wide && anyCentral ? { state_key: 'local' } : {}),
       // only read: with no action of its own a button toggles its entity (weather.turn_off, which no one has)
       tap_action: { action: 'none' },
       text: {
@@ -2270,6 +2274,8 @@ export default {
       cards: paneCards
     };
     const inView = (/** @type {string} */ view, yes = true) => ({ key: 'deck.view', [yes ? 'state' : 'not_state']: view, default: (view === VIEWS[0]) === yes });
+    /** While a view of one reading at a time is open (HISTORY, COMPARE) */
+    const oneReading = [inView('forecast', false), inView('charts', false)];
     // The ways to look at the place, at the end of the row of places
     const viewTabs = {
       type: 'custom:lcards-layout-card', id: `${id}_views`, console: id, view_layout: { 'grid-area': 'views' },
@@ -2335,14 +2341,41 @@ export default {
         tap_action: { action: 'set-state', values: readingShown(name) }
       };
     };
+    // the tiles of FORECAST: the same switches as CHARTS has, each a line under every day. What every day shows
+    // anyway is lit, and a tap on it opens its chart; a reading the place's daily forecast does not have is dim
+    const dayTile = (/** @type {keyof typeof READINGS} */ name) => {
+      const tile = readingSwitch(name), r = /** @type {any} */ (READINGS[name]), always = IN_FORECAST.has(name);
+      const on = (/** @type {string} */ yes, /** @type {string} */ no) => (always ? yes : { map_range: { key: `deck.${name}`, active: yes, inactive: no, default: r.on === true ? yes : no } });
+      const has = (/** @type {boolean} */ yes) => ({ when: { key: `local.daily.${r.attribute}`, [yes ? 'state' : 'not_state']: true, default: !yes } });
+      const dims = !always && places.every((p) => p.central), dim = 'alpha(var(--lcars-ui-secondary, var(--lcards-gray-medium-light)), 0.4)';
+      return {
+        ...tile, id: `${id}_day_${name}`,
+        text: {
+          ...tile.text, label: { ...tile.text.label, color: on(ON, OFF), ...(dims ? { show: has(true) } : {}) },
+          ...(dims ? { no_day: { ...tile.text.label, color: dim, show: has(false) }, value: { ...tile.text.value, color: { map_range: { key: `local.daily.${r.attribute}`, active: LIGHT, default: dim } } } } : {})
+        },
+        style: onPage(on(ON, DARK)),
+        ...(always ? { tap_action: { action: 'set-state', values: { [`deck.${name}`]: true, 'deck.view': 'charts' } } } : {})
+      };
+    };
+    // FORECAST: a column for each day, over the timeline's own hours. A tap on a day moves the timeline there
+    const daysAhead = {
+      type: 'custom:lcards-forecast', id: `${id}_days`, console: id, ...own, height: '100%', view_layout: { 'grid-area': 'forecast', margin: `0 16px 0 ${CHART_AXIS + 8}px` },
+      days: FORECAST_DAYS,
+      readings: picked.filter((name) => !IN_FORECAST.has(name)).map((name) => { const r = /** @type {any} */ (READINGS[name]); return { attribute: r.attribute, name: r.label, visible: { when: { key: `deck.${name}`, state: true, default: r.on === true } } }; }),
+      control: { key: 'time.offset_h', ...(spans.includes('10d') ? { values: { 'time.span': '10d' } } : {}) },
+      style: { font_size: T.fine, gap: 6, colors: { day: DARK, selected: ON, rain: ON, low: ON } },
+      hold_action: { action: 'more-info' }
+    };
     const readingViews = {
       type: 'custom:lcards-layout-card', id: `${id}_reading_views`, console: id, view_layout: { 'grid-area': 'readings', overflow: 'hidden' },
       layout: {
-        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"switches"\n"picks"',
-        areas: { switches: { visible: { when: inView('charts') } }, picks: { visible: { when: inView('charts', false) } } }
+        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"days"\n"switches"\n"picks"',
+        areas: { days: { visible: { when: inView('forecast') } }, switches: { visible: { when: inView('charts') } }, picks: { visible: { when: oneReading } } }
       },
       cards: [
         { ...readingBlock, view_layout: { ...readingBlock.view_layout, 'grid-area': 'switches' } },
+        { ...readingBlock, id: `${id}_day_tiles`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'days' }, cards: [{ ...statusOnly, id: `${id}_days_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(dayTile)] },
         { ...readingBlock, id: `${id}_picks`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'picks' }, cards: [{ ...statusOnly, id: `${id}_picks_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(pickTile)] }
       ]
     };
@@ -2351,14 +2384,14 @@ export default {
       layout: {
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
         // (one of the views is open: the rows of the others are closed)
-        'grid-template-rows': `minmax(0, 1fr) ${T.fine + 6}px minmax(0, 1fr) minmax(0, 1fr)`,
-        'grid-template-areas': '"panes"\n"shown"\n"compare"\n"history"',
+        'grid-template-rows': `minmax(0, 1fr) minmax(0, 1fr) ${T.fine + 6}px minmax(0, 1fr) minmax(0, 1fr)`,
+        'grid-template-areas': '"forecast"\n"panes"\n"shown"\n"compare"\n"history"',
         areas: {
-          panes: { visible: { when: inView('charts') } },
-          shown: { visible: { when: inView('charts', false) } }, compare: { visible: { when: inView('compare') } }, history: { visible: { when: inView('history') } }
+          forecast: { visible: { when: inView('forecast') } }, panes: { visible: { when: inView('charts') } },
+          shown: { visible: { when: oneReading } }, compare: { visible: { when: inView('compare') } }, history: { visible: { when: inView('history') } }
         }
       },
-      cards: [panes, readingName('shown'), placesChart, history]
+      cards: [daysAhead, panes, readingName('shown'), placesChart, history]
     };
     const wideDeck = !places.length || !wide ? null : {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),

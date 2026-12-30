@@ -125,7 +125,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // their schema keys) took it to 581.3 KB br.
     // 590,000 until 2026-12-29: a chart's bands of a place (its nights, its normals), value_bands, blocks and
     // arrows (their schema keys and the card's side; the drawing is lazy) took it to 590.7 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(600_000);
+    // 600,000 until 2026-12-30: the forecast card (its card, schema and day model; the editor is lazy) and the weather
+    // console's days took it to 604.0 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(615_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

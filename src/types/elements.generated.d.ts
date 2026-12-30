@@ -54,6 +54,8 @@ declare global {
         'lcards-filter-editor': import('../editor/components/lcards-filter-editor.js').LCARdSFilterEditor;
         'lcards-font-selector': import('../editor/components/editors/lcards-font-selector.js').LCARdSFontSelector;
         'lcards-fonts-tab': import('../panels/components/lcards-fonts-tab.js').LCARdSFontsTab;
+        'lcards-forecast': import('../cards/lcards-forecast.js').LCARdSForecast;
+        'lcards-forecast-editor': import('../editor/cards/lcards-forecast-editor.js').LCARdSForecastEditor;
         'lcards-form-section': import('../editor/components/shared/lcards-form-section.js').LCARdSFormSection;
         'lcards-global-datasources-panel': import('../editor/components/datasources/lcards-global-datasources-panel.js').LCARdSGlobalDataSourcesPanel;
         'lcards-grid-edit-overlay': import('../views/lcards-grid-edit-overlay.js').LCARdSGridEditOverlay;

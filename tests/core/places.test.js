@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readingOf, convertUnit, readingValue } from '../../src/core/places/readings.js';
 import { readPlaces, resolvePlace, placesFromZones, placeId } from '../../src/core/places/place-record.js';
-import { weatherNow, withThisHour, weatherAhead, weatherRecorded, recordedAt, forecastSources, readingSources, recordedSeries, forecastEntries, readingUnit } from '../../src/core/places/place-weather.js';
+import { weatherNow, withThisHour, weatherAhead, weatherOfDay, weatherRecorded, recordedAt, forecastSources, readingSources, recordedSeries, forecastEntries, readingUnit } from '../../src/core/places/place-weather.js';
 import { bearingDegrees } from '../../src/core/places/bearing.js';
 import { PlacesService } from '../../src/core/places/PlacesService.js';
 import { PlacesLoader } from '../../src/core/places/PlacesLoader.js';
@@ -161,6 +161,21 @@ test('ahead: an hour of the second source comes before the first one\'s whole da
     // a reading of now is never shown as a forecast
     assert.equal(ahead(1).state.attributes.humidity, undefined);
     assert.deepEqual([ahead(200).kind, ahead(200).state.state], ['none', 'unavailable']);
+});
+
+test('a day: each reading from the first source whose daily forecast has it for that day, whatever the hourly ones say', () => {
+    const hass = house(), r = resolvePlace(place(), hass), noon = (/** @type {number} */ d) => { const t = new Date(NOW); t.setDate(t.getDate() + d); t.setHours(12, 0, 0, 0); return t.toISOString(); };
+    /** @type {Record<string, any[]>} */
+    const lists = {
+        'weather.island|daily': [{ datetime: noon(0), templow: -3, condition: 'snowy' }, { datetime: noon(1), temperature: 4, templow: -1, condition: 'sunny' }],
+        'weather.toronto|daily': [{ datetime: noon(0), temperature: 3, templow: -4, wind_gust_speed: 40 }, { datetime: noon(1), temperature: 6, templow: 0, wind_gust_speed: 20 }],
+        'weather.toronto|hourly': [{ datetime: new Date(NOW).toISOString(), temperature: 1, humidity: 90 }],
+    };
+    const day = (/** @type {number} */ d) => weatherOfDay(r, hass, d, (e, t) => lists[`${e}|${t}`] ?? null, NOW);
+    assert.deepEqual([day(1).state.state, day(1).state.attributes.temperature, day(1).state.attributes.templow, day(1).state.attributes.wind_gust_speed], ['sunny', 4, -1, 20]);
+    // (this evening the first source has no high any more: the other's; an hour's humidity is not the day's)
+    assert.deepEqual([day(0).state.state, day(0).state.attributes.temperature, day(0).state.attributes.humidity], ['snowy', 3, undefined]);
+    assert.equal(day(5).kind, 'none');
 });
 
 test('back: the last value recorded at or before the time; a gap in one source is filled by the next', () => {

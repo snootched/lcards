@@ -16,7 +16,8 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 import { registryKey, sameRegistries } from '../../utils/ha-targets.js';
 import { PLACES_KEY, PLACES_VERSION, readPlaces, resolvePlace, placePosition, placeMoves, nearestPlace, KM_PER_MILE } from './place-record.js';
 import { sunStates } from './place-sun.js';
-import { NOW_MARGIN, weatherNow, withThisHour, weatherAhead, weatherRecorded, forecastSources, readingSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
+import { PLACE_READINGS } from './readings.js';
+import { NOW_MARGIN, weatherNow, withThisHour, weatherAhead, weatherOfDay, weatherRecorded, forecastSources, readingSources, recordedSeries, forecastEntries, readingUnit } from './place-weather.js';
 
 /** @typedef {import('./place-record.js').Place} Place */
 /** @typedef {import('./place-record.js').ResolvedPlace} ResolvedPlace */
@@ -212,12 +213,34 @@ export class PlacesService extends BaseService {
             weather.near = near;
             Object.assign(weather.state.attributes, { nearest_place: near.name, nearest_distance: Math.round(unit === 'mi' ? near.distance / KM_PER_MILE : near.distance), distance_unit: unit });
         }
-        // (several displays can ask for several times: each keeps getting its own object)
+        return this._keep(weather);
+    }
+
+    /** The same object for the same answer: several displays can ask for several times, and each keeps getting its own @param {PlaceWeather} weather @returns {PlaceWeather} @private */
+    _keep(weather) {
         const key = JSON.stringify(weather), kept = this._last.get(key) ?? weather;
         this._last.delete(key);
         this._last.set(key, kept);
         if (this._last.size > ANSWERS_KEPT) this._last.delete(/** @type {string} */ (this._last.keys().next().value));
         return kept;
+    }
+
+    /**
+     * The daily forecast at a place for a day counted from today, read as a weather entity.
+     * @param {string} id @param {number} day - 0 today @returns {PlaceWeather | null} null for a place that is not there
+     */
+    dayAt(id, day) {
+        const resolved = this._answering(id);
+        if (!resolved) return null;
+        const weather = weatherOfDay(resolved, this._hass, day, (entity, type) => this._forecasts()?.get(entity, type) ?? null);
+        return this._keep(weather);
+    }
+
+    /** What a place's daily forecast has a value for, on any day @param {string} id @returns {string[]} */
+    dailyReadings(id) {
+        const resolved = this._answering(id), have = new Set();
+        for (const s of resolved?.sources ?? []) for (const entry of (s.weather && this._forecasts()?.get(s.weather, 'daily')) || []) for (const [key, v] of Object.entries(entry)) if (key in PLACE_READINGS && v !== null && v !== undefined) have.add(key);
+        return [...have];
     }
 
     /** The sources whose forecasts have a reading, by reading @param {string} id @returns {Record<string, string[]>} */

@@ -10,6 +10,9 @@
  *
  * @module cards/slider-timeline
  */
+import { dayKey } from '../core/services/forecast-entries.js';
+
+export { dayKey };
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
@@ -98,12 +101,6 @@ export function clockTicks(min, max, major, minor, { now = Date.now(), utc = fal
         return { majors: kept, minors: minors.filter((v) => !onNow(v)) };
     }
     return { majors, minors };
-}
-
-/** The calendar day a time falls on, as a key @param {number} t - ms @param {boolean} [utc] - tests */
-export function dayKey(t, utc = false) {
-    const d = new Date(t);
-    return utc ? `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}` : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
 /**

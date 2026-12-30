@@ -21,6 +21,7 @@ body:
         - lcards-chart
         - lcards-data-grid
         - lcards-elbow
+        - lcards-forecast
         - lcards-keypad
         - lcards-layout-card
         - lcards-msd-card

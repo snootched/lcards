@@ -1,0 +1,7 @@
+# The forecast card: seven days of a weather entity, two readings
+type: custom:lcards-forecast
+entity: weather.home
+height: 320
+readings:
+  - attribute: wind_speed
+  - attribute: humidity

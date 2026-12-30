@@ -280,7 +280,7 @@ keys:
     default: false
   deck.view:
     type: string
-    default: charts
+    default: forecast
     saved: false
   deck.reading:
     type: string

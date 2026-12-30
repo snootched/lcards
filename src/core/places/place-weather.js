@@ -7,7 +7,7 @@
  *
  * @module core/places/place-weather
  */
-import { FORECAST_TYPES, entryAt } from '../services/forecast-entries.js';
+import { FORECAST_TYPES, entryAt, entryOfDay } from '../services/forecast-entries.js';
 import { PLACE_READINGS, UNIT_ATTRIBUTES, readingValue } from './readings.js';
 import { bearingDegrees } from './bearing.js';
 import { sourcesFor, sensorsFor } from './place-record.js';
@@ -120,6 +120,42 @@ export function weatherNow(resolved, hass) {
 }
 
 /**
+ * The forecast at a place from an entry of each source.
+ * @param {ResolvedPlace} resolved @param {any} hass @param {Record<string, string>} units @param {string} type @param {Map<string, any>} entries - by source id
+ * @returns {PlaceWeather}
+ */
+function fromEntries(resolved, hass, units, type, entries) {
+    const out = merge(resolved, units, 'forecast', (source, reading) => {
+        const entry = entries.get(source.id);
+        return entry ? readingValue(entry[reading], reading, unitOf(reading, hass?.states?.[/** @type {string} */ (source.weather)]?.attributes), unitOf(reading, units)) : null;
+    }, (source) => real(entries.get(source.id)?.condition));
+    const lead = entries.get(out.from.temperature ?? [...entries.keys()][0]);
+    if (type !== 'hourly' && lead?.templow != null) {
+        const weather = resolved.sources.find((s) => entries.get(s.id) === lead)?.weather;
+        out.state.attributes.templow = readingValue(lead.templow, 'temperature', unitOf('temperature', hass?.states?.[/** @type {string} */ (weather)]?.attributes), units.temperature_unit);
+    }
+    out.state.attributes.forecast_time = lead?.datetime;
+    return out;
+}
+
+/**
+ * The daily forecast at a place for a day counted from today: each reading from the first source whose entry for that day has it.
+ * @param {ResolvedPlace} resolved @param {any} hass @param {number} day - 0 today
+ * @param {(entityId: string, type: string) => any[] | null} lists @param {number} [now] - ms
+ * @returns {PlaceWeather}
+ */
+export function weatherOfDay(resolved, hass, day, lists, now = Date.now()) {
+    /** @type {Map<string, any>} */
+    const entries = new Map();
+    for (const s of resolved.sources) {
+        const entry = s.weather ? entryOfDay(lists(s.weather, 'daily'), day, now) : null;
+        if (entry) entries.set(s.id, entry);
+    }
+    const units = placeUnits(resolved, hass);
+    return entries.size ? fromEntries(resolved, hass, units, 'daily', entries) : merge(resolved, units, 'forecast', () => null, () => null);
+}
+
+/**
  * The forecast at a place for a time. One kind of entry answers for the whole of it: the
  * finest that any source has for that time (an hour's entry of the second source before the
  * first source's entry for the whole day).
@@ -137,17 +173,7 @@ export function weatherAhead(resolved, hass, time, lists) {
             if (entry) entries.set(s.id, entry);
         }
         if (!entries.size) continue;
-        const out = merge(resolved, units, 'forecast', (source, reading) => {
-            const entry = entries.get(source.id);
-            return entry ? readingValue(entry[reading], reading, unitOf(reading, hass?.states?.[/** @type {string} */ (source.weather)]?.attributes), unitOf(reading, units)) : null;
-        }, (source) => real(entries.get(source.id)?.condition));
-        const lead = entries.get(out.from.temperature ?? [...entries.keys()][0]);
-        if (type !== 'hourly' && lead?.templow != null) {
-            const weather = resolved.sources.find((s) => entries.get(s.id) === lead)?.weather;
-            out.state.attributes.templow = readingValue(lead.templow, 'temperature', unitOf('temperature', hass?.states?.[/** @type {string} */ (weather)]?.attributes), units.temperature_unit);
-        }
-        out.state.attributes.forecast_time = lead?.datetime;
-        return out;
+        return fromEntries(resolved, hass, units, type, entries);
     }
     return merge(resolved, units, 'forecast', () => null, () => null);
 }

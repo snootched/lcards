@@ -17,6 +17,7 @@ description: A card on a weather entity can show the forecast for a time in plac
 | [The Weather at a Place](#the-weather-at-a-place) | `place` and `place_key`: one answer from several weather services, now, recorded and forecast |
 | [What a Place Has](#what-a-place-has) | `state_key`: rows and cards that are there only for a place that has the reading or the entity |
 | [Following a Timeline](#following-a-timeline) | The offset from a console key |
+| [Forecast card](../cards/forecast/) | The days ahead side by side, a card of its own |
 | [A Forecast on a Chart](#a-forecast-on-a-chart) | A chart source that plots a forecast |
 
 ## A Card at a Time
@@ -93,7 +94,7 @@ A chart plots a place too: see [Series](../cards/chart/series#the-weather-at-a-p
 
 **With `state_key`, a card that shows a place writes what that place has to its [console](console-state), so the cards beside it can follow.** One place has a wind sensor and a lake thermometer, the next one neither: an area of a [layout](../cards/layout-card/) that follows the keys is only there when it has something to show.
 
-- `<state_key>.<reading>` is `true` for each reading the place has now, such as `local.wind_speed` or `local.air_quality`. `<state_key>.sun` is `true` while the place's position is known.
+- `<state_key>.<reading>` is `true` for each reading the place has now, such as `local.wind_speed` or `local.air_quality`. `<state_key>.sun` is `true` while the place's position is known. `<state_key>.daily.<reading>` is `true` for each reading its daily forecast has, such as `local.daily.humidity`.
 - `<state_key>.entity.1` to `<state_key>.entity.8` hold the ids of the place's entities that are not weather readings: a water level, a dock's light, a gate. A card shows one with [`entity_key`](console-state#an-entity-from-a-key).
 - `<state_key>.entity.count` is how many of them the place has.
 - When another place is shown, the keys it has nothing for are cleared. They are kept on this display and never saved.

@@ -16087,7 +16087,7 @@ cards:
           grid-area: top
         layout:
           grid-gap: 8px
-          grid-template-columns: minmax(0, 1fr) clamp(174px, 18%, 288px)
+          grid-template-columns: minmax(0, 1fr) clamp(232px, 24%, 384px)
           grid-template-rows: minmax(0, 1fr)
           grid-template-areas: '"strip views"'
         cards:
@@ -17038,9 +17038,56 @@ cards:
               grid-area: views
             layout:
               grid-gap: 4px
-              grid-template-columns: repeat(3, minmax(0, 1fr))
+              grid-template-columns: repeat(4, minmax(0, 1fr))
               grid-template-rows: minmax(0, 1fr)
             cards:
+              - type: custom:lcards-button
+                id: weather_console_view_forecast
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: FORECAST
+                    show: true
+                    position: center
+                    font_size: 18
+                    fit:
+                      max_lines: 1
+                    color:
+                      map_range:
+                        key: deck.view
+                        forecast: theme:colors.card.buttonOn
+                        charts: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        history: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        compare: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: theme:colors.card.buttonOn
+                style:
+                  card:
+                    color:
+                      background:
+                        map_range:
+                          key: deck.view
+                          forecast: var(--primary-background-color, black)
+                          charts: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
+                          history: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
+                          compare: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
+                          default: var(--primary-background-color, black)
+                  border:
+                    color:
+                      map_range:
+                        key: deck.view
+                        forecast: theme:colors.card.buttonOn
+                        charts: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
+                        history: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
+                        compare: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
+                        default: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  key: deck.view
+                  value: forecast
               - type: custom:lcards-button
                 id: weather_console_view_charts
                 console: weather_console
@@ -17059,28 +17106,31 @@ cards:
                     color:
                       map_range:
                         key: deck.view
+                        forecast: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         charts: theme:colors.card.buttonOn
                         history: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         compare: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                        default: theme:colors.card.buttonOn
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                 style:
                   card:
                     color:
                       background:
                         map_range:
                           key: deck.view
+                          forecast: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                           charts: var(--primary-background-color, black)
                           history: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                           compare: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
-                          default: var(--primary-background-color, black)
+                          default: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                   border:
                     color:
                       map_range:
                         key: deck.view
+                        forecast: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                         charts: theme:colors.card.buttonOn
                         history: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                         compare: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
-                        default: theme:colors.card.buttonOn
+                        default: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                 tap_action:
                   action: set-state
                   key: deck.view
@@ -17103,6 +17153,7 @@ cards:
                     color:
                       map_range:
                         key: deck.view
+                        forecast: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         charts: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         history: theme:colors.card.buttonOn
                         compare: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
@@ -17113,6 +17164,7 @@ cards:
                       background:
                         map_range:
                           key: deck.view
+                          forecast: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                           charts: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                           history: var(--primary-background-color, black)
                           compare: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
@@ -17121,6 +17173,7 @@ cards:
                     color:
                       map_range:
                         key: deck.view
+                        forecast: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                         charts: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                         history: theme:colors.card.buttonOn
                         compare: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
@@ -17147,6 +17200,7 @@ cards:
                     color:
                       map_range:
                         key: deck.view
+                        forecast: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         charts: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         history: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         compare: theme:colors.card.buttonOn
@@ -17157,6 +17211,7 @@ cards:
                       background:
                         map_range:
                           key: deck.view
+                          forecast: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                           charts: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                           history: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                           compare: var(--primary-background-color, black)
@@ -17165,6 +17220,7 @@ cards:
                     color:
                       map_range:
                         key: deck.view
+                        forecast: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                         charts: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                         history: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
                         compare: theme:colors.card.buttonOn
@@ -17182,23 +17238,33 @@ cards:
         layout:
           grid-gap: 0px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
           grid-template-areas: |-
+            "days"
             "switches"
             "picks"
           areas:
+            days:
+              visible:
+                when:
+                  key: deck.view
+                  state: forecast
+                  default: true
             switches:
               visible:
                 when:
                   key: deck.view
                   state: charts
-                  default: true
+                  default: false
             picks:
               visible:
                 when:
-                  key: deck.view
-                  not_state: charts
-                  default: false
+                  - key: deck.view
+                    not_state: forecast
+                    default: false
+                  - key: deck.view
+                    not_state: charts
+                    default: true
         cards:
           - type: custom:lcards-layout-card
             id: weather_console_readings
@@ -18171,6 +18237,955 @@ cards:
                         key: deck.data.uv
                         above:0: theme:colors.card.buttonOn
                         zero: theme:colors.card.topColor
+                        default: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: deck.uv
+                  toggle: true
+                  default: false
+                hold_action:
+                  action: more-info
+          - type: custom:lcards-layout-card
+            id: weather_console_day_tiles
+            console: weather_console
+            view_layout:
+              grid-area: days
+              overflow: hidden
+            layout:
+              scroll: true
+              grid-gap: 4px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: 22px minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px)
+              grid-template-areas: |-
+                "status status"
+                "r_temperature r_feels_like"
+                "r_dew_point r_precipitation_chance"
+                "r_precipitation r_wind"
+                "r_gusts r_humidity"
+                "r_cloud r_pressure"
+                "r_uv r_uv"
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_days_status
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: text-only
+                min_height: 0
+                tap_action:
+                  action: none
+                text:
+                  none:
+                    content: NO WEATHER ENTITY FOR THIS PLACE
+                    position: center-left
+                    font_size: 16
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    show:
+                      when:
+                        key: place.weather
+                        state: none
+                        default: false
+                  forecast:
+                    content: >-
+                      [[[ if (!entity || String(entity.entity_id).startsWith('weather.place_') || !config.forecast || !config.forecast.offset) return ''; return
+                      entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]
+                    position: center-left
+                    font_size: 16
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    show: true
+                view_layout:
+                  grid-area: status
+              - type: custom:lcards-button
+                id: weather_console_day_temperature
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_temperature
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: TEMPERATURE
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color: theme:colors.card.buttonOn
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
+                      || a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit']
+                      || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language :
+                      undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return
+                      text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['temperature'] : null) ? ({ '-1': 'NOT
+                      RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    deck.temperature: true
+                    deck.view: charts
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_feels_like
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_feels_like
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: FEELS LIKE
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.feels_like
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['apparent_temperature'] : undefined; if (a ===
+                      undefined || a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit =
+                      at['temperature_unit'] || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ?
+                      hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' '
+                      + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['apparent_temperature'] : null) ? ({ '-1': 'NOT
+                      RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.feels_like
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
+                        default: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: deck.feels_like
+                  toggle: true
+                  default: false
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_dew_point
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_dew_point
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: DEW POINT
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.dew_point
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['dew_point'] : undefined; if (a === undefined ||
+                      a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['temperature_unit'] ||
+                      ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined;
+                      let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['dew_point'] : null) ? ({ '-1': 'NOT RECORDED',
+                      0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.dew_point
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
+                        default: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: deck.dew_point
+                  toggle: true
+                  default: false
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_precipitation_chance
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_precipitation_chance
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: PRECIP CHANCE
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color: theme:colors.card.buttonOn
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation_probability'] : undefined; if (a
+                      === undefined || a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = '%';
+                      const places = unit === 'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let
+                      text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['precipitation_probability'] : null) ? ({ '-1':
+                      'NOT RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    deck.precipitation_chance: true
+                    deck.view: charts
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_precipitation
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_precipitation
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: PRECIPITATION
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color: theme:colors.card.buttonOn
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation'] : undefined; if (a === undefined
+                      || a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit =
+                      at['precipitation_unit'] || ''; const places = unit === 'inHg' ? 2 : 1; const lang = hass && hass.locale && hass.locale.language ?
+                      hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' '
+                      + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['precipitation'] : null) ? ({ '-1': 'NOT
+                      RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  values:
+                    deck.precipitation: true
+                    deck.view: charts
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_wind
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_wind
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: WIND
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.wind
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: theme:colors.card.buttonOn
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_speed'] : undefined; if (a === undefined ||
+                      a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['wind_speed_unit'] ||
+                      ''; const places = unit === 'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined;
+                      let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['wind_speed'] : null) ? ({ '-1': 'NOT RECORDED',
+                      0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  from:
+                    content: >-
+                      [[[ const b = entity && entity.attributes ? entity.attributes.wind_bearing : null; if (b === undefined || b === null || b === '') return
+                      ''; return Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) %
+                      8] : String(b); ]]]
+                    show: true
+                    position: top-right
+                    font_size: 16
+                    color: var(--primary-text-color)
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.wind
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
+                        default: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  key: deck.wind
+                  toggle: true
+                  default: true
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_gusts
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_gusts
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: GUSTS
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.gusts
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_gust_speed'] : undefined; if (a ===
+                      undefined || a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit =
+                      at['wind_speed_unit'] || ''; const places = unit === 'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ?
+                      hass.locale.language : undefined; let text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' '
+                      + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['wind_gust_speed'] : null) ? ({ '-1': 'NOT
+                      RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.gusts
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
+                        default: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: deck.gusts
+                  toggle: true
+                  default: false
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_humidity
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_humidity
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: HUMIDITY
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.humidity
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['humidity'] : undefined; if (a === undefined || a
+                      === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = '%'; const places = unit ===
+                      'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text =
+                      n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['humidity'] : null) ? ({ '-1': 'NOT RECORDED',
+                      0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.humidity
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
+                        default: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: deck.humidity
+                  toggle: true
+                  default: false
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_cloud
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_cloud
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: CLOUD
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.cloud
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a ===
+                      undefined || a === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = '%'; const
+                      places = unit === 'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text =
+                      n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['cloud_coverage'] : null) ? ({ '-1': 'NOT
+                      RECORDED', 0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.cloud
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
+                        default: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: deck.cloud
+                  toggle: true
+                  default: false
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_pressure
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_pressure
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: PRESSURE
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.pressure
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['pressure'] : undefined; if (a === undefined || a
+                      === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = at['pressure_unit'] || '';
+                      const places = unit === 'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let
+                      text = n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['pressure'] : null) ? ({ '-1': 'NOT RECORDED',
+                      0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  from:
+                    content: >-
+                      [[[ const t = String(entity && entity.attributes ? entity.attributes.pressure_tendency || '' : '').toLowerCase(); return
+                      t.startsWith('fall') ? '▼' : t.startsWith('ris') ? '▲' : t.startsWith('stead') ? '▸' : ''; ]]]
+                    show: true
+                    position: top-right
+                    font_size: 16
+                    color: var(--primary-text-color)
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.pressure
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
+                        default: theme:colors.card.topColor
+                tap_action:
+                  action: set-state
+                  key: deck.pressure
+                  toggle: true
+                  default: false
+                hold_action:
+                  action: more-info
+              - type: custom:lcards-button
+                id: weather_console_day_uv
+                console: weather_console
+                entity: weather.toronto
+                entity_key: place.weather
+                forecast:
+                  offset:
+                    map_range:
+                      key: time.offset_h
+                      default: 0
+                      smooth: 0
+                preset: toggle-tab
+                min_height: 0
+                view_layout:
+                  grid-area: r_uv
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: UV INDEX
+                    show: true
+                    position: top-left
+                    font_size: 16
+                    padding:
+                      left: 13
+                    color:
+                      map_range:
+                        key: deck.uv
+                        active: theme:colors.card.buttonOn
+                        inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  value:
+                    content: >-
+                      [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['uv_index'] : undefined; if (a === undefined || a
+                      === null || a === '') return ''; const n = Number(a); if (!Number.isFinite(n)) return String(a); const unit = ''; const places = unit ===
+                      'inHg' ? 2 : 0; const lang = hass && hass.locale && hass.locale.language ? hass.locale.language : undefined; let text =
+                      n.toLocaleString(lang, { maximumFractionDigits: places }) + (unit === '%' ? '%' : unit ? ' ' + unit : ''); return text; ]]]
+                    show: true
+                    text_transform: none
+                    position: bottom-right
+                    font_size: 20
+                    padding:
+                      bottom: 7
+                    fit:
+                      max_lines: 1
+                    color: var(--primary-text-color)
+                  none:
+                    content: >-
+                      [[[ return [undefined, null, ''].includes(entity && entity.attributes ? entity.attributes['uv_index'] : null) ? ({ '-1': 'NOT RECORDED',
+                      0: 'NOT REPORTED', 1: 'NO FORECAST' })[Math.sign(config.forecast ? Number(config.forecast.offset) || 0 : 0)] : ''; ]]]
+                    show: true
+                    position: bottom-right
+                    font_size: 16
+                    padding:
+                      bottom: 5
+                    fit:
+                      max_lines: 1
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    width:
+                      top: 0
+                      right: 0
+                      bottom: 0
+                      left: 5
+                    radius: 0
+                    color:
+                      map_range:
+                        key: deck.uv
+                        active: theme:colors.card.buttonOn
+                        inactive: theme:colors.card.topColor
                         default: theme:colors.card.topColor
                 tap_action:
                   action: set-state
@@ -19375,25 +20390,35 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: minmax(0, 1fr) 22px minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 22px minmax(0, 1fr) minmax(0, 1fr)
           grid-template-areas: |-
+            "forecast"
             "panes"
             "shown"
             "compare"
             "history"
           areas:
+            forecast:
+              visible:
+                when:
+                  key: deck.view
+                  state: forecast
+                  default: true
             panes:
               visible:
                 when:
                   key: deck.view
                   state: charts
-                  default: true
+                  default: false
             shown:
               visible:
                 when:
-                  key: deck.view
-                  not_state: charts
-                  default: false
+                  - key: deck.view
+                    not_state: forecast
+                    default: false
+                  - key: deck.view
+                    not_state: charts
+                    default: true
             compare:
               visible:
                 when:
@@ -19407,6 +20432,87 @@ cards:
                   state: history
                   default: false
         cards:
+          - type: custom:lcards-forecast
+            id: weather_console_days
+            console: weather_console
+            entity: weather.toronto
+            entity_key: place.weather
+            height: 100%
+            view_layout:
+              grid-area: forecast
+              margin: 0 16px 0 52px
+            days: 8
+            readings:
+              - attribute: apparent_temperature
+                name: Feels like
+                visible:
+                  when:
+                    key: deck.feels_like
+                    state: true
+                    default: false
+              - attribute: dew_point
+                name: Dew point
+                visible:
+                  when:
+                    key: deck.dew_point
+                    state: true
+                    default: false
+              - attribute: wind_speed
+                name: Wind
+                visible:
+                  when:
+                    key: deck.wind
+                    state: true
+                    default: true
+              - attribute: wind_gust_speed
+                name: Gusts
+                visible:
+                  when:
+                    key: deck.gusts
+                    state: true
+                    default: false
+              - attribute: humidity
+                name: Humidity
+                visible:
+                  when:
+                    key: deck.humidity
+                    state: true
+                    default: false
+              - attribute: cloud_coverage
+                name: Cloud
+                visible:
+                  when:
+                    key: deck.cloud
+                    state: true
+                    default: false
+              - attribute: pressure
+                name: Pressure
+                visible:
+                  when:
+                    key: deck.pressure
+                    state: true
+                    default: false
+              - attribute: uv_index
+                name: UV index
+                visible:
+                  when:
+                    key: deck.uv
+                    state: true
+                    default: false
+            control:
+              key: time.offset_h
+              values:
+                time.span: 10d
+            style:
+              font_size: 16
+              gap: 6
+              colors:
+                day: theme:colors.card.topColor
+                selected: theme:colors.card.buttonOn
+                rain: theme:colors.card.buttonOn
+                low: theme:colors.card.buttonOn
+            hold_action:
+              action: more-info
           - type: custom:lcards-layout-card
             id: weather_console_panes
             console: weather_console
