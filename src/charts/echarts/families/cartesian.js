@@ -190,6 +190,14 @@ export function buildCartesian(ctx) {
   const stripsOnly = series.length > 0 && series.every((s) => STRIPS.has(drawType(chartType, s.type)));
   const sideCount = { left: 0, right: 0 };
 
+  const numbered = ['candlestick', 'boxPlot'].includes(chartType) && style.data_labels?.show === true;
+  /** An end of the scale, 15 % past the values and on a round number @param {{min: number, max: number}} v @param {-1|1} side */
+  const roomy = (v, side) => {
+    if (!Number.isFinite(v.min) || !Number.isFinite(v.max)) return side < 0 ? 0 : 1;
+    const range = v.max - v.min || Math.abs(v.max) || 1, step = 10 ** Math.floor(Math.log10(range)) / 2;
+    const past = side < 0 ? Math.floor((v.min - range * 0.15) / step) : Math.ceil((v.max + range * 0.15) / step);
+    return Number((past * step).toPrecision(12));
+  };
   const valueAxes = axisConfigs.map((axisConfig, index) => {
     const members = series.filter((s) => axisIndexOf(s) === index);
     const unit = axisConfigs.length > 1 && members.length && members.every((m) => m.unit === members[0].unit) ? members[0].unit : undefined;
@@ -204,6 +212,8 @@ export function buildCartesian(ctx) {
       position: horizontal ? undefined : side,
       offset: horizontal ? 0 : offset,
       scale: !zeroBased && !logarithmic,
+      // (room for the numbers over and under each candle or box, in whole steps of the scale)
+      ...(numbered && !logarithmic && { min: (/** @type {{min: number, max: number}} */ v) => roomy(v, -1), max: (/** @type {{min: number, max: number}} */ v) => roomy(v, 1) }),
       ...(axisConfig.min !== undefined && { min: axisConfig.min }),
       ...(axisConfig.max !== undefined && { max: axisConfig.max }),
       ...(stripsOnly && !logarithmic && { min: 0, max: 1 }),
@@ -363,6 +373,27 @@ export function buildCartesian(ctx) {
         markLine: { silent: true, symbol: ['none', 'none'], animation: false, lineStyle: { color: c, type: [6, 4], width: 1 },
           label: { ...pill, position: 'insideEndTop' }, data: [...(wanted.includes('average') ? [{ type: 'average', name: 'average' }] : []), ...handed] }
       })
+    };
+  };
+
+  /**
+   * A candle's and a box's own labels, which ECharts has none for: the highest value over each, the lowest under it
+   * (`style.data_labels.show`), and the average over the whole window as a dashed line (`marks: [average]`).
+   * @param {any} s @param {number} i @param {string} c @param {any} label @param {number|null} seriesDecimals
+   */
+  const rangeLabels = (s, i, c, label, seriesDecimals) => {
+    const drawn = pointsOf(i).filter((p) => Array.isArray(p.v) && p.v.every((/** @type {any} */ n) => typeof n === 'number'));
+    // (rounded first: -0.3 with no decimals is 0, not -0)
+    const write = (/** @type {number} */ v) => formatValue(hass, seriesDecimals === null ? v : Number(v.toFixed(seriesDecimals)) + 0, { decimals: seriesDecimals });
+    const end = (/** @type {any} */ p, /** @type {number} */ v, /** @type {'top'|'bottom'} */ position) => ({ coord: [p.t, v], value: v, label: { position, formatter: write(v) } });
+    const time = drawn.reduce((a, p) => a + (p.held ?? 0), 0), wanted = Array.isArray(s.marks) && s.marks.includes('average') && time > 0;
+    const average = wanted ? drawn.reduce((a, p) => a + (p.avg ?? 0) * (p.held ?? 0), 0) / time : 0;
+    return {
+      ...(label.show && { markPoint: { silent: true, animation: false, symbol: 'circle', symbolSize: 0.1, itemStyle: { color: 'transparent' }, label: { ...label, distance: 4 },
+        data: drawn.flatMap((p) => [end(p, Math.max(...p.v), 'top'), end(p, Math.min(...p.v), 'bottom')]) } }),
+      ...(wanted && { markLine: { silent: true, symbol: ['none', 'none'], animation: false, lineStyle: { color: c, type: [6, 4], width: 1 },
+        label: { show: true, position: 'insideEndTop', color: labelText, backgroundColor: c, padding: [2, 6], borderRadius: 8, fontFamily: text.fontFamily, fontSize: Math.max(9, text.fontSize - 1), formatter: formatValue(hass, average, { decimals: seriesDecimals, unit: s.unit }) },
+        data: [{ yAxis: average, name: 'average' }] } })
     };
   };
 
@@ -556,6 +587,7 @@ export function buildCartesian(ctx) {
       const down = series.length > 1 && !ownCandleColors ? ColorUtils.darken(c, 0.5) : downColor;
       return {
         ...base,
+        ...rangeLabels(s, i, c, label, seriesDecimals),
         type: 'candlestick',
         encode: { x: 0, y: [1, 2, 3, 4] },
         barMaxWidth: 24,
@@ -567,6 +599,7 @@ export function buildCartesian(ctx) {
       const boxStroke = strokeColors?.[i % strokeColors.length] ?? color('theme:colors.chart.axis', text.axisColor);
       return {
         ...base,
+        ...rangeLabels(s, i, c, label, seriesDecimals),
         type: 'boxplot',
         encode: { x: 0, y: [1, 2, 3, 4, 5] },
         boxWidth: [4, 40],

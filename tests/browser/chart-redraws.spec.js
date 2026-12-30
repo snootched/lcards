@@ -292,6 +292,11 @@ test('a pane of several lines: a series is drawn while its switch is on, the cha
     const kept = await page.evaluate(() => { const c = /** @type {any} */ (window).__card; const p = c._seriesPoints[1]; c._onSeriesUpdate(1, []); return p; });
     expect((await state()).count).toBe(2);
     await expect.poll(async () => (await state()).count, { timeout: 5000 }).toBe(1);
+    // nor is one whose groups hold no value (group_by with fill: 'null')
+    await page.evaluate((p) => /** @type {any} */ (window).__card._onSeriesUpdate(1, p), kept);
+    await expect.poll(async () => (await state()).count, { timeout: 1000 }).toBe(2);
+    await page.evaluate(() => /** @type {any} */ (window).__card._onSeriesUpdate(1, [{ t: Date.now() - 7_200_000, v: null }, { t: Date.now() - 3_600_000, v: null }]));
+    await expect.poll(async () => (await state()).count, { timeout: 5000 }).toBe(1);
     await page.evaluate((p) => /** @type {any} */ (window).__card._onSeriesUpdate(1, p), kept);
     await expect.poll(async () => (await state()).count, { timeout: 1000 }).toBe(2);
     // the cursor past the last point: the plot says where its data ends; back inside it says nothing

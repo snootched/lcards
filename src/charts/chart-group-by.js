@@ -86,6 +86,24 @@ function emptyValue(func, fill, lastValue) {
 }
 
 /**
+ * The average over a bucket whose own value is not one number (a box, a candle): each value counts for as long
+ * as it was held, since history has a point per change.
+ * @param {Array<{t: number, v: number}>} points - the bucket's @param {number|null} before - the value it starts with
+ * @param {number} start @param {number} end
+ * @returns {{avg: number, held: number}} held: for how long (ms) the average speaks
+ */
+function held(points, before, start, end) {
+  const list = before === null ? points : [{ t: start, v: before }, ...points];
+  let sum = 0, time = 0;
+  for (let i = 0; i < list.length; i++) {
+    const ms = Math.max(0, (list[i + 1]?.t ?? Math.max(end, list[i].t)) - list[i].t);
+    sum += list[i].v * ms;
+    time += ms;
+  }
+  return time ? { avg: sum / time, held: time } : { avg: list[list.length - 1].v, held: 1 };
+}
+
+/**
  * Bucket points into fixed intervals: on the clock for an hour or less (and whole hours under a day), else from the window start.
  *
  * Buckets run from `window.start` up to (not past) `window.end` and never into
@@ -124,14 +142,14 @@ export function groupBy(points, groupBy, window, now = Date.now()) {
   const first = onClock ? Math.floor(window.start / size) * size : window.start;
   for (let bucketStart = first; bucketStart < limit; bucketStart += size) {
     const bucketEnd = bucketStart + size;
-    const values = [];
+    const values = [], from = index;
     while (index < points.length && points[index].t < bucketEnd) {
       values.push(points[index].v);
       index++;
     }
 
     if (values.length) {
-      out.push({ t: bucketStart, v: reduce(func, values, previousLast) });
+      out.push({ t: bucketStart, v: reduce(func, values, previousLast), ...(func === 'box' || func === 'ohlc' ? held(points.slice(from, index), lastValue, bucketStart, Math.min(bucketEnd, limit)) : {}) });
       lastValue = values[values.length - 1];
       previousLast = lastValue;
     } else {

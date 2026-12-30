@@ -297,7 +297,7 @@ export const SOURCE_OPTION_CHART_TYPES = {
     opacity: [...MIXED, 'rangeArea', 'boxPlot', ...PIES, 'polarBar', ...THREE_D],
     yaxis_id: CART,
     stack: MIXED,
-    marks: MIXED,
+    marks: [...MIXED, 'candlestick', 'boxPlot'],
     part_of: ['sankey'],
     feeds: ['sankey'],
     path: ['sunburst'],

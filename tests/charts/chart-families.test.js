@@ -145,6 +145,32 @@ test('candlestick: [first, max, min, last] drawn as open/close/low/high; one ser
     assert.notEqual(two.series[1].itemStyle.color0, '#9999ff');
 });
 
+test('candlestick and boxPlot: data labels write the highest over and the lowest under each, with room for them; marks: average is a line over the whole window', () => {
+    const days = [{ t: 0, v: [2, 9, 1, 5], avg: 4, held: 3 }, { t: 1, v: [5, 6, -0.3, 3], avg: 8, held: 1 }, { t: 2, v: null }];
+    const draw = (chart_type, style, marks) => buildChartOptions({ config: { chart_type }, style, series: [{ name: 'T', marks }], points: [days] });
+    const full = draw('candlestick', { data_labels: { show: true }, yaxis: { decimals: 0 } }, ['average']);
+    const candle = full.series.find((s) => s.type === 'candlestick');
+    assert.deepEqual(candle.markPoint.data.map((d) => [d.coord, d.label.position, d.label.formatter]), [[[0, 9], 'top', '9'], [[0, 1], 'bottom', '1'], [[1, 6], 'top', '6'], [[1, -0.3], 'bottom', '0']]);
+    // 4 for three parts of the time and 8 for one
+    assert.equal(candle.markLine.data[0].yAxis, 5);
+    const axis = [full.yAxis].flat()[0];
+    assert.deepEqual([axis.min({ min: 0, max: 54 }), axis.max({ min: 0, max: 54 }), axis.min({ min: 3, max: 3 })], [-10, 65, 2.5]);
+    // neither asked for: neither drawn, and the scale is the chart's own
+    const plain = draw('candlestick', {}, undefined), bare = plain.series.find((s) => s.type === 'candlestick');
+    assert.deepEqual([bare.markPoint, bare.markLine, typeof [plain.yAxis].flat()[0].min], [undefined, undefined, 'undefined']);
+    // the user's own ends win
+    const own = buildChartOptions({ config: { chart_type: 'candlestick', yaxis: [{ min: -5 }] }, style: { data_labels: { show: true } }, series: [{ name: 'T' }], points: [days] });
+    assert.equal([own.yAxis].flat()[0].min, -5);
+    assert.equal(draw('boxPlot', { data_labels: { show: true } }).series.find((s) => s.type === 'boxplot').markPoint.data.length, 4);
+});
+
+test('surface and bar3D: with no readings yet there is still a sheet to draw', () => {
+    const option = buildChartOptions({ config: { chart_type: 'surface' }, style: {}, series: [{ name: 'T' }], points: [[]] });
+    const sheet = option.series.find((s) => s.type === 'surface');
+    assert.deepEqual([sheet.dataShape, sheet.data.length], [[1, 24], 24]);
+    assert.doesNotThrow(() => buildChartOptions({ config: { chart_type: 'bar3D' }, style: {}, series: [{ name: 'T' }], points: [[]] }));
+});
+
 test('boxPlot: the five numbers as ECharts wants them; the user stroke wins; style.box_plot.color colours the boxes', () => {
     const own = buildChartOptions({ config: { chart_type: 'boxPlot' }, style: { stroke: { width: 4 }, colors: { stroke: ['#123456'] }, box_plot: { color: '#00ff00' } }, series: [{ name: 'T' }], points: array([[1, 2, 3, 4, 5]]) });
     assert.deepEqual(own.series[0].data, [[0, 1, 2, 3, 4, 5]]);

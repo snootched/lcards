@@ -111,7 +111,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.data_labels.show` | boolean | `false` (`true` on `treemap`, `sankey` and `sunburst`) | Show value labels (a slice's percentage on pies) |
+| `style.data_labels.show` | boolean | `false` (`true` on `treemap`, `sankey` and `sunburst`) | Show value labels (a slice's percentage on pies; the highest over and the lowest under each `candlestick` and `boxPlot`) |
 | `style.data_labels.offset_y` | number | `0` | Move the labels down (or up, negative), px (-50 to 50) |
 | `style.data_labels.font_size` | number | the base font size | Label font size, px (8 to 24) |
 | `style.data_labels.end` | boolean | `false` | Each line's name and newest value where it ends: see [End labels](#style-data-labels-end) |

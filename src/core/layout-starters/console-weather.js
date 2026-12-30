@@ -171,7 +171,11 @@ export const READINGS = /** @type {const} */ ({
 const readingShown = (name) => ({
   'deck.reading': READINGS[name].attribute, 'deck.reading.name': String(/** @type {any} */ (READINGS[name]).chart ?? READINGS[name].label).toUpperCase(),
   'deck.reading.form': JUMPY.has(name) ? 'skyline' : 'landscape',
+  // (what HISTORY says of each day beside it: its low to its high, or for what falls the most it was)
+  'deck.reading.days': FALLS.has(name) ? 'highest' : 'range',
 });
+/** Readings of what falls: most days have none, so a day's lowest value says nothing */
+const FALLS = new Set(['precipitation_chance', 'precipitation', 'rain_rate', 'snow_rate']);
 /** Readings that jump from hour to hour */
 const JUMPY = new Set(['precipitation_chance', 'precipitation', 'wind', 'gusts', 'rain_rate', 'snow_rate', 'uv', 'air_quality']);
 /** How a reading is written: the places after the point, and its unit (one of the weather entity's unit attributes, or the unit itself) */
@@ -2318,17 +2322,60 @@ export default {
     const historyChart = (/** @type {string} */ form) => ({
       type: 'custom:lcards-chart', id: `${id}_chart_history_${form}`, console: id, height: '100%', view_layout: { 'grid-area': form },
       chart_type: form === 'landscape' ? 'surface' : 'bar3D', graph_span: { map_range: { key: 'deck.view', history: '168h', default: '1h', smooth: 0 } },
-      style: { typography: { font_size: Math.round(T.fine * 0.85) }, grid3d: { colors: [DARK, ON, MARK], camera_distance: 0.8 } },
+      style: { typography: { font_size: Math.round(T.fine * 0.85) }, grid3d: { colors: [DARK, ON, MARK], camera_distance: 0.88 } },
       sources: [{ ...own, attribute: picked[0] ? READINGS[picked[0]].attribute : 'temperature', attribute_key: 'deck.reading', name: 'HISTORY', color: ON, group_by: { func: 'avg', duration: '1h' } }]
     });
-    const formNow = picked[0] && JUMPY.has(picked[0]) ? 'skyline' : 'landscape';
-    const history = {
-      type: 'custom:lcards-layout-card', id: `${id}_history`, console: id, view_layout: { 'grid-area': 'history' },
-      layout: {
-        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"landscape"\n"skyline"',
-        areas: Object.fromEntries(['landscape', 'skyline'].map((form) => [form, { visible: { when: [inView('history'), { key: 'deck.reading.form', state: form, default: form === formNow }] } }]))
+    const formNow = picked[0] && JUMPY.has(picked[0]) ? 'skyline' : 'landscape', daysNow = picked[0] && FALLS.has(picked[0]) ? 'highest' : 'range';
+    // Beside it each of those days: a candle from its low to its high (its body from how the day began to how it
+    // ended: warm where it rose, cold where it fell) with the week's average across; for what falls, a column
+    const dayChart = (/** @type {'range' | 'highest'} */ kind) => ({
+      type: 'custom:lcards-chart', id: `${id}_chart_days_${kind}`, console: id, height: '100%', view_layout: { 'grid-area': kind },
+      chart_type: kind === 'range' ? 'candlestick' : 'column',
+      // (seven whole days, today the last; a minute less, or tomorrow's name stands at the end)
+      graph_span: { map_range: { key: 'deck.view', history: '10079min', default: '1439min', smooth: 0 } }, span: { end: 'day', offset: '-1min' },
+      ...(kind === 'highest' ? { count_key: 'deck.data.days' } : {}),
+      style: {
+        typography: { font_size: T.fine }, colors: { grid: 'alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)', candlestick: { up: MARK, down: ON } },
+        data_labels: { show: true }, yaxis: { decimals: 0, labels: { show: false } }, formatters: { xaxis_label: 'ddd D' }, legend: { show: false }
       },
-      cards: ['landscape', 'skyline'].map(historyChart)
+      sources: [{ ...own, attribute: picked[0] ? READINGS[picked[0]].attribute : 'temperature', attribute_key: 'deck.reading', name: 'DAY', color: kind === 'range' ? OFF : ON, group_by: { func: kind === 'range' ? 'ohlc' : 'max', duration: '1d', fill: 'null' }, ...(kind === 'range' ? { marks: ['average'] } : {}) }]
+    });
+    /** A line of words over a picture of HISTORY @param {string} area @param {Record<string, any>} text */
+    const over = (area, text) => ({ type: 'custom:lcards-button', id: `${id}_${area}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': area }, tap_action: { action: 'none' }, text: { name: { show: false }, ...text } });
+    const words = (/** @type {string} */ content, /** @type {string} */ position, /** @type {any} */ color, /** @type {any} */ more = {}) => ({ content, show: true, position, font_size: T.fine, color, ...more });
+    /** Whether the place has a record of the reading: the chart of its days counts what it draws */
+    const recorded = (/** @type {boolean} */ yes) => ({ key: 'deck.data.days', [yes ? 'above' : 'below']: 0.5, default: yes });
+    const whichDays = (/** @type {string} */ kind) => ({ key: 'deck.reading.days', state: kind, default: kind === daysNow });
+    const history = {
+      type: 'custom:lcards-layout-card', id: `${id}_history`, console: id, view_layout: { 'grid-area': 'history', margin: `0 16px 0 ${CHART_AXIS + 8}px` },
+      layout: {
+        'grid-gap': '0px 24px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': `${T.fine + 6}px minmax(0, 1fr)`,
+        'grid-template-areas': '"history_head days_head"\n"forms days"'
+      },
+      cards: [
+        over('history_head', { label: words('{console:deck.reading.name} · LAST SEVEN DAYS', 'center-left', ON) }),
+        over('days_head', {
+          label: words('HIGH AND LOW OF EACH DAY', 'center-left', OFF, { show: { when: whichDays('range') } }), most: words('THE MOST OF EACH DAY', 'center-left', OFF, { show: { when: whichDays('highest') } }),
+          // (what the two colours of the days say)
+          rose: words('ROSE', 'center-right', MARK, { padding: { right: 44 }, show: { when: whichDays('range') } }), fell: words('FELL', 'center-right', ON, { show: { when: whichDays('range') } })
+        }),
+        {
+          type: 'custom:lcards-layout-card', id: `${id}_history_forms`, console: id, view_layout: { 'grid-area': 'forms' },
+          layout: {
+            'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"landscape"\n"skyline"\n"unrecorded"',
+            areas: { ...Object.fromEntries(['landscape', 'skyline'].map((form) => [form, { visible: { when: [inView('history'), recorded(true), { key: 'deck.reading.form', state: form, default: form === formNow }] } }])), unrecorded: { visible: { when: recorded(false) } } }
+          },
+          cards: [...['landscape', 'skyline'].map(historyChart), over('unrecorded', { label: words('NOT RECORDED FOR THIS PLACE', 'top-left', LIGHT, { padding: { top: 12 } }) })]
+        },
+        {
+          type: 'custom:lcards-layout-card', id: `${id}_history_days`, console: id, view_layout: { 'grid-area': 'days' },
+          layout: {
+            'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"range"\n"highest"',
+            areas: Object.fromEntries(['range', 'highest'].map((kind) => [kind, { visible: { when: [inView('history'), recorded(true), whichDays(kind)] } }]))
+          },
+          cards: [dayChart('range'), dayChart('highest')]
+        }
+      ]
     };
     // the tiles of COMPARE and HISTORY choose the one reading that is shown
     const pickTile = (/** @type {keyof typeof READINGS} */ name) => {
@@ -2388,7 +2435,7 @@ export default {
         'grid-template-areas': '"forecast"\n"panes"\n"shown"\n"compare"\n"history"',
         areas: {
           forecast: { visible: { when: inView('forecast') } }, panes: { visible: { when: inView('charts') } },
-          shown: { visible: { when: oneReading } }, compare: { visible: { when: inView('compare') } }, history: { visible: { when: inView('history') } }
+          shown: { visible: { when: inView('compare') } }, compare: { visible: { when: inView('compare') } }, history: { visible: { when: inView('history') } }
         }
       },
       cards: [daysAhead, panes, readingName('shown'), placesChart, history]

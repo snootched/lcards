@@ -117,7 +117,7 @@ export function getChartSchema(options = {}) {
         marks: {
             type: 'array',
             items: { type: 'string', enum: ['min', 'max', 'average', 'last', 'source'] },
-            description: 'Mark this series\' lowest and highest points, its average (a dashed line) and its latest value. source: on the forecast of a place, a thin line with the name of the weather source that carries it on where the one before it ends'
+            description: 'Mark this series\' lowest and highest points, its average (a dashed line) and its latest value. On a candlestick and a box plot only average is drawn. source: on the forecast of a place, a thin line with the name of the weather source that carries it on where the one before it ends'
         },
         echarts_options: { type: 'object', description: 'Apache ECharts series options for this series alone, merged over what the card sets' },
         part_of: { type: 'string', description: 'sankey: the box this series is part of (a room, a circuit, another series by its name): a flow from that box to this one. A name no series has makes a box of its own' },
@@ -1406,7 +1406,7 @@ opacityTo: {
                             show: {
                                 type: 'boolean',
                                 default: false,
-                                description: 'Write each value on the chart (a slice\'s percentage on pies). Default: off; on for treemap, sankey and sunburst',
+                                description: 'Write each value on the chart (a slice\'s percentage on pies; the highest over and the lowest under each candle and box). Default: off; on for treemap, sankey and sunburst',
                                 'x-ui-hints': {
                                     label: 'Show Data Labels',
                                     selector: {

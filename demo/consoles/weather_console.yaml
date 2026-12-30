@@ -282,6 +282,10 @@ keys:
     type: string
     default: landscape
     saved: false
+  deck.reading.days:
+    type: string
+    default: range
+    saved: false
   deck.split.temperature:
     type: boolean
     default: false

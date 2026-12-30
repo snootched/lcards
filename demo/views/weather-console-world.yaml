@@ -32466,6 +32466,7 @@ cards:
                     deck.reading: temperature
                     deck.reading.name: TEMPERATURE
                     deck.reading.form: landscape
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -32579,6 +32580,7 @@ cards:
                     deck.reading: apparent_temperature
                     deck.reading.name: FEELS LIKE
                     deck.reading.form: landscape
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -32691,6 +32693,7 @@ cards:
                     deck.reading: dew_point
                     deck.reading.name: DEW POINT
                     deck.reading.form: landscape
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -32803,6 +32806,7 @@ cards:
                     deck.reading: precipitation_probability
                     deck.reading.name: CHANCE OF PRECIPITATION
                     deck.reading.form: skyline
+                    deck.reading.days: highest
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -32916,6 +32920,7 @@ cards:
                     deck.reading: precipitation
                     deck.reading.name: PRECIPITATION
                     deck.reading.form: skyline
+                    deck.reading.days: highest
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33037,6 +33042,7 @@ cards:
                     deck.reading: wind_speed
                     deck.reading.name: WIND
                     deck.reading.form: skyline
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33150,6 +33156,7 @@ cards:
                     deck.reading: wind_gust_speed
                     deck.reading.name: GUSTS
                     deck.reading.form: skyline
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33262,6 +33269,7 @@ cards:
                     deck.reading: humidity
                     deck.reading.name: HUMIDITY
                     deck.reading.form: landscape
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33374,6 +33382,7 @@ cards:
                     deck.reading: cloud_coverage
                     deck.reading.name: CLOUD
                     deck.reading.form: landscape
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33494,6 +33503,7 @@ cards:
                     deck.reading: pressure
                     deck.reading.name: PRESSURE
                     deck.reading.form: landscape
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33606,6 +33616,7 @@ cards:
                     deck.reading: visibility
                     deck.reading.name: VISIBILITY
                     deck.reading.form: landscape
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33717,6 +33728,7 @@ cards:
                     deck.reading: uv_index
                     deck.reading.name: UV INDEX
                     deck.reading.form: skyline
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33828,6 +33840,7 @@ cards:
                     deck.reading: air_quality
                     deck.reading.name: AIR QUALITY
                     deck.reading.form: skyline
+                    deck.reading.days: range
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -33941,6 +33954,7 @@ cards:
                     deck.reading: rain_rate
                     deck.reading.name: RAIN RATE
                     deck.reading.form: skyline
+                    deck.reading.days: highest
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -34054,6 +34068,7 @@ cards:
                     deck.reading: snow_rate
                     deck.reading.name: SNOW RATE
                     deck.reading.form: skyline
+                    deck.reading.days: highest
                 hold_action:
                   action: more-info
       - type: custom:lcards-layout-card
@@ -34087,12 +34102,9 @@ cards:
             shown:
               visible:
                 when:
-                  - key: deck.view
-                    not_state: forecast
-                    default: false
-                  - key: deck.view
-                    not_state: charts
-                    default: true
+                  key: deck.view
+                  state: compare
+                  default: false
             compare:
               visible:
                 when:
@@ -40708,101 +40720,355 @@ cards:
             console: weather_world
             view_layout:
               grid-area: history
+              margin: 0 16px 0 52px
             layout:
-              grid-gap: 0px
-              grid-template-columns: minmax(0, 1fr)
-              grid-template-rows: minmax(0, 1fr) minmax(0, 1fr)
+              grid-gap: 0px 24px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: 22px minmax(0, 1fr)
               grid-template-areas: |-
-                "landscape"
-                "skyline"
-              areas:
-                landscape:
-                  visible:
-                    when:
-                      - key: deck.view
-                        state: history
-                        default: false
-                      - key: deck.reading.form
-                        state: landscape
-                        default: true
-                skyline:
-                  visible:
-                    when:
-                      - key: deck.view
-                        state: history
-                        default: false
-                      - key: deck.reading.form
-                        state: skyline
-                        default: false
+                "history_head days_head"
+                "forms days"
             cards:
-              - type: custom:lcards-chart
-                id: weather_world_chart_history_landscape
+              - type: custom:lcards-button
+                id: weather_world_history_head
                 console: weather_world
-                height: 100%
+                preset: text-only
+                min_height: 0
                 view_layout:
-                  grid-area: landscape
-                chart_type: surface
-                graph_span:
-                  map_range:
-                    key: deck.view
-                    history: 168h
-                    default: 1h
-                    smooth: 0
-                style:
-                  typography:
-                    font_size: 14
-                  grid3d:
-                    colors:
-                      - theme:colors.card.topColor
-                      - theme:colors.card.buttonOn
-                      - base(var(--lcars-orange, var(--lcards-orange-medium)))
-                    camera_distance: 0.8
-                sources:
-                  - place: vancouver
-                    entity: weather.engineering_vancouver_forecast
-                    entity_key: place.weather
-                    place_key: place
-                    attribute: temperature
-                    attribute_key: deck.reading
-                    name: HISTORY
+                  grid-area: history_head
+                tap_action:
+                  action: none
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: '{console:deck.reading.name} · LAST SEVEN DAYS'
+                    show: true
+                    position: center-left
+                    font_size: 16
                     color: theme:colors.card.buttonOn
-                    group_by:
-                      func: avg
-                      duration: 1h
-              - type: custom:lcards-chart
-                id: weather_world_chart_history_skyline
+              - type: custom:lcards-button
+                id: weather_world_days_head
                 console: weather_world
-                height: 100%
+                preset: text-only
+                min_height: 0
                 view_layout:
-                  grid-area: skyline
-                chart_type: bar3D
-                graph_span:
-                  map_range:
-                    key: deck.view
-                    history: 168h
-                    default: 1h
-                    smooth: 0
-                style:
-                  typography:
-                    font_size: 14
-                  grid3d:
-                    colors:
-                      - theme:colors.card.topColor
-                      - theme:colors.card.buttonOn
-                      - base(var(--lcars-orange, var(--lcards-orange-medium)))
-                    camera_distance: 0.8
-                sources:
-                  - place: vancouver
-                    entity: weather.engineering_vancouver_forecast
-                    entity_key: place.weather
-                    place_key: place
-                    attribute: temperature
-                    attribute_key: deck.reading
-                    name: HISTORY
+                  grid-area: days_head
+                tap_action:
+                  action: none
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: HIGH AND LOW OF EACH DAY
+                    show:
+                      when:
+                        key: deck.reading.days
+                        state: range
+                        default: true
+                    position: center-left
+                    font_size: 16
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  most:
+                    content: THE MOST OF EACH DAY
+                    show:
+                      when:
+                        key: deck.reading.days
+                        state: highest
+                        default: false
+                    position: center-left
+                    font_size: 16
+                    color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  rose:
+                    content: ROSE
+                    show:
+                      when:
+                        key: deck.reading.days
+                        state: range
+                        default: true
+                    position: center-right
+                    font_size: 16
+                    color: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    padding:
+                      right: 44
+                  fell:
+                    content: FELL
+                    show:
+                      when:
+                        key: deck.reading.days
+                        state: range
+                        default: true
+                    position: center-right
+                    font_size: 16
                     color: theme:colors.card.buttonOn
-                    group_by:
-                      func: avg
-                      duration: 1h
+              - type: custom:lcards-layout-card
+                id: weather_world_history_forms
+                console: weather_world
+                view_layout:
+                  grid-area: forms
+                layout:
+                  grid-gap: 0px
+                  grid-template-columns: minmax(0, 1fr)
+                  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+                  grid-template-areas: |-
+                    "landscape"
+                    "skyline"
+                    "unrecorded"
+                  areas:
+                    landscape:
+                      visible:
+                        when:
+                          - key: deck.view
+                            state: history
+                            default: false
+                          - key: deck.data.days
+                            above: 0.5
+                            default: true
+                          - key: deck.reading.form
+                            state: landscape
+                            default: true
+                    skyline:
+                      visible:
+                        when:
+                          - key: deck.view
+                            state: history
+                            default: false
+                          - key: deck.data.days
+                            above: 0.5
+                            default: true
+                          - key: deck.reading.form
+                            state: skyline
+                            default: false
+                    unrecorded:
+                      visible:
+                        when:
+                          key: deck.data.days
+                          below: 0.5
+                          default: false
+                cards:
+                  - type: custom:lcards-chart
+                    id: weather_world_chart_history_landscape
+                    console: weather_world
+                    height: 100%
+                    view_layout:
+                      grid-area: landscape
+                    chart_type: surface
+                    graph_span:
+                      map_range:
+                        key: deck.view
+                        history: 168h
+                        default: 1h
+                        smooth: 0
+                    style:
+                      typography:
+                        font_size: 14
+                      grid3d:
+                        colors:
+                          - theme:colors.card.topColor
+                          - theme:colors.card.buttonOn
+                          - base(var(--lcars-orange, var(--lcards-orange-medium)))
+                        camera_distance: 0.88
+                    sources:
+                      - place: vancouver
+                        entity: weather.engineering_vancouver_forecast
+                        entity_key: place.weather
+                        place_key: place
+                        attribute: temperature
+                        attribute_key: deck.reading
+                        name: HISTORY
+                        color: theme:colors.card.buttonOn
+                        group_by:
+                          func: avg
+                          duration: 1h
+                  - type: custom:lcards-chart
+                    id: weather_world_chart_history_skyline
+                    console: weather_world
+                    height: 100%
+                    view_layout:
+                      grid-area: skyline
+                    chart_type: bar3D
+                    graph_span:
+                      map_range:
+                        key: deck.view
+                        history: 168h
+                        default: 1h
+                        smooth: 0
+                    style:
+                      typography:
+                        font_size: 14
+                      grid3d:
+                        colors:
+                          - theme:colors.card.topColor
+                          - theme:colors.card.buttonOn
+                          - base(var(--lcars-orange, var(--lcards-orange-medium)))
+                        camera_distance: 0.88
+                    sources:
+                      - place: vancouver
+                        entity: weather.engineering_vancouver_forecast
+                        entity_key: place.weather
+                        place_key: place
+                        attribute: temperature
+                        attribute_key: deck.reading
+                        name: HISTORY
+                        color: theme:colors.card.buttonOn
+                        group_by:
+                          func: avg
+                          duration: 1h
+                  - type: custom:lcards-button
+                    id: weather_world_unrecorded
+                    console: weather_world
+                    preset: text-only
+                    min_height: 0
+                    view_layout:
+                      grid-area: unrecorded
+                    tap_action:
+                      action: none
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: NOT RECORDED FOR THIS PLACE
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        color: var(--primary-text-color)
+                        padding:
+                          top: 12
+              - type: custom:lcards-layout-card
+                id: weather_world_history_days
+                console: weather_world
+                view_layout:
+                  grid-area: days
+                layout:
+                  grid-gap: 0px
+                  grid-template-columns: minmax(0, 1fr)
+                  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr)
+                  grid-template-areas: |-
+                    "range"
+                    "highest"
+                  areas:
+                    range:
+                      visible:
+                        when:
+                          - key: deck.view
+                            state: history
+                            default: false
+                          - key: deck.data.days
+                            above: 0.5
+                            default: true
+                          - key: deck.reading.days
+                            state: range
+                            default: true
+                    highest:
+                      visible:
+                        when:
+                          - key: deck.view
+                            state: history
+                            default: false
+                          - key: deck.data.days
+                            above: 0.5
+                            default: true
+                          - key: deck.reading.days
+                            state: highest
+                            default: false
+                cards:
+                  - type: custom:lcards-chart
+                    id: weather_world_chart_days_range
+                    console: weather_world
+                    height: 100%
+                    view_layout:
+                      grid-area: range
+                    chart_type: candlestick
+                    graph_span:
+                      map_range:
+                        key: deck.view
+                        history: 10079min
+                        default: 1439min
+                        smooth: 0
+                    span:
+                      end: day
+                      offset: '-1min'
+                    style:
+                      typography:
+                        font_size: 16
+                      colors:
+                        grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                        candlestick:
+                          up: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                          down: theme:colors.card.buttonOn
+                      data_labels:
+                        show: true
+                      yaxis:
+                        decimals: 0
+                        labels:
+                          show: false
+                      formatters:
+                        xaxis_label: ddd D
+                      legend:
+                        show: false
+                    sources:
+                      - place: vancouver
+                        entity: weather.engineering_vancouver_forecast
+                        entity_key: place.weather
+                        place_key: place
+                        attribute: temperature
+                        attribute_key: deck.reading
+                        name: DAY
+                        color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        group_by:
+                          func: ohlc
+                          duration: 1d
+                          fill: 'null'
+                        marks:
+                          - average
+                  - type: custom:lcards-chart
+                    id: weather_world_chart_days_highest
+                    console: weather_world
+                    height: 100%
+                    view_layout:
+                      grid-area: highest
+                    chart_type: column
+                    graph_span:
+                      map_range:
+                        key: deck.view
+                        history: 10079min
+                        default: 1439min
+                        smooth: 0
+                    span:
+                      end: day
+                      offset: '-1min'
+                    count_key: deck.data.days
+                    style:
+                      typography:
+                        font_size: 16
+                      colors:
+                        grid: alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)
+                        candlestick:
+                          up: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                          down: theme:colors.card.buttonOn
+                      data_labels:
+                        show: true
+                      yaxis:
+                        decimals: 0
+                        labels:
+                          show: false
+                      formatters:
+                        xaxis_label: ddd D
+                      legend:
+                        show: false
+                    sources:
+                      - place: vancouver
+                        entity: weather.engineering_vancouver_forecast
+                        entity_key: place.weather
+                        place_key: place
+                        attribute: temperature
+                        attribute_key: deck.reading
+                        name: DAY
+                        color: theme:colors.card.buttonOn
+                        group_by:
+                          func: max
+                          duration: 1d
+                          fill: 'null'
   - type: custom:lcards-layout-card
     id: weather_world_alert
     console: weather_world

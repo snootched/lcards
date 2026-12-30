@@ -64,8 +64,9 @@ export function buildSurface(ctx) {
       type: 'surface',
       shading: 'lambert',
       // rows of 24 hours, a hole ('-') where an hour has no value
-      dataShape: [grid.rows.length, 24],
-      data: fullGrid(grid.cells[0], grid.rows.length, '-'),
+      // (with nothing in yet a row of holes: a sheet of no rows is an error in echarts-gl)
+      dataShape: [Math.max(1, grid.rows.length), 24],
+      data: fullGrid(grid.cells[0], Math.max(1, grid.rows.length), '-'),
       wireframe: { show: style.surface?.wireframe ?? true, lineStyle: { color: ColorUtils.alpha(text.foreground, 0.35), width: 1 } },
       ...(opacity !== undefined && { itemStyle: { opacity } }),
       animationDurationUpdate: 0

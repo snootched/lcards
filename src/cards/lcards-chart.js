@@ -650,8 +650,11 @@ export class LCARdSChart extends LCARdSCard {
    * @private
    */
   _noteEmpty() {
-    const bare = this._series.map((_, i) => !this._seriesPoints[i]?.length);
-    const empty = bare.length > 0 && bare.every(Boolean) && !this._bandPoints.some((points) => points?.length);
+    // (groups of nothing are points without a value: they are not counted, the chart still draws its axes)
+    const bareNow = () => this._series.map((_, i) => !this._seriesPoints[i]?.some((/** @type {any} */ p) => p.v !== null && p.v !== undefined));
+    const none = () => this._series.length > 0 && !this._series.some((_, i) => this._seriesPoints[i]?.length);
+    const bare = bareNow();
+    const empty = none() && !this._bandPoints.some((points) => points?.length);
     if (this._bare.some((was, i) => was && !bare[i])) {
       this._bare = this._bare.map((was, i) => was && bare[i]);
       this._writeShownCount();
@@ -665,9 +668,9 @@ export class LCARdSChart extends LCARdSCard {
     this._emptyTimer ??= setTimeout(() => {
       this._emptyTimer = undefined;
       if (!this.isConnected || !this._dataArrived) return;
-      this._bare = this._series.map((_, i) => !this._seriesPoints[i]?.length);
+      this._bare = bareNow();
       this._writeShownCount();
-      if (!this._bare.every(Boolean) || this._bandPoints.some((points) => points?.length) || this._noData) return;
+      if (!none() || this._bandPoints.some((points) => points?.length) || this._noData) return;
       this._noData = true;
       this.requestUpdate();
     }, NO_DATA_WAIT_MS);

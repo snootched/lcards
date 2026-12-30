@@ -85,6 +85,18 @@ test('groupBy: array functions for range charts', () => {
     assert.equal(one('median'), 5);
 });
 
+test('groupBy: a box and a candle also know their average, each value for as long as it was held', () => {
+    const H = 3_600_000;
+    // 10 from before, 20 from one hour on, 40 for the last quarter hour of two
+    const points = [{ t: -H, v: 10 }, { t: H, v: 20 }, { t: 1.75 * H, v: 40 }];
+    for (const func of ['ohlc', 'box']) {
+        const [bucket] = groupBy(points, { func, duration: '2h' }, { start: 0, end: 2 * H }, 2 * H);
+        assert.equal(bucket.held, 2 * H, func);
+        assert.equal(bucket.avg, (10 * 1 + 20 * 0.75 + 40 * 0.25) / 2, func);
+    }
+    assert.equal('avg' in groupBy(points, { func: 'max', duration: '2h' }, { start: 0, end: 2 * H }, 2 * H)[0], false);
+});
+
 test('groupBy: fill modes for empty buckets, seeded by points before the window', () => {
     const points = pts([-H, 4], [2.5 * H, 8]);
     const run = (fill) => groupBy(points, { func: 'avg', duration: '1h', fill }, win, NOW).map(p => p.v);

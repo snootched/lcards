@@ -297,6 +297,10 @@ keys:
     type: string
     default: landscape
     saved: false
+  deck.reading.days:
+    type: string
+    default: range
+    saved: false
   deck.focus:
     type: string
     default: ''

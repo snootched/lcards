@@ -313,7 +313,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // a chart for each reading, on the selected place too: what was recorded and the forecast, on the timeline's own
     // hours, each in a row that is open while its reading is switched on. Readings of one unit (humidity and cloud
     // here) are a group: one chart of them all, and a chart each for when the group is split
-    const panes = cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_chart_(places|history_)/.test(c.id));
+    const panes = cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_chart_(places|days_|history_)/.test(c.id));
     assert.deepEqual(panes.map((c) => [c.id, c.chart_type, c.sources.length]), [
         ['wx_chart_join_temperature', 'line', 4], ['wx_chart_temperature', 'line', 2], ['wx_chart_feels_like', 'line', 2], ['wx_chart_precipitation_chance', 'column', 1], ['wx_chart_precipitation', 'column', 1], ['wx_chart_wind', 'line', 4], ['wx_chart_join_humidity', 'line', 4], ['wx_chart_humidity', 'line', 2], ['wx_chart_cloud', 'line', 2], ['wx_chart_pressure', 'line', 2]
     ]);
@@ -1534,7 +1534,7 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     assert.ok(follows.length > 8 && follows.every((c) => c.place_key === 'place' && c.place === 'toronto' && c.entity === 'weather.toronto'));
     for (const c of cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_chart_(places|own_)/.test(c.id))) for (const s of c.sources) assert.deepEqual([s.place_key, s.place, s.entity_key], ['place', 'toronto', 'place.weather'], c.id);
     // their charts: the nights there, the normals behind the temperatures, and where the next source carries on
-    const drawn = cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_(station_|chart_(days|places|history_|own_))/.test(c.id));
+    const drawn = cards.filter((c) => c.type === 'custom:lcards-chart' && !/^wx_(station_|chart_(days_|places|history_|own_))/.test(c.id));
     assert.ok(drawn.every((c) => c.state_bands.length === 1 && c.state_bands[0].place_key === 'place' && c.state_bands[0].place === 'toronto'));
     assert.deepEqual(drawn.filter((c) => c.value_bands).map((c) => [c.id, c.value_bands[0].label]), [['wx_chart_compare_temperature', 'NORMAL'], ['wx_chart_join_temperature', 'NORMAL'], ['wx_chart_temperature', 'NORMAL']]);
     assert.deepEqual(drawn.find((c) => c.id === 'wx_chart_pressure').sources.map((x) => x.marks), [undefined, ['source']]);
@@ -1545,8 +1545,16 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
         ['heatmap', 'wx_time', true, [['toronto', 'deck.reading', true], ['yard', 'deck.reading', true], ['weather.x', 'deck.reading', undefined]]]);
     assert.deepEqual(days7.map((c) => [c.chart_type, c.graph_span.map_range.history, c.graph_span.map_range.default, c.sources[0].place_key]), [['surface', '168h', '1h', 'place'], ['bar3D', '168h', '1h', 'place']]);
     assert.deepEqual(['forecast', 'charts', 'history', 'compare'].map((view) => cards.find((c) => c.id === `wx_view_${view}`).tap_action), ['forecast', 'charts', 'history', 'compare'].map((value) => ({ action: 'set-state', key: 'deck.view', value })));
-    assert.deepEqual(cards.find((c) => c.id === 'wx_pick_wind').tap_action, { action: 'set-state', values: { 'deck.reading': 'wind_speed', 'deck.reading.name': 'WIND', 'deck.reading.form': 'skyline' } });
-    assert.deepEqual(['deck.view', 'deck.reading', 'deck.reading.form'].map((k) => out.declaration.keys[k]), ['forecast', 'temperature', 'landscape'].map((value) => ({ type: 'string', default: value, saved: false })));
+    assert.deepEqual(cards.find((c) => c.id === 'wx_pick_wind').tap_action, { action: 'set-state', values: { 'deck.reading': 'wind_speed', 'deck.reading.name': 'WIND', 'deck.reading.form': 'skyline', 'deck.reading.days': 'range' } });
+    assert.deepEqual(['deck.view', 'deck.reading', 'deck.reading.form', 'deck.reading.days'].map((k) => out.declaration.keys[k]), ['forecast', 'temperature', 'landscape', 'range'].map((value) => ({ type: 'string', default: value, saved: false })));
+    // HISTORY, beside the week: each of its days from low to high, or for what falls the most of it, which also counts
+    // whether the place has a record of the reading at all
+    const eachDay = cards.filter((c) => /^wx_chart_days_/.test(c.id));
+    assert.deepEqual(eachDay.map((c) => [c.chart_type, c.sources[0].group_by, c.sources[0].marks, c.count_key, c.span, c.graph_span.map_range.history]), [
+        ['candlestick', { func: 'ohlc', duration: '1d', fill: 'null' }, ['average'], undefined, { end: 'day', offset: '-1min' }, '10079min'],
+        ['column', { func: 'max', duration: '1d', fill: 'null' }, undefined, 'deck.data.days', { end: 'day', offset: '-1min' }, '10079min']]);
+    assert.equal(cards.find((c) => c.id === 'wx_pick_precipitation')?.tap_action.values['deck.reading.days'] ?? 'highest', 'highest');
+    assert.deepEqual(cards.find((c) => c.id === 'wx_history_forms').layout.areas.unrecorded, { visible: { when: { key: 'deck.data.days', below: 0.5, default: false } } });
     // FORECAST, what a display opens on: a column for each day over the timeline's hours, a tap moves the timeline there, and
     // the readings that are switched on for CHARTS have a line under every day
     const ahead = cards.find((c) => c.id === 'wx_days');

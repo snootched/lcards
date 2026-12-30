@@ -325,6 +325,24 @@ sources:
 ```
 
 ```yaml live
+# the low and high of each day written on its candle, and the week's average across
+type: custom:lcards-chart
+chart_type: candlestick
+graph_span: 7d
+style:
+  data_labels:
+    show: true
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+    marks:
+      - average
+    group_by:
+      func: ohlc
+      duration: 1d
+```
+
+```yaml live
 # the spread of a busy sensor each day
 type: custom:lcards-chart
 chart_type: boxPlot
