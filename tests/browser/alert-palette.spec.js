@@ -188,3 +188,47 @@ test('a themed view opened during an alert is shifted after navigation', async (
     await expect.poll(() => varAt(page, 'lcards-button', '--lcars-ui-primary')).toBe('#ff9966');
     await expectNoErrors(page);
 });
+
+// ── The page's own theme ─────────────────────────────────────────────────────
+// Another theme chosen in the profile (or the theme file loaded again): Home Assistant writes the
+// new variables to the page and hands every card a hass with the new `themes` / `selectedTheme`,
+// in which no entity changed.
+
+/** Another page theme, as Home Assistant sets one: the variables on the root, then a new hass. */
+const pageTheme = (page, tag, theme, vars) => page.evaluate(({ t, name, v }) => {
+    for (const [n, val] of Object.entries(v)) document.documentElement.style.setProperty(n, val);
+    const card = document.querySelector(t);
+    card.hass = { ...card.hass, themes: { default_theme: 'default', default_dark_theme: null, darkMode: true, themes: { [name]: { ...v } } }, selectedTheme: { theme: name } };
+}, { t: tag, name: theme, v: vars });
+
+const COLOURS = (/** @type {string} */ c) => Object.fromEntries(['--lcars-ui-primary', '--lcars-ui-secondary', '--lcars-ui-tertiary', '--lcars-ui-quaternary', '--lcars-card-top-color', '--lcars-card-button', '--lcars-card-button-off', '--lcards-gray', '--lcards-orange', '--lcards-moonlight', '--lcards-gray-medium', '--lcards-gray-medium-light'].map((n) => [n, c]));
+
+for (const [fixture, tag, params] of CASES.filter(([, t]) => t !== 'lcards-msd-card')) {
+    test(`${fixture}: another page theme repaints the card, with no entity changed`, async ({ page }) => {
+        await mountCase(page, fixture, params);
+        await pageTheme(page, tag, 'One', COLOURS('#336699'));
+        await reprocessAll(page);
+        await page.waitForTimeout(300);
+        const one = await paint(page, tag);
+        await pageTheme(page, tag, 'Two', COLOURS('#aa5500'));
+        await expect.poll(() => paint(page, tag), { timeout: 2000 }).not.toBe(one);
+        await page.waitForTimeout(300);
+        const two = await paint(page, tag);
+        await reprocessAll(page);
+        await page.waitForTimeout(300);
+        expect(two, 'no colour of the theme before').toBe(await paint(page, tag));
+        await expectNoErrors(page);
+    });
+}
+
+test('new theme objects with the same theme in them (a reconnect) repaint nothing', async ({ page }) => {
+    await mountCase(page, 'slider-pills');
+    await pageTheme(page, 'lcards-slider', 'One', COLOURS('#336699'));
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { window.__told = 0; window.addEventListener('lcards:theme-scope-changed', () => { window.__told += 1; }); });
+    await pageTheme(page, 'lcards-slider', 'One', COLOURS('#336699'));
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.__told)).toBe(0);
+    await pageTheme(page, 'lcards-slider', 'Two', COLOURS('#aa5500'));
+    await expect.poll(() => page.evaluate(() => window.__told)).toBe(1);
+});

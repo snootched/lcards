@@ -78,6 +78,12 @@ export class ThemeManager extends BaseService {
 
     /** @type {any} last hass.themes seen (updateHass), to notice Home Assistant re-applying themes */
     this._lastHassThemes = undefined;
+    /** The page's theme last seen (followPageTheme) @type {any} */
+    this._pageThemes = undefined;
+    /** @type {any} */
+    this._pageChoice = undefined;
+    /** @type {string | undefined} */
+    this._pageThemeKey = undefined;
     /** @type {(() => void)|null} navigation listener that re-shifts themed scopes during an alert */
     this._locationListener = null;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
@@ -659,6 +665,7 @@ export class ThemeManager extends BaseService {
       this._lastHassThemes = themes;
       if (!first) this._scheduleAlertScopeRefresh();
     }
+    this.followPageTheme(hass);
     if (!this._locationListener && typeof window !== 'undefined') {
       this._locationListener = () => {
         this._scheduleAlertScopeRefresh();
@@ -668,6 +675,35 @@ export class ThemeManager extends BaseService {
       window.addEventListener('popstate', this._locationListener);
       this._watchViewTheme();
     }
+  }
+
+  /**
+   * The page's own theme was changed (another one chosen in the profile, dark mode, or the theme
+   * file loaded again): the variables on the page are new, and what cards drew from them as fixed
+   * colours (SVG attributes, canvases, charts, maps) is not. They are told as for a view's theme,
+   * with no `scopes`: every card. Told only when the theme differs: Home Assistant hands out new
+   * `themes` objects on a reconnect too.
+   *
+   * Called with every hass a card gets (LCARdSNativeCard), not only the ones the core takes in:
+   * a card passes a hass on when one of its own entities changed, and a theme is none of them.
+   * @param {any} hass
+   */
+  followPageTheme(hass) {
+    const themes = hass?.themes, chosen = hass?.selectedTheme;
+    if (!themes || (themes === this._pageThemes && chosen === this._pageChoice)) return;
+    this._pageThemes = themes;
+    this._pageChoice = chosen;
+    const name = chosen?.theme || (themes.darkMode && themes.default_dark_theme) || themes.default_theme || '';
+    const key = JSON.stringify([name, !!themes.darkMode, chosen?.primaryColor, chosen?.accentColor, themes.themes?.[name]]);
+    const first = this._pageThemeKey === undefined, same = key === this._pageThemeKey;
+    this._pageThemeKey = key;
+    if (first || same) return;
+    // (after Home Assistant has written the theme's variables to the page)
+    setTimeout(() => {
+      this.resolver?.clearCache();
+      try { /** @type {any} */ (customElements.get('lcards-color-picker'))?.invalidateCache?.(); } catch (_) { /* safe to ignore */ }
+      window.dispatchEvent(new CustomEvent('lcards:theme-scope-changed', { detail: {} }));
+    }, 0);
   }
 
   /**

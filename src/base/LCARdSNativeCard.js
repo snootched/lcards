@@ -216,6 +216,8 @@ export class LCARdSNativeCard extends LitElement {
             // never a synthetic copy (see utils/synthetic-hass.js)
             if (window.lcards?.core?.helperManager && !isSyntheticHass(hass)) {
                 window.lcards.core.helperManager.ingestHass(hass);
+                // (a theme change changes no entity, so the core would not hear of it)
+                window.lcards.core.themeManager?.followPageTheme?.(hass);
             }
 
             // Determine if this HASS change is relevant to this card
