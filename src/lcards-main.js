@@ -528,22 +528,7 @@ const LCARdSCardClasses = [
             return { config: { ...LCARdSKeypad.getStubConfig(), entity: entityId } };
         },
     },
-    {
-        type: 'lcards-forecast',
-        name: 'LCARdS Forecast',
-        preview: true,
-        description: 'The days ahead, a column each: sky, high and low, rain, and the readings you pick',
-        documentationURL: docsUrl(DOCS.forecast),
-        getEntitySuggestion: (_hass, entityId) => (entityId.startsWith('weather.') ? { config: { ...LCARdSForecast.getStubConfig(), entity: entityId } } : null),
-    },
-    {
-        type: 'lcards-sky',
-        name: 'LCARdS Sky',
-        preview: true,
-        description: 'A day of the sky: the way of the sun and the moon, cloud and UV by the hour, daylight, and when it is dark and clear',
-        documentationURL: docsUrl(DOCS.sky),
-        getEntitySuggestion: (_hass, entityId) => (entityId.startsWith('weather.') ? { config: { ...LCARdSSky.getStubConfig(), entity: entityId } } : null),
-    },
+    // (lcards-forecast and lcards-sky are not offered in the picker until their own design session: the weather console uses them)
     {
         type: 'lcards-alert-overlay',
         name: 'LCARdS Alert Overlay',

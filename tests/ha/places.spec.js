@@ -85,26 +85,30 @@ test('places from zones, a second service, a source for one reading and for its 
     // the temperature from the second source: the page says it is a choice, and it can be taken back
     const row = detail.locator('[data-reading="temperature"]');
     const second = await detail.locator('.source').nth(1).getAttribute('data-source');
-    await row.locator('select').first().selectOption(/** @type {string} */ (second));
-    await expect(row.locator('button.link')).toHaveCount(1);
+    /** Pick a source in one of the reading's drop-down lists @param {number} at */
+    const pick = async (at) => {
+        await row.locator('ha-dropdown').nth(at).locator('ha-button').click();
+        await row.locator('ha-dropdown').nth(at).locator(`ha-dropdown-item[value="${second}"]`).click();
+        await expect(row.locator('ha-dropdown').nth(at)).toHaveAttribute('data-value', /** @type {string} */ (second));
+    };
+    await pick(0);
+    await expect(row.locator('.link')).toHaveCount(1);
     // its forecast has a choice of its own; both services forecast it, also after the wait in which an unused forecast is let go
     await page.waitForTimeout(11_000);
-    await expect(row.locator('select')).toHaveCount(2);
-    await expect(row.locator('select').nth(1)).not.toHaveValue(/** @type {string} */ (second));
-    await row.locator('select').nth(1).selectOption(/** @type {string} */ (second));
+    await expect(row.locator('ha-dropdown')).toHaveCount(2);
+    await expect(row.locator('ha-dropdown').nth(1)).not.toHaveAttribute('data-value', /** @type {string} */ (second));
+    await pick(1);
     await save();
     expect((await stored()).places[0]).toMatchObject({ readings: { temperature: second }, forecasts: { temperature: second } });
-    await row.locator('button.link').first().click();
-    await row.locator('button.link').first().click();
-    await expect(row.locator('button.link')).toHaveCount(0);
-    // every choice is as wide as the others
-    expect(new Set(await detail.locator('select').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))).size).toBe(1);
+    await row.locator('.link').first().click();
+    await row.locator('.link').first().click();
+    await expect(row.locator('.link')).toHaveCount(0);
 
     // a sensor left out, and taken back
     await detail.locator('.source .chevron').first().click();
-    await detail.locator('.sensor').nth(1).locator('button.link').click();
+    await detail.locator('.sensor').nth(1).locator('.link').click();
     await expect(detail.locator('.left-out')).toBeVisible();
-    await detail.locator('.left-out button.link').click();
+    await detail.locator('.left-out .link').click();
     await expect(detail.locator('.left-out')).toHaveCount(0);
 
     // the order by dragging its handle

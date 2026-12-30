@@ -13,7 +13,6 @@
  */
 import { LitElement, html, css, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { live } from 'lit/directives/live.js';
 import { fetchLabelRegistry } from '../../utils/ha-targets.js';
 import { placeId, placesFromZones, sensorsFor, placeMoves, hasWeather, NEAREST_KM, KM_PER_MILE } from '../../core/places/place-record.js';
 import { showConfirmDeleteDialog, showPromptDialog } from '../../views/layout-edit-dialogs.js';
@@ -24,6 +23,8 @@ import { READING_NAMES, FIRST_READINGS, readingLabel, placeLine, distanceLabel, 
 /** @typedef {import('../../core/places/place-record.js').ResolvedPlace} ResolvedPlace */
 
 const HOUR = 3_600_000;
+/** A row that acts as a button does so on Enter and Space too @param {() => void} act */
+const byKey = (act) => (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
 /** How far ahead the table looks, hours */
 const AHEAD = 12;
 /** Where a place can be: what has a latitude and a longitude */
@@ -219,7 +220,7 @@ export class LCARdSPlacesView extends LitElement {
             ${this._error ? html`<lcards-message type="error" .message=${this._error}></lcards-message>` : nothing}
             ${places.length ? nothing : this._renderZones(places)}
             ${places.length ? html`<div class="page">
-                <div class="list" role="list">
+                <div class="list" role="group" aria-label="Places">
                     ${repeat(places, (p) => p.id, (p) => this._renderPlace(p, p === picked))}
                     ${this._admin ? html`<div class="end"><ha-button appearance="outlined" size="s" data-action="add-place" @click=${this._addPlace}><ha-icon icon="mdi:plus" slot="start"></ha-icon>Add place</ha-button></div>` : nothing}
                     ${this._renderZones(places)}
@@ -272,10 +273,10 @@ export class LCARdSPlacesView extends LitElement {
     _renderPlace(place, picked) {
         const resolved = this._service.resolve(place.id), now = this._service.weatherAt(place.id), near = this._service.near(place.id);
         const has = now?.state.attributes.temperature !== undefined;
-        return html`<button class="place" role="listitem" data-place=${place.id} ?data-picked=${picked} aria-pressed=${picked ? 'true' : 'false'} @click=${() => this._pick(place.id)}>
+        return html`<div class="place" role="button" tabindex="0" data-place=${place.id} ?data-picked=${picked} aria-pressed=${picked ? 'true' : 'false'} @click=${() => this._pick(place.id)} @keydown=${byKey(() => this._pick(place.id))}>
             <span class="grow"><span class="name">${place.name}</span><span class="hint">${placeLine(resolved, near, this._miles)}</span></span>
             ${has ? html`<span class="value">${readingLabel('temperature', now.state.attributes, this.hass.locale?.language)}</span>` : near || resolved?.sources.length ? html`<span class="value">-</span>` : html`<span class="ask">Add a source</span>`}
-        </button>`;
+        </div>`;
     }
 
     /** @param {Place} place */
@@ -291,7 +292,7 @@ export class LCARdSPlacesView extends LitElement {
                 ${admin ? html`
                     <ha-icon-button data-action="rename" .label=${'Rename'} @click=${() => this._rename(place)}><ha-icon icon="mdi:pencil-outline"></ha-icon></ha-icon-button>
                     <ha-icon-button data-action="delete" .label=${'Delete'} @click=${() => this._delete(place)}><ha-icon icon="mdi:delete-outline"></ha-icon></ha-icon-button>` : nothing}
-                <span class="where">${this._where(place, resolved)}${admin ? html` · <button class="link" data-action="move" aria-expanded=${this._moving ? 'true' : 'false'} @click=${() => { this._moving = !this._moving; }}>${this._moving ? 'done' : resolved.position ? 'change' : 'set'}</button>` : nothing}</span>
+                <span class="where">${this._where(place, resolved)}${admin ? html` · <ha-button class="link" appearance="plain" size="s" data-action="move" aria-expanded=${this._moving ? 'true' : 'false'} @click=${() => { this._moving = !this._moving; }}>${this._moving ? 'done' : resolved.position ? 'change' : 'set'}</ha-button>` : nothing}</span>
             </div>
             ${this._moving && admin ? this._renderPosition(place) : nothing}
             ${placeMoves(place) ? this._renderMoves(place, resolved) : nothing}
@@ -425,7 +426,7 @@ export class LCARdSPlacesView extends LitElement {
                     <div class="row">
                         ${many ? html`<ha-icon class="grip" icon="mdi:drag-vertical" title="Drag to change the order"></ha-icon>` : nothing}
                         <span class="number">${i + 1}</span>
-                        <button class="grow open" aria-expanded=${open ? 'true' : 'false'} @click=${toggle}><span>${s.name}</span><span class="hint">${sourceLine(s, this._integration(s.integration))}</span></button>
+                        <div class="grow open" role="button" tabindex="0" aria-expanded=${open ? 'true' : 'false'} @click=${toggle} @keydown=${byKey(toggle)}><span>${s.name}</span><span class="hint">${sourceLine(s, this._integration(s.integration))}</span></div>
                         <span class="hint">${how}</span>
                         ${origin.linked ? this._removeButton(s.name, () => this._store(withoutSource(place, s, this.hass))) : nothing}
                         <ha-icon-button class="chevron" .label=${open ? `Hide the sensors of ${s.name}` : `Show the sensors of ${s.name}`} @click=${toggle}><ha-icon icon=${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}></ha-icon></ha-icon-button>
@@ -433,7 +434,7 @@ export class LCARdSPlacesView extends LitElement {
                     ${open ? html`<div class="sensors">${entities.map((id) => html`<div class="sensor" data-entity=${id}>
                         <span class="grow">${this._name(id)}</span>
                         <span class="hint">${id === s.weather ? 'weather and forecast' : reads[id] ?? 'as itself'}</span>
-                        ${this._admin ? html`<button class="link" @click=${() => this._store({ ...place, exclude: [...place.exclude, id] })}>leave out</button>` : nothing}
+                        ${this._admin ? html`<ha-button class="link" appearance="plain" size="s" @click=${() => this._store({ ...place, exclude: [...place.exclude, id] })}>leave out</ha-button>` : nothing}
                     </div>`)}</div>` : nothing}
                 </div>`;
             })}</div>
@@ -443,7 +444,7 @@ export class LCARdSPlacesView extends LitElement {
     /** @param {Place} place */
     _renderLeftOut(place) {
         if (!place.exclude.length) return nothing;
-        return html`<div class="hint left-out">Left out: ${place.exclude.map((id, i) => html`${i ? ', ' : ''}${this._name(id)}${this._admin ? html` <button class="link" data-back=${id} @click=${() => this._store({ ...place, exclude: place.exclude.filter((e) => e !== id) })}>take back</button>` : nothing}`)}</div>`;
+        return html`<div class="hint left-out">Left out: ${place.exclude.map((id, i) => html`${i ? ', ' : ''}${this._name(id)}${this._admin ? html` <ha-button class="link" appearance="plain" size="s" data-back=${id} @click=${() => this._store({ ...place, exclude: place.exclude.filter((e) => e !== id) })}>take back</ha-button>` : nothing}`)}</div>`;
     }
 
     /**
@@ -464,10 +465,12 @@ export class LCARdSPlacesView extends LitElement {
             const own = choices.find((s) => s.id === resolved.place[which][r.reading])?.id ?? null;
             if (choices.length < 2 || !admin) return from ? label(from) : html`<span class="hint">${choices.length ? (ahead ? 'not for this hour' : 'not reported now') : ahead ? 'no forecast' : '-'}</span>`;
             const picked = own ?? from ?? choices[0].id;
-            return html`<span class="choice"><select aria-label=${`${ahead ? 'Forecast source' : 'Source'} of ${r.name}`} .value=${live(picked)} @change=${(/** @type {any} */ e) => this._store(withReading(resolved, r.reading, e.target.value, choices, which))}>
-                    ${choices.map((s) => html`<option value=${s.id} ?selected=${s.id === picked}>${label(s.id)}</option>`)}
-                </select>
-                ${own ? html`<button class="link" title="Your choice. Go back to the order of the sources" aria-label=${`${r.name}: go back to the order of the sources`} @click=${() => this._store(withReading(resolved, r.reading, null, choices, which))}>↺</button>` : nothing}
+            const what = `${ahead ? 'Forecast source' : 'Source'} of ${r.name}`;
+            return html`<span class="choice"><ha-dropdown placement="bottom-start" data-choice=${which} data-value=${picked} @wa-select=${(/** @type {any} */ e) => { const to = e.detail?.item?.value; if (to && to !== picked) this._store(withReading(resolved, r.reading, to, choices, which)); }}>
+                    <ha-button slot="trigger" appearance="plain" size="s" with-caret aria-label=${`${what}: ${label(picked)}`}>${label(picked)}</ha-button>
+                    ${choices.map((s) => html`<ha-dropdown-item value=${s.id} .selected=${s.id === picked}>${label(s.id)}</ha-dropdown-item>`)}
+                </ha-dropdown>
+                ${own ? html`<ha-button class="link" appearance="plain" size="s" title="Your choice. Go back to the order of the sources" aria-label=${`${r.name}: go back to the order of the sources`} @click=${() => this._store(withReading(resolved, r.reading, null, choices, which))}>↺</ha-button>` : nothing}
                 ${own && from && from !== own ? html`<span class="hint">has none, so ${label(from)}</span>` : nothing}</span>`;
         };
         return html`<h3>What the consoles will show</h3>
@@ -481,14 +484,14 @@ export class LCARdSPlacesView extends LitElement {
                     <td>${cell(r, 'forecasts')}</td>
                 </tr>`)}</tbody>
             </table>
-            ${rows.length > FIRST_READINGS ? html`<button class="link" data-action="all-readings" @click=${() => { this._all = !this._all; }}>${this._all ? 'Fewer readings' : `${rows.length - FIRST_READINGS} more readings`}</button>` : nothing}`;
+            ${rows.length > FIRST_READINGS ? html`<ha-button class="link" appearance="plain" size="s" data-action="all-readings" @click=${() => { this._all = !this._all; }}>${this._all ? 'Fewer readings' : `${rows.length - FIRST_READINGS} more readings`}</ha-button>` : nothing}`;
     }
 
     static styles = css`
         :host { display: block; container: places / inline-size; }
         :host > * + * { margin-top: var(--ha-space-3); }
-        button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: start; cursor: pointer; }
-        button:focus-visible, select:focus-visible { outline: var(--ha-border-width-md) solid var(--primary-color); outline-offset: 2px; border-radius: var(--ha-border-radius-sm); }
+        [role=button] { cursor: pointer; }
+        [role=button]:focus-visible { outline: var(--ha-border-width-md) solid var(--primary-color); outline-offset: 2px; border-radius: var(--ha-border-radius-sm); }
         .page { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr); gap: var(--ha-space-4); align-items: start; }
         .list { display: flex; flex-direction: column; gap: var(--ha-space-2); min-width: 0; }
         .place, .detail, .box { border: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); }
@@ -518,8 +521,8 @@ export class LCARdSPlacesView extends LitElement {
         .number { flex: none; display: grid; place-items: center; width: var(--ha-space-6); height: var(--ha-space-6); border-radius: var(--ha-border-radius-circle); background: var(--chip-background-color, var(--divider-color)); }
         .sensors { padding: 0 var(--ha-space-4) var(--ha-space-3) var(--ha-space-12); }
         .sensor { display: flex; align-items: baseline; gap: var(--ha-space-3); padding: var(--ha-space-1) 0; border-top: var(--ha-border-width-sm) solid var(--divider-color); }
-        .link { color: var(--primary-color); }
-        .link:hover { text-decoration: underline; }
+        /* (Home Assistant's plain button, its text where a word would stand) */
+        .link, .choice ha-button { margin: -4px -13px; }
         .adds { display: flex; flex-wrap: wrap; gap: var(--ha-space-2); margin-top: var(--ha-space-3); }
         .box { padding: var(--ha-space-3) var(--ha-space-4); }
         .form { margin-top: var(--ha-space-3); }
@@ -539,16 +542,12 @@ export class LCARdSPlacesView extends LitElement {
         td:nth-child(3), td:nth-child(5) { color: var(--primary-color); }
         td.words { white-space: normal; }
         td .hint { color: var(--secondary-text-color); }
-        select { font: inherit; color: var(--primary-color); background: none; border: 0; padding: 0; width: 180px; max-width: 100%; text-overflow: ellipsis; cursor: pointer; }
-        /* (as far from the edge as a source that is no choice) */
-        select { margin-inline-start: -4px; }
         .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ha-space-2); }
         .bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-2); padding: var(--ha-space-2) 0; background: var(--primary-background-color); border-top: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); }
         .unsaved { color: var(--warning-color); font-size: var(--ha-font-size-s); }
-        option { color: var(--primary-text-color); background: var(--card-background-color); }
-        table + .link { display: block; margin-top: var(--ha-space-2); }
+        table + .link { margin-top: var(--ha-space-2); }
         @container places (max-width: 760px) { .page { grid-template-columns: minmax(0, 1fr); } }
-        @container places (max-width: 560px) { th, td { padding-inline-end: var(--ha-space-1); font-size: var(--ha-font-size-s); } select { width: 76px; } .detail { padding: var(--ha-space-3); } }
+        @container places (max-width: 560px) { th, td { padding-inline-end: var(--ha-space-1); font-size: var(--ha-font-size-s); } .detail { padding: var(--ha-space-3); } }
     `;
 }
 

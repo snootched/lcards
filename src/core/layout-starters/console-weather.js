@@ -2396,21 +2396,31 @@ export default {
         tap_action: { action: 'set-state', values: readingShown(name) }
       };
     };
-    // the tiles of FORECAST: the same switches as CHARTS has, each a line under every day. What every day shows
-    // anyway is lit, and a tap on it opens its chart; a reading the place's daily forecast does not have is dim
-    const dayTile = (/** @type {keyof typeof READINGS} */ name) => {
-      const tile = readingSwitch(name), r = /** @type {any} */ (READINGS[name]), always = IN_FORECAST.has(name);
-      const on = (/** @type {string} */ yes, /** @type {string} */ no) => (always ? yes : { map_range: { key: `deck.${name}`, active: yes, inactive: no, default: r.on === true ? yes : no } });
-      const has = (/** @type {boolean} */ yes) => ({ when: { key: `local.daily.${r.attribute}`, [yes ? 'state' : 'not_state']: true, default: !yes } });
-      const dims = !always && places.every((p) => p.central), dim = 'alpha(var(--lcars-ui-secondary, var(--lcards-gray-medium-light)), 0.4)';
+    /** A tile that only shows its reading, and whose tap opens the reading's chart @param {keyof typeof READINGS} name @param {string} view */
+    const showTile = (name, view, lit = false) => {
+      const tile = readingSwitch(name);
       return {
-        ...tile, id: `${id}_day_${name}`,
-        text: {
-          ...tile.text, label: { ...tile.text.label, color: on(ON, OFF), ...(dims ? { show: has(true) } : {}) },
-          ...(dims ? { no_day: { ...tile.text.label, color: dim, show: has(false) }, value: { ...tile.text.value, color: { map_range: { key: `local.daily.${r.attribute}`, active: LIGHT, default: dim } } } } : {})
+        ...tile, id: `${id}_${view}_${name}`,
+        text: { ...tile.text, label: { ...tile.text.label, color: lit ? ON : OFF } }, style: onPage(lit ? ON : DARK),
+        tap_action: { action: 'set-state', values: { [`deck.${name}`]: true, 'deck.view': 'charts' } }
+      };
+    };
+    // the tiles of FORECAST: the same switches as CHARTS has, each a line under every day. What every day shows
+    // anyway is lit, and a tap on it opens its chart; so does a tap on a reading the place's daily forecast does
+    // not have, which is not lit whatever its switch says: it has a value now, and no line to add
+    const dayTile = (/** @type {keyof typeof READINGS} */ name) => {
+      if (IN_FORECAST.has(name)) return showTile(name, 'day', true);
+      const tile = { ...readingSwitch(name), id: `${id}_day_${name}` };
+      // (only a place of LCARdS Config says what its days have, and what they do not have has no key: the default)
+      if (!places.every((p) => p.central)) return tile;
+      const has = (/** @type {boolean} */ yes) => ({ visible: { when: { key: `local.daily.${READINGS[name].attribute}`, [yes ? 'state' : 'not_state']: true, default: !yes } } });
+      return {
+        type: 'custom:lcards-layout-card', id: `${id}_day_${name}_states`, console: id, view_layout: { 'grid-area': `r_${name}` },
+        layout: {
+          glide_changes: false, 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"line"\n"now"',
+          areas: { line: has(true), now: has(false) }
         },
-        style: onPage(on(ON, DARK)),
-        ...(always ? { tap_action: { action: 'set-state', values: { [`deck.${name}`]: true, 'deck.view': 'charts' } } } : {})
+        cards: [{ ...tile, view_layout: { 'grid-area': 'line' } }, { ...showTile(name, 'now'), view_layout: { 'grid-area': 'now' } }]
       };
     };
     // FORECAST: a column for each day, over the timeline's own hours. A tap on a day moves the timeline there
@@ -2423,14 +2433,6 @@ export default {
       hold_action: { action: 'more-info' }
     };
     // SKY: the day the timeline stands on, over the place. Its tiles only show what they read; a tap opens the reading's chart
-    const skyTile = (/** @type {keyof typeof READINGS} */ name) => {
-      const tile = readingSwitch(name);
-      return {
-        ...tile, id: `${id}_sky_${name}`,
-        text: { ...tile.text, label: { ...tile.text.label, color: OFF } }, style: onPage(DARK),
-        tap_action: { action: 'set-state', values: { [`deck.${name}`]: true, 'deck.view': 'charts' } }
-      };
-    };
     const sky = {
       type: 'custom:lcards-sky', id: `${id}_sky`, console: id, ...own, height: '100%', view_layout: { 'grid-area': 'sky', margin: `0 16px 0 ${CHART_AXIS + 8}px` },
       cursor: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } }, color: LIGHT },
@@ -2446,7 +2448,7 @@ export default {
         { ...readingBlock, view_layout: { ...readingBlock.view_layout, 'grid-area': 'switches' } },
         { ...readingBlock, id: `${id}_day_tiles`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'days' }, cards: [{ ...statusOnly, id: `${id}_days_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(dayTile)] },
         { ...readingBlock, id: `${id}_picks`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'picks' }, cards: [{ ...statusOnly, id: `${id}_picks_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(pickTile)] },
-        { ...readingBlock, id: `${id}_sky_tiles`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'sky' }, cards: [{ ...statusOnly, id: `${id}_sky_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(skyTile)] }
+        { ...readingBlock, id: `${id}_sky_tiles`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'sky' }, cards: [{ ...statusOnly, id: `${id}_sky_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map((name) => showTile(name, 'sky'))] }
       ]
     };
     const charts = {
