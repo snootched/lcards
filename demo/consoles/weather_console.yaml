@@ -211,6 +211,10 @@ keys:
     type: boolean
     default: false
     saved: false
+  drawer.times:
+    type: boolean
+    default: false
+    saved: false
   list.places:
     type: boolean
     default: false

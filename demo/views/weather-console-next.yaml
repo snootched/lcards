@@ -14,20 +14,20 @@ reset_keys:
   - drawer.marks
   - drawer.place
   - drawer.alert
+  - drawer.times
   - list.places
 layout:
   height: calc(100dvh - var(--header-height, 56px))
   padding: 8px
   grid-gap: 8px
   grid-template-columns: clamp(110px, 10.25%, 140px) clamp(190px, 19%, 300px) clamp(190px, 19%, 300px) clamp(150px, 15%, 220px) minmax(0, 1fr) clamp(260px, 26%, 420px)
-  grid-template-rows: 56px 48px minmax(0, 1fr) clamp(240px, 44%, 450px) clamp(122px, 14.4%, 134px) 124px
+  grid-template-rows: 56px 48px minmax(0, 1fr) clamp(240px, 44%, 450px) clamp(122px, 14.4%, 134px)
   grid-template-areas: |-
     "rail header header header header header"
     "rail layers marks band band alert"
     "rail layers marks inst globe alert"
     "rail deck deck deck deck deck"
     "rail time time time time time"
-    "rail lanes lanes lanes lanes lanes"
   areas:
     layers:
       visible:
@@ -47,12 +47,6 @@ layout:
           - key: view.level
             above: 2.5
             default: false
-    lanes:
-      visible:
-        when:
-          key: drawer.layers
-          state: true
-          default: false
     deck:
       visible:
         when:
@@ -487,9 +481,9 @@ cards:
       grid-gap: 3px
       grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr)
       grid-template-rows: >-
-        26px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 26px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px
-        56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px 56px 20px 48px
-        56px 20px minmax(0, 1fr)
+        26px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 26px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px
+        72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px 72px 20px 48px
+        72px 20px minmax(0, 1fr)
       grid-template-areas: |-
         "h_fields h_fields h_fields"
         "b_air_temperature b_air_temperature c_air_temperature"
@@ -1575,9 +1569,25 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M71 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M75 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M79 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M83 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M87 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M91 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><rect x="49.5" y="55"
+            width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -1736,9 +1746,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -1897,9 +1916,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -2058,9 +2086,25 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M71 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M75 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M79 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M83 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M87 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M91 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><rect x="49.5" y="55"
+            width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -2219,9 +2263,25 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M71 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M75 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M79 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M83 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M87 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M91 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><rect x="49.5" y="55"
+            width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -2380,9 +2440,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -2541,9 +2610,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -2702,9 +2780,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -2863,9 +2950,25 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M71 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M75 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M79 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M83 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M87 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M91 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><rect x="49.5" y="55"
+            width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -3024,9 +3127,25 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M71 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M75 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M79 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M83 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M87 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M91 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><rect x="49.5" y="55"
+            width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -3185,9 +3304,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -3346,9 +3474,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -3507,9 +3644,25 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M71 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M75 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M79 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M83 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M87 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M91 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><rect x="49.5" y="55"
+            width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -3668,9 +3821,25 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M71 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M75 66l2
+            -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M79 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
+            d="M83 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M87 66l2 -8h1.6l-2 8z"
+            style="fill:var(--primary-background-color)"/><path d="M91 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><rect x="49.5" y="55"
+            width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -3829,9 +3998,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -3990,9 +4168,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -4151,9 +4338,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -4312,9 +4508,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -4473,9 +4678,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -4634,9 +4848,18 @@ cards:
             show: true
             position: bottom-left
             font_size: 16
+            padding:
+              bottom: 20
             fit:
               min_font_size: 11
             color: var(--lcars-ui-tertiary-text, black)
+        svg:
+          viewBox: 0 0 100 72
+          preserveAspectRatio: none
+          content: >-
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
+            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
@@ -5836,6 +6059,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -6043,6 +6267,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -6276,6 +6501,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -6621,6 +6847,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -6763,6 +6990,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -6905,6 +7133,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -7047,6 +7276,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -7189,6 +7419,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -7331,6 +7562,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -7473,6 +7705,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -7615,6 +7848,7 @@ cards:
                 deck.view: charts
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
             hold_action:
               action: more-info
           - type: custom:lcards-layout-card
@@ -8213,6 +8447,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_vancouver_forecast
@@ -8276,6 +8511,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_1_vancouver
@@ -8359,6 +8595,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_vancouver_forecast
@@ -8422,6 +8659,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_2_vancouver
@@ -8505,6 +8743,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_vancouver_forecast
@@ -8568,6 +8807,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_3_vancouver
@@ -8666,6 +8906,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_vancouver_forecast
@@ -8732,6 +8973,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -8780,6 +9022,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
               - type: custom:lcards-button
                 id: weather_places_pcard_line_3_vancouver
                 console: weather_places
@@ -8806,6 +9049,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
       - id: weather_places_place_ottawa
         place: ottawa
         object: weather_places_earth
@@ -9198,6 +9442,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_ottawa_forecast
@@ -9261,6 +9506,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_1_ottawa
@@ -9344,6 +9590,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_ottawa_forecast
@@ -9407,6 +9654,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_2_ottawa
@@ -9490,6 +9738,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_ottawa_forecast
@@ -9553,6 +9802,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_3_ottawa
@@ -9651,6 +9901,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_ottawa_forecast
@@ -9717,6 +9968,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -9765,6 +10017,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
               - type: custom:lcards-button
                 id: weather_places_pcard_line_3_ottawa
                 console: weather_places
@@ -9791,6 +10044,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
       - id: weather_places_place_toronto_islands
         place: toronto_islands
         object: weather_places_earth
@@ -10191,6 +10445,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_toronto_island_forecast
@@ -10254,6 +10509,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_1_toronto_islands
@@ -10337,6 +10593,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_toronto_island_forecast
@@ -10400,6 +10657,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_2_toronto_islands
@@ -10483,6 +10741,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_toronto_island_forecast
@@ -10546,6 +10805,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_3_toronto_islands
@@ -10644,6 +10904,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.engineering_toronto_island_forecast
@@ -10710,6 +10971,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -10758,6 +11020,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
               - type: custom:lcards-button
                 id: weather_places_pcard_line_3_toronto_islands
                 console: weather_places
@@ -10784,6 +11047,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
       - id: weather_places_place_home
         place: home
         object: weather_places_earth
@@ -11176,6 +11440,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.forecast_home
@@ -11239,6 +11504,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_1_home
@@ -11322,6 +11588,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.forecast_home
@@ -11385,6 +11652,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_2_home
@@ -11468,6 +11736,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.forecast_home
@@ -11531,6 +11800,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
       - id: weather_places_card_3_home
@@ -11629,6 +11899,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
                   entity: weather.forecast_home
@@ -11695,6 +11966,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
                 hold_action:
                   action: more-info
               - type: custom:lcards-button
@@ -11743,6 +12015,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
               - type: custom:lcards-button
                 id: weather_places_pcard_line_3_home
                 console: weather_places
@@ -11769,6 +12042,7 @@ cards:
                     drawer.place: true
                     drawer.layers: false
                     drawer.marks: false
+                    drawer.times: false
       - id: weather_places_tracker_0_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -16232,6 +16506,1853 @@ cards:
             list.places: false
             drawer.layers: false
             drawer.marks: false
+            drawer.times: false
+  - type: custom:lcards-layout-card
+    id: weather_places_times_button
+    console: weather_places
+    view_layout:
+      grid-row: globe
+      grid-column: time
+      align-self: end
+      z-index: '2'
+      margin: 0 0 0 calc(100% - 120px)
+    layout:
+      height: auto
+      glide_changes: false
+      grid-gap: 0px
+      grid-template-columns: minmax(0, 1fr)
+      grid-template-rows: 30px
+      grid-template-areas: '"times_open"'
+      areas:
+        times_open:
+          visible:
+            when:
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: false
+                default: true
+    cards:
+      - type: custom:lcards-button
+        id: weather_places_times_open
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: times_open
+        text:
+          name:
+            show: false
+          label:
+            content: LAYER TIMES ▴
+            show: true
+            position: center-right
+            font_size: 16
+            fit:
+              max_lines: 1
+            color: var(--lcars-ui-secondary-text, black)
+        style:
+          card:
+            color:
+              background: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+          border:
+            radius: 0
+        tap_action:
+          action: set-state
+          values:
+            drawer.times: true
+  - type: custom:lcards-layout-card
+    id: weather_places_times
+    console: weather_places
+    view_layout:
+      grid-row: globe
+      grid-column: time
+      align-self: end
+      z-index: '3'
+      margin: 0 0 0 calc(clamp(190px, 21.2%, 300px) + 8px)
+    layout:
+      height: auto
+      grid-gap: 0px
+      grid-template-columns: minmax(0, 1fr) 120px
+      grid-template-rows: 3px 36px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 6px
+      grid-template-areas: |-
+        "times_rule times_rule"
+        "times_head times_close"
+        "n_clouds n_clouds"
+        "n_precipitation n_precipitation"
+        "n_radar_north_america n_radar_north_america"
+        "n_air_temperature n_air_temperature"
+        "n_sea_temperature n_sea_temperature"
+        "n_true_colour n_true_colour"
+        "n_pressure n_pressure"
+        "n_wind n_wind"
+        "n_air_quality n_air_quality"
+        "n_radar_snow_north_america n_radar_snow_north_america"
+        "n_lightning_canada n_lightning_canada"
+        "n_cloud_forecast n_cloud_forecast"
+        "n_precipitation_forecast n_precipitation_forecast"
+        "n_wave_height n_wave_height"
+        "n_fires n_fires"
+        "n_sea_ice n_sea_ice"
+        "n_snow n_snow"
+        "n_water_vapour n_water_vapour"
+        "n_smoke n_smoke"
+        "n_dust n_dust"
+        "times_end times_end"
+      areas:
+        times_rule:
+          visible:
+            when:
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        times_head:
+          visible:
+            when:
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        times_close:
+          visible:
+            when:
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        times_end:
+          visible:
+            when:
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_clouds:
+          visible:
+            when:
+              - key: layer.clouds.enabled
+                state: true
+                default: false
+              - key: layer.clouds.on
+                state: true
+                default: true
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_precipitation:
+          visible:
+            when:
+              - key: layer.precipitation.enabled
+                state: true
+                default: false
+              - key: layer.precipitation.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_radar_north_america:
+          visible:
+            when:
+              - key: layer.radar_north_america.enabled
+                state: true
+                default: false
+              - key: layer.radar_north_america.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_air_temperature:
+          visible:
+            when:
+              - key: layer.air_temperature.enabled
+                state: true
+                default: false
+              - key: layer.air_temperature.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_sea_temperature:
+          visible:
+            when:
+              - key: layer.sea_temperature.enabled
+                state: true
+                default: false
+              - key: layer.sea_temperature.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_true_colour:
+          visible:
+            when:
+              - key: layer.true_colour.enabled
+                state: true
+                default: false
+              - key: layer.true_colour.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_pressure:
+          visible:
+            when:
+              - key: layer.pressure.enabled
+                state: true
+                default: false
+              - key: layer.pressure.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_wind:
+          visible:
+            when:
+              - key: layer.wind.enabled
+                state: true
+                default: false
+              - key: layer.wind.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_air_quality:
+          visible:
+            when:
+              - key: layer.air_quality.enabled
+                state: true
+                default: false
+              - key: layer.air_quality.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_radar_snow_north_america:
+          visible:
+            when:
+              - key: layer.radar_snow_north_america.enabled
+                state: true
+                default: false
+              - key: layer.radar_snow_north_america.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_lightning_canada:
+          visible:
+            when:
+              - key: layer.lightning_canada.enabled
+                state: true
+                default: false
+              - key: layer.lightning_canada.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_cloud_forecast:
+          visible:
+            when:
+              - key: layer.cloud_forecast.enabled
+                state: true
+                default: false
+              - key: layer.cloud_forecast.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_precipitation_forecast:
+          visible:
+            when:
+              - key: layer.precipitation_forecast.enabled
+                state: true
+                default: false
+              - key: layer.precipitation_forecast.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_wave_height:
+          visible:
+            when:
+              - key: layer.wave_height.enabled
+                state: true
+                default: false
+              - key: layer.wave_height.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_fires:
+          visible:
+            when:
+              - key: layer.fires.enabled
+                state: true
+                default: false
+              - key: layer.fires.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_sea_ice:
+          visible:
+            when:
+              - key: layer.sea_ice.enabled
+                state: true
+                default: false
+              - key: layer.sea_ice.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_snow:
+          visible:
+            when:
+              - key: layer.snow.enabled
+                state: true
+                default: false
+              - key: layer.snow.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_water_vapour:
+          visible:
+            when:
+              - key: layer.water_vapour.enabled
+                state: true
+                default: false
+              - key: layer.water_vapour.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_smoke:
+          visible:
+            when:
+              - key: layer.smoke.enabled
+                state: true
+                default: false
+              - key: layer.smoke.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+        n_dust:
+          visible:
+            when:
+              - key: layer.dust.enabled
+                state: true
+                default: false
+              - key: layer.dust.on
+                state: true
+                default: false
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
+    cards:
+      - type: custom:lcards-button
+        id: weather_places_times_ground
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-column: 1 / -1
+          grid-row: 1 / -1
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background: var(--primary-background-color, black)
+          border:
+            radius: 0
+        tap_action:
+          action: none
+      - type: custom:lcards-button
+        id: weather_places_times_rule
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: times_rule
+          z-index: 1
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background: var(--lcars-ui-primary, var(--lcards-gray))
+          border:
+            radius: 0
+        tap_action:
+          action: none
+      - type: custom:lcards-button
+        id: weather_places_times_head
+        preset: text-only
+        min_height: 0
+        view_layout:
+          grid-area: times_head
+          z-index: 1
+        tap_action:
+          action: none
+        text:
+          name:
+            show: false
+          label:
+            content: WHAT EACH LAYER HAS
+            show: true
+            position: center-left
+            font_size: 16
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+            fit:
+              max_lines: 1
+      - type: custom:lcards-button
+        id: weather_places_times_close
+        console: weather_places
+        preset: outline
+        min_height: 0
+        view_layout:
+          grid-area: times_close
+          margin: 4px 0 2px 0
+          z-index: 1
+        text:
+          name:
+            show: false
+          label:
+            content: LAYER TIMES ▾
+            show: true
+            position: center-right
+            font_size: 16
+            fit:
+              max_lines: 1
+            color: var(--primary-text-color)
+        style:
+          card:
+            color:
+              background: var(--primary-background-color, black)
+          border:
+            color: theme:colors.card.buttonOn
+            width: 2
+            radius: 0
+        tap_action:
+          action: set-state
+          values:
+            drawer.times: false
+      - type: custom:lcards-slider
+        id: weather_places_lane_clouds
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_clouds
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: CLOUDS
+      - type: custom:lcards-slider
+        id: weather_places_lane_precipitation
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_precipitation
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: PRECIPITATION RATE
+      - type: custom:lcards-slider
+        id: weather_places_lane_radar_north_america
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_radar_north_america
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -3
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: RADAR
+      - type: custom:lcards-slider
+        id: weather_places_lane_air_temperature
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_air_temperature
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -72
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: AIR TEMPERATURE
+            - min: 0
+              max: 240
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              hatch: true
+      - type: custom:lcards-slider
+        id: weather_places_lane_sea_temperature
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_sea_temperature
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -168
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: SEA SURFACE TEMPERATURE
+      - type: custom:lcards-slider
+        id: weather_places_lane_true_colour
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_true_colour
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -168
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: TRUE COLOUR
+      - type: custom:lcards-slider
+        id: weather_places_lane_pressure
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_pressure
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -72
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: SEA LEVEL PRESSURE
+            - min: 0
+              max: 240
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              hatch: true
+      - type: custom:lcards-slider
+        id: weather_places_lane_wind
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_wind
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -72
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: WIND
+            - min: 0
+              max: 240
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              hatch: true
+      - type: custom:lcards-slider
+        id: weather_places_lane_air_quality
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_air_quality
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: AIR QUALITY
+            - min: 0
+              max: 72
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              hatch: true
+      - type: custom:lcards-slider
+        id: weather_places_lane_radar_snow_north_america
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_radar_snow_north_america
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -3
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: RADAR
+      - type: custom:lcards-slider
+        id: weather_places_lane_lightning_canada
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_lightning_canada
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -3
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: LIGHTNING
+      - type: custom:lcards-slider
+        id: weather_places_lane_cloud_forecast
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_cloud_forecast
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: CLOUD FORECAST
+            - min: 0
+              max: 144
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              hatch: true
+      - type: custom:lcards-slider
+        id: weather_places_lane_precipitation_forecast
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_precipitation_forecast
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: CHANCE OF PRECIPITATION
+            - min: 0
+              max: 144
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              hatch: true
+      - type: custom:lcards-slider
+        id: weather_places_lane_wave_height
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_wave_height
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: WAVE HEIGHT
+            - min: 0
+              max: 240
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              hatch: true
+      - type: custom:lcards-slider
+        id: weather_places_lane_fires
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_fires
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -168
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: FIRES
+      - type: custom:lcards-slider
+        id: weather_places_lane_sea_ice
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_sea_ice
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -168
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: SEA ICE
+      - type: custom:lcards-slider
+        id: weather_places_lane_snow
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_snow
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: SNOW COVER
+      - type: custom:lcards-slider
+        id: weather_places_lane_water_vapour
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_water_vapour
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: WATER VAPOUR
+      - type: custom:lcards-slider
+        id: weather_places_lane_smoke
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_smoke
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: SMOKE
+      - type: custom:lcards-slider
+        id: weather_places_lane_dust
+        console: weather_places
+        preset: timeline
+        min_height: 0
+        view_layout:
+          grid-area: n_dust
+          z-index: 1
+          margin: 0 16px 0 52px
+        control:
+          key: time.offset_h
+          min:
+            map_range:
+              key: time.span
+              24h: -6
+              3d: -24
+              10d: -48
+              default: -24
+          max:
+            map_range:
+              key: time.span
+              24h: 18
+              3d: 48
+              10d: 192
+              default: 48
+          step: 1
+          default: 0
+          locked: true
+        style:
+          gauge:
+            progress_bar:
+              height: 1
+              color: transparent
+            scale:
+              tick_marks:
+                major:
+                  enabled: false
+                minor:
+                  enabled: false
+              labels:
+                enabled: false
+            lanes:
+              height: 16
+              gap: 0
+              offset: 2
+          ranges:
+            - min: -24
+              max: 0
+              lane: 1
+              color: var(--lcars-ui-primary, var(--lcards-gray))
+              opacity: 0.6
+              label:
+                text: DUST
   - type: custom:lcards-layout-card
     id: weather_places_rail
     console: weather_places
@@ -16554,6 +18675,7 @@ cards:
             drawer.place: true
             drawer.layers: false
             drawer.marks: false
+            drawer.times: false
       - type: custom:lcards-layout-card
         id: weather_places_drawer_place_states
         console: weather_places
@@ -16613,6 +18735,7 @@ cards:
                 drawer.place: true
                 drawer.layers: false
                 drawer.marks: false
+                drawer.times: false
           - type: custom:lcards-button
             id: weather_places_drawer_place_close
             console: weather_places
@@ -17439,7 +19562,7 @@ cards:
       grid-area: deck
     layout:
       grid-gap: 8px
-      grid-template-columns: clamp(190px, 19%, 300px) minmax(0, 1fr)
+      grid-template-columns: clamp(190px, 21.2%, 300px) minmax(0, 1fr)
       grid-template-rows: 54px minmax(0, 1fr)
       grid-template-areas: |-
         "top top"
@@ -33420,7 +35543,7 @@ cards:
       grid-area: time
     layout:
       grid-gap: 8px
-      grid-template-columns: clamp(190px, 19%, 300px) minmax(0, 1fr)
+      grid-template-columns: clamp(190px, 21.2%, 300px) minmax(0, 1fr)
       grid-template-rows: minmax(0, 1fr)
     cards:
       - type: custom:lcards-layout-card
@@ -34257,1359 +36380,3 @@ cards:
               border:
                 color: var(--primary-text-color)
                 width: 2
-  - type: custom:lcards-layout-card
-    id: weather_places_lanes
-    console: weather_places
-    view_layout:
-      grid-area: lanes
-      overflow-y: auto
-    layout:
-      grid-gap: 2px 8px
-      grid-template-columns: clamp(190px, 19%, 300px) minmax(0, 1fr)
-      grid-template-rows: 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px 22px minmax(0, 1fr)
-      grid-template-areas: |-
-        ". n_clouds"
-        ". n_precipitation"
-        ". n_radar_north_america"
-        ". n_air_temperature"
-        ". n_sea_temperature"
-        ". n_true_colour"
-        ". n_pressure"
-        ". n_wind"
-        ". n_air_quality"
-        ". n_radar_snow_north_america"
-        ". n_lightning_canada"
-        ". n_cloud_forecast"
-        ". n_precipitation_forecast"
-        ". n_wave_height"
-        ". n_fires"
-        ". n_sea_ice"
-        ". n_snow"
-        ". n_water_vapour"
-        ". n_smoke"
-        ". n_dust"
-        ". ."
-      areas:
-        n_clouds:
-          visible:
-            when:
-              - key: layer.clouds.enabled
-                state: true
-                default: false
-              - key: layer.clouds.on
-                state: true
-                default: true
-              - key: view.level
-                below: 2.5
-                default: true
-        n_precipitation:
-          visible:
-            when:
-              - key: layer.precipitation.enabled
-                state: true
-                default: false
-              - key: layer.precipitation.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_radar_north_america:
-          visible:
-            when:
-              - key: layer.radar_north_america.enabled
-                state: true
-                default: false
-              - key: layer.radar_north_america.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_air_temperature:
-          visible:
-            when:
-              - key: layer.air_temperature.enabled
-                state: true
-                default: false
-              - key: layer.air_temperature.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_sea_temperature:
-          visible:
-            when:
-              - key: layer.sea_temperature.enabled
-                state: true
-                default: false
-              - key: layer.sea_temperature.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_true_colour:
-          visible:
-            when:
-              - key: layer.true_colour.enabled
-                state: true
-                default: false
-              - key: layer.true_colour.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_pressure:
-          visible:
-            when:
-              - key: layer.pressure.enabled
-                state: true
-                default: false
-              - key: layer.pressure.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_wind:
-          visible:
-            when:
-              - key: layer.wind.enabled
-                state: true
-                default: false
-              - key: layer.wind.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_air_quality:
-          visible:
-            when:
-              - key: layer.air_quality.enabled
-                state: true
-                default: false
-              - key: layer.air_quality.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_radar_snow_north_america:
-          visible:
-            when:
-              - key: layer.radar_snow_north_america.enabled
-                state: true
-                default: false
-              - key: layer.radar_snow_north_america.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_lightning_canada:
-          visible:
-            when:
-              - key: layer.lightning_canada.enabled
-                state: true
-                default: false
-              - key: layer.lightning_canada.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_cloud_forecast:
-          visible:
-            when:
-              - key: layer.cloud_forecast.enabled
-                state: true
-                default: false
-              - key: layer.cloud_forecast.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_precipitation_forecast:
-          visible:
-            when:
-              - key: layer.precipitation_forecast.enabled
-                state: true
-                default: false
-              - key: layer.precipitation_forecast.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_wave_height:
-          visible:
-            when:
-              - key: layer.wave_height.enabled
-                state: true
-                default: false
-              - key: layer.wave_height.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_fires:
-          visible:
-            when:
-              - key: layer.fires.enabled
-                state: true
-                default: false
-              - key: layer.fires.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_sea_ice:
-          visible:
-            when:
-              - key: layer.sea_ice.enabled
-                state: true
-                default: false
-              - key: layer.sea_ice.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_snow:
-          visible:
-            when:
-              - key: layer.snow.enabled
-                state: true
-                default: false
-              - key: layer.snow.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_water_vapour:
-          visible:
-            when:
-              - key: layer.water_vapour.enabled
-                state: true
-                default: false
-              - key: layer.water_vapour.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_smoke:
-          visible:
-            when:
-              - key: layer.smoke.enabled
-                state: true
-                default: false
-              - key: layer.smoke.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-        n_dust:
-          visible:
-            when:
-              - key: layer.dust.enabled
-                state: true
-                default: false
-              - key: layer.dust.on
-                state: true
-                default: false
-              - key: view.level
-                below: 2.5
-                default: true
-    cards:
-      - type: custom:lcards-slider
-        id: weather_places_lane_clouds
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_clouds
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: CLOUDS
-      - type: custom:lcards-slider
-        id: weather_places_lane_precipitation
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_precipitation
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: PRECIPITATION RATE
-      - type: custom:lcards-slider
-        id: weather_places_lane_radar_north_america
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_radar_north_america
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -3
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: RADAR
-      - type: custom:lcards-slider
-        id: weather_places_lane_air_temperature
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_air_temperature
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -72
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: AIR TEMPERATURE
-            - min: 0
-              max: 240
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              hatch: true
-      - type: custom:lcards-slider
-        id: weather_places_lane_sea_temperature
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_sea_temperature
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -168
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: SEA SURFACE TEMPERATURE
-      - type: custom:lcards-slider
-        id: weather_places_lane_true_colour
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_true_colour
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -168
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: TRUE COLOUR
-      - type: custom:lcards-slider
-        id: weather_places_lane_pressure
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_pressure
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -72
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: SEA LEVEL PRESSURE
-            - min: 0
-              max: 240
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              hatch: true
-      - type: custom:lcards-slider
-        id: weather_places_lane_wind
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_wind
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -72
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: WIND
-            - min: 0
-              max: 240
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              hatch: true
-      - type: custom:lcards-slider
-        id: weather_places_lane_air_quality
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_air_quality
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: AIR QUALITY
-            - min: 0
-              max: 72
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              hatch: true
-      - type: custom:lcards-slider
-        id: weather_places_lane_radar_snow_north_america
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_radar_snow_north_america
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -3
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: RADAR
-      - type: custom:lcards-slider
-        id: weather_places_lane_lightning_canada
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_lightning_canada
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -3
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: LIGHTNING
-      - type: custom:lcards-slider
-        id: weather_places_lane_cloud_forecast
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_cloud_forecast
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: CLOUD FORECAST
-            - min: 0
-              max: 144
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              hatch: true
-      - type: custom:lcards-slider
-        id: weather_places_lane_precipitation_forecast
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_precipitation_forecast
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: CHANCE OF PRECIPITATION
-            - min: 0
-              max: 144
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              hatch: true
-      - type: custom:lcards-slider
-        id: weather_places_lane_wave_height
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_wave_height
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: WAVE HEIGHT
-            - min: 0
-              max: 240
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              hatch: true
-      - type: custom:lcards-slider
-        id: weather_places_lane_fires
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_fires
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -168
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: FIRES
-      - type: custom:lcards-slider
-        id: weather_places_lane_sea_ice
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_sea_ice
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -168
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: SEA ICE
-      - type: custom:lcards-slider
-        id: weather_places_lane_snow
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_snow
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: SNOW COVER
-      - type: custom:lcards-slider
-        id: weather_places_lane_water_vapour
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_water_vapour
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: WATER VAPOUR
-      - type: custom:lcards-slider
-        id: weather_places_lane_smoke
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_smoke
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: SMOKE
-      - type: custom:lcards-slider
-        id: weather_places_lane_dust
-        console: weather_places
-        preset: timeline
-        min_height: 0
-        view_layout:
-          grid-area: n_dust
-          margin: 0 16px 0 52px
-        control:
-          key: time.offset_h
-          min:
-            map_range:
-              key: time.span
-              24h: -6
-              3d: -24
-              10d: -48
-              default: -24
-          max:
-            map_range:
-              key: time.span
-              24h: 18
-              3d: 48
-              10d: 192
-              default: 48
-          step: 1
-          default: 0
-          locked: true
-        style:
-          gauge:
-            progress_bar:
-              height: 1
-              color: transparent
-            scale:
-              tick_marks:
-                major:
-                  enabled: false
-                minor:
-                  enabled: false
-              labels:
-                enabled: false
-            lanes:
-              height: 16
-              gap: 0
-              offset: 2
-          ranges:
-            - min: -24
-              max: 0
-              lane: 1
-              color: var(--lcars-ui-primary, var(--lcards-gray))
-              opacity: 0.6
-              label:
-                text: DUST
