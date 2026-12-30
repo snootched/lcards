@@ -576,6 +576,7 @@ objects:
 | `marker.src` | string | - | A picture in place of a built-in: a path or URL, a media item or `builtin:<name>` |
 | `marker.size` | number | the shape's own, `32` for a picture | Width and height, px (4 to 256) |
 | `marker.tint` | boolean | `true` | With `src`: paint the picture in the point's colour through its shape; `false` keeps its own colours |
+| `marker.border` | boolean | `false` | A dark edge round the marker, so it reads on a bright map or over cloud |
 | `color` | colour / state map | by style | The marker's colour, and the default for the text fields. A state map by the point's entity; a `selected` key while it is selected. Built-in styles: `var(--lcards-moonlight)` for `title` and `major`, the theme's text colour for `minor` and `tiny` |
 
 ### The selected point
@@ -705,6 +706,7 @@ objects:
 | `pointer.distance` | boolean | `true` | Say how far the point is from the middle of the view, km. On a map only |
 | `pointer.label` | string | the label's first text | The pointer's own words, for a point that has no label |
 | `labels.pointer.shape` | string | `plate` | On the card: `plate` (the arrow, the name and the distance in one outlined plate) or `block` (an arrow cell beside a block in the pointer's colour) |
+| `labels.pointer.color` | string | the point's | On the card: the pointers' colour while their point is not selected |
 
 ## Visibility
 

@@ -132,7 +132,7 @@ const KEY_COMMANDS = {
  * @typedef {Object} AstroSceneOptions
  * @property {any} [hass]
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
- * @property {(tap: { object: string, config: any, area: any | null, index?: number | null }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
+ * @property {(tap: { object: string, config: any, area: any | null, index?: number | null, everyFeed?: boolean }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
  * @property {(report: { config: any, count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
  * @property {(report: { config: any, count: number }) => void} [onGeo] - a geo_locations object with count_key counted its events again
  * @property {(config: any) => string | null} [areaConsole] - the console an areas object's select_key belongs to (its own, else the card's)
@@ -1375,7 +1375,7 @@ export function createAstroScene(host, config, options = {}) {
     if (follow) follow.last = null;
     labels.snap = cfg.labels?.snap === true;
     labels.setSelectedLook(cfg.labels?.selected);
-    labels.setPointerLook(cfg.labels?.pointer);
+    labels.setPointerLook({ ...cfg.labels?.pointer, color: cfg.labels?.pointer?.color ? cssColor(cfg.labels.pointer.color, 'var(--lcards-moonlight)') : null });
     labels.setItems(world.labels);
     syncCards();
     for (const it of world.labels) if (it.marker !== 'none') drawMarker(it);
@@ -2185,6 +2185,8 @@ export function createAstroScene(host, config, options = {}) {
    */
   function clearArea(group) {
     for (const b of areaGroups().get(group) ?? []) b.selectArea(null);
+    // (a tap on the same spot starts with the most severe there again)
+    areaTap.delete(group);
   }
 
   function tapArea(x, y) {
@@ -2206,8 +2208,11 @@ export function createAstroScene(host, config, options = {}) {
       const { area, from } = under[turn] ?? { area: null, from: seen[0] };
       for (const b of group) b.selectArea(area);
       // (its place in the list, so a step goes on from it)
-      const at = area ? (group.find((b) => b.config?.place !== undefined) ?? from).areasList().findIndex((/** @type {any} */ a) => a.id === area.id && a.feed === area.feed) : -1;
-      options.onArea?.({ object: from.id, config: from.config, area, index: at < 0 ? null : at + 1 });
+      const lead = group.find((b) => b.config?.place !== undefined) ?? from;
+      const placeIn = (/** @type {boolean} */ everyFeed) => (area ? lead.areasList(everyFeed).findIndex((/** @type {any} */ a) => a.id === area.id && a.feed === area.feed) : -1);
+      // (not in a list that is kept to one feed: the list lets go of that feed)
+      const own = placeIn(false), at = own < 0 ? placeIn(true) : own;
+      options.onArea?.({ object: from.id, config: from.config, area, index: at < 0 ? null : at + 1, everyFeed: own < 0 && at >= 0 });
       if (area) found = true;
     }
     return found;

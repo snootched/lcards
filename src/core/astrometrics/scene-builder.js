@@ -167,6 +167,9 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
     markerSize: mark.size,
     markerSrc: mark.src,
     markerTint: mark.tint,
+    markerBorder: mark.border,
+    // (a map's own place names: a dark edge round their text)
+    textBorder: def._textBorder === true,
     // `selected`: true or false draws the point selected or not, whatever was tapped (a setting that follows a
     // console key selects the same place on every card that shows it); left out, a tap selects
     picked: typeof def.selected === 'boolean' ? def.selected : null,

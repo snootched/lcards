@@ -158,6 +158,10 @@ keys:
   alert.order:
     type: string
     default: severity
+  alert.feed:
+    type: string
+    default: null
+    saved: false
   alert.point:
     type: string
     default: null

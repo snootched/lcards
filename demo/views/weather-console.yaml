@@ -5380,13 +5380,13 @@ cards:
             when:
               key: alert.feeds.alerts_germany.enabled
               state: true
-              default: false
+              default: true
         m_areas_alerts_germany_c:
           visible:
             when:
               key: alert.feeds.alerts_germany.enabled
               state: true
-              default: false
+              default: true
         m_areas_alerts_norway:
           visible:
             when:
@@ -6303,6 +6303,7 @@ cards:
       action: set-state
       values:
         drawer.alert: true
+        alert.feed: null
         alert.index: 1
   - type: custom:lcards-astrometrics-card
     id: weather_console_globe
@@ -6382,6 +6383,7 @@ cards:
         hairlines: true
       pointer:
         shape: block
+        color: theme:colors.card.buttonOff
       styles:
         place:
           font_size: 24
@@ -6395,6 +6397,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: TORONTO
         style: place
         text:
@@ -6410,7 +6413,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -6462,6 +6465,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: TORONTO
         style: place
         text:
@@ -6478,7 +6482,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -6529,6 +6533,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: TORONTO
         style: place
         text:
@@ -6545,7 +6550,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -6594,6 +6599,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: TORONTO
         style: place
         text:
@@ -6610,7 +6616,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -6659,9 +6665,10 @@ cards:
         marker:
           shape: dot
           size: 13
+          border: true
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -7274,6 +7281,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: VANCOUVER
         style: place
         text:
@@ -7289,7 +7297,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -7341,6 +7349,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: VANCOUVER
         style: place
         text:
@@ -7357,7 +7366,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -7408,6 +7417,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: VANCOUVER
         style: place
         text:
@@ -7424,7 +7434,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -7473,6 +7483,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: VANCOUVER
         style: place
         text:
@@ -7489,7 +7500,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -7538,9 +7549,10 @@ cards:
         marker:
           shape: dot
           size: 13
+          border: true
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -8153,6 +8165,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: HALIFAX
         style: place
         text:
@@ -8168,7 +8181,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -8220,6 +8233,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: HALIFAX
         style: place
         text:
@@ -8236,7 +8250,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -8287,6 +8301,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: HALIFAX
         style: place
         text:
@@ -8303,7 +8318,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -8352,6 +8367,7 @@ cards:
         marker:
           shape: corners
           size: 40
+          border: true
         label: HALIFAX
         style: place
         text:
@@ -8368,7 +8384,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -8417,9 +8433,10 @@ cards:
         marker:
           shape: dot
           size: 13
+          border: true
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -8896,6 +8913,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
@@ -8913,7 +8931,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -8949,6 +8967,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
@@ -8967,7 +8986,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -9099,6 +9118,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
@@ -9118,7 +9138,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -9248,6 +9268,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
@@ -9267,7 +9288,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -9397,6 +9418,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           SHUTTLE').toUpperCase(); ]]]
@@ -9416,7 +9438,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -9545,6 +9567,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
@@ -9562,7 +9585,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -9598,6 +9621,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
@@ -9616,7 +9640,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -9748,6 +9772,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
@@ -9767,7 +9792,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -9897,6 +9922,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
@@ -9916,7 +9942,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -10046,6 +10072,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
           TEAM').toUpperCase(); ]]]
@@ -10065,7 +10092,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -10194,6 +10221,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
@@ -10211,7 +10239,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -10247,6 +10275,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
@@ -10265,7 +10294,7 @@ cards:
               selected: var(--primary-background-color, black)
         overlap: spread
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -10397,6 +10426,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
@@ -10416,7 +10446,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -10546,6 +10576,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
@@ -10565,7 +10596,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -10695,6 +10726,7 @@ cards:
         marker:
           shape: dot
           size: 17
+          border: true
         label: >-
           [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
           RUNABOUT').toUpperCase(); ]]]
@@ -10714,7 +10746,7 @@ cards:
         overlap: spread
         pointer: true
         color:
-          default: theme:colors.ui.secondary
+          default: var(--primary-text-color)
           selected: var(--lcars-orange, var(--lcards-orange-medium))
         selected:
           when:
@@ -11016,12 +11048,13 @@ cards:
         marker:
           shape: dot
           size: 10
+          border: true
         label: HOME
         style: place
         text:
           label:
             position: bottom-right
-        color: theme:colors.ui.secondary
+        color: var(--primary-text-color)
         zone_radius: true
         visible:
           when:
@@ -13169,7 +13202,9 @@ cards:
     layout:
       grid-gap: 4px
       grid-template-columns: repeat(12, minmax(0, 1fr))
-      grid-template-rows: 48px 52px 52px 6px 52px 6px 48px 48px 48px 48px 48px 6px 58px minmax(0, 1fr) 6px 52px 34px
+      grid-template-rows: >-
+        48px minmax(52px, 1fr) minmax(52px, 1fr) 6px minmax(52px, 1fr) 6px minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px,
+        1fr) 6px 58px minmax(0, 4.2fr) 6px minmax(52px, 1fr) 34px
       grid-template-areas: |-
         "cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t"
         "c_layers c_layers c_layers c_layers c_layers d_layers d_layers d_layers d_layers d_layers d_layers d_layers"
@@ -13324,7 +13359,7 @@ cards:
           name:
             show: false
           label:
-            content: '6'
+            content: '7'
             show: true
             x_percent: 50
             y_percent: 53.9
@@ -13562,8 +13597,9 @@ cards:
                   default: theme:colors.card.topColor
         tap_action:
           action: set-state
-          key: drawer.alert
-          value: true
+          values:
+            drawer.alert: true
+            alert.feed: null
       - type: custom:lcards-layout-card
         id: weather_console_drawer_alert_states
         console: weather_console
@@ -13612,8 +13648,9 @@ cards:
                       default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
-              key: drawer.alert
-              value: true
+              values:
+                drawer.alert: true
+                alert.feed: null
           - type: custom:lcards-button
             id: weather_console_drawer_alert_close
             console: weather_console
@@ -13654,6 +13691,7 @@ cards:
               values:
                 drawer.alert: false
                 alert.index: null
+                alert.feed: null
       - type: custom:lcards-button
         id: weather_console_level_orbit
         console: weather_console
@@ -13917,9 +13955,8 @@ cards:
           glide_changes: false
           grid-gap: 0px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: minmax(0, 1fr) 32px 32px 32px 32px 32px 32px 32px
+          grid-template-rows: minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 0.6fr) minmax(32px, 0.6fr)
           grid-template-areas: |-
-            "rest"
             "n_alerts_canada"
             "n_alerts_germany"
             "n_alerts_norway"
@@ -13939,7 +13976,7 @@ cards:
                 when:
                   key: alert.feeds.alerts_germany.enabled
                   state: true
-                  default: false
+                  default: true
             n_alerts_norway:
               visible:
                 when:
@@ -13960,21 +13997,9 @@ cards:
                   default: false
         cards:
           - type: custom:lcards-button
-            id: weather_console_rail_rest
-            preset: filled
-            min_height: 0
-            view_layout:
-              grid-area: rest
-            style:
-              card:
-                color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
-              border:
-                radius: 0
-          - type: custom:lcards-button
             id: weather_console_rail_n_alerts_canada
             console: weather_console
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: n_alerts_canada
@@ -13987,7 +14012,11 @@ cards:
                 show: true
                 position: center-left
                 font_size: 16
-                color: theme:colors.card.buttonOff
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_canada: theme:colors.card.buttonOn
+                    default: theme:colors.card.buttonOff
                 padding:
                   left: 8
                   right: 38
@@ -13999,22 +14028,38 @@ cards:
                 show: true
                 position: center-right
                 font_size: 16
-                color: var(--primary-text-color)
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_canada: theme:colors.card.buttonOn
+                    default: var(--primary-text-color)
+                padding:
+                  right: 8
             style:
               card:
                 color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  background:
+                    map_range:
+                      key: alert.feed
+                      alerts_canada: var(--primary-background-color, black)
+                      default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_canada: theme:colors.card.buttonOn
+                    default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
                 radius: 0
             tap_action:
               action: set-state
               values:
                 drawer.alert: true
-                alert.order: feed
+                alert.feed: alerts_canada
+                alert.index: null
           - type: custom:lcards-button
             id: weather_console_rail_n_alerts_germany
             console: weather_console
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: n_alerts_germany
@@ -14027,7 +14072,11 @@ cards:
                 show: true
                 position: center-left
                 font_size: 16
-                color: theme:colors.card.buttonOff
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_germany: theme:colors.card.buttonOn
+                    default: theme:colors.card.buttonOff
                 padding:
                   left: 8
                   right: 38
@@ -14039,22 +14088,38 @@ cards:
                 show: true
                 position: center-right
                 font_size: 16
-                color: var(--primary-text-color)
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_germany: theme:colors.card.buttonOn
+                    default: var(--primary-text-color)
+                padding:
+                  right: 8
             style:
               card:
                 color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  background:
+                    map_range:
+                      key: alert.feed
+                      alerts_germany: var(--primary-background-color, black)
+                      default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_germany: theme:colors.card.buttonOn
+                    default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
                 radius: 0
             tap_action:
               action: set-state
               values:
                 drawer.alert: true
-                alert.order: feed
+                alert.feed: alerts_germany
+                alert.index: null
           - type: custom:lcards-button
             id: weather_console_rail_n_alerts_norway
             console: weather_console
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: n_alerts_norway
@@ -14067,7 +14132,11 @@ cards:
                 show: true
                 position: center-left
                 font_size: 16
-                color: theme:colors.card.buttonOff
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_norway: theme:colors.card.buttonOn
+                    default: theme:colors.card.buttonOff
                 padding:
                   left: 8
                   right: 38
@@ -14079,22 +14148,38 @@ cards:
                 show: true
                 position: center-right
                 font_size: 16
-                color: var(--primary-text-color)
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_norway: theme:colors.card.buttonOn
+                    default: var(--primary-text-color)
+                padding:
+                  right: 8
             style:
               card:
                 color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  background:
+                    map_range:
+                      key: alert.feed
+                      alerts_norway: var(--primary-background-color, black)
+                      default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_norway: theme:colors.card.buttonOn
+                    default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
                 radius: 0
             tap_action:
               action: set-state
               values:
                 drawer.alert: true
-                alert.order: feed
+                alert.feed: alerts_norway
+                alert.index: null
           - type: custom:lcards-button
             id: weather_console_rail_n_alerts_united_states
             console: weather_console
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: n_alerts_united_states
@@ -14107,7 +14192,11 @@ cards:
                 show: true
                 position: center-left
                 font_size: 16
-                color: theme:colors.card.buttonOff
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_united_states: theme:colors.card.buttonOn
+                    default: theme:colors.card.buttonOff
                 padding:
                   left: 8
                   right: 38
@@ -14119,22 +14208,38 @@ cards:
                 show: true
                 position: center-right
                 font_size: 16
-                color: var(--primary-text-color)
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_united_states: theme:colors.card.buttonOn
+                    default: var(--primary-text-color)
+                padding:
+                  right: 8
             style:
               card:
                 color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  background:
+                    map_range:
+                      key: alert.feed
+                      alerts_united_states: var(--primary-background-color, black)
+                      default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
+                color:
+                  map_range:
+                    key: alert.feed
+                    alerts_united_states: theme:colors.card.buttonOn
+                    default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
                 radius: 0
             tap_action:
               action: set-state
               values:
                 drawer.alert: true
-                alert.order: feed
+                alert.feed: alerts_united_states
+                alert.index: null
           - type: custom:lcards-button
             id: weather_console_rail_n_enabled
             console: weather_console
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: n_enabled
@@ -14147,7 +14252,11 @@ cards:
                 show: true
                 position: center-left
                 font_size: 16
-                color: theme:colors.card.buttonOff
+                color:
+                  map_range:
+                    key: alert.feed
+                    enabled: theme:colors.card.buttonOn
+                    default: theme:colors.card.buttonOff
                 padding:
                   left: 8
                   right: 38
@@ -14159,22 +14268,38 @@ cards:
                 show: true
                 position: center-right
                 font_size: 16
-                color: var(--primary-text-color)
+                color:
+                  map_range:
+                    key: alert.feed
+                    enabled: theme:colors.card.buttonOn
+                    default: var(--primary-text-color)
+                padding:
+                  right: 8
             style:
               card:
                 color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  background:
+                    map_range:
+                      key: alert.feed
+                      enabled: var(--primary-background-color, black)
+                      default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
               border:
+                color:
+                  map_range:
+                    key: alert.feed
+                    enabled: theme:colors.card.buttonOn
+                    default: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
                 radius: 0
             tap_action:
               action: set-state
               values:
                 drawer.alert: true
-                alert.order: feed
+                alert.feed: enabled
+                alert.index: null
           - type: custom:lcards-button
             id: weather_console_rail_n_lcards_demo_lightning
             console: weather_console
-            preset: filled
+            preset: text-only
             min_height: 0
             view_layout:
               grid-area: n_lcards_demo_lightning
@@ -14200,18 +14325,14 @@ cards:
                 position: center-right
                 font_size: 16
                 color: var(--primary-text-color)
-            style:
-              card:
-                color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
-              border:
-                radius: 0
+                padding:
+                  right: 8
             tap_action:
               action: none
           - type: custom:lcards-button
             id: weather_console_rail_n_blitzortung
             console: weather_console
-            preset: filled
+            preset: text-only
             min_height: 0
             view_layout:
               grid-area: n_blitzortung
@@ -14237,12 +14358,8 @@ cards:
                 position: center-right
                 font_size: 16
                 color: var(--primary-text-color)
-            style:
-              card:
-                color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
-              border:
-                radius: 0
+                padding:
+                  right: 8
             tap_action:
               action: none
       - type: custom:lcards-button
@@ -19295,11 +19412,12 @@ cards:
           grid-gap: 4px
           grid-template-columns: minmax(0, 1fr)
           grid-template-rows: >-
-            28px 48px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 28px minmax(0,
-            1fr)
+            28px 48px 48px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 72px 28px
+            minmax(0, 1fr)
           grid-template-areas: |-
             "head"
             "order"
+            "feed"
             "r_1"
             "r_2"
             "r_3"
@@ -19471,6 +19589,18 @@ cards:
                   key: alert.list.24.title
                   not_state: ''
                   default: false
+            order:
+              visible:
+                when:
+                  key: alert.feed
+                  state: ''
+                  default: true
+            feed:
+              visible:
+                when:
+                  key: alert.feed
+                  not_state: ''
+                  default: false
             more:
               visible:
                 when:
@@ -19495,9 +19625,12 @@ cards:
                 color: theme:colors.card.buttonOff
                 show:
                   when:
-                    key: view.level
-                    at_most: 0
-                    default: true
+                    - key: view.level
+                      at_most: 0
+                      default: true
+                    - key: alert.feed
+                      state: ''
+                      default: true
               on_map:
                 content: '{console:alert.list.total} ON THE MAP · {console:alert.count} IN FORCE'
                 position: bottom-left
@@ -19505,8 +19638,21 @@ cards:
                 color: theme:colors.card.buttonOff
                 show:
                   when:
-                    key: view.level
-                    above: 0
+                    - key: view.level
+                      above: 0
+                      default: false
+                    - key: alert.feed
+                      state: ''
+                      default: true
+              of_feed:
+                content: '{console:alert.list.total} OF {console:alert.count} IN FORCE'
+                position: bottom-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                show:
+                  when:
+                    key: alert.feed
+                    not_state: ''
                     default: false
           - type: custom:lcards-layout-card
             id: weather_console_alert_order
@@ -19595,6 +19741,115 @@ cards:
                   action: set-state
                   key: alert.order
                   value: feed
+          - type: custom:lcards-layout-card
+            id: weather_console_alert_feed
+            view_layout:
+              grid-area: feed
+            layout:
+              grid-gap: 4px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+            cards:
+              - type: custom:lcards-button
+                id: weather_console_alert_feed_name
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  of_alerts_canada:
+                    content: CANADA
+                    position: center
+                    font_size: 20
+                    color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
+                    show:
+                      when:
+                        key: alert.feed
+                        state: alerts_canada
+                        default: false
+                  of_alerts_germany:
+                    content: GERMANY
+                    position: center
+                    font_size: 20
+                    color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
+                    show:
+                      when:
+                        key: alert.feed
+                        state: alerts_germany
+                        default: false
+                  of_alerts_norway:
+                    content: NORWAY
+                    position: center
+                    font_size: 20
+                    color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
+                    show:
+                      when:
+                        key: alert.feed
+                        state: alerts_norway
+                        default: false
+                  of_alerts_united_states:
+                    content: UNITED STATES
+                    position: center
+                    font_size: 20
+                    color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
+                    show:
+                      when:
+                        key: alert.feed
+                        state: alerts_united_states
+                        default: false
+                  of_enabled:
+                    content: OTHER FEEDS
+                    position: center
+                    font_size: 20
+                    color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
+                    show:
+                      when:
+                        key: alert.feed
+                        state: enabled
+                        default: false
+                style:
+                  card:
+                    color:
+                      background: var(--primary-background-color, black)
+                  border:
+                    color: theme:colors.card.buttonOn
+                tap_action:
+                  action: none
+              - type: custom:lcards-button
+                id: weather_console_alert_feed_all
+                console: weather_console
+                preset: outline
+                min_height: 0
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: ALL FEEDS
+                    show: true
+                    position: center
+                    font_size: 20
+                    color: theme:colors.card.buttonOff
+                style:
+                  card:
+                    color:
+                      background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                  border:
+                    color: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+                tap_action:
+                  action: set-state
+                  key: alert.feed
+                  value: null
           - type: custom:lcards-button
             id: weather_console_alert_row_1
             console: weather_console

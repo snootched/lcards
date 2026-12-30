@@ -29,14 +29,19 @@ test('a size scales the shape: the box changes, the drawing does not', () => {
 });
 
 test('a marker as written: a name, a shape with a size, or a picture', () => {
-    assert.deepEqual(markerOf('reticle'), { shape: 'reticle', size: null, src: null, tint: true });
-    assert.deepEqual(markerOf({ shape: 'brackets', size: 48 }), { shape: 'brackets', size: 48, src: null, tint: true });
-    assert.deepEqual(markerOf({ src: ' /local/reticle.svg ' }), { shape: 'image', size: 32, src: '/local/reticle.svg', tint: true });
-    assert.deepEqual(markerOf({ src: 'media-source://media/r.png', size: 64, tint: false }), { shape: 'image', size: 64, src: 'media-source://media/r.png', tint: false });
+    assert.deepEqual(markerOf('reticle'), { shape: 'reticle', size: null, src: null, tint: true, border: false });
+    assert.deepEqual(markerOf({ shape: 'brackets', size: 48 }), { shape: 'brackets', size: 48, src: null, tint: true, border: false });
+    assert.deepEqual(markerOf({ src: ' /local/reticle.svg ' }), { shape: 'image', size: 32, src: '/local/reticle.svg', tint: true, border: false });
+    assert.deepEqual(markerOf({ src: 'media-source://media/r.png', size: 64, tint: false }), { shape: 'image', size: 64, src: 'media-source://media/r.png', tint: false, border: false });
     // sizes are held to 4 to 256 px
     assert.equal(markerOf({ shape: 'dot', size: 2000 }).size, 256);
     assert.equal(markerOf({ shape: 'dot', size: 1 }).size, 4);
     // nothing to draw
     for (const v of [undefined, null, 'none', 'nope', {}, { shape: 'nope', size: 40 }, { size: 40 }, [], 5]) assert.equal(markerOf(v).shape, 'none', JSON.stringify(v));
     assert.equal(markerOf({ shape: 'nope', size: 40 }).size, null);
+});
+
+test('marker.border: a dark edge, for a built-in or a picture; none without a marker', () => {
+    assert.deepEqual([markerOf({ shape: 'corners', border: true }).border, markerOf({ src: '/local/a.svg', border: true }).border], [true, true]);
+    assert.deepEqual([markerOf('corners').border, markerOf({ shape: 'corners' }).border, markerOf({ shape: 'none', border: true }).border], [false, false, false]);
 });

@@ -500,6 +500,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   // (the selected alert's point, which the camera goes to: a tap on a place or a tracker lets go of it; never saved)
   // (how the alert list is ordered: a choice of this display that stays)
   if (extras.alertPoint) keys['alert.order'] = { type: 'string', default: 'severity' };
+  // (the feed the alert list is kept to: a tap on its row in the rail; never saved)
+  if (extras.alertPoint) keys['alert.feed'] = { type: 'string', default: null, saved: false };
   if (extras.alertPoint) keys['alert.point'] = { type: 'string', default: null, saved: false };
   if (extras.lightning) keys['lightning.on'] = { type: 'boolean', default: true };
   // (a wide console: a switch for each source of events, in the marks drawer)
@@ -1080,8 +1082,8 @@ export default {
       ringWord('near', rings.words[0], rings.near, 45, 'near'), ringWord('far', rings.words[1], rings.far, 45, 'far'),
       // the other zones, each with its radius and its name
       ...zones.map((z) => ({
-        id: `${id}_zone_${z.id}`, entity: z.entity, latlon: { entity: z.entity }, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 4) }, label: z.name, style: 'place',
-        text: { label: { position: 'bottom-right' } }, color: 'theme:colors.ui.secondary', zone_radius: true, visible: { when: allOf(atLevel(LV.local), placesShown) }
+        id: `${id}_zone_${z.id}`, entity: z.entity, latlon: { entity: z.entity }, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 4), border: true }, label: z.name, style: 'place',
+        text: { label: { position: 'bottom-right' } }, color: LIGHT, zone_radius: true, visible: { when: allOf(atLevel(LV.local), placesShown) }
       }))
     ] : [];
 
@@ -1121,11 +1123,11 @@ export default {
       const on = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => [
         // (on the globe one of two, by PLACE CARDS, as the places)
         ...(level === 0 && cardsShown.length ? [true, false] : [null]).map((/** @type {boolean | null} */ cards) => ({
-          id: `${id}_tracker_${level}_${t.id}${cards === false ? '_named' : ''}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4) }, label: whoOnMap(t), style: 'place', text: cards ? quietPlate('bottom-right') : plate('bottom-right', TRACKER_ICON), overlap: cards ? true : 'spread',
+          id: `${id}_tracker_${level}_${t.id}${cards === false ? '_named' : ''}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4), border: true }, label: whoOnMap(t), style: 'place', text: cards ? quietPlate('bottom-right') : plate('bottom-right', TRACKER_ICON), overlap: cards ? true : 'spread',
           // (on a map, a pointer at the frame's edge while it is outside the frame)
           ...(level > 0 ? { pointer: true } : {}),
           // (the one whose card is open in the orange of a selected place: the lit colour is the map's own)
-          color: { default: 'theme:colors.ui.secondary', selected: MARK },
+          color: { default: LIGHT, selected: MARK },
           selected: { when: { key: 'tracker', state: t.id, default: false } },
           visible: { when: allOf(trackersShown, levels ? [atLevel(level)] : [], cards === null ? [] : [{ key: 'cards.on', state: cards, default: cards }]) },
           // (and its point, which the camera goes to)
@@ -1208,7 +1210,7 @@ export default {
       // the selected place: its reticle larger, in its selected colour, with hairlines through it;
       // the places' names in the size of a control
       // (the selected one's brackets half as large again, which thickens their strokes with them)
-      labels: { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block' }, styles: { place: { font_size: T.name } } },
+      labels: { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block', color: OFF }, styles: { place: { font_size: T.name } } },
       // a reticle for each place: a tap selects it (its id, its weather entity and its name in one
       // write) and a hold goes one level down (back to orbit from the last)
       ...(places.length || trackerPoints.length ? {
@@ -1221,10 +1223,10 @@ export default {
             tap_action: selectPlace(p)
           } : { selected: true };
           // (the selected one in an orange that stands off the map's lines; its card and the line to it stay in the lit colour)
-          const colours = { color: { default: 'theme:colors.ui.secondary', selected: MARK } };
+          const colours = { color: { default: LIGHT, selected: MARK } };
           // corner brackets with the name up and to the right on a line
           // (its name on a plate against the brackets: no thin line between them)
-          const reticle = { marker: { shape: 'corners', size: T.reticle }, label: placeName(p, ''), style: 'place', text: plate('top-right', PLACE_ICON), overlap: 'spread', ...colours };
+          const reticle = { marker: { shape: 'corners', size: T.reticle, border: true }, label: placeName(p, ''), style: 'place', text: plate('top-right', PLACE_ICON), overlap: 'spread', ...colours };
           // (a hold goes one level closer, at this place: it selects it too, so the map never goes to what was tapped before)
           const hold = (/** @type {number} */ level) => (levels ? { hold_action: { action: 'set-state', ...(places.length > 1 ? { values: { ...selectPlace(p).values, 'view.level': level < levels ? level + 1 : 0 } } : { key: 'view.level', value: level < levels ? level + 1 : 0 }) } } : {});
           // The place's card (a wide console): the selected place's name, its reading in large text and a
@@ -1316,7 +1318,7 @@ export default {
             ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: allOf(atLevel(1), placesShown) } }] : []),
             // (the area's map: a reticle as on the regional map)
             ...(hasArea ? [{ id: `${id}_area_${p.id}`, ...at, object: `${id}_area`, ...reticle, ...select, ...hold(LV.area), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: allOf(atLevel(LV.area), placesShown) } }] : []),
-            ...(hasLocal ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3) }, overlap: true, ...colours, ...select, ...hold(LV.local), ...(places.length > 1 ? { pointer: p.central ? true : { label: p.name.toUpperCase() } } : {}), ...(p.central || p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: allOf(atLevel(LV.local), placesShown) } }] : []),
+            ...(hasLocal ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3), border: true }, overlap: true, ...colours, ...select, ...hold(LV.local), ...(places.length > 1 ? { pointer: p.central ? true : { label: p.name.toUpperCase() } } : {}), ...(p.central || p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: allOf(atLevel(LV.local), placesShown) } }] : []),
             // (the place's card, on each level's own map)
             ...cardOn(0, `${id}_earth`, { alt: 0.3 }),
             ...(levels ? cardOn(1, `${id}_region`) : []),
@@ -1489,18 +1491,20 @@ export default {
       // The alerts: both cells red while any is in force. Closing the drawer also puts the alert being read away (its mark on the map, its
       // band on the timeline), so nothing stays behind. Two blocks, of which the drawer's state shows one
       if (name === 'alert') {
-        const shut = { values: { 'drawer.alert': false, 'alert.index': null } };
+        const shut = { values: { 'drawer.alert': false, 'alert.index': null, 'alert.feed': null } };
+        // (every feed: the number on it is of all of them)
+        const opens = { values: { 'drawer.alert': true, 'alert.feed': null } };
         const state = (/** @type {boolean} */ isOpen) => ({ visible: { when: { key: 'drawer.alert', state: isOpen, default: !isOpen } } });
         return [
           {
-            ...block('drawer_alert_count', '', { key: 'alert.count', non_zero: ALERT, default: DARK }, { key: 'drawer.alert', value: true }, 'c_alert'),
+            ...block('drawer_alert_count', '', { key: 'alert.count', non_zero: ALERT, default: DARK }, opens, 'c_alert'),
             text: { label: { content: drawerNames.alert.count, show: true, ...centred(T.value) } }
           },
           {
             type: 'custom:lcards-layout-card', id: `${id}_drawer_alert_states`, console: id, view_layout: { 'grid-area': 'd_alert' },
             layout: { glide_changes: false, 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"s_shut s_open"', areas: { s_shut: state(false), s_open: state(true) } },
             cards: [
-              block('drawer_alert', drawerNames.alert.text, { key: 'alert.count', non_zero: ALERT, default: OFF }, { key: 'drawer.alert', value: true }, 's_shut'),
+              block('drawer_alert', drawerNames.alert.text, { key: 'alert.count', non_zero: ALERT, default: OFF }, opens, 's_shut'),
               // (open: the red stays as an outline and in the word, so the open drawer shows on its block)
               (() => {
                 const b = block('drawer_alert_close', drawerNames.alert.text, { key: 'alert.count', non_zero: PAGE, default: ON }, shut, 's_open');
@@ -1556,7 +1560,21 @@ export default {
     });
     /** A gap between two groups of the rail: the references tell groups apart by a gap, with no caption */
     const gap = [twelve('.'), `${GROUP - 4}px`];
-    const pairRow = (/** @type {string} */ d) => [twelve(`c_${d}`, `d_${d}`), `${T.row + 4}px`];
+    // (the rail's buttons share the height there is: none is lower than a finger needs, and nothing is left over)
+    const pairRow = (/** @type {string} */ d) => [twelve(`c_${d}`, `d_${d}`), `minmax(${T.row + 4}px, 1fr)`];
+    // The rail over ALERTS: a button for each area feed with how many of its alerts are in force (together the number on
+    // ALERTS), whose tap opens the list of that feed's alone, and under them a line for each source of events, which only
+    // counts. (The rail's height is shared by the rows open on a fresh display: a feed that is switched off has none.) They share the height as the rail's other buttons do; a low screen scrolls them
+    const COUNT_ROW = T.fine + 12;
+    const countRows = [
+      ...feeds.map((f) => ({
+        area: `n_${f.id}`, name: f.name, feed: f.id, share: 1, on: f.enabled !== false || f.id === 'enabled', key: `alert.feeds.${f.id}.count`,
+        // (following LCARdS Config: while the feed is switched on there; the one for every other feed while any of those is in force)
+        when: !followsFeeds ? null : f.id === 'enabled' ? { key: `alert.feeds.${f.id}.count`, above: 0, default: false } : { key: `alert.feeds.${f.id}.enabled`, state: true, default: f.enabled },
+        tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': f.id, 'alert.index': null } }
+      })),
+      ...events.map((e) => ({ area: `n_${e.id}`, name: e.name, feed: null, share: 0.6, on: true, key: `events.${e.id}.count`, when: null, tap_action: { action: 'none' } }))
+    ];
     const railRows = [
       [twelve('cap_t'), `${T.row}px`],
       // what is drawn on the map: each drawer with the switch over all it lists
@@ -1564,49 +1582,37 @@ export default {
       ...(drawers.includes('place') ? [gap, pairRow('place')] : []),
       ...(levels ? [gap] : []),
       // (the highest level on top, as the view goes down to the ground)
-      ...levelNames.map((_, n) => [twelve(`l_${n}`), `${T.row}px`]).reverse(),
-      ...(levels ? [[twelve('zin', 'zout', 6), `${T.row}px`], gap, [twelve('north'), `${T.row + GROUP}px`]] : []),
-      [twelve('fill'), 'minmax(0, 1fr)'],
+      ...levelNames.map((_, n) => [twelve(`l_${n}`), `minmax(${T.row}px, 1fr)`]).reverse(),
+      ...(levels ? [[twelve('zin', 'zout', 6), `minmax(${T.row}px, 1fr)`], gap, [twelve('north'), `${T.row + GROUP}px`]] : []),
+      [twelve('fill'), `minmax(0, ${countRows.length ? Math.round(countRows.reduce((sum, r) => sum + (r.on ? r.share : 0), 0) * 10) / 10 : 1}fr)`],
       // (the alerts at the foot, where the references keep their alert)
       ...(drawers.includes('alert') ? [gap, pairRow('alert')] : []),
       [twelve('cap_b'), `${Math.round(T.row * 0.7)}px`]
     ];
-    // What is left of the rail over ALERTS: a row for each area feed with how many of its alerts are in force (together
-    // the number on ALERTS), then one for each source of events, and a dark block over them for the room that is left.
-    // A tap on a feed's row opens the list by feed. A low screen scrolls the rows
-    const COUNT_ROW = T.fine + 12;
-    const countRows = [
-      ...feeds.map((f) => ({
-        area: `n_${f.id}`, name: f.name, key: `alert.feeds.${f.id}.count`,
-        // (following LCARdS Config: while the feed is switched on there; the one for every other feed while any of those is in force)
-        when: !followsFeeds ? null : f.id === 'enabled' ? { key: `alert.feeds.${f.id}.count`, above: 0, default: false } : { key: `alert.feeds.${f.id}.enabled`, state: true, default: f.enabled },
-        tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.order': 'feed' } }
-      })),
-      ...events.map((e) => ({ area: `n_${e.id}`, name: e.name, key: `events.${e.id}.count`, when: null, tap_action: { action: 'none' } }))
-    ];
-    const railBlocks = {
+    /** On the feed the list is kept to: `lit`; on the others `quiet` */
+    const byFeed = (/** @type {string} */ of, /** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key: 'alert.feed', [of]: lit, default: quiet } });
+    const railBlocks = countRows.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_rail_fill`, console: id, view_layout: { 'grid-area': 'fill', overflow: 'hidden' },
       layout: {
+        // (the gap is in each row, so a closed one leaves none)
         scroll: true, glide_changes: false, 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)',
-        'grid-template-rows': `minmax(0, 1fr)${countRows.map(() => ` ${COUNT_ROW + 4}px`).join('')}`,
-        'grid-template-areas': ['rest', ...countRows.map((r) => r.area)].map((a) => `"${a}"`).join('\n'),
+        'grid-template-rows': countRows.map((r) => `minmax(${COUNT_ROW + 4}px, ${r.share}fr)`).join(' '),
+        'grid-template-areas': countRows.map((r) => `"${r.area}"`).join('\n'),
         ...(countRows.some((r) => r.when) ? { areas: Object.fromEntries(countRows.filter((r) => r.when).map((r) => [r.area, { visible: { when: r.when } }])) } : {})
       },
-      cards: [
-        { ...fill('rest', DEEP), view_layout: { 'grid-area': 'rest' } },
-        ...countRows.map((r) => ({
-          type: 'custom:lcards-button', id: `${id}_rail_${r.area}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': r.area, margin: '4px 0 0 0' },
-          // (the name leaves the number its room, and a long one is cut: nothing here is smaller than the fine size)
-          text: {
-            name: { show: false },
-            label: { content: r.name, show: true, position: 'center-left', font_size: T.fine, color: OFF, padding: { left: 8, right: Math.round(T.fine * 2.4) }, fit: { ...ONE_LINE, min_font_size: T.fine } },
-            count: { content: `{console:${r.key}}`, show: true, position: 'center-right', font_size: T.fine, color: LIGHT }
-          },
-          style: { card: { color: { background: DEEP } }, border: { radius: 0 } },
-          tap_action: r.tap_action
-        }))
-      ]
-    };
+      cards: countRows.map((r) => ({
+        type: 'custom:lcards-button', id: `${id}_rail_${r.area}`, console: id, preset: r.feed ? 'outline' : 'text-only', min_height: 0, view_layout: { 'grid-area': r.area, margin: '4px 0 0 0' },
+        // (the name leaves the number its room, and a long one is cut: nothing here is smaller than the fine size)
+        text: {
+          name: { show: false },
+          label: { content: r.name, show: true, position: 'center-left', font_size: T.fine, color: r.feed ? byFeed(r.feed, ON, OFF) : OFF, padding: { left: 8, right: Math.round(T.fine * 2.4) }, fit: { ...ONE_LINE, min_font_size: T.fine } },
+          count: { content: `{console:${r.key}}`, show: true, position: 'center-right', font_size: T.fine, color: r.feed ? byFeed(r.feed, ON, LIGHT) : LIGHT, padding: { right: 8 } }
+        },
+        // (the feed whose list is open is outlined, as the level on show is)
+        ...(r.feed ? { style: { card: { color: { background: byFeed(r.feed, PAGE, DEEP) } }, border: { color: byFeed(r.feed, ON, DEEP), radius: 0 } } } : {}),
+        tap_action: r.tap_action
+      }))
+    } : fill('fill', DEEP);
     const railFills = [railBlocks, fill('cap_b', DARK)];
     const rail = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_rail`, ...(levels ? { console: id } : {}), ...place('rail'),
@@ -2419,17 +2425,21 @@ export default {
       tap_action: { action: 'set-state', key: 'alert.index', value: n }
     });
     const rowNumbers = Array.from({ length: ROWS }, (_, n) => n + 1);
+    const NO_FEED = { key: 'alert.feed', state: '', default: true }, ONE_FEED = { key: 'alert.feed', not_state: '', default: false };
+    const several = feeds.length > 1;
     const alertList = {
       type: 'custom:lcards-layout-card', id: `${id}_alert_list`, console: id, view_layout: { 'grid-area': 'list', overflow: 'hidden' },
       layout: {
         scroll: true,
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
         // (a row holds its title and two lines of where and until when: a long area's second line stood on the title)
-        'grid-template-rows': `${T.fine + 12}px ${feeds.length > 1 ? `${T.row}px ` : ''}${rowNumbers.map(() => `${Math.round(T.row * 1.5)}px`).join(' ')} ${T.fine + 12}px minmax(0, 1fr)`,
-        'grid-template-areas': ['"head"', ...(feeds.length > 1 ? ['"order"'] : []), ...rowNumbers.map((n) => `"r_${n}"`), '"more"', '"."'].join('\n'),
+        'grid-template-rows': `${T.fine + 12}px ${feeds.length > 1 ? `${T.row}px ${T.row}px ` : ''}${rowNumbers.map(() => `${Math.round(T.row * 1.5)}px`).join(' ')} ${T.fine + 12}px minmax(0, 1fr)`,
+        'grid-template-areas': ['"head"', ...(feeds.length > 1 ? ['"order"', '"feed"'] : []), ...rowNumbers.map((n) => `"r_${n}"`), '"more"', '"."'].join('\n'),
         areas: {
           // a row is there while the list has that many alerts
           ...Object.fromEntries(rowNumbers.map((n) => [`r_${n}`, { visible: { when: { key: `alert.list.${n}.title`, not_state: '', default: false } } }])),
+          // (by severity or by feed; while it is kept to one feed, which one, with the way back to all of them)
+          ...(feeds.length > 1 ? { order: { visible: { when: NO_FEED } }, feed: { visible: { when: ONE_FEED } } } : {}),
           // and a line at its foot while more are in force than it holds
           more: { visible: { when: { key: 'alert.list.more', above: 0, default: false } } }
         }
@@ -2439,9 +2449,11 @@ export default {
           type: 'custom:lcards-button', id: `${id}_alert_list_head`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'head' },
           text: {
             name: { show: false },
-            label: { content: first ? '{console:alert.count} IN FORCE · {console:alert.place.count} OVER THE PLACE' : '{console:alert.count} IN FORCE · THE MOST SEVERE FIRST', position: 'bottom-left', font_size: T.fine, color: OFF, ...(hasRegion ? { show: { when: { key: 'view.level', at_most: 0, default: rest === 0 } } } : { show: true }) },
+            label: { content: first ? '{console:alert.count} IN FORCE · {console:alert.place.count} OVER THE PLACE' : '{console:alert.count} IN FORCE · THE MOST SEVERE FIRST', position: 'bottom-left', font_size: T.fine, color: OFF, ...(hasRegion || several ? { show: { when: allOf(...(hasRegion ? [{ key: 'view.level', at_most: 0, default: rest === 0 }] : []), ...(several ? [NO_FEED] : [])) } } : { show: true }) },
             // (from the region down the list holds what is on the map)
-            ...(hasRegion ? { on_map: { content: '{console:alert.list.total} ON THE MAP · {console:alert.count} IN FORCE', position: 'bottom-left', font_size: T.fine, color: OFF, show: { when: { key: 'view.level', above: 0, default: rest > 0 } } } } : {})
+            ...(hasRegion ? { on_map: { content: '{console:alert.list.total} ON THE MAP · {console:alert.count} IN FORCE', position: 'bottom-left', font_size: T.fine, color: OFF, show: { when: allOf({ key: 'view.level', above: 0, default: rest > 0 }, ...(several ? [NO_FEED] : [])) } } } : {}),
+            // (one feed's: all it has in force, wherever the map looks)
+            ...(several ? { of_feed: { content: '{console:alert.list.total} OF {console:alert.count} IN FORCE', position: 'bottom-left', font_size: T.fine, color: OFF, show: { when: ONE_FEED } } } : {})
           }
         },
         // (several feeds can be one list by severity, or feed after feed)
@@ -2457,6 +2469,24 @@ export default {
               tap_action: { action: 'set-state', key: 'alert.order', value: by }
             };
           })
+        }] : []),
+        ...(several ? [{
+          type: 'custom:lcards-layout-card', id: `${id}_alert_feed`, view_layout: { 'grid-area': 'feed' },
+          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
+          cards: [
+            {
+              type: 'custom:lcards-button', id: `${id}_alert_feed_name`, console: id, preset: 'outline', min_height: 0,
+              text: { name: { show: false }, ...Object.fromEntries(feeds.map((f) => [`of_${f.id}`, { content: f.name, position: 'center', font_size: T.control, color: ON, fit: ONE_LINE, show: { when: { key: 'alert.feed', state: f.id, default: false } } }])) },
+              style: { card: { color: { background: PAGE } }, border: { color: ON } },
+              tap_action: { action: 'none' }
+            },
+            {
+              type: 'custom:lcards-button', id: `${id}_alert_feed_all`, console: id, preset: 'outline', min_height: 0,
+              text: { name: { show: false }, label: { content: 'ALL FEEDS', show: true, position: 'center', font_size: T.control, color: OFF } },
+              style: { card: { color: { background: DEEP } }, border: { color: DEEP } },
+              tap_action: { action: 'set-state', key: 'alert.feed', value: null }
+            }
+          ]
         }] : []),
         ...rowNumbers.map(alertRow),
         {
@@ -2694,7 +2724,7 @@ export default {
         more: { content: anyCentral ? `[[[ return '{console:alert.place.count} OVER ' + ${SELECTED_NAME} + ' · UNTIL {console:alert.place.until} ▸'; ]]]` : '{console:alert.place.count} OVER {console:place.name} · UNTIL {console:alert.place.until} ▸', show: true, position: 'center-right', font_size: T.fine }
       },
       style: { card: { color: { background: bySeverity('alert.place.severity') } } },
-      tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.index': 1 } }
+      tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 1 } }
     } : null;
 
     // ── Your own instruments: a column beside the street map, at the local level, of the selected place's own

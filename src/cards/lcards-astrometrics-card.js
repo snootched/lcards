@@ -1576,6 +1576,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             // (and `<select_key>.order`: the list by severity or by feed; a frame reads it)
             const order = this._runtime?.followSource({ key: `${o.select_key}.order`, console: consoleId }, cardConsole);
             if (order) { consoleSources.add(order); this._centreSources.push(order); }
+            // (and `<select_key>.feed`: the list of one feed)
+            const only = this._runtime?.followSource({ key: `${o.select_key}.feed`, console: consoleId }, cardConsole);
+            if (only) { consoleSources.add(only); this._centreSources.push(only); }
         }
         for (const z of this._zonePoints) tracked.add(z.entityId);
         this._consoleSources = [...consoleSources];
@@ -1878,7 +1881,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * (a band on a timeline), so any card can show it; a tap on none clears them.
      * The values stay on this page: another display on the console keeps its own selection,
      * and an alert's text is longer than a saved value may be.
-     * @param {{ object: string, config: any, area: any | null, index?: number | null, quiet?: boolean }} tap - index: its place among the areas in force, 1 the most severe; quiet: no sound (a step: the button made its own)
+     * @param {{ object: string, config: any, area: any | null, index?: number | null, quiet?: boolean, everyFeed?: boolean }} tap - everyFeed: it is not of the feed the list is kept to (`<key>.feed`), which is let go; index: its place among the areas in force, 1 the most severe; quiet: no sound (a step: the button made its own)
      */
     _onAreaTap(tap) {
         const consoleId = this._areaConsole(tap.config);
@@ -1897,6 +1900,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._areaIndex.set(`${consoleId}|${key}`, a ? tap.index ?? null : null);
         consoles.set(consoleId, {
             [`${key}.id`]: a ? String(a.id) : null,
+            ...(a && tap.everyFeed ? { [`${key}.feed`]: null } : {}),
             [`${key}.index`]: a ? tap.index ?? null : null,
             // (the id of the point at the selected area's middle: a stand-in point takes the camera there)
             [`${key}.point`]: a && tap.object ? `${tap.object}.selected` : null,

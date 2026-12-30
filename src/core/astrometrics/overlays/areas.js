@@ -349,6 +349,12 @@ export function buildAreas(cfg, ctx) {
   let view = null;
   /** How the list is ordered: the console key `<select_key>.order` */
   let order = 'severity';
+  /** The feed the list is of: the console key `<select_key>.feed`; null: every feed (or one that no object of the group draws) @returns {string | null} */
+  const onlyNow = () => {
+    const of = ctx.consoleValue?.(`${cfg.select_key}.feed`, cfg.console);
+    return typeof of === 'string' && of && group().some((o) => o.config?.feed === of) ? of : null;
+  };
+  /** @type {string | null} */ let only = null;
   /**
    * The list follows the map on show (`list: in_view` on an object of the group). Not while the camera
    * flies, nor while an area is selected: the camera goes to that one, and BACK and NEXT keep their list.
@@ -356,8 +362,10 @@ export function buildAreas(cfg, ctx) {
    */
   const viewMoved = () => {
     const by = ctx.consoleValue?.(`${cfg.select_key}.order`, cfg.console) === 'feed' ? 'feed' : 'severity';
-    const turned = by !== order;
+    const of = onlyNow();
+    const turned = by !== order || of !== only;
     order = by;
+    only = of;
     const peers = group();
     let next = null;
     if (peers.some((o) => o.config?.list === 'in_view')) {
@@ -369,8 +377,14 @@ export function buildAreas(cfg, ctx) {
     view = next;
     return true;
   };
-  /** Those of the areas that the list is of */
-  const listed = (/** @type {any[]} */ areas) => (view ? areas.filter((a) => areaInView(a, /** @type {any} */ (view))) : areas);
+  /** Those of the areas that are on the map the list follows */
+  const inMapView = (/** @type {any[]} */ areas) => (view ? areas.filter((a) => areaInView(a, /** @type {any} */ (view))) : areas);
+
+  /**
+   * The areas the list is of: one feed's, wherever the map looks, or those of every feed on the map.
+   * @param {{ feed: string, inForce: any[] }[]} peers @param {string | null} of
+   */
+  const listed = (peers, of) => (of ? mergeAreas(peers.filter((x) => x.feed === of).map((x) => x.inForce)) : inMapView(mergeAreas(peers.map((x) => x.inForce))));
 
   /** Tell the card what is in force: how many, which of them cover the place it watches, the list (it writes them to the console) */
   const tell = () => {
@@ -380,7 +394,7 @@ export function buildAreas(cfg, ctx) {
     const peers = group().map((o) => o.areasNow());
     const place = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
     const all = mergeAreas(peers.map((x) => x.inForce));
-    const report = { ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(all), order), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
+    const report = { ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(peers, onlyNow()), order), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
     // (its hours are written as hours from now: told again as they pass, when the feed is received again)
     const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
     if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
@@ -559,10 +573,10 @@ export function buildAreas(cfg, ctx) {
     const set = feedNow();
     return { feed, inForce: chooseAreas(areas, choiceNow()), known, enabled: set.status === 'loading' || (set.status === 'error' && !set.fetched) ? null : set.status !== 'disabled' && set.status !== 'unknown' };
   };
-  /** The group's areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them */
-  /** @type {any} */ (out).areasList = () => {
+  /** The group's areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them; `everyFeed`: whatever feed the list is kept to */
+  /** @type {any} */ (out).areasList = (/** @type {boolean} */ everyFeed = false) => {
     const at = placesNow().at;
-    return areasInOrder(listed(mergeAreas(group().map((o) => o.areasNow().inForce))), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, order);
+    return areasInOrder(listed(group().map((o) => o.areasNow()), everyFeed ? null : onlyNow()), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, order);
   };
   /** Whether it draws an area now */
   /** @type {any} */ (out).showsArea = (/** @type {any} */ area) => !!area && shown.some((a) => a.id === area.id && a.feed === area.feed);

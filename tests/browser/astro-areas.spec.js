@@ -388,6 +388,24 @@ test('two feeds with one select_key are one list: one count, one selection, a co
     await expect.poll(sources, { timeout: 10_000 }).toEqual([true, true, false, false]);
     await order('severity');
     await expect.poll(sources, { timeout: 10_000 }).toEqual([false, false, false, false]);
+    // one feed's list: its areas alone, the count of all as it was; a step stays in it
+    const only = (feed) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.feed': v }), feed);
+    await only('alerts_canada');
+    await expect.poll(() => value('alert.list.total'), { timeout: 10_000 }).toBe(3);
+    expect([await value('alert.count'), await value('alert.list.1.title'), await value('alert.list.4.title') ?? null]).toEqual([4, 'wind warning', null]);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.index': 4 }));
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('wind warning');
+    // a tap on another feed's area lets go of the feed, and finds its place in the list of all
+    const mine = await page.locator('#mount > *').getByText('TORNADO', { exact: true }).boundingBox();
+    await page.mouse.click(mine.x + mine.width / 2, mine.y + mine.height / 2);
+    await expect.poll(() => value('alert.title'), { timeout: 10_000 }).toBe('tornado warning');
+    expect([await value('alert.feed') ?? null, await value('alert.index')]).toEqual([null, 1]);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.index': null }));
+    // a feed that no object draws: the list is of every feed
+    await only('nobody');
+    await expect.poll(() => value('alert.list.total'), { timeout: 10_000 }).toBe(4);
+    await only(null);
+    await page.waitForTimeout(500);
     // a step selects across the feeds: one is marked, the other only steps back
     const step = (n) => page.evaluate((i) => /** @type {any} */ (window).lcards.core.consoleStateService.set('feeds_test', { 'alert.index': i }), n);
     await step(1);
@@ -400,6 +418,9 @@ test('two feeds with one select_key are one list: one count, one selection, a co
     await expect.poll(async () => [(await info(page, 'mine')).selected, (await info(page, 'canada')).selected]).toEqual([null, 'ont.WDW']);
     // a tap takes the most severe under it, a second one the next, across the feeds
     await step(null);
+    // (put away: the next tap on the same spot starts with the most severe again; the label is drawn anew for a moment)
+    await expect.poll(() => value('alert.title').then((t) => t ?? null)).toBe(null);
+    await page.waitForTimeout(500);
     const name = await page.locator('#mount > *').getByText('TORNADO', { exact: true }).boundingBox();
     const at = { x: name.x + name.width / 2, y: name.y + name.height / 2 };
     await page.mouse.click(at.x, at.y);

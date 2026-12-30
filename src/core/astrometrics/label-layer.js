@@ -52,6 +52,8 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {string} marker - the shape drawn: a built-in name, `image` for a file, `none`
  * @property {number | null} [markerSize] - its width and height, px (null: the shape's own)
  * @property {string | null} [markerSrc] - the file of an `image` marker
+ * @property {boolean} [markerBorder] - a dark edge round the marker
+ * @property {boolean} [textBorder] - a dark edge round its text (a map's place names)
  * @property {boolean} [markerTint] - an `image` marker is painted in the point's colour
  * @property {[number, number] | null} fade - distance where it starts fading, and where it is gone
  * @property {number} minDistance
@@ -668,6 +670,9 @@ const CSS = `
 .astro-label.fy .cell.r1 { grid-row: 3 !important; justify-content: flex-start; }
 .astro-label.fy .cell.r3 { grid-row: 1 !important; justify-content: flex-end; }
 .astro-label .mk { display: inline-flex; transition: transform var(--ha-animation-duration-fast, 150ms); }
+/* a dark edge, so a mark or a name reads over bright cloud (a marker's border, a map's place names) */
+.astro-label .mk.edge { filter: drop-shadow(0 0 1px var(--primary-background-color, black)) drop-shadow(0 0 1.5px var(--primary-background-color, black)) drop-shadow(0 0 2px var(--primary-background-color, black)); }
+.astro-label.edge .f { text-shadow: 0 0 2px var(--primary-background-color, black), 0 0 3px var(--primary-background-color, black), 0 0 5px var(--primary-background-color, black); }
 .astro-label.sel .mk { transform: scale(var(--astro-selected-scale, 1)); }
 .astro-label.lead .cell.c3 { padding-left: var(--astro-lead); }
 .astro-label.lead .cell.c1 { padding-right: var(--astro-lead); }
@@ -759,6 +764,8 @@ export class LabelLayer {
   constructor(host, { snap = false } = {}) {
     this.root = document.createElement('div');
     this.root.className = 'astro-labels';
+    /** The pointers' colour while their point is not selected (`labels.pointer.color`) @type {string | null} */
+    this._pointerColor = null;
     const style = document.createElement('style');
     style.textContent = CSS;
     this.root.append(style);
@@ -853,7 +860,7 @@ export class LabelLayer {
     // (its own `selected` setting, else what was tapped)
     it.selected = it.picked ?? it.id === this._tapped;
     const el = document.createElement('div');
-    el.className = 'astro-label';
+    el.className = it.textBorder ? 'astro-label edge' : 'astro-label';
     el.dataset.id = it.id;
     // (a label built again within its tap's flash: it flashes too)
     if (performance.now() - (this._flashed.get(it.id) ?? -Infinity) < FLASH_MS) el.classList.add('tapped');
@@ -880,7 +887,7 @@ export class LabelLayer {
     const center = cell('center');
     const mk = it.marker !== 'none' ? document.createElement('span') : null;
     if (mk) {
-      mk.className = 'mk';
+      mk.className = it.markerBorder ? 'mk edge' : 'mk';
       center.append(mk);
     }
     /** @type {LabelEls['fields']} */
@@ -1169,7 +1176,7 @@ export class LabelLayer {
     }
     // (a pointer is a control: it is not dimmed with a point that is drawn fainter, an unselected place)
     const op = it.alphaScale > 0 ? Math.round(Math.min(1, it.alpha / it.alphaScale) * 100) / 100 : 0;
-    const color = (it.selected ? it.selectedColor : it.color) ?? '';
+    const color = (it.selected ? it.selectedColor : this._pointerColor ?? it.color) ?? '';
     // the arrow on the side the point lies: before the name toward the left, after it toward the right (a block's stays at the left)
     const right = Math.cos(edge.angle) >= 0;
     const key = `${edge.x.toFixed(1)} ${edge.y.toFixed(1)} ${edge.angle.toFixed(2)} ${op} ${color}`;
@@ -1233,9 +1240,11 @@ export class LabelLayer {
   /**
    * How a pointer at the frame's edge is drawn (`labels.pointer.shape`): `plate`, an outlined plate with
    * the arrow, the name and the distance in it; or `block`, the arrow in a cell of its own beside a block.
-   * @param {{ shape?: string }} [pointer]
+   * `color`: their colour while the point is not selected (a CSS value; none: the point's own).
+   * @param {{ shape?: string, color?: string | null }} [pointer]
    */
-  setPointerLook({ shape = 'plate' } = {}) {
+  setPointerLook({ shape = 'plate', color = null } = {}) {
+    this._pointerColor = color;
     this.root.classList.toggle('pointer-block', shape === 'block');
   }
 

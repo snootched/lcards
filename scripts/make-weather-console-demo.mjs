@@ -28,7 +28,7 @@ const raw = JSON.parse(readFileSync(new URL('../custom_components/lcards/weather
 const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([id, l]) => [id, { ...l, sources: l.sources ?? [l], source: (l.sources ?? [l])[0].source }])) };
 
 // the area feeds as the integration lists them: Canada's switched on, any other built-in one off (its row shows once it is on)
-const areas = Object.fromEntries(Object.entries(raw.areas).map(([id, f]) => [id, { ...f, credit: raw.sources?.[f.source], enabled: id === 'alerts_canada' }]));
+const areas = Object.fromEntries(Object.entries(raw.areas).map(([id, f]) => [id, { ...f, credit: raw.sources?.[f.source], enabled: id === 'alerts_canada' || id === 'alerts_germany' }]));
 
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
 /** What both consoles ask for */

@@ -377,7 +377,7 @@ export function buildMap(cfg, ctx) {
                     id: `${id}.name.${slug}`, object: cfg.id, xyz: [p.x, 0, p.z], label: p.name.toUpperCase(),
                     style: parts.names.style ?? (p.rank === 0 ? 'major' : p.rank === 1 ? 'minor' : 'tiny'), color: parts.names.color ?? COLORS.names,
                     // a name on a map is always there: it moves to a free side when it can, and is never hidden by another label
-                    marker: 'none', priority: 40 - p.rank * 6, overlap: true, tap_action: { action: 'none' }
+                    marker: 'none', _textBorder: true, priority: 40 - p.rank * 6, overlap: true, tap_action: { action: 'none' }
                 };
             });
         }
@@ -397,7 +397,7 @@ export function buildMap(cfg, ctx) {
             return {
                 id: `${id}.name.${slug}`, object: cfg.id, xyz: [p.x, 0, p.z], label: p.name.toUpperCase(),
                 style: parts.names.style ?? (p.population >= 1_000_000 ? 'minor' : 'tiny'), color: parts.names.color ?? COLORS.names,
-                marker: 'dot', priority: 20 + Math.min(19, Math.round(Math.log10(Math.max(p.population, 1)) * 2)), overlap: true, tap_action: { action: 'none' }
+                marker: { shape: 'dot', border: true }, _textBorder: true, priority: 20 + Math.min(19, Math.round(Math.log10(Math.max(p.population, 1)) * 2)), overlap: true, tap_action: { action: 'none' }
             };
         });
     };

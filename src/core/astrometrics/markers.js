@@ -35,22 +35,24 @@ export const MARKER_SIZE = { dot: 10, triangle: 12, diamond: 12, square: 10, ret
 export const MARKER_IMAGE_SIZE = 32;
 
 /**
- * A point's `marker` as it is drawn: a built-in name, or `{ shape, src, size, tint }`.
+ * A point's `marker` as it is drawn: a built-in name, or `{ shape, src, size, tint, border }`.
  * `shape` is the built-in drawn (`image` for a file, `none` for nothing), `size` its width
  * and height in px (null: the shape's own), `src` the file, `tint` whether the file is
  * painted in the point's colour (its see-through parts are what shapes it) or keeps its own.
+ * `border`: a dark edge round it, so it reads on a bright map.
  * @param {any} marker
- * @returns {{ shape: string, size: number | null, src: string | null, tint: boolean }}
+ * @returns {{ shape: string, size: number | null, src: string | null, tint: boolean, border: boolean }}
  */
 export function markerOf(marker) {
-  const none = { shape: 'none', size: null, src: null, tint: true };
+  const none = { shape: 'none', size: null, src: null, tint: true, border: false };
   if (typeof marker === 'string') return /** @type {readonly string[]} */ (MARKERS).includes(marker) ? { ...none, shape: marker } : none;
   if (!marker || typeof marker !== 'object' || Array.isArray(marker)) return none;
+  const border = marker.border === true;
   const n = Number(marker.size);
   const size = marker.size !== undefined && marker.size !== null && Number.isFinite(n) && n > 0 ? Math.min(256, Math.max(4, n)) : null;
-  if (typeof marker.src === 'string' && marker.src.trim()) return { shape: 'image', size: size ?? MARKER_IMAGE_SIZE, src: marker.src.trim(), tint: marker.tint !== false };
+  if (typeof marker.src === 'string' && marker.src.trim()) return { shape: 'image', size: size ?? MARKER_IMAGE_SIZE, src: marker.src.trim(), tint: marker.tint !== false, border };
   const shape = typeof marker.shape === 'string' && /** @type {readonly string[]} */ (MARKERS).includes(marker.shape) ? marker.shape : 'none';
-  return { ...none, shape, size: shape === 'none' ? null : size };
+  return { ...none, shape, size: shape === 'none' ? null : size, border: border && shape !== 'none' };
 }
 
 /**
