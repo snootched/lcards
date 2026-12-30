@@ -84,6 +84,13 @@ export function readingRows(resolved, now, ahead, states, forecasts = {}) {
 }
 
 /**
+ * Whether an entity is an extra of a weather service (its icon code, its count of warnings): the consoles
+ * show it only when the place names it (PlacesService.ownEntities).
+ * @param {Source} source @param {string} entity @returns {boolean}
+ */
+export const isExtra = (source, entity) => !!source.weather && source.others.includes(entity);
+
+/**
  * How a source came to a place: linked by hand (then it can be removed), or with an area or a label.
  * @param {ResolvedPlace} resolved @param {Source} source @param {any} hass
  * @returns {{ linked: boolean, area: string | null, label: string | null }}
@@ -92,7 +99,8 @@ export function sourceOrigin(resolved, source, hass) {
     const { place } = resolved;
     const mine = resolved.entities.filter((e) => (hass?.entities?.[e]?.device_id ?? e) === source.id);
     const device = hass?.devices?.[source.id];
-    const linked = place.devices.includes(source.id) || mine.some((e) => place.entities.includes(e));
+    // (an extra of a weather service that got a tile is not what brought the service)
+    const linked = place.devices.includes(source.id) || mine.some((e) => place.entities.includes(e) && !isExtra(source, e));
     const areas = new Set([device?.area_id, ...mine.map((e) => hass?.entities?.[e]?.area_id)]);
     const area = place.areas.find((a) => areas.has(a)) ?? null;
     const labels = new Set([...(device?.labels ?? []), ...mine.flatMap((e) => hass?.entities?.[e]?.labels ?? []), ...[...areas].flatMap((a) => (a ? hass?.areas?.[a]?.labels ?? [] : []))]);

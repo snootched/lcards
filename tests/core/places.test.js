@@ -411,6 +411,12 @@ test('the service: a place\'s own entities are what it names or a station brings
     await s.load();
     assert.deepEqual(s.ownEntities('toronto').sort(), ['binary_sensor.dock', 'sensor.garden_battery']);
     assert.deepEqual(s.ownEntities('gone'), []);
+    // (one that was given a tile on the Places page is named by the place)
+    const { s: asked, hass: there } = service({ places: [{ id: 'toronto', name: 'Toronto', entities: ['weather.island', 'sensor.ec_icon'] }] });
+    there.states['sensor.ec_icon'] = hass.states['sensor.ec_icon']; there.entities['sensor.ec_icon'] = hass.entities['sensor.ec_icon'];
+    asked.updateHass({ ...there });
+    await asked.load();
+    assert.deepEqual(asked.ownEntities('toronto'), ['sensor.ec_icon']);
 });
 
 test('a draft is edited without storing, and hears states and forecasts as the service does', async () => {

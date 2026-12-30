@@ -17,7 +17,7 @@ import { fetchLabelRegistry } from '../../utils/ha-targets.js';
 import { placeId, placesFromZones, sensorsFor, placeMoves, hasWeather, NEAREST_KM, KM_PER_MILE } from '../../core/places/place-record.js';
 import { showConfirmDeleteDialog, showPromptDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-message.js';
-import { READING_NAMES, FIRST_READINGS, readingLabel, placeLine, distanceLabel, sourceLine, integrationWords, readingRows, sourceOrigin, withLink, withoutLink, withoutSource, withOrder, withReading } from './places-view-model.js';
+import { READING_NAMES, FIRST_READINGS, readingLabel, placeLine, distanceLabel, sourceLine, integrationWords, readingRows, sourceOrigin, isExtra, withLink, withoutLink, withoutSource, withOrder, withReading } from './places-view-model.js';
 
 /** @typedef {import('../../core/places/place-record.js').Place} Place */
 /** @typedef {import('../../core/places/place-record.js').ResolvedPlace} ResolvedPlace */
@@ -431,11 +431,15 @@ export class LCARdSPlacesView extends LitElement {
                         ${origin.linked ? this._removeButton(s.name, () => this._store(withoutSource(place, s, this.hass))) : nothing}
                         <ha-icon-button class="chevron" .label=${open ? `Hide the sensors of ${s.name}` : `Show the sensors of ${s.name}`} @click=${toggle}><ha-icon icon=${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}></ha-icon></ha-icon-button>
                     </div>
-                    ${open ? html`<div class="sensors">${entities.map((id) => html`<div class="sensor" data-entity=${id}>
+                    ${open ? html`<div class="sensors">${entities.map((id) => {
+                        // (what is none of the readings: one's own sensor always has a tile, a service's extra when it is asked for)
+                        const extra = isExtra(s, id), tile = !extra || place.entities.includes(id);
+                        return html`<div class="sensor" data-entity=${id}>
                         <span class="grow">${this._name(id)}</span>
-                        <span class="hint">${id === s.weather ? 'weather and forecast' : reads[id] ?? 'as itself'}</span>
+                        <span class="hint">${id === s.weather ? 'weather and forecast' : reads[id] ?? (tile ? 'a tile at Local' : 'not shown')}</span>
+                        ${extra && this._admin ? html`<ha-button class="link" appearance="plain" size="s" data-tile=${tile ? 'on' : 'off'} @click=${() => this._store(tile ? withoutLink(place, 'entity', id) : withLink(place, 'entity', id))}>${tile ? 'remove the tile' : 'add a tile'}</ha-button>` : nothing}
                         ${this._admin ? html`<ha-button class="link" appearance="plain" size="s" @click=${() => this._store({ ...place, exclude: [...place.exclude, id] })}>leave out</ha-button>` : nothing}
-                    </div>`)}</div>` : nothing}
+                    </div>`; })}</div>` : nothing}
                 </div>`;
             })}</div>
         </ha-sortable>`;

@@ -134,7 +134,7 @@ cards:
 ```
 
 ::: details More about what a place has
-- **A weather service's extras** (an icon code, a count of warnings) are not among the entities. An entity you add to the place yourself always is, unless it is one of the readings.
+- **A weather service's extras** (an icon code, a count of warnings) are not among the entities. One you give a tile on the [Places page](../configuration/weather-sources#places) is, and so is any entity you add to the place yourself, unless it is one of the readings.
 - **One card is enough.** Give `state_key` to a single card that always shows, such as the one with the place's name.
 :::
 

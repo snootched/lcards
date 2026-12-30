@@ -106,7 +106,7 @@ test('places from zones, a second service, a source for one reading and for its 
 
     // a sensor left out, and taken back
     await detail.locator('.source .chevron').first().click();
-    await detail.locator('.sensor').nth(1).locator('.link').click();
+    await detail.locator('.sensor').nth(1).locator('.link', { hasText: 'leave out' }).click();
     await expect(detail.locator('.left-out')).toBeVisible();
     await detail.locator('.left-out .link').click();
     await expect(detail.locator('.left-out')).toHaveCount(0);

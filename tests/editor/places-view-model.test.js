@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readPlaces, resolvePlace } from '../../src/core/places/place-record.js';
 import { weatherNow } from '../../src/core/places/place-weather.js';
 import { PLACE_READINGS } from '../../src/core/places/readings.js';
-import { READING_NAMES, readingLabel, placeLine, sourceLine, readingRows, sourceOrigin, withLink, withoutLink, withoutSource, withOrder, withReading } from '../../src/panels/components/places-view-model.js';
+import { READING_NAMES, readingLabel, placeLine, sourceLine, readingRows, sourceOrigin, isExtra, withLink, withoutLink, withoutSource, withOrder, withReading } from '../../src/panels/components/places-view-model.js';
 
 const entry = (/** @type {string} */ device_id, /** @type {any} */ more = {}) => ({ device_id, labels: [], ...more });
 const hass = /** @type {any} */ ({
@@ -49,6 +49,14 @@ test('how a source came: linked by hand, with an area, or with a label', () => {
     const r = resolvePlace(place, hass);
     assert.deepEqual(r.sources.map((s) => [s.id, sourceOrigin(r, s, hass)]), [
         ['a', { linked: true, area: null, label: null }], ['g', { linked: false, area: 'yard', label: null }], ['b', { linked: false, area: null, label: 'lake' }]]);
+});
+
+test('a weather service\'s extra that gets a tile is named by the place, and is not what linked the service', () => {
+    const more = { ...hass, states: { ...hass.states, 'sensor.b_warnings': { state: '2', attributes: {} }, 'sensor.garden_battery': { state: '80', attributes: {} } }, entities: { ...hass.entities, 'sensor.b_warnings': entry('b'), 'sensor.garden_battery': entry('g', { area_id: 'yard' }) } };
+    const named = withLink(place, 'entity', 'sensor.b_warnings'), r = resolvePlace(named, more), of = (/** @type {string} */ id) => /** @type {any} */ (r.sources.find((s) => s.id === id));
+    assert.deepEqual([isExtra(of('b'), 'sensor.b_warnings'), isExtra(of('b'), 'weather.b'), isExtra(of('g'), 'sensor.garden_battery')], [true, false, false]);
+    assert.deepEqual(sourceOrigin(r, of('b'), more), { linked: false, area: null, label: 'lake' });
+    assert.deepEqual(withoutLink(named, 'entity', 'sensor.b_warnings'), withLink(place, 'entity', 'weather.a'));
 });
 
 test('links are added once and removed; a place whose zone goes is at its first zone', () => {
