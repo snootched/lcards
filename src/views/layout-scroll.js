@@ -49,7 +49,7 @@ export const layoutScrollStyles = css`
         line-height: 1;
         text-transform: uppercase;
         white-space: nowrap;
-        color: var(--primary-text-color);
+        color: var(--lcars-card-top-text, var(--primary-text-color));
         background: var(--lcars-card-top-color, var(--lcards-gray-dark));
         -webkit-tap-highlight-color: transparent;
     }

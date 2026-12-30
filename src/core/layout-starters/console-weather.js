@@ -33,10 +33,24 @@ const R = 20;
 const PLAY_INTERVAL = 250;
 /** PLAY's speed on a fresh display, hours a second (an hour every PLAY_INTERVAL) */
 const PLAY_RATE = 4;
+// The console's colours are the theme's own roles, so it changes with the theme as the rest of the dashboard does
+// (the maintainer, 2026-12-29): the main structure, the second tone, the accent, and the dark structure
 const ON = 'theme:colors.card.buttonOn';
-const OFF = 'theme:colors.card.buttonOff';
+/** The rail's blocks, a block at rest, and small words on the page (bright enough for them in every HA-LCARS theme) */
+const OFF = 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))';
+/** The frame: the sweep and the header's bars */
+const SWEEP = 'var(--lcars-ui-primary, var(--lcards-gray))';
+/** The other tone of the structure: what was observed on the timeline */
+const MID = 'var(--lcars-ui-primary, var(--lcards-gray))';
 /** A count's cell beside a block's name, and a dark control (a step, a switch that is off) */
 const DARK = 'theme:colors.card.topColor';
+/** A map's sea, land and names are its ground, as the black behind a tile is, and grey in every theme; its borders and roads are in the theme's accent */
+const GROUND = 'var(--lcards-gray-medium-light)';
+const MAP_GREYS = {
+  land: { color: `color-mix(in srgb, ${GROUND} 10%, black)` },
+  water: { color: GROUND, fill: `color-mix(in srgb, ${GROUND} 25%, black)` },
+  rivers: { color: GROUND }, states: { color: 'var(--lcards-gray)' }, names: { color: GROUND }
+};
 /** What asks for attention: an alert in force */
 const ALERT = 'theme:colors.status.error';
 /**
@@ -48,11 +62,13 @@ const bySeverity = (key, none = AREA_COLORS[0]) => ({ map_range: { key, 'above:2
 /** How wide the bar on a place's tile is while an alert is over the place, px */
 const ALERT_BAR = 6;
 /** A tile inside the content area (a reading, a place, a switch that is off): nearly the page's own background */
-const DEEP = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))';
+const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 /** A tile with nothing to say: between a tile and the page */
-const DIM = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 16%, var(--primary-background-color, black))';
+const DIM = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 16%, var(--primary-background-color, black))';
 /** A selected tile inside the content area: a tint of the lit colour */
 const TINT = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 24%, var(--primary-background-color, black))';
+/** A darker tone of the lit colour: the source's cell of a layer that is on */
+const LIT_CELL = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))';
 /** Text on a dark block or tile */
 const LIGHT = 'var(--primary-text-color)';
 /** A selected place's reticle: an orange that stands off a map drawn in the lit colour (the maintainer, 2026-12-27) */
@@ -63,6 +79,38 @@ const LEAD = 5;
 // (with black beside it, as the pointers at the map's edge have: under HA-LCARS the variable alone is not
 // usable inside the map's labels, and a plate without it is see-through)
 const PAGE = 'var(--primary-background-color, black)';
+/** The text on each block: the partner a theme gives with the role's colour, dark on a light block and light on a dark one */
+const INKS = new Map([
+  [ON, 'var(--lcars-ui-tertiary-text, black)'], [OFF, 'var(--lcars-ui-secondary-text, black)'], [DARK, `var(--lcars-card-top-text, ${LIGHT})`],
+  [LIT_CELL, LIGHT], [ALERT, 'black']
+]);
+/**
+ * The text colour for a background: a colour, or a map of them by a key or a state.
+ * @param {any} background @returns {any} undefined where a colour in it is none of the console's blocks
+ */
+function inkOn(background) {
+  if (typeof background === 'string') return INKS.get(background);
+  if (!background || typeof background !== 'object') return undefined;
+  /** @type {Record<string, any>} */
+  const ink = {};
+  for (const [k, v] of Object.entries(background)) {
+    ink[k] = k === 'key' ? v : inkOn(v);
+    if (ink[k] === undefined) return undefined;
+  }
+  return ink;
+}
+/** The words on the console's blocks in the colour that goes with each block; a word with a colour that says something keeps it @param {any[]} cards @returns {any[]} */
+function inked(cards) {
+  const plain = (/** @type {any} */ c) => c === undefined || c === LIGHT || c === PAGE || (!!c && typeof c === 'object' && Object.entries(c).every(([k, v]) => k === 'key' || plain(v)));
+  return cards.map((card) => {
+    const on = inkOn(card.style?.card?.color?.background);
+    const text = card.text && Object.fromEntries(Object.entries(card.text).map(([name, field]) => {
+      const color = field?.background !== undefined ? inkOn(field.background) : on;
+      return [name, color !== undefined && field.show !== false && plain(field.color) ? { ...field, color } : field];
+    }));
+    return { ...card, ...(text ? { text } : {}), ...(Array.isArray(card.cards) ? { cards: inked(card.cards) } : {}) };
+  });
+}
 /** What a plate's icon says: this is the spot (a place), this is where they are now (a person, a device) */
 const PLACE_ICON = 'mdi:map-marker', TRACKER_ICON = 'mdi:crosshairs-gps';
 /**
@@ -914,8 +962,6 @@ export default {
       type: 'custom:lcards-button', id: `${id}_layers_${name}`, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `h_${name}` },
       text: { name: { show: false }, label: { content: text, show: true, position: 'bottom-left', font_size: T.fine, color: OFF } }
     });
-    /** A darker tone of the lit colour: the source's cell of a layer that is on */
-    const LIT_CELL = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))';
     // A layer's row is one of two, of which the layer's switch shows one: off, a block with its name and its
     // source's cell; on, a taller lit block with the time of its picture (and its state) under the name, and
     // under the block its level, as wide as the row.
@@ -1134,7 +1180,7 @@ export default {
           tap_action: selectTracker(t)
         })),
         {
-          id: `${id}_tcard_${level}_${t.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
+          id: `${id}_tcard_${level}_${t.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: ON,
           // (its card: while it is the open one, the trackers show and the rail's CARDS switch is on)
           visible: { when: [{ key: 'tracker', state: t.id, default: false }, ...trackersShown, ...cardsShown, ...(levels ? [atLevel(level)] : [])] },
           card: {
@@ -1244,7 +1290,7 @@ export default {
             const cell = (/** @type {string} */ area) => (inWords ? { view_layout: { 'grid-area': area } } : {});
             return [{
             // (its colour is the line's: the lit colour, as the selected reticle's)
-            id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
+            id: `${id}_card_${level}_${p.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: ON,
             visible: { when: [
               ...(places.length > 1 ? [{ key: 'place', state: p.id, default: p === resting }] : []),
               { key: 'drawer.place', state: false, default: true },
@@ -1345,7 +1391,7 @@ export default {
       // the same keys. It keeps that centre: the camera flies across it to whatever is selected. It
       // fades in as the level goes from 0 to 1 (and out again toward 2).
       ...(levels && places.length ? [{
-        type: 'map', id: `${id}_region`, latlon: { point: pointOf(resting) }, span: regionWidth, size: R * 3, endless: true, detail,
+        type: 'map', id: `${id}_region`, latlon: { point: pointOf(resting) }, span: regionWidth, size: R * 3, endless: true, detail, ...MAP_GREYS,
         opacity: { map_range: shownAt(1) },
         ...(layers.length ? { layers: weatherLayers(false) } : {})
       }] : []),
@@ -1353,7 +1399,7 @@ export default {
       // AREA: a map of the country round what the camera looks at, between the region and the streets, with
       // the same weather layers: at this width the radar shows a cell of rain and which side of the town it is on
       ...(hasArea && places.length ? [{
-        type: 'map', id: `${id}_area`, at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: AREA_SPAN, size: R * 3, endless: true, detail: 'high',
+        type: 'map', id: `${id}_area`, at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: AREA_SPAN, size: R * 3, endless: true, detail: 'high', ...MAP_GREYS,
         opacity: { map_range: shownAt(LV.area) },
         ...(layers.length ? { layers: weatherLayers(false) } : {})
       }] : []),
@@ -1361,7 +1407,7 @@ export default {
       // LOCAL: a street map of a few kilometres round what the camera looks at, standing at that spot of
       // the regional map, so the level changes on one target. It starts the first time it shows.
       ...(hasLocal && places.length ? [{
-        type: 'map', id: `${id}_streets`, render: 'streets', at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: LOCAL_SPAN, size: R * 3, endless: true,
+        type: 'map', id: `${id}_streets`, render: 'streets', at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: LOCAL_SPAN, size: R * 3, endless: true, ...MAP_GREYS,
         opacity: { map_range: shownAt(LV.local) }
       }] : []),
       ...overStreets]
@@ -1428,7 +1474,7 @@ export default {
       {
         type: 'custom:lcards-button', id: `${id}_north`, preset: 'lozenge', min_height: 0, view_layout: { 'grid-area': 'north', margin: `0 0 ${GROUP}px 0` },
         text: { name: { show: false }, label: { content: 'NORTH UP', show: true, position: 'center', font_size: T.fine, color: OFF } },
-        style: { card: { color: { background: DEEP } } },
+        style: { card: { color: { background: DEEP } }, border: { color: ON } },
         tap_action: { action: 'fly-to', card: `${id}_globe`, view: 'north', duration: 600 }
       }
     ] : [];
@@ -1636,7 +1682,7 @@ export default {
      */
     const reach = 8 + Math.round(T.row * 1.4);
     const elbow = (/** @type {string} */ name, /** @type {Record<string, any>} */ segment, /** @type {Record<string, any>} */ place) => ({
-      type: 'custom:lcards-elbow', id: `${id}_corner_${name}`, min_height: 0, elbow: { type: 'header-left', segment: { ...segment, color: OFF } }, view_layout: { 'grid-area': name, ...place }
+      type: 'custom:lcards-elbow', id: `${id}_corner_${name}`, min_height: 0, elbow: { type: 'header-left', segment: { ...segment, color: SWEEP } }, view_layout: { 'grid-area': name, ...place }
     });
     const corner = rail ? {
       type: 'custom:lcards-layout-card', id: `${id}_corner`,
@@ -1670,7 +1716,7 @@ export default {
     /** The selected place's name: a card that says it follows the place, so a place renamed in LCARdS Config is renamed here */
     const named = anyCentral ? { place_key: 'place', ...(resting?.central ? { place: resting.id } : {}) } : {};
     const nameNow = anyCentral ? `[[[ return ${SELECTED_NAME}; ]]]` : '{console:place.name}';
-    const firstName = (/** @type {string} */ position, /** @type {number} */ size) => (resting && !resting.central ? { first: { content: resting.name.toUpperCase(), position, font_size: size, show: { when: { key: 'place', state: '', default: true } } } } : {});
+    const firstName = (/** @type {string} */ position, /** @type {number} */ size, more = {}) => (resting && !resting.central ? { first: { content: resting.name.toUpperCase(), position, font_size: size, ...more, show: { when: { key: 'place', state: '', default: true } } } } : {});
     // ── The list of places (a wide console with more than one): it drops over the map's corner under the header's
     // place while `list.places` is on. Each place with its reading now, the selected one outlined; a tap selects
     // it and closes the list. A last row opens the place deck. Every row is an area that closes with the key, so
@@ -1762,9 +1808,9 @@ export default {
         areas: { ...(levels ? Object.fromEntries(levelNames.map((_, n) => [`level_${n}`, { visible: { when: { key: 'view.level', state: n, default: n === rest } } }])) : {}), when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
       },
       cards: [
-        { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'bar' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
-        { type: 'custom:lcards-button', id: `${id}_bar_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
-        { type: 'custom:lcards-button', id: `${id}_bar_end`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'end' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'bar' }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule' }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
+        { type: 'custom:lcards-button', id: `${id}_bar_end`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'end' }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
         {
           type: 'custom:lcards-layout-card', id: `${id}_ages`, console: id, view_layout: { 'grid-area': 'ages', overflow: 'hidden' },
           layout: {
@@ -1783,7 +1829,7 @@ export default {
         },
         ...(places.length ? [{
           type: 'custom:lcards-button', id: `${id}_showing`, console: id, ...named, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'showing' },
-          text: { place: { content: nameNow, show: true, position: 'center-right', font_size: T.place, fit: ONE_LINE }, ...firstName('center-right', T.place) }, ...bare,
+          text: { place: { content: nameNow, show: true, position: 'center-right', font_size: T.place, fit: ONE_LINE, color: OFF }, ...firstName('center-right', T.place, { color: OFF }) }, ...bare,
           tap_action: hasList ? { action: 'set-state', key: 'list.places', toggle: true, default: false } : { action: 'set-state', values: { 'drawer.place': true, ...sideDrawersShut } }
         }] : []),
         // (a word for each level, of which the level shows its own: a tap goes to the next, and from the last to the first)
@@ -1843,10 +1889,10 @@ export default {
       // only read: with no action of its own a button toggles its entity (weather.turn_off, which no one has)
       tap_action: { action: 'none' },
       text: {
-        none: { content: 'NO WEATHER ENTITY FOR THIS PLACE', position: 'center-left', font_size: T.fine, show: { when: { key: 'place.weather', state: NO_WEATHER, default: !hasOwn(resting) } } },
+        none: { content: 'NO WEATHER ENTITY FOR THIS PLACE', position: 'center-left', font_size: T.fine, color: OFF, show: { when: { key: 'place.weather', state: NO_WEATHER, default: !hasOwn(resting) } } },
         // (the card's entity is the forecast while the timeline is away from now)
-        ...(anyCentral ? { place: { content: PLACE_STATUS, text_transform: 'none', position: 'center-left', font_size: T.fine, show: true, fit: true } } : {}),
-        forecast: { content: "[[[ if (!entity || String(entity.entity_id).startsWith('weather.place_') || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]", position: 'center-left', font_size: T.fine, show: true }
+        ...(anyCentral ? { place: { content: PLACE_STATUS, text_transform: 'none', position: 'center-left', font_size: T.fine, color: OFF, show: true, fit: true } } : {}),
+        forecast: { content: "[[[ if (!entity || String(entity.entity_id).startsWith('weather.place_') || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]", position: 'center-left', font_size: T.fine, color: OFF, show: true }
       }
     };
     // (a copy of it that does not write to the console)
@@ -2649,23 +2695,23 @@ export default {
           // (with a span control the ends follow the span, and glide to their new hours)
           control: { key: 'time.offset_h', min: bySpan((sp) => sp.from, from, true), max: bySpan((sp) => sp.to, to, true), step: 1, default: 0, detent: 0, ...(restSeconds ? { reset_after: restSeconds } : {}) },
           // the time the cursor is on, written on it: the day and hour and how far from now
-          ...(wide ? { drag_badge: { enabled: true, always: true, position: 'above', font_size: T.fine } } : {}),
+          ...(wide ? { drag_badge: { enabled: true, always: true, position: 'above', font_size: T.fine, border: { color: ON } } } : {}),
           style: {
             gauge: {
               // (no strip from the start to the cursor: past now it would read as observed. The lanes say what is)
               progress_bar: { color: 'transparent' },
               scale: {
-                labels: { font_size: T.fine },
+                labels: { font_size: T.fine, color: ON },
                 // (a mark every three hours on the day's span, a day on the others)
-                ...(spans.length ? { tick_marks: { major: { interval: bySpan((sp) => sp.major, 24) }, minor: { interval: bySpan((sp) => sp.minor, 6) } } } : {})
+                tick_marks: { major: { ...(spans.length ? { interval: bySpan((sp) => sp.major, 24) } : {}), color: ON }, minor: { ...(spans.length ? { interval: bySpan((sp) => sp.minor, 6) } : {}), color: ON } }
               },
               // thin lanes under the marks, each with its name
               ...(wide ? { lanes: { height: LANE, gap: 2 } } : {})
             },
             // (a band stops at the track's ends, so each lane reaches as far as its data does on any span)
             ranges: [
-              { min: wide ? -back : from, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
-              ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: 'theme:colors.ui.tertiary', opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
+              { min: wide ? -back : from, max: 0, lane: 1, color: MID, opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
+              ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: ON, opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
               // the alert being read (a tap, a row of the list), wherever it is...
               ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: bySeverity('alert.severity', ALERT), opacity: wide ? 1 : 0.7, ...(wide ? { label: { text: '{console:alert.title}' } } : {}) }] : []),
               // ...every alert over the selected place, a bar each from the hour it starts to the hour it ends, in its own
@@ -2706,8 +2752,8 @@ export default {
             lanes: { height: LANE, gap: 0, offset: 2 }
           },
           ranges: [
-            ...(l.back ? [{ min: -l.back, max: 0, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.6, label: { text: l.name.split(',')[0].toUpperCase() } }] : []),
-            ...(l.ahead ? [{ min: 0, max: l.ahead, lane: 1, color: 'theme:colors.ui.secondary', opacity: 0.6, hatch: true, ...(l.back ? {} : { label: { text: l.name.split(',')[0].toUpperCase() } }) }] : [])
+            ...(l.back ? [{ min: -l.back, max: 0, lane: 1, color: MID, opacity: 0.6, label: { text: l.name.split(',')[0].toUpperCase() } }] : []),
+            ...(l.ahead ? [{ min: 0, max: l.ahead, lane: 1, color: MID, opacity: 0.6, hatch: true, ...(l.back ? {} : { label: { text: l.name.split(',')[0].toUpperCase() } }) }] : [])
           ]
         }
       }))
@@ -2934,14 +2980,15 @@ export default {
         ] : [])
       ]
     };
+    const inkedCards = inked(cards);
     return {
       console: id,
       declaration,
       layers,
       places,
       // (left alone for five minutes the console is at rest again: the drawers close, as the timeline returns to now)
-      view: { type: 'custom:lcards-layout-view', title: 'Weather', path: id, console: id, ...atRest, layout: { height: 'calc(100dvh - var(--header-height, 56px))', ...layout }, cards },
-      card: { type: 'custom:lcards-layout-card', id: `${id}_console`, console: id, ...atRest, layout: { height: '720px', ...layout }, cards }
+      view: { type: 'custom:lcards-layout-view', title: 'Weather', path: id, console: id, ...atRest, layout: { height: 'calc(100dvh - var(--header-height, 56px))', ...layout }, cards: inkedCards },
+      card: { type: 'custom:lcards-layout-card', id: `${id}_console`, console: id, ...atRest, layout: { height: '720px', ...layout }, cards: inkedCards }
     };
   }
 };

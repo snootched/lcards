@@ -710,10 +710,10 @@ const CSS = `
 .astro-pointer .arrow > span { display: block; width: 0.75em; height: 0.75em; background: currentColor; clip-path: polygon(14% 4%, 100% 50%, 14% 96%); }
 .astro-pointer .away, .astro-pointer .more { opacity: 0.75; font-size: 0.8em; }
 .astro-pointer .away:empty, .astro-pointer .more:empty { display: none; }
-/* labels.pointer.shape: block. The references' paired blocks: the arrow in a dark cell of its own at the left, the name and
+/* labels.pointer.shape: block. The references' paired blocks: the arrow in a darker cell of its own at the left, the name and
    the distance on a block in the pointer's colour, with the page's colour for its text */
 .astro-labels.pointer-block .astro-pointer { padding: 0; border: 0; gap: var(--ha-space-1); background: none; align-items: stretch; }
-.astro-labels.pointer-block .astro-pointer .arrow { order: 0 !important; padding: 0 var(--ha-space-2); background: var(--lcars-card-top-color, var(--lcards-gray-dark)); }
+.astro-labels.pointer-block .astro-pointer .arrow { order: 0 !important; padding: 0 var(--ha-space-2); background: color-mix(in srgb, currentColor 52%, black); }
 .astro-labels.pointer-block .astro-pointer .name, .astro-labels.pointer-block .astro-pointer .away, .astro-labels.pointer-block .astro-pointer .more {
   display: flex; align-items: center; background: currentColor !important; -webkit-text-fill-color: var(--primary-background-color, black);
   padding: var(--ha-space-1) var(--ha-space-2) !important; margin-left: calc(var(--ha-space-1) * -1); }

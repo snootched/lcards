@@ -31,7 +31,7 @@ const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterPa
 const reticles = (globe) => (globe['points'] ?? []).filter((p) => !p.card && p.marker !== 'none' && !/_named$/.test(p.id));
 const flat = (cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
 // the rail's deep blocks (a level that is not the selected one, a switch that is off)
-const DEEP = 'color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))';
+const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 
 test('the registry: every starter has what a gallery shows and a builder', () => {
     assert.ok(LAYOUT_STARTERS.length >= 1);
@@ -198,7 +198,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     }
     // the selected one's brackets are half as large again
     // (a pointer at the map's edge is the references' paired blocks: an arrow cell beside a block)
-    assert.deepEqual(globe.labels, { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block', color: 'theme:colors.card.buttonOff' }, styles: { place: { font_size: 24 } } });
+    assert.deepEqual(globe.labels, { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block', color: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))' }, styles: { place: { font_size: 24 } } });
     // an entity's reticle follows the entity; typed coordinates stand still
     assert.deepEqual([reticles(globe)[0].latlon, reticles(globe)[0].entity], [{ entity: 'zone.home' }, 'zone.home']);
     assert.deepEqual([reticles(globe)[1].latlon, reticles(globe)[1].entity], [[45.3, -79.9], undefined]);
@@ -247,7 +247,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     ]);
     // (a deep tile inside the content area: its line and its name lit while its chart draws something, on and with data)
     assert.deepEqual(readouts[5].style.border.color, { map_range: { key: 'deck.data.humidity', 'above:0': 'theme:colors.card.buttonOn', zero: 'theme:colors.card.topColor', default: 'theme:colors.card.topColor' } });
-    assert.deepEqual(readouts[0].text.label.color, { map_range: { key: 'deck.data.temperature', 'above:0': 'theme:colors.card.buttonOn', zero: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOn' } });
+    assert.deepEqual(readouts[0].text.label.color, { map_range: { key: 'deck.data.temperature', 'above:0': 'theme:colors.card.buttonOn', zero: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', default: 'theme:colors.card.buttonOn' } });
     // (a reading with no value: a dimmer tile that says so, no dash)
     assert.match(readouts[0].style.card.color.background, /^\[\[\[ return \[undefined, null, ''\]\.includes\(.*\['temperature'\].*\? 'color-mix\(.* 16%.*' : 'color-mix\(.* 38%.*'; \]\]\]$/);
     assert.match(readouts[0].text.none.content, /NOT RECORDED.*NOT REPORTED.*NO FORECAST/);
@@ -304,7 +304,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(carriers[2].card.card.cards.map((c) => Object.keys(c.text)), [['name', 'label', 'open'], ['name', 'none']]);
     assert.equal(carriers[2].card.card.cards[1].text.none.content, 'NO WEATHER ENTITY');
     // (the line to it is in the lit colour)
-    assert.equal(carriers[0].color, 'theme:colors.ui.tertiary');
+    assert.equal(carriers[0].color, 'theme:colors.card.buttonOn');
     assert.equal(out.view.cards.find((c) => c.id === 'wx_glance'), undefined, 'no glance in the map\'s corner');
     // a chart for each reading, on the selected place too: what was recorded and the forecast, on the timeline's own
     // hours, each in a row that is open while its reading is switched on. Readings of one unit (humidity and cloud
@@ -318,7 +318,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual(chart.sources, [
         // (what was recorded in the resting grey, the forecast lit, as the timeline's lanes)
         // (no entity of their own here either: one of these places has no weather)
-        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE', color: 'theme:colors.card.buttonOff', ...whileOn('temperature') },
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE', color: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', ...whileOn('temperature') },
         { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', forecast: { type: 'hourly' }, name: 'TEMPERATURE', color: 'theme:colors.card.buttonOn', ...whileOn('temperature') }
     ]);
     // the wind's line has its direction as arrows under it, recorded and ahead
@@ -353,8 +353,8 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.equal(group.count_key, 'deck.shown.humidity');
     // (each reading's lines in a colour of its own, there while its tile is on)
     assert.deepEqual(group.sources.map((x) => [x.name, x.color, x.visible.when.key, !!x.forecast]), [
-        ['HUMIDITY', 'theme:colors.card.buttonOff', 'deck.humidity', false], ['HUMIDITY', 'theme:colors.card.buttonOn', 'deck.humidity', true],
-        ['CLOUD', alone('theme:colors.card.buttonOff'), 'deck.cloud', false], ['CLOUD', alone('theme:colors.card.buttonOn'), 'deck.cloud', true]
+        ['HUMIDITY', 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', 'deck.humidity', false], ['HUMIDITY', 'theme:colors.card.buttonOn', 'deck.humidity', true],
+        ['CLOUD', alone('var(--lcars-ui-secondary, var(--lcards-gray-medium-light))'), 'deck.cloud', false], ['CLOUD', alone('theme:colors.card.buttonOn'), 'deck.cloud', true]
     ]);
     assert.deepEqual([cards.find((c) => c.id === 'wx_split_humidity').tap_action, cards.find((c) => c.id === 'wx_join_humidity').tap_action], [{ action: 'set-state', key: 'deck.split.humidity', value: true }, { action: 'set-state', key: 'deck.split.humidity', value: false }]);
     assert.deepEqual(cards.find((c) => c.id === 'wx_join_humidity_states').layout.areas, { bracket: { visible: { when: [split, several] } } });
@@ -771,11 +771,11 @@ test('controls and the globe meet on the same keys, with the declared defaults i
         step: 1, default: 0, detent: 0, reset_after: 300
     });
     assert.deepEqual(timeline.style.gauge.scale.tick_marks, {
-        major: { interval: { map_range: { key: 'time.span', '24h': 3, '3d': 24, '10d': 24, default: 24, smooth: 0 } } },
-        minor: { interval: { map_range: { key: 'time.span', '24h': 1, '3d': 6, '10d': 12, default: 6, smooth: 0 } } }
+        major: { color: 'theme:colors.card.buttonOn', interval: { map_range: { key: 'time.span', '24h': 3, '3d': 24, '10d': 24, default: 24, smooth: 0 } } },
+        minor: { color: 'theme:colors.card.buttonOn', interval: { map_range: { key: 'time.span', '24h': 1, '3d': 6, '10d': 12, default: 6, smooth: 0 } } }
     });
     // the cursor says its time, over the track
-    assert.deepEqual(timeline.drag_badge, { enabled: true, always: true, position: 'above', font_size: 16 });
+    assert.deepEqual(timeline.drag_badge, { enabled: true, always: true, position: 'above', font_size: 16, border: { color: 'theme:colors.card.buttonOn' } });
     // PLAY runs to the end of the span in use: a button for each span, in a track that is open while its span is chosen
     const plays = cards.filter((c) => c.tap_action?.play === 'toggle');
     assert.deepEqual(plays.map((c) => [c.id, c.tap_action.min, c.tap_action.max, c.view_layout['grid-area']]), [['24h', -6, 18], ['3d', -24, 48], ['10d', -48, 192]].flatMap(([span, min, max]) => [[`wx_play_mark_${span}`, min, max, 'mark'], [`wx_play_${span}`, min, max, 'name']]));
@@ -852,15 +852,15 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     ]);
     assert.deepEqual(['air_temperature', 'precipitation', 'radar_north_america'].map((l) => column.cards.find((c) => c.id === `wx_source_${l}`).text.label.content), ['ECCC', 'NASA', 'ECCC']);
     // (at the local level the street map shows no layers: the cell says so)
-    assert.deepEqual(cloudsRow[1].text.local, { content: 'NOT AT LOCAL', position: 'center', font_size: 16, fit: true, color: 'theme:colors.card.buttonOff', show: { when: { key: 'view.level', above: 1.5, default: false } } });
+    assert.deepEqual(cloudsRow[1].text.local, { content: 'NOT AT LOCAL', position: 'center', font_size: 16, fit: true, color: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', show: { when: { key: 'view.level', above: 1.5, default: false } } });
     // (a field is switched on and off on its own row: there is no row to clear the fields)
     assert.equal(column.cards.find((c) => c.id === 'wx_field_none'), undefined);
     assert.deepEqual(column.cards.find((c) => c.id === 'wx_layer_air_temperature').tap_action, { action: 'set-state', key: 'layer.air_temperature.on', toggle: true, default: false });
     // (the lit block says what its source says, under the name; the level is in the structure's light grey, not the block's own colour)
     const lit = column.cards.find((c) => c.id === 'wx_layer_on_clouds');
     assert.deepEqual([lit.view_layout['grid-area'], lit.text.label.position, lit.style.card.color.background, lit.tap_action], ['B_clouds', 'top-left', 'theme:colors.card.buttonOn', cloudsRow[0].tap_action]);
-    assert.deepEqual(lit.text.status, { content: '{console:layer.clouds.status}', show: true, position: 'bottom-left', font_size: 16, fit: { min_font_size: 11 } });
-    assert.deepEqual(column.cards.find((c) => c.id === 'wx_opacity_clouds').style.track.segments.gradient, { start: 'theme:colors.card.buttonOff', end: 'theme:colors.card.buttonOff' });
+    assert.deepEqual(lit.text.status, { color: 'var(--lcars-ui-tertiary-text, black)', content: '{console:layer.clouds.status}', show: true, position: 'bottom-left', font_size: 16, fit: { min_font_size: 11 } });
+    assert.deepEqual(column.cards.find((c) => c.id === 'wx_opacity_clouds').style.track.segments.gradient, { start: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', end: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))' });
     assert.equal(column.cards.find((c) => c.id === 'wx_status_clouds'), undefined);
     // a lane for each layer under the timeline while LAYERS is open: a timeline that is only read, on the same
     // hours, in a row that is open while its layer is on; solid as far back as its pictures, hatched as far ahead
@@ -1005,7 +1005,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual([rows[2].text.label.content, rows[2].text.where.content, rows[2].tap_action], ['{console:alert.list.3.title}', '{console:alert.list.3.where}', { action: 'set-state', key: 'alert.index', value: 3 }]);
     assert.deepEqual(rows[2].style.border.color, severity('alert.list.3.severity'));
     // (its area's line is lit while it covers the selected place; a row is there while the list has that many)
-    assert.deepEqual(rows[2].text.where.color, { map_range: { key: 'alert.list.3.over', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' } });
+    assert.deepEqual(rows[2].text.where.color, { map_range: { key: 'alert.list.3.over', active: 'theme:colors.card.buttonOn', inactive: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', default: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))' } });
     assert.deepEqual(list.layout.areas.r_3, { visible: { when: { key: 'alert.list.3.title', not_state: '', default: false } } });
     // one alert: its title on its severity's colour, its area and end, its own words, and LIST, BACK and NEXT
     assert.deepEqual(detail.cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_where', 'wx_alert_text', 'wx_alert_steps']);
@@ -1659,4 +1659,11 @@ test('names on the map move apart; a globe that shows only the selected name doe
     const globe = flat(view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
     const at = (id) => globe.points.find((p) => p.id === id).overlap;
     assert.deepEqual([at('wx_place_home'), at('wx_place_home_named'), at('wx_region_home'), at('wx_area_home')], [true, 'spread', 'spread', 'spread']);
+});
+
+test('the words on a block take the text colour the theme gives with the block\'s, in every state of it', () => {
+  const made = build({ lat: 48, lon: 11, layers: ['clouds'], place_cards: true, alerts: 'canada', layout: 'wide' });
+  const text = JSON.stringify(made.view);
+  for (const partner of ['--lcars-ui-secondary-text', '--lcars-ui-tertiary-text', '--lcars-card-top-text']) assert.ok(text.includes(partner), partner);
+  assert.ok(!text.includes('card-button-off') && !text.includes('buttonOff'), 'no colour only some themes have');
 });
