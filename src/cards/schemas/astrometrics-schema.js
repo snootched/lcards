@@ -295,6 +295,34 @@ export const sceneActionSchema = {
 
 // ── Camera ───────────────────────────────────────────────────────────────────
 
+/** Where drag and zoom stop: the camera's, or one view's own @param {string} description */
+const limitsSchema = (description) => ({
+    type: 'object',
+    description,
+    properties: {
+        tilt: tuple(2, 'Lowest and highest tilt, degrees. Default [-90, 90].'),
+        distance: tuple(2, 'Nearest and farthest distance, scene units. Default: 1 to 100,000, widened for a scene at true scale (down to half its smallest object, out to 20 times its size).'),
+        yaw: tuple(2, 'Yaw range, degrees. Default: no limit.'),
+        target: {
+            description: 'Where the point the camera looks at may go, so panning cannot lose the scene. A sphere ({ radius, center }) or a box ({ x, y, z } ranges, an axis left out is free); false for no limit. Default: a sphere 1.5 times the size of the scene round its centre.',
+            anyOf: [
+                { type: 'boolean', const: false },
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        radius: number('Sphere radius, scene units.', { exclusiveMinimum: 0 }),
+                        center: tuple(3, 'Sphere centre [x, y, z], scene units. Default: the centre of the scene.'),
+                        x: tuple(2, 'Box: lowest and highest x, scene units.'),
+                        y: tuple(2, 'Box: lowest and highest y, scene units.'),
+                        z: tuple(2, 'Box: lowest and highest z, scene units.')
+                    }
+                }
+            ]
+        }
+    }
+});
+
 const viewSchema = {
     type: 'object',
     description: 'A named camera view. The camera orbits a target: yaw turns round it, tilt raises it, distance moves away.',
@@ -310,7 +338,8 @@ const viewSchema = {
             description: 'perspective: far things look smaller. orthographic: no perspective (a flat map); distance then sets the zoom.'
         },
         warp: { type: 'boolean', description: 'Stars and dust streak while the camera flies here (warp). Default camera.warp.' },
-        drag: { type: 'string', enum: ['orbit', 'pan'], description: 'What a one-finger or left-button drag does while this is the current view: orbit or pan, as camera.drag. For a card that flies between a globe (orbit) and a map (pan). Default camera.drag.' }
+        drag: { type: 'string', enum: ['orbit', 'pan'], description: 'What a one-finger or left-button drag does while this is the current view: orbit or pan, as camera.drag. For a card that flies between a globe (orbit) and a map (pan). Default camera.drag.' },
+        limits: limitsSchema('Where drag and zoom stop while this is the current view, as camera.limits: a part given here wins, the others stay the camera\'s. For a card that flies between a globe, where the camera must stay outside it, and a map that is looked at closely.')
     }
 };
 
@@ -432,32 +461,7 @@ const cameraSchema = {
                 }
             ]
         },
-        limits: {
-            type: 'object',
-            description: 'Where drag and zoom stop: [min, max] pairs. A tilt range of one value (e.g. [90, 90]) locks the tilt, and a one-finger drag then pans (a map).',
-            properties: {
-                tilt: tuple(2, 'Lowest and highest tilt, degrees. Default [-90, 90].'),
-                distance: tuple(2, 'Nearest and farthest distance, scene units. Default: 1 to 100,000, widened for a scene at true scale (down to half its smallest object, out to 20 times its size).'),
-                yaw: tuple(2, 'Yaw range, degrees. Default: no limit.'),
-                target: {
-                    description: 'Where the point the camera looks at may go, so panning cannot lose the scene. A sphere ({ radius, center }) or a box ({ x, y, z } ranges, an axis left out is free); false for no limit. Default: a sphere 1.5 times the size of the scene round its centre.',
-                    anyOf: [
-                        { type: 'boolean', const: false },
-                        {
-                            type: 'object',
-                            additionalProperties: false,
-                            properties: {
-                                radius: number('Sphere radius, scene units.', { exclusiveMinimum: 0 }),
-                                center: tuple(3, 'Sphere centre [x, y, z], scene units. Default: the centre of the scene.'),
-                                x: tuple(2, 'Box: lowest and highest x, scene units.'),
-                                y: tuple(2, 'Box: lowest and highest y, scene units.'),
-                                z: tuple(2, 'Box: lowest and highest z, scene units.')
-                            }
-                        }
-                    ]
-                }
-            }
-        },
+        limits: limitsSchema('Where drag and zoom stop: [min, max] pairs. A tilt range of one value (e.g. [90, 90]) locks the tilt, and a one-finger drag then pans (a map). A view can have its own (views.<name>.limits).'),
         auto_rotate: number('Turn the camera round its target, degrees per second (negative: the other way). 0 is off. Pauses while dragging; off under reduced motion.', { default: 0 }),
         fly_duration: number('How long a fly-to takes, ms. Under reduced motion the camera jumps.', { minimum: 0, default: 1600 }),
         ease: { type: 'string', default: 'inOutCubic', description: 'Easing of a fly-to (an anime.js easing name, such as inOutCubic, outQuad, linear).' },

@@ -604,7 +604,7 @@ test('the header: a bar, how old the map is, and three words that are taps; a li
     const list = cards.find((c) => c.id === 'wx_places_list');
     assert.deepEqual([list.view_layout['grid-area'], list.view_layout['align-self'], list.layout.height], ['globe', 'start', 'auto']);
     const shown = { visible: { when: { key: 'list.places', state: true, default: false } } };
-    assert.deepEqual(list.layout.areas, { pl_home: shown, pl_the_cottage: shown, pl_jay: shown, pl_deck: shown });
+    assert.deepEqual(list.layout.areas, { pl_home: shown, pl_the_cottage: shown, pl_jay: shown, pl_deck: shown, pl_ground: shown });
     const cottage = list.cards.find((c) => c.id === 'wx_list_the_cottage');
     assert.deepEqual(cottage.tap_action.values, { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE', 'place.point': 'wx_place_the_cottage', 'list.places': false });
     assert.deepEqual([cottage.entity, cottage.text.value.content, cottage.hold_action], ['weather.cottage', readingText('temperature'), { action: 'more-info' }]);
@@ -1706,4 +1706,29 @@ test('the words on a block take the text colour the theme gives with the block\'
   const text = JSON.stringify(made.view);
   for (const partner of ['--lcars-ui-secondary-text', '--lcars-ui-tertiary-text', '--lcars-card-top-text']) assert.ok(text.includes(partner), partner);
   assert.ok(!text.includes('card-button-off') && !text.includes('buttonOff'), 'no colour only some themes have');
+});
+
+test('no unseen pane takes a tap: where every area of a layout opens and closes, each of its cards stands in one that does', () => {
+  const made = build({ console_id: 'wx', places: PLACES, layers: ['clouds', 'radar_north_america'], alerts: 'canada' });
+  let looked = 0;
+  for (const layout of flat(made.view.cards).filter((c) => c.type === 'custom:lcards-layout-card')) {
+    const named = [...new Set(String(layout.layout?.['grid-template-areas'] ?? '').match(/[a-z_][\w-]*/gi) ?? [])];
+    const areas = layout.layout?.areas ?? {};
+    if (!named.length || !named.every((a) => areas[a]?.visible)) continue;
+    looked++;
+    for (const card of layout.cards) assert.ok(areas[card.view_layout?.['grid-area']]?.visible, `${layout.id}: ${card.id} never closes`);
+  }
+  assert.ok(looked >= 3, `only ${looked} layouts looked at`);
+});
+
+test('the globe holds the camera outside itself and near; the maps are not held by it', () => {
+  const { views, limits } = flat(build({ console_id: 'wx', places: PLACES, zoom: 'local' }).view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').camera;
+  assert.equal(limits, undefined);
+  for (const view of [views.orbit, views.close]) {
+    // (the globe's radius is 20: the camera is never inside it, wherever its target is moved to)
+    assert.ok(view.limits.distance[0] - view.limits.target.radius > 20 && view.distance > view.limits.distance[0] && view.distance < view.limits.distance[1]);
+  }
+  const maps = Object.keys(views).filter((v) => views[v].drag === 'pan' && v !== 'north');
+  assert.ok(maps.length >= 2, `maps: ${maps}`);
+  for (const view of maps) assert.equal(views[view].limits, undefined, view);
 });

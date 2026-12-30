@@ -88,6 +88,7 @@ objects:
 | `camera.views.<name>.projection` | string | `perspective` | `perspective`: far things look smaller. `orthographic`: no perspective, a flat map |
 | `camera.views.<name>.warp` | boolean | `camera.warp` | Stars and dust streak while the camera flies here ([warp](./effects#warp-and-dust)) |
 | `camera.views.<name>.drag` | string | `camera.drag` | What a one-finger or left-button drag does while this is the current view: `orbit` or `pan`. For a card that flies between a globe and a map |
+| `camera.views.<name>.limits` | object | `camera.limits` | Where drag and zoom stop while this is the current view, as [`camera.limits`](#camera-limits). A part given here wins, the others stay the camera's |
 
 ## Controls
 

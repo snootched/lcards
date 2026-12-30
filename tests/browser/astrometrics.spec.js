@@ -448,6 +448,30 @@ test('wheel zooms toward the cursor: the spot under it stays put', async ({ page
     expect((1 - onScreen.y) / 2 * b.h).toBeCloseTo(at.y - b.y, 0);
 });
 
+test('a view with limits of its own holds the camera there, and lets it go on another view', async ({ page }) => {
+    await mountCase(page, 'astro-view-limits', { width: '800' });
+    await sceneReady(page);
+    const b = await sceneBox(page);
+    await page.mouse.move(b.x + b.w / 2 + 40, b.y + b.h / 2 - 30);
+    const distance = async () => (await sceneState(page)).keys.distance;
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -120);
+    // twenty notches in: stopped outside the globe, the point it looks at still near the middle
+    await expect.poll(distance).toBe(32);
+    const { keys } = await sceneState(page);
+    expect(Math.hypot(keys.tx, keys.ty, keys.tz)).toBeLessThanOrEqual(10.001);
+    for (let i = 0; i < 60; i++) await page.mouse.wheel(0, 120);
+    await expect.poll(distance).toBe(200);
+    // the other view has none: it lands where it says, and the wheel goes closer than the first allows
+    const fly = (view) => page.evaluate((v) => /** @type {any} */ (document.querySelector('#mount > *'))._scene.flyTo(v), view);
+    await fly('near');
+    await expect.poll(distance).toBeCloseTo(60, 3);
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -120);
+    await expect.poll(distance).toBeLessThan(20);
+    await fly('orbit');
+    await expect.poll(distance).toBeCloseTo(70, 3);
+    await expectNoErrors(page);
+});
+
 test('camera pad: a click steps, a hold keeps going, reset flies home, the corners fly, parts turn off', async ({ page }) => {
     await mountCase(page, 'astro-camera', { width: '800' });
     await sceneReady(page);

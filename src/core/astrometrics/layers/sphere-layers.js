@@ -29,6 +29,8 @@ export const layerBudget = new TextureBudget();
 
 /** How strong a held picture is drawn, of its layer's own weight */
 const HELD_WEIGHT = 0.4;
+/** How long a frame that failed is left alone before it is asked for again, ms */
+const FAILED_REST = 30_000;
 const loader = new ImageLoader();
 loader.setCrossOrigin('anonymous');
 
@@ -103,6 +105,7 @@ async function loadPicture(url, width) {
  * @property {string | null} asked - the time the integration was last asked to fetch @property {number} askedAt
  * @property {number} rate - how fast the scene date moves, date ms per wall ms (0 for a jump) @property {number} rawRate - the last sample @property {number | null} wantWas @property {number} wantAt
  * @property {string | null} readying - the frame being made ready ahead of a moving date @property {string | null} askedAhead @property {number} askedAheadAt
+ * @property {Map<string, number>} resting - frames that did not come, and until when each is left alone (performance.now())
  * @property {string | null} renewed - the last frame asked for again because of a newer model run @property {number} renewedAt
  */
 
@@ -172,7 +175,7 @@ export function sphereLayers(cfg, ctx, o) {
   /** @type {LayerState[]} */
   const layers = defs.map((def) => ({
     def, opacity: null, visible: null, elapsed: 0, textures: def.layer ? [null, null] : def.frames.map(() => null), load: 0, wanted: false, width: 0, timer: undefined,
-    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, renewed: null, renewedAt: 0, unwatch: null, timer: undefined, retry: undefined } : null
+    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, renewed: null, renewedAt: 0, resting: new Map(), unwatch: null, timer: undefined, retry: undefined } : null
   }));
   const weather = /** @type {any} */ (ctx).weather ?? null;
   /** Where each picture of a box lies on the body (a picture of the globe has no entry) @type {WeakMap<object, readonly number[]>} */
@@ -247,6 +250,20 @@ export function sphereLayers(cfg, ctx, o) {
     }
   }
 
+  /** A frame that did not come rests before it is asked for again: step() runs many times a second @param {FeedState} f @param {string} target @param {number} ms */
+  function rest(f, target, ms) {
+    f.resting.set(target, performance.now() + ms);
+  }
+
+  /** @param {FeedState} f @param {string} target */
+  function resting(f, target) {
+    const until = f.resting.get(target);
+    if (until === undefined) return false;
+    if (performance.now() < until) return true;
+    f.resting.delete(target);
+    return false;
+  }
+
   /** Start the fade to a frame that is on the GPU @param {LayerState} l @param {string} key @param {Texture} texture */
   function fadeTo(l, key, texture) {
     const f = /** @type {FeedState} */ (l.feed);
@@ -291,7 +308,7 @@ export function sphereLayers(cfg, ctx, o) {
     const target = pick.key ?? pick.ask;
     if (!target || target === 'latest' || target === f.none) return;
     const key = f.resolved.get(target) ?? target;
-    if (key === f.shown || key === f.next || f.spare.has(key) || f.loading === target || f.readying === target) return;
+    if (key === f.shown || key === f.next || f.spare.has(key) || f.loading === target || f.readying === target || resting(f, `ahead|${target}`)) return;
     if (pick.state === 'loading') {
       if (f.askedAhead === target && at - f.askedAheadAt < REASK_AFTER) return;
       f.askedAhead = target;
@@ -306,7 +323,7 @@ export function sphereLayers(cfg, ctx, o) {
     const { width, ask } = frameWidth(l);
     weather.loadFrame(l.def.layer, target, ask).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
       if (stale()) return;
-      if (result.status !== 'ok' || !result.blob) { f.readying = null; return; }
+      if (result.status !== 'ok' || !result.blob) { f.readying = null; rest(f, `ahead|${target}`, FAILED_REST); return; }
       const got = result.dataTime ?? target;
       f.resolved.set(target, got);
       f.meta.set(got, { dataTime: got, basis: result.basis ?? 'observed', run: result.run ?? null, fetched: result.fetched ?? null });
@@ -322,7 +339,7 @@ export function sphereLayers(cfg, ctx, o) {
         f.spare.set(got, { texture, bytes: 0 });
         trimSpares(f);
       } catch (error) {
-        if (!stale()) { f.readying = null; lcardsLog.warn(`[Astrometrics] layer '${l.def.id}': frame ${target} did not decode`, /** @type {any} */ (error)?.message ?? error); }
+        if (!stale()) { f.readying = null; rest(f, `ahead|${target}`, FAILED_REST); lcardsLog.warn(`[Astrometrics] layer '${l.def.id}': frame ${target} did not decode`, /** @type {any} */ (error)?.message ?? error); }
       } finally {
         URL.revokeObjectURL(url);
       }
@@ -378,7 +395,9 @@ export function sphereLayers(cfg, ctx, o) {
         if (result.status === 'disabled') { setState(l, 'off'); return; }
         // being fetched (or the request failed): the last frame stays up, and it is asked for again
         setState(l, 'loading');
-        f.retry = setTimeout(() => step(l, true), (result.status === 'fetching' ? result.retryAfter ?? 10 : 30) * 1000);
+        const wait = result.status === 'fetching' ? (result.retryAfter ?? 10) * 1000 : FAILED_REST;
+        rest(f, ask, wait);
+        f.retry = setTimeout(() => { f.resting.delete(ask); step(l, true); }, wait);
         return;
       }
       const key = result.dataTime ?? ask;
@@ -399,7 +418,7 @@ export function sphereLayers(cfg, ctx, o) {
         layerBudget.add(texture, bytes, () => taken(l, texture), true);
         fadeTo(l, key, texture);
       } catch (error) {
-        if (!stale()) { f.loading = null; lcardsLog.warn(`[Astrometrics] layer '${l.def.id}': frame ${key} did not decode`, /** @type {any} */ (error)?.message ?? error); }
+        if (!stale()) { f.loading = null; rest(f, ask, FAILED_REST); lcardsLog.warn(`[Astrometrics] layer '${l.def.id}': frame ${key} did not decode`, /** @type {any} */ (error)?.message ?? error); }
       } finally {
         URL.revokeObjectURL(url);
       }
@@ -450,7 +469,7 @@ export function sphereLayers(cfg, ctx, o) {
       renew(l, key, at);
       return;
     }
-    if (f.loading === target) return;
+    if (f.loading === target || resting(f, target)) return;
     if (key === f.shown && f.next) {
       // back to the frame the fade was leaving: the fade turns round where it is
       const leaving = l.textures[0];
@@ -486,7 +505,7 @@ export function sphereLayers(cfg, ctx, o) {
     const f = /** @type {FeedState} */ (l.feed);
     if (f.unwatch || !weather) { step(l, true); return; }
     f.unwatch = weather.watch(l.def.layer, () => {
-      f.none = null; f.resolved.clear(); step(l, true); update();
+      f.none = null; f.resolved.clear(); f.resting.clear(); step(l, true); update();
       // (the list says whether the layer's fetch fails: its tag follows)
       const failing = weather.frames(l.def.layer)?.failing === true;
       if (failing !== f.failing) { f.failing = failing; tagsChanged(); }
@@ -507,6 +526,7 @@ export function sphereLayers(cfg, ctx, o) {
     f.spare.clear();
     f.resolved.clear();
     f.shown = f.next = f.loading = f.lastPick = f.none = f.asked = f.readying = f.askedAhead = f.renewed = f.wantWas = null;
+    f.resting.clear();
     f.rate = f.rawRate = 0;
     f.mix = 0;
   }

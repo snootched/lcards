@@ -26,6 +26,8 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 
 const BASE = '/api/lcards/weather';
 /** Widths the endpoint scales a frame to */
+/** How long until an alert feed whose read failed is read again, ms: at first, and at the most */
+const AREA_RETRY = { first: 10_000, most: 300_000 };
 const SIZES = [256, 512, 1024, 2048];
 
 /**
@@ -134,6 +136,10 @@ export class WeatherLayerService extends BaseService {
         this._feedListLoad = null;
         /** @type {Map<string, WeatherAreas>} a feed's areas as last read */
         this._areas = new Map();
+        /** @type {Map<string, { again: boolean }>} the area feeds being read now; `again`: something changed meanwhile */
+        this._areaLoads = new Map();
+        /** @type {Map<string, { timer: any, wait: number }>} feeds whose read failed: when each is read again, and how long it waited */
+        this._areaRetries = new Map();
         /** @type {Set<() => void>} who follows which area feeds are switched on */
         this._onFeedsWatchers = new Set();
         /** The feeds that are switched on, null until the list was read @type {string[] | null} */
@@ -297,11 +303,13 @@ export class WeatherLayerService extends BaseService {
         let set = this._areaWatchers.get(key);
         if (!set) { set = new Set(); this._areaWatchers.set(key, set); }
         set.add(callback);
-        this._loadAreas(key);
+        // (every change of a feed that is held is announced: one more card needs no request of its own)
+        if (this._areas.get(key)?.status === 'ok') queueMicrotask(() => { if (set.has(callback)) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] an area watcher threw', error); } } });
+        else this._loadAreas(key);
         this._sync();
         return () => {
             set.delete(callback);
-            if (!set.size && this._areaWatchers.get(key) === set) { this._areaWatchers.delete(key); this._areas.delete(key); }
+            if (!set.size && this._areaWatchers.get(key) === set) { this._areaWatchers.delete(key); this._areas.delete(key); this._endAreaRetry(key); }
             this._sync();
         };
     }
@@ -342,8 +350,40 @@ export class WeatherLayerService extends BaseService {
         for (const callback of [...this._onFeedsWatchers]) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] a feed list watcher threw', error); } }
     }
 
+    /**
+     * Read a feed's areas: one read of a feed at a time, however many cards ask.
+     * @private
+     * @param {string} feed
+     * @param {boolean} [changed] - something changed: a read under way may hold what was, so one more follows it
+     */
+    async _loadAreas(feed, changed = false) {
+        const running = this._areaLoads.get(feed);
+        if (running) { running.again ||= changed; return; }
+        const load = { again: false };
+        this._areaLoads.set(feed, load);
+        try {
+            do { load.again = false; await this._readAreas(feed); } while (load.again);
+        } finally {
+            this._areaLoads.delete(feed);
+        }
+    }
+
     /** @private @param {string} feed */
-    async _loadAreas(feed) {
+    _endAreaRetry(feed) {
+        clearTimeout(this._areaRetries.get(feed)?.timer);
+        this._areaRetries.delete(feed);
+    }
+
+    /** A read that failed is tried again by itself, each time after twice the wait @private @param {string} feed */
+    _retryAreas(feed) {
+        const was = this._areaRetries.get(feed);
+        clearTimeout(was?.timer);
+        const wait = Math.min(AREA_RETRY.most, was ? was.wait * 2 : AREA_RETRY.first);
+        this._areaRetries.set(feed, { wait, timer: setTimeout(() => this._loadAreas(feed), wait) });
+    }
+
+    /** @private @param {string} feed */
+    async _readAreas(feed) {
         const hass = this._getHass();
         if (!hass?.fetchWithAuth || !this.available || !this._areaWatchers.has(feed)) return;
         const held = this._areas.get(feed);
@@ -371,7 +411,8 @@ export class WeatherLayerService extends BaseService {
                 const texts = Array.isArray(body.texts) ? body.texts : [];
                 // (a text is sent once: each area gets its own words back here)
                 const areas = (Array.isArray(body.areas) ? body.areas : []).map((/** @type {any} */ a) => ({ ...a, text: typeof a.text === 'number' ? texts[a.text] ?? '' : a.text ?? '' }));
-                next = { status: 'ok', areas, tag: reply.headers.get('ETag'), fetched: body.fetched ?? null, error: body.error ?? null, language: body.language, name: body.name, refresh: body.refresh, credit: body.credit ?? null };
+                next = { status: 'ok', areas, tag: reply.headers.get('ETag'), // (the header's time: an unchanged set comes out of the browser's own cache, with the time it was first received)
+                    fetched: reply.headers.get('X-LCARdS-Fetched') || (body.fetched ?? null), error: body.error ?? null, language: body.language, name: body.name, refresh: body.refresh, credit: body.credit ?? null };
             }
         } catch (error) {
             lcardsLog.debug(`[WeatherLayerService] no areas for ${feed}`, /** @type {any} */ (error)?.message ?? error);
@@ -390,6 +431,8 @@ export class WeatherLayerService extends BaseService {
     _setAreas(feed, next) {
         if (!this._areaWatchers.has(feed)) return;
         this._areas.set(feed, next);
+        if (next.status === 'error') this._retryAreas(feed);
+        else this._endAreaRetry(feed);
         for (const callback of [...this._areaWatchers.get(feed) ?? []]) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] an area watcher threw', error); } }
     }
 
@@ -523,7 +566,7 @@ export class WeatherLayerService extends BaseService {
     /** Read everything a card on the page shows again @private */
     _reload() {
         this._feedListLoad = null;
-        for (const feed of this._areaWatchers.keys()) this._loadAreas(feed);
+        for (const feed of this._areaWatchers.keys()) this._loadAreas(feed, true);
         if (this._onFeedsWatchers.size) this._loadOnFeeds();
         this._catalogueLoad = null;
         this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
@@ -535,7 +578,7 @@ export class WeatherLayerService extends BaseService {
      */
     handleEvent(payload) {
         if (payload?.action === 'weather_areas' && typeof payload.feed === 'string') {
-            this._loadAreas(payload.feed);
+            this._loadAreas(payload.feed, true);
             // (a page that lists the feeds shows how the check went)
             for (const callback of [...this._listeners]) callback();
             return;

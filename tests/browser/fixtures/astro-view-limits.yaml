@@ -1,0 +1,26 @@
+# A view's own limits: at orbit the camera stays outside the globe, on the map it may go
+# close (astrometrics.spec.js)
+type: custom:lcards-astrometrics-card
+height: 420
+camera:
+  fly_duration: 100
+  views:
+    orbit:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 30
+      distance: 70
+      limits:
+        distance: [32, 200]
+        target:
+          center: [0, 0, 0]
+          radius: 10
+    near:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 60
+      distance: 60
+objects:
+  - type: sphere
+    id: earth
+    radius: 20

@@ -1268,6 +1268,9 @@ export default {
     ] : [];
     const overId = focusId ? (hasRegion ? `${id}_focus_earth` : focusId) : null;
 
+    // (the camera stays outside the globe and near it: the wheel or a pinch would else take it inside, or out among the stars)
+    const globeLimits = { distance: [Math.round(R * 1.6), R * 10], target: { center: [0, 0, 0], radius: R / 2 } };
+
     // ── The globe ──
     const globe = {
       type: 'custom:lcards-astrometrics-card', id: `${id}_globe`, console: id, height: '100%', ...place('globe'),
@@ -1280,7 +1283,7 @@ export default {
         view: levels ? { key: 'view.level', views: ['orbit', ...maps] } : 'orbit',
         views: {
           // (over the selected place, and home's angle until that place is known)
-          orbit: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 3.1) },
+          orbit: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 3.1), limits: globeLimits },
           // (the maps lie flat where the globe is, north away from the camera)
           // (on a map a drag moves across it, as on a touch-screen map: two fingers pinch, twist to turn and move together to tilt)
           ...(levels ? { region: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.6), drag: 'pan' } } : {}),
@@ -1288,7 +1291,7 @@ export default {
           ...(hasLocal ? { local: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3), drag: 'pan' } } : {}),
           // (a map turned by a twist goes back to north up from the rail: the heading alone, the rest stays as it is)
           ...(levels ? { north: { yaw: 0, drag: 'pan' } } : {}),
-          close: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 1.9) }
+          close: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 1.9), limits: globeLimits }
         }
       },
       backdrop: { stars: { count: 1000 } },
@@ -1780,10 +1783,11 @@ export default {
         height: 'auto', 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)',
         'grid-template-rows': Array(places.length + 1).fill(`${T.row + 3}px`).join(' '),
         'grid-template-areas': [...places.map((p) => `"pl_${p.id}"`), '"pl_deck"'].join('\n'),
-        areas: Object.fromEntries([...places.map((p) => `pl_${p.id}`), 'pl_deck'].map((a) => [a, listShown]))
+        // (the ground too, though it lies over all the rows: a button with no room of its own still takes the taps where it stands)
+        areas: Object.fromEntries([...places.map((p) => `pl_${p.id}`), 'pl_deck', 'pl_ground'].map((a) => [a, listShown]))
       },
       cards: [
-        { type: 'custom:lcards-button', id: `${id}_list_ground`, preset: 'filled', min_height: 0, view_layout: { 'grid-column': '1', 'grid-row': '1 / -1' }, text: { name: { show: false } }, style: { card: { color: { background: PAGE } }, border: { radius: 0 } }, tap_action: { action: 'none' } },
+        { type: 'custom:lcards-button', id: `${id}_list_ground`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'pl_ground', 'grid-column': '1', 'grid-row': '1 / -1' }, text: { name: { show: false } }, style: { card: { color: { background: PAGE } }, border: { radius: 0 } }, tap_action: { action: 'none' } },
         ...places.map((p) => {
           const bySelected = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? lit : quiet])), default: p === resting ? lit : quiet } });
           const picks = selectPlace(p);
@@ -2890,13 +2894,13 @@ export default {
           'grid-template-rows': `3px ${TIMES.height + 6}px ${layers.map(() => `${laneRow}px`).join(' ')} 6px`,
           'grid-template-areas': ['"times_rule times_rule"', '"times_head times_close"', ...layers.map((l) => `"n_${l.id} n_${l.id}"`), '"times_end times_end"'].join('\n'),
           areas: {
-            ...Object.fromEntries(['rule', 'head', 'close', 'end'].map((a) => [`times_${a}`, { visible: { when: [...timesRoom, timesOpen] } }])),
+            ...Object.fromEntries(['ground', 'rule', 'head', 'close', 'end'].map((a) => [`times_${a}`, { visible: { when: [...timesRoom, timesOpen] } }])),
             ...Object.fromEntries(layers.map((l) => [`n_${l.id}`, { visible: { when: allOf(whileOn(l), timesRoom, timesOpen) } }]))
           }
         },
         cards: [
           // (the page's black under it all: the map does not show between the lanes)
-          { type: 'custom:lcards-button', id: `${id}_times_ground`, preset: 'filled', min_height: 0, view_layout: { 'grid-column': '1 / -1', 'grid-row': '1 / -1' }, text: { name: { show: false } }, style: { card: { color: { background: PAGE } }, border: { radius: 0 } }, tap_action: { action: 'none' } },
+          { type: 'custom:lcards-button', id: `${id}_times_ground`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'times_ground', 'grid-column': '1 / -1', 'grid-row': '1 / -1' }, text: { name: { show: false } }, style: { card: { color: { background: PAGE } }, border: { radius: 0 } }, tap_action: { action: 'none' } },
           { type: 'custom:lcards-button', id: `${id}_times_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'times_rule', 'z-index': 1 }, text: { name: { show: false } }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } }, tap_action: { action: 'none' } },
           {
             type: 'custom:lcards-button', id: `${id}_times_head`, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'times_head', 'z-index': 1 }, tap_action: { action: 'none' },

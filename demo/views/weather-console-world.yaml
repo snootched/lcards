@@ -8107,6 +8107,16 @@ cards:
           tilt: 40
           over: weather_world_focus_earth
           distance: 62
+          limits:
+            distance:
+              - 32
+              - 200
+            target:
+              center:
+                - 0
+                - 0
+                - 0
+              radius: 10
         region:
           target: weather_world_focus_alert
           yaw: 0
@@ -8137,6 +8147,16 @@ cards:
           tilt: 40
           over: weather_world_focus_earth
           distance: 38
+          limits:
+            distance:
+              - 32
+              - 200
+            target:
+              center:
+                - 0
+                - 0
+                - 0
+              radius: 10
     backdrop:
       stars:
         count: 1000
@@ -21447,12 +21467,19 @@ cards:
               key: list.places
               state: true
               default: false
+        pl_ground:
+          visible:
+            when:
+              key: list.places
+              state: true
+              default: false
     cards:
       - type: custom:lcards-button
         id: weather_world_list_ground
         preset: filled
         min_height: 0
         view_layout:
+          grid-area: pl_ground
           grid-column: '1'
           grid-row: 1 / -1
         text:
@@ -22465,6 +22492,24 @@ cards:
         "n_dust n_dust"
         "times_end times_end"
       areas:
+        times_ground:
+          visible:
+            when:
+              - key: layer.count
+                above: 0
+                default: true
+              - key: drawer.place
+                state: false
+                default: true
+              - key: drawer.alert
+                state: false
+                default: true
+              - key: view.level
+                below: 2.5
+                default: true
+              - key: drawer.times
+                state: true
+                default: false
         times_rule:
           visible:
             when:
@@ -23023,6 +23068,7 @@ cards:
         preset: filled
         min_height: 0
         view_layout:
+          grid-area: times_ground
           grid-column: 1 / -1
           grid-row: 1 / -1
         text:

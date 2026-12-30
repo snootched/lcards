@@ -435,6 +435,8 @@ export function createAstroScene(host, config, options = {}) {
   let home = null;
   /** @type {import('./camera-rig.js').CameraLimits} the limits in scene (root frame) units */
   let baseLimits = parseLimits(null);
+  /** @type {any} the view's own `limits` that are in baseLimits (applyLimits) */
+  let limitsOf = null;
   /**
    * What the running fly-to lands on: a point (`ref`, re-read exactly after a
    * frame change) or a position in `frame`'s units; `fly` is the rig's flight it
@@ -727,7 +729,7 @@ export function createAstroScene(host, config, options = {}) {
   function initialView() {
     const view = startView();
     viewNow = Object.keys(views).find((name) => views[name] === view) ?? null;
-    applyDragMode();
+    applyViewOptions();
     // set in the start view's own frame, where its target is exact
     if (world && view) setFrame(refFrame(view.target), false);
     const b = world?.bounds;
@@ -1029,6 +1031,28 @@ export function createAstroScene(host, config, options = {}) {
   }
   rig.travelReach = nearestSolid;
 
+  /** What the current view sets for itself: its `drag` and its `limits`, else the camera's */
+  function applyViewOptions() {
+    applyDragMode();
+    if (world && viewLimits() !== limitsOf) applyLimits();
+  }
+
+  /** The current view's own `limits` */
+  const viewLimits = () => { const own = viewNow ? views[viewNow]?.limits : undefined; return own && typeof own === 'object' ? own : null; };
+
+  /** The camera's limits, with the parts the current view has of its own */
+  function applyLimits() {
+    limitsOf = viewLimits();
+    const own = { ...cfg.camera?.limits, ...limitsOf };
+    // measured in the scene's own frame (a new world is built in it), used in the current one
+    // a map with no edge is there wherever the camera goes: the target is not held near the scene but inside
+    // the map's world (roamLimit, each frame: the map that shows decides), unless the config says where
+    roam = own.target === undefined && (world?.list ?? []).some((b) => b.type === 'map' && b.config?.endless === true);
+    roamKey = null;
+    baseLimits = parseLimits(roam ? { ...own, target: false } : own, sceneSphere());
+    rig.limits = limitsNow(baseLimits);
+  }
+
   /** What a one-finger drag does: the current view's own `drag`, else the camera's */
   function applyDragMode() {
     const own = viewNow ? views[viewNow]?.drag : undefined;
@@ -1046,13 +1070,7 @@ export function createAstroScene(host, config, options = {}) {
     const ts = Math.max(0, num(cfg.time_scale, 1));
     if (ts !== timeScaleCfg) timeScale = timeScaleCfg = ts;
     if (cam.follow === false) letGo();
-    // measured in the scene's own frame (a new world is built in it), used in the current one
-    // a map with no edge is there wherever the camera goes: the target is not held near the scene but inside
-    // the map's world (roamLimit, each frame: the map that shows decides), unless the config says where
-    roam = cam.limits?.target === undefined && (world?.list ?? []).some((b) => b.type === 'map' && b.config?.endless === true);
-    roamKey = null;
-    baseLimits = parseLimits(roam ? { ...cam.limits, target: false } : cam.limits, sceneSphere());
-    rig.limits = limitsNow(baseLimits);
+    applyLimits();
   }
 
   /** @type {{ effects?: Promise<void>, models?: Promise<void>, layers?: Promise<void>, maps?: Promise<void>, overlays?: Promise<void> }} the lazy chunks loading */
@@ -2694,7 +2712,7 @@ export function createAstroScene(host, config, options = {}) {
       if (views[view]) {
         const v = views[view];
         viewNow = view;
-        applyDragMode();
+        applyViewOptions();
         return fly(() => viewKeys(v), { ref: v.target }, { duration, ease: cfg.camera?.ease, projection: v.projection === 'orthographic' ? 'orthographic' : 'perspective', warp: opts.warp ?? warpFor(v) });
       }
       const p = world.places.get(view);

@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { pickFrame, renewal, isoDuration, layerTime, isStale, tagLine, tagStatus, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
 import { normalizeLayers } from '../../src/core/astrometrics/layers/layer-list.js';
 import { layerIds, catalogueLayers, catalogueLayerId } from '../../src/core/astrometrics/names.js';
+import { SphereGeometry } from 'three';
+import { sphereLayers } from '../../src/core/astrometrics/layers/sphere-layers.js';
 import { WeatherLayerService, cleanLayerId } from '../../src/core/services/WeatherLayerService.js';
 
 const T = (text) => Date.parse(text);
@@ -374,7 +376,8 @@ test('the service: after the integration started again, what the page shows is h
     const { service, subs, sent, fetched, state } = scripted();
     state.reply = { status: 503, ok: false, headers: new Headers() };
     service.watch('rain', () => {});
-    service.watchAreas('alerts_canada', () => {});
+    // (a feed that fails is read again by itself: let go of at the end)
+    const stop = service.watchAreas('alerts_canada', () => {});
     await tick();
     const count = (type) => sent.filter((m) => m.type === type).length;
     assert.equal(subs.length, 1);
@@ -394,6 +397,7 @@ test('the service: after the integration started again, what the page shows is h
     service.restarted();
     await tick();
     assert.equal(subs.filter((s) => s.open).length, 1);
+    stop();
 });
 
 test('the service: a hold the integration refuses is asked for again, and one that has gone does not throw', async () => {
@@ -412,4 +416,88 @@ test('the service: a hold the integration refuses is asked for again, and one th
     await tick();
     assert.deepEqual(subs.at(-1), { layers: ['rain'], open: true });
     assert.equal(subs.length, 2);
+});
+
+/** An answer of the areas endpoint */
+const areasReply = (status, headers = {}, body = null) => ({ status, ok: status === 200, headers: new Headers(headers), json: async () => body });
+const areasBody = (fetched) => ({ fetched, name: 'Weather alerts, Canada', refresh: 600, texts: [], areas: [{ id: 'a', severity: 1, shape: [] }] });
+
+test('the service: however many cards watch a feed, it is read once; a change while it is read is read after it', async () => {
+    const { service, fetched, state } = scripted();
+    state.reply = areasReply(200, { ETag: '"1"' }, areasBody('2026-12-26T12:00:00Z'));
+    const heard = [0, 0, 0, 0];
+    heard.forEach((_n, i) => service.watchAreas('alerts_canada', () => { heard[i]++; }));
+    for (let i = 0; i < 5; i++) service.updateHass(service._getHass());
+    await tick();
+    assert.deepEqual([fetched.length, heard], [1, [1, 1, 1, 1]]);
+    // one more card: told of what is held, no request of its own
+    let late = 0;
+    service.watchAreas('alerts_canada', () => { late++; });
+    await tick();
+    assert.deepEqual([fetched.length, late], [1, 1]);
+    // announced twice while the first read runs: one read more, not two
+    service.handleEvent({ action: 'weather_areas', feed: 'alerts_canada' });
+    service.handleEvent({ action: 'weather_areas', feed: 'alerts_canada' });
+    service.handleEvent({ action: 'weather_areas', feed: 'alerts_canada' });
+    await tick();
+    assert.equal(fetched.length, 3);
+});
+
+test('the service: a feed\'s time is the header\'s, not that of a body out of the browser\'s cache', async () => {
+    const { service, state } = scripted();
+    state.reply = areasReply(200, { ETag: '"1"', 'X-LCARdS-Fetched': '2026-12-26T12:40:00Z' }, areasBody('2026-12-26T12:00:00Z'));
+    service.watchAreas('alerts_canada', () => {});
+    await tick();
+    assert.equal(service.areas('alerts_canada').fetched, '2026-12-26T12:40:00Z');
+});
+
+test('the service: a feed whose read failed is read again by itself, after a longer wait each time, until nobody watches', async (t) => {
+    const { service, fetched, state } = scripted();
+    const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    state.reply = areasReply(503);
+    const stop = service.watchAreas('alerts_canada', () => {});
+    await settle();
+    assert.deepEqual([fetched.length, service.areas('alerts_canada').status], [1, 'error']);
+    t.mock.timers.tick(9_000); await settle();
+    assert.equal(fetched.length, 1);
+    t.mock.timers.tick(1_000); await settle();
+    assert.equal(fetched.length, 2);
+    t.mock.timers.tick(10_000); await settle();
+    assert.equal(fetched.length, 2, 'the second wait is longer');
+    state.reply = areasReply(200, { ETag: '"1"' }, areasBody('2026-12-26T12:00:00Z'));
+    t.mock.timers.tick(10_000); await settle();
+    assert.deepEqual([fetched.length, service.areas('alerts_canada').status, service.areas('alerts_canada').areas.length], [3, 'ok', 1]);
+    t.mock.timers.tick(600_000); await settle();
+    assert.equal(fetched.length, 3, 'nothing more once it is well');
+    state.reply = areasReply(503);
+    service.handleEvent({ action: 'weather_areas', feed: 'alerts_canada' });
+    await settle();
+    stop();
+    t.mock.timers.tick(600_000); await settle();
+    assert.equal(fetched.length, 4, 'nobody watches: not tried again');
+});
+
+test('a frame that fails is asked for once, and again after its rest: not on every step', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-26T12:00:00Z') });
+    let now = 1000;
+    t.mock.method(performance, 'now', () => now);
+    /** @type {string[]} */
+    const asked = [];
+    const weather = {
+        available: true, catalogueNow: {},
+        layer: () => ({ enabled: true, available: true, time: { mode: 'observed', step: 'PT10M', max_gap: 'PT1H' }, size: [1024, 512] }),
+        frames: () => ({ frames: [{ time: '2026-12-26T12:00:00Z' }] }),
+        watch: () => () => {},
+        loadFrame: async (_l, time) => { asked.push(time); return { status: 'error' }; }
+    };
+    const ctx = /** @type {any} */ ({ weather, requestFrame() {}, layersChanged() {}, date: () => Date.parse('2026-12-26T12:01:00Z') });
+    const built = sphereLayers({ layers: [{ id: 'rain', layer: 'precipitation', visible: true }] }, ctx, /** @type {any} */ ({ geometry: new SphereGeometry(1, 8, 4), width: 512 }));
+    built.start?.();
+    const run = async (ms) => { for (let at = 0; at < ms; at += 250) { now += 250; t.mock.timers.tick(250); for (let i = 0; i < 10; i++) await Promise.resolve(); } };
+    await run(25_000);
+    assert.equal(asked.length, 1, `asked ${asked.length} times in 25 s`);
+    await run(10_000);
+    assert.equal(asked.length, 2, 'and again after half a minute');
+    built.dispose();
 });
