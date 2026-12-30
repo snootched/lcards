@@ -232,3 +232,35 @@ test('new theme objects with the same theme in them (a reconnect) repaint nothin
     await pageTheme(page, 'lcards-slider', 'Two', COLOURS('#aa5500'));
     await expect.poll(() => page.evaluate(() => window.__told)).toBe(1);
 });
+
+const rootVar = (page, name) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+
+test('an alert shifts the colours of the theme that is on the page, also one that came after the start, and green gives them back', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    for (const [name, colour] of [['One', '#336699'], ['Two', '#33aa55']]) {
+        await pageTheme(page, 'lcards-button', name, COLOURS(colour));
+        await page.waitForTimeout(200);
+        await setAlert(page, 'red_alert');
+        await expect.poll(() => rootVar(page, '--lcars-ui-primary')).not.toBe(colour);
+        await setAlert(page, 'green_alert');
+        await expect.poll(() => rootVar(page, '--lcars-ui-primary')).toBe(colour);
+    }
+    await expectNoErrors(page);
+});
+
+test('another theme during an alert is shifted from its own colours, and what the alert wrote is not taken for the theme\'s', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await pageTheme(page, 'lcards-button', 'One', { ...COLOURS('#336699'), '--lcars-only-in-one': '#22aa88' });
+    await page.waitForTimeout(200);
+    await setAlert(page, 'red_alert');
+    await expect.poll(() => rootVar(page, '--lcars-ui-primary')).not.toBe('#336699');
+    const red = await rootVar(page, '--lcars-ui-primary');
+    // (the harness, unlike Home Assistant, leaves a variable the new theme does not have)
+    await pageTheme(page, 'lcards-button', 'Two', COLOURS('#33aa55'));
+    await expect.poll(() => rootVar(page, '--lcars-ui-primary')).not.toBe('#33aa55');
+    expect(await rootVar(page, '--lcars-ui-primary')).not.toBe(red);
+    await setAlert(page, 'green_alert');
+    await expect.poll(() => rootVar(page, '--lcars-ui-primary')).toBe('#33aa55');
+    expect(await rootVar(page, '--lcars-only-in-one')).toBe('#22aa88');
+    await expectNoErrors(page);
+});

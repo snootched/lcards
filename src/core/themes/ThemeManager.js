@@ -17,7 +17,7 @@
 import { ThemeTokenResolver, initializeTokenResolver, getTokenResolver } from './ThemeTokenResolver.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { BaseService } from '../../core/BaseService.js';
-import { setAlertMode as injectAlertMode, captureOriginalColors } from './paletteInjector.js';
+import { setAlertMode as injectAlertMode, captureOriginalColors, recordThemeColors } from './paletteInjector.js';
 import { applyAlertToScopes } from './alertThemeScopes.js';
 import { isKnownAlertMode } from './alertModeTransform.js';
 import { loadAlertTransformsFromHelpers } from './alertModeTransform.js';
@@ -697,9 +697,14 @@ export class ThemeManager extends BaseService {
     const key = JSON.stringify([name, !!themes.darkMode, chosen?.primaryColor, chosen?.accentColor, themes.themes?.[name]]);
     const first = this._pageThemeKey === undefined, same = key === this._pageThemeKey;
     this._pageThemeKey = key;
-    if (first || same) return;
+    if (same) return;
     // (after Home Assistant has written the theme's variables to the page)
-    setTimeout(() => {
+    setTimeout(async () => {
+      const mode = this.currentAlertMode ?? 'green_alert';
+      // an alert shifts the colours recorded from the theme: this theme's, from now on
+      await recordThemeColors(mode);
+      // (the first theme seen: the cards were drawn with it, unless an alert came before it)
+      if (first && mode === 'green_alert') return;
       this.resolver?.clearCache();
       try { /** @type {any} */ (customElements.get('lcards-color-picker'))?.invalidateCache?.(); } catch (_) { /* safe to ignore */ }
       window.dispatchEvent(new CustomEvent('lcards:theme-scope-changed', { detail: {} }));

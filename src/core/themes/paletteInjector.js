@@ -414,6 +414,29 @@ export async function setAlertMode(mode, hass, rootElement = null, opts = {}) {
 }
 
 /**
+ * The page has another theme (or has its first only now: Home Assistant can apply the user's theme
+ * after LCARdS started): records the theme's own colours again, and shifts them if an alert is on.
+ *
+ * During an alert the variables Home Assistant wrote for the new theme are its own colours, and
+ * those it did not write still hold what the alert made of the old ones: these are put back first,
+ * so a shifted colour is never recorded as the normal one.
+ *
+ * @param {string} mode - the alert mode that is on
+ * @param {HTMLElement} [root]
+ */
+export async function recordThemeColors(mode, root = document.documentElement) {
+  const alert = !!mode && mode !== 'green_alert' && isKnownAlertMode(mode);
+  if (alert) {
+    for (const [name, original] of Object.entries(originalLcarsColors ?? {})) {
+      const shifted = transformColorToAlertMode(original, mode);
+      if (shifted !== original && root.style.getPropertyValue(name).trim() === shifted) root.style.setProperty(name, original);
+    }
+  }
+  captureOriginalColors(root);
+  if (alert) await transformAndApplyAlertMode(mode, root, originalLcarsColors);
+}
+
+/**
  * Transform and apply alert mode to HA-LCARS theme variables (--lcars-*)
  *
  * Uses HSL transformation to shift HA-LCARS theme colors to match alert mode.
