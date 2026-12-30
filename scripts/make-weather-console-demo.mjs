@@ -54,9 +54,9 @@ const central = starter.build(layoutStarterParams(starter, { console_id: 'weathe
     places: PLACES.map((p) => ({ place: p.id })) }, { catalogue, areas, places: PLACES }), { catalogue, areas, places: PLACES });
 
 // The console with places round the world and real events (no demo lightning), for trying everything at once and
-// for showing it: zones of 5 to 25 km, both hemispheres, one place beside the date line. No home in it
+// for showing it: zones of 1.5 to 25 km, both hemispheres, one place beside the date line. No home in it
 const WORLD = [...PLACES.filter((p) => p.id !== 'home').map((p) => (p.id === 'toronto_islands' ? { ...p, name: 'Toronto' } : p)),
-    ...[['tromso', 'Tromsø', '69_6496_18_9558585'], ['hamburg', 'Hamburg', '53_5501721_9_9937'], ['oklahoma_city', 'Oklahoma City', '35_4729886_97_5170536'], ['wellington', 'Wellington', '41_2235474_175_4157576'], ['suva', 'Suva', '18_1415884_178_4421662']]
+    ...[['tromso', 'Tromsø', '69_6496_18_9558585'], ['hamburg', 'Hamburg', '53_5501721_9_9937'], ['hamburg_mitte', 'Hamburg Mitte', '53_5501721_9_9937'], ['oklahoma_city', 'Oklahoma City', '35_4729886_97_5170536'], ['wellington', 'Wellington', '41_2235474_174_7756'], ['suva', 'Suva', '18_1415884_178_4421662']]
         .map(([id, name, at]) => ({ id, name, weather: `weather.engineering_met_no_${at}`, sources: 1 }))];
 const world = starter.build(layoutStarterParams(starter, { console_id: 'weather_world', ...COMMON, lightning: 'blitzortung, usgs_earthquakes_feed, gdacs',
     readings: 'temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate, snow_rate',
