@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layerTiles, layerStatus, layerFacts, layerLine, coverText, durationText, feedOf, areaPicture, LAYER_FILTERS } from '../../src/panels/components/weather-layer-gallery.js';
+import { cachedOfLayer, layerTiles, layerStatus, layerFacts, layerLine, coverText, durationText, feedOf, areaPicture, LAYER_FILTERS } from '../../src/panels/components/weather-layer-gallery.js';
 import { layerChart } from '../../src/panels/components/weather-use-charts.js';
 
 const MB = 1024 * 1024;
@@ -142,4 +142,18 @@ test('a feed\'s picture thins a very large feed', () => {
     const areas = Array.from({ length: 10 }, () => ({ severity: 1, shape: [[ring]] }));
     const points = areaPicture(areas, [-145, 37, -48, 87]).paths[1].split('L').length;
     assert.ok(points < 7000, `drawn points: ${points}`);
+});
+
+test('what switching a layer off deletes: the pictures of every source it has had, not only the one in use', () => {
+    const stats = { cache: [
+        { layer: 'clouds', source: 'cloudy_marble', frames: 2, bytes: 200 },
+        { layer: 'clouds', source: 'live_cloud_maps', frames: 9, bytes: 900 },
+        { layer: 'wind', source: 'eccc', frames: 4, bytes: 400 }
+    ] };
+    assert.deepEqual(cachedOfLayer('clouds', { frames: 2, bytes: 200 }, stats), { frames: 11, bytes: 1100 });
+    // the source in use holds nothing yet, the one before it does
+    assert.deepEqual(cachedOfLayer('wind', { frames: 0, bytes: 0 }, stats), { frames: 4, bytes: 400 });
+    // no usage figures: the status alone; neither: nothing
+    assert.deepEqual(cachedOfLayer('clouds', { frames: 2, bytes: 200 }, null), { frames: 2, bytes: 200 });
+    assert.deepEqual(cachedOfLayer('clouds', undefined, null), { frames: 0, bytes: 0 });
 });

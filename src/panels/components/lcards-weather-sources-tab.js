@@ -44,7 +44,7 @@ import { renderInfoGuide } from '../../editor/components/shared/info-guide.js';
 import { infoGuideStyles } from '../../editor/components/shared/info-guide-styles.js';
 import { hostTiles, useTiles, useTotals, limitLines, sizeText, USE_SORTS } from './weather-use-view.js';
 import { requestChart, downloadChart, cacheChart, layerChart, feedChart, SPANS } from './weather-use-charts.js';
-import { layerTiles, layerFacts, layerLine, feedOf, durationText, areaPicture, LAYER_FILTERS, SAMPLE_PICTURES } from './weather-layer-gallery.js';
+import { cachedOfLayer, layerTiles, layerFacts, layerLine, feedOf, durationText, areaPicture, LAYER_FILTERS, SAMPLE_PICTURES } from './weather-layer-gallery.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
 import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
 import { renderFilterChips } from '../../editor/components/shared/filter-chips.js';
@@ -500,16 +500,34 @@ export class LCARdSWeatherSourcesTab extends LitElement {
      */
     async _toggleLayer(tile, control) {
         const on = !!control.checked;
-        const status = this._status?.layers?.[tile.id] ?? {};
-        if (!on && status.frames) {
+        const cached = cachedOfLayer(tile.id, this._status?.layers?.[tile.id], this._stats);
+        if (!on && cached.frames) {
             const ok = await showConfirmDeleteDialog({
                 title: `Switch off ${tile.name}?`,
-                message: `Its ${status.frames === 1 ? 'cached picture is' : `${status.frames} cached pictures are`} deleted (${sizeText(status.bytes ?? 0)}). Dashboards that show the layer show nothing there until it is on again.`,
+                message: `Its ${cached.frames === 1 ? 'cached picture is' : `${cached.frames} cached pictures are`} deleted (${sizeText(cached.bytes)}). Dashboards that show the layer show nothing there until it is on again.`,
                 confirmText: 'Switch off'
             });
             if (!ok) { control.checked = true; return; }
         }
         this._set({ layers: { [tile.id]: { enabled: on } } }, `enable:${tile.id}`);
+    }
+
+    /**
+     * Switch an alert feed on or off. Off deletes the alerts it last received, so that is asked
+     * first; the alerts of an entity stay with the entity, so nothing is lost there.
+     * @param {string} id @param {any} feed @param {any} control - the switch
+     */
+    async _toggleAreaFeed(id, feed, control) {
+        const on = !!control.checked;
+        if (!on && !feed.entity && feed.fetched) {
+            const ok = await showConfirmDeleteDialog({
+                title: `Switch off ${feed.name}?`,
+                message: `Its cached alerts are deleted${feed.count ? ` (${feed.count} ${feed.count === 1 ? 'area' : 'areas'})` : ''}. Dashboards that use the feed show none of its alerts until it is on again.`,
+                confirmText: 'Switch off'
+            });
+            if (!ok) { control.checked = true; return; }
+        }
+        this._set({ areas: { [id]: { enabled: on } } }, `area:${id}`);
     }
 
     /** Delete a layer's cached pictures, after asking. @param {import('./weather-layer-gallery.js').LayerTile} tile */
@@ -1696,7 +1714,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const toggle = (/** @type {string} */ id, /** @type {any} */ feed) => html`
             <ha-switch aria-label=${`${feed.name}: on or off`} .checked=${live(!!feed.enabled)} ?disabled=${!admin || this._busy === `area:${id}`} data-area-switch=${id}
                 @click=${(/** @type {Event} */ e) => e.stopPropagation()}
-                @change=${(/** @type {any} */ e) => this._set({ areas: { [id]: { enabled: e.target.checked } } }, `area:${id}`)}></ha-switch>`;
+                @change=${(/** @type {any} */ e) => this._toggleAreaFeed(id, feed, e.target)}></ha-switch>`;
         const form = () => html`
             <lcards-form-section header="New alert feed" icon="mdi:vector-polygon-variant" ?expanded=${true} ?outlined=${true} class="user-form area-form">
                 ${field('name', 'Name', { text: {} }, `Cards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}

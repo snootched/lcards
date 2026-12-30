@@ -89,7 +89,7 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 | Dust | `dust` | Cloudy Marble (a forecast model) | The globe | The newest picture, every 6 hours |
 
 ::: details More about layers
-- **Switching a layer off** deletes its pictures at once, so the page asks first when the layer holds any.
+- **Switching a layer off** deletes its pictures at once, from every source it has used, so the page asks first when the layer holds any.
 - **What it was sent:** for administrators the detail of an enabled layer charts the megabytes and requests of the last 48 hours. The [Usage](#usage) sub-tab has all layers together.
 - **A layer of your own** is a tile like the others, under the **Your own** filter. Its address and its form are on the [Sources](#your-own-sources) sub-tab.
 - **The credit** of the layer's provider is at the foot of its detail, with links to the provider's page, its terms and its licence.
@@ -152,6 +152,7 @@ objects:
 - **Left out:** the detail says when a feed has areas that are not shown: the least severe go first when there are more than 500, and so do areas the source has but did not send. An alert text longer than 4,000 characters is cut and ends in "[...]".
 - **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description` and `instruction`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). The names can be in capitals or not. A test message is left out. A feature without a polygon is left out.
 - The same guards apply as to a source of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB. A feed of your own cannot use a key, and an address that names one is refused. Its address is for administrators only.
+- **Switching a feed off** deletes the alerts it last received, so the page asks first when it holds any.
 - **Delete** on a feed of your own deletes it and the areas it last received, after asking.
 - The keys of the `areas` object are on the [areas](../cards/astrometrics/objects/surfaces#areas) page.
 :::

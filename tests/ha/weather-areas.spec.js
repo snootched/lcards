@@ -145,6 +145,24 @@ test('the Weather page: the Alert feeds section lists the feeds, and a feed of y
     await expect.poll(async () => (await feeds()).user_test_page_feed.refresh, { timeout: 10_000 }).toBe(1800);
     await expect(panel).toContainText('up to about 30 minutes after');
     await page.screenshot({ path: 'test-results/weather-area-feeds.png', fullPage: true });
+    // switching off deletes the alerts it holds, so it asks: Cancel leaves the feed on, and its switch
+    await expect.poll(async () => !!(await feeds()).user_test_page_feed.fetched, { timeout: 40_000 }).toBe(true);
+    const tile = section.locator('[data-area-feed="user_test_page_feed"]');
+    await expect(tile).toContainText('2 areas', { timeout: 15_000 });
+    const toggle = section.locator('[data-area-switch="user_test_page_feed"]').first();
+    await toggle.click();
+    const ask = page.locator('ha-dialog:has-text("Switch off Test page feed?")');
+    await expect(ask).toContainText('Its cached alerts are deleted (2 areas).');
+    await ask.locator('ha-button:has-text("Cancel")').click();
+    await expect(ask).toHaveCount(0);
+    expect((await feeds()).user_test_page_feed.enabled).toBe(true);
+    expect(await toggle.evaluate((el) => /** @type {any} */ (el).checked)).toBe(true);
+    await toggle.click();
+    await ask.locator('ha-button:has-text("Switch off")').click();
+    await expect.poll(async () => (await feeds()).user_test_page_feed.enabled, { timeout: 15_000 }).toBe(false);
+    // on again: nothing to lose, no question
+    await toggle.click();
+    await expect.poll(async () => (await feeds()).user_test_page_feed.enabled, { timeout: 15_000 }).toBe(true);
     await settings({ user_areas: { user_test_page_feed: null } });
 });
 

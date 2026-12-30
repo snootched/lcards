@@ -196,3 +196,16 @@ export function areaPicture(areas, coverage, aspect = 2) {
         paths
     };
 }
+
+/**
+ * What the cache holds of a layer, over every source it has had: switching it off deletes all
+ * of it, and the status counts only the source in use.
+ * @param {string} id @param {any} status - the layer's status (the source in use)
+ * @param {any} stats - the usage figures (administrators), or null
+ * @returns {{ frames: number, bytes: number }}
+ */
+export function cachedOfLayer(id, status, stats) {
+    const held = (stats?.cache ?? []).filter((/** @type {any} */ c) => c.layer === id);
+    const sum = (/** @type {'frames' | 'bytes'} */ key) => held.reduce((/** @type {number} */ n, /** @type {any} */ c) => n + (Number(c[key]) || 0), 0);
+    return { frames: Math.max(sum('frames'), Number(status?.frames) || 0), bytes: Math.max(sum('bytes'), Number(status?.bytes) || 0) };
+}
