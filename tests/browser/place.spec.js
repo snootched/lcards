@@ -231,3 +231,27 @@ test('a point of an astrometrics card stands at a place, says its name, and foll
     await expect.poll(async () => await y() - before, { timeout: 8000 }).toBeGreaterThan(30);
     await expectNoErrors(page);
 });
+
+test('a timeline\'s day names carry the place\'s daily forecast; the key moves it, and an entity gives its own', async ({ page }) => {
+    const days = () => card(page, (c) => [...c.renderRoot.querySelectorAll('text.clock-forecast')].map((t) => t.textContent.trim()));
+    const icons = () => card(page, (c) => c.renderRoot.querySelectorAll('path.clock-sky').length);
+    const timeline = (/** @type {any} */ forecast) => ({ type: 'custom:lcards-slider', console: 'bridge', preset: 'timeline', height: 90, control: { key: 't', min: -24, max: 48, default: 0 }, style: { gauge: { scale: { labels: { font_size: 12, ...(forecast ? { forecast } : {}) } } } } });
+    await mountCase(page, 'slider-timeline', { width: '1000', height: '90' });
+    await page.evaluate((u) => window.__setState('weather.home', { state: 'windy', attributes: { ...u, friendly_name: 'Home', temperature: 20 } }), units);
+    await setPlaces(page, PLACES);
+    await reconfigure(page, timeline({ place_key: 'place', place: 'home' }));
+    await expect.poll(days).toEqual(expect.arrayContaining([expect.stringMatching(/^-?\d+° -?\d+°$/)]));
+    expect(await icons()).toBeGreaterThan(0);
+    // (NOW gives way to a day's forecast; its mark ends over the names)
+    const now = await card(page, (c) => { const l = [...c.renderRoot.querySelectorAll('line.clock-tick')]; const of = (k) => Number(l.find((x) => x.dataset.kind === k).getAttribute('y2')); return [of('now'), of('day')]; });
+    expect(now[0]).toBeLessThan(now[1]);
+    // a place that is not in the list: the entity's; none named, no forecast
+    await setKey(page, { place: 'nowhere' });
+    await expect.poll(days).toEqual([]);
+    await reconfigure(page, timeline({ entity: 'weather.home' }));
+    await expect.poll(async () => (await days()).length).toBeGreaterThan(0);
+    // without the setting the names stand alone
+    await reconfigure(page, timeline(null));
+    await expect.poll(days).toEqual([]);
+    await expectNoErrors(page);
+});

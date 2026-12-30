@@ -800,6 +800,17 @@ export function getSliderSchema(options = {}) {
                                                 description: 'What the labels say. number (default): the value. hours_from_now: the value is read as hours from now, as on a timeline: 0 reads NOW and every other label is the weekday and day it falls on (FRI 26), with no unit.',
                                                 enumDescriptions: { number: 'The value', hours_from_now: 'The day, counting the value as hours from now' }
                                             }),
+                                            forecast: scoped({ key: 'enabled', not_in: [false] }, {
+                                                type: 'object', additionalProperties: false,
+                                                description: 'The daily forecast on a timeline (format: hours_from_now): each day name carries that day\'s sky, high and low. From a place of LCARdS Config (place, or place_key with the card\'s console) or a weather entity (entity). A day too narrow for both has the forecast on a line under its name, where the track is high enough.',
+                                                properties: {
+                                                    entity: { type: 'string', format: 'entity', pattern: '^weather\\.', description: 'A weather entity that has a daily forecast. Used while there is no place.', examples: ['weather.home'], 'x-ui-hints': { selector: { entity: { domain: 'weather' } } } },
+                                                    entity_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that holds the weather entity\'s id (the card needs console). While the key has no value entity is used.', examples: ['place.weather'] },
+                                                    place: { type: 'string', pattern: '^[a-z0-9_]{1,64}$', description: 'The id of a place set up in LCARdS Config > Weather > Places. While it is not in the list the entity is used. With place_key: the place shown while the key has no value.', examples: ['home'] },
+                                                    place_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A key of the card\'s console that holds the place\'s id (the card needs console).', examples: ['place'] },
+                                                    color: { ...stateColorSchema, description: 'Colour of the sky, the high and the low. Default: the label colour.' }
+                                                }
+                                            }),
                                             show_unit: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], {
                                                 type: 'boolean',
                                                 description: 'Show unit suffix on scale labels. Set false to hide even when entity has unit_of_measurement.',

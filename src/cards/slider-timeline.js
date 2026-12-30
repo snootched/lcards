@@ -100,6 +100,33 @@ export function clockTicks(min, max, major, minor, { now = Date.now(), utc = fal
     return { majors, minors };
 }
 
+/** The calendar day a time falls on, as a key @param {number} t - ms @param {boolean} [utc] - tests */
+export function dayKey(t, utc = false) {
+    const d = new Date(t);
+    return utc ? `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}` : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+/**
+ * A daily forecast as the day names of a timeline carry it (`scale.labels.forecast`): for each calendar day its
+ * sky, and its high and low in words (`6° -2°`; `LOW -2°` in the evening, when a service has no high left for today).
+ * @param {any[] | null | undefined} entries - a weather entity's daily forecast
+ * @param {(value: number) => string} [write] - a number in the viewer's format @param {boolean} [utc] - tests
+ * @returns {Map<string, { sky: string, text: string }>} by `dayKey`
+ */
+export function dayForecasts(entries, write = String, utc = false) {
+    /** @type {Map<string, { sky: string, text: string }>} */
+    const days = new Map();
+    for (const entry of Array.isArray(entries) ? entries : []) {
+        const t = Date.parse(entry?.datetime), key = dayKey(t, utc);
+        if (!Number.isFinite(t) || days.has(key)) continue;
+        const degrees = (/** @type {any} */ v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? '' : `${write(Math.round(Number(v)) || 0)}°`);
+        const high = degrees(entry.temperature), low = degrees(entry.templow);
+        const text = high && low ? `${high} ${low}` : high || (low ? `LOW ${low}` : '');
+        if (text || entry.condition) days.set(key, { sky: String(entry.condition ?? ''), text });
+    }
+    return days;
+}
+
 /**
  * A released value with the detent applied: within `steps` steps of the detent's value it
  * becomes that value. Anything else, and a config without a detent, is returned as it is.

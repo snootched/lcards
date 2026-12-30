@@ -279,7 +279,7 @@ keys:
     default: false
   deck.view:
     type: string
-    default: hours
+    default: charts
     saved: false
   deck.reading:
     type: string

@@ -141,6 +141,14 @@
       "purpose": "Draws the street map (a map object with render: streets) in the astrometrics card",
       "load": "lazy",
       "packages": ["maplibre-gl"]
+    },
+    {
+      "id": "mdi",
+      "name": "Material Design Icons (@mdi/js)",
+      "url": "https://pictogrammers.com/library/mdi/",
+      "purpose": "The sky icons on a timeline's day names, and icons in the docs' live card demos",
+      "load": "main",
+      "packages": ["@mdi/js"]
     }
   ],
   "docs": [
@@ -165,13 +173,6 @@
       "url": "https://vitepress-plugins.sapphi.red/tabs/",
       "purpose": "Tabbed code blocks in the docs",
       "packages": ["vitepress-plugin-tabs"]
-    },
-    {
-      "id": "mdi",
-      "name": "Material Design Icons (@mdi/js)",
-      "url": "https://pictogrammers.com/library/mdi/",
-      "purpose": "Icons in the docs' live card demos",
-      "packages": ["@mdi/js"]
     }
   ]
 }

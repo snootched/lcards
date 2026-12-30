@@ -310,9 +310,12 @@ test('source tags in one line: each source once with a mark, sizes of your own, 
     await page.evaluate(() => /** @type {any} */ (window).__weather.setLayerFailing('clouds', true));
     await expect.poll(() => value('layer.clouds.state'), { timeout: 5000 }).toBe('failing');
     expect(await value('layer.clouds.status')).toMatch(/ · UPDATE FAILED$/);
+    // and it is in the list of what is late
+    expect([await value('layer.late.count'), await value('layer.late.1.name'), await value('layer.late.1.state')]).toEqual([1, 'Clouds', 'failing']);
     await expect(line.locator('svg.more[data-trouble]')).toHaveCount(1);
     await page.evaluate(() => /** @type {any} */ (window).__weather.setLayerFailing('clouds', false));
     await expect.poll(() => value('layer.clouds.state'), { timeout: 5000 }).toBe('ok');
+    expect([await value('layer.late.count'), (await value('layer.late.1.name')) ?? null]).toEqual([0, null]);
 
     // a layer comes on: its keys appear; it goes off: they go
     await write(page, { 'air.on': true });

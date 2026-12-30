@@ -1840,6 +1840,16 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                         label: 'Label position',
                         helper: 'Beside the ticks, or at the far edge of the track'
                     })}
+
+                        ${FormField.renderField(this, 'style.gauge.scale.labels.forecast.entity', {
+                        label: 'Daily forecast from',
+                        helper: 'On a timeline: each day name carries this weather entity\'s sky, high and low'
+                    })}
+
+                        ${FormField.renderField(this, 'style.gauge.scale.labels.forecast.place', {
+                        label: 'Daily forecast at place',
+                        helper: 'The id of a place of LCARdS Config, in place of the entity'
+                    })}
                     </lcards-grid-layout>
 
                     <!-- State-aware label colors -->

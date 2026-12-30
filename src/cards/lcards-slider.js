@@ -103,7 +103,9 @@ import { getSliderSchema } from './schemas/slider-schema.js';
 import { DEFAULT_CONTROL_ATTRIBUTE, controlSetter, controlServiceCall, controlValueFromEntity, controlRange } from './slider-control.js';
 import { createLiveSender } from './slider-live-update.js';
 import { sliderOptions, optionIndex, optionValue, optionLabel } from './slider-options.js';
-import { hoursFromNowLabel, detentValue, bandLanes, bandAcross, clockTicks, timelineBadgeText, laneBox } from './slider-timeline.js';
+import { hoursFromNowLabel, detentValue, bandLanes, bandAcross, clockTicks, timelineBadgeText, laneBox, dayKey, dayForecasts } from './slider-timeline.js';
+import { skyIconPath } from '../core/places/sky-icons.js';
+import { placeOf } from '../core/bindings/entity-key.js';
 import { hoursFromNowText } from '../core/templates/console-tokens.js';
 import { useAmPm } from '../utils/ha-locale.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
@@ -1261,6 +1263,80 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * The day names of a timeline carry the day's forecast (`scale.labels.forecast`): follow the daily forecast of
+     * its place (or entity), and the console key that names it. Called when the style is resolved and when the
+     * slider comes on the page; stopped when it leaves.
+     * @private
+     */
+    _followDays() {
+        const labels = this._sliderStyle?.gauge?.scale?.labels, of = labels?.format === 'hours_from_now' ? labels.forecast : null;
+        const wanted = of && typeof of === 'object' && this.isConnected ? JSON.stringify([of, this.config?.console]) : '';
+        if (wanted === this._daysOf) return;
+        this._leaveDays();
+        this._daysOf = wanted;
+        if (!wanted) return;
+        const core = window.lcards?.core, consoles = core?.consoleStateService, id = this.config?.console;
+        /** @type {(() => void)[]} */
+        const offs = [];
+        this._daysOff = () => offs.splice(0).forEach((off) => off());
+        const take = (/** @type {any[] | null | undefined} */ entries) => {
+            const days = dayForecasts(entries, (v) => haFormatNumber(this.hass, v, { maximumFractionDigits: 0 }));
+            const said = JSON.stringify([...days]);
+            if (said === this._daysSaid) return;
+            this._daysSaid = said;
+            this._days = days;
+            this.requestUpdate();
+        };
+        /** @type {(() => void) | null} */
+        let entityOff = null, entity = '';
+        // a weather entity's own: the one a key holds, else the one named
+        const follow = (/** @type {any} */ next) => {
+            const service = core?.forecastService, weather = typeof next === 'string' && next.startsWith('weather.') ? next : '';
+            if (weather !== entity) { entityOff?.(); entity = weather; entityOff = weather ? service?.subscribe(weather, 'daily', () => take(service.get(weather, 'daily'))) ?? null : null; }
+            take(weather ? service?.get(weather, 'daily') : []);
+        };
+        offs.push(() => { entityOff?.(); entityOff = null; });
+        const followEntity = () => { const held = of.entity_key && typeof id === 'string' ? consoles?.get(id, of.entity_key) : null; follow(typeof held === 'string' && held ? held : of.entity); };
+        if (of.place || of.place_key) {
+            /** @type {(() => void) | null} */
+            let off = null;
+            const attach = (/** @type {any} */ places) => {
+                off?.();
+                entityOff?.();
+                entityOff = null;
+                entity = '';
+                const place = placeOf({ ...of, console: id }, (/** @type {string} */ c, /** @type {string} */ key) => consoles?.get(c, key));
+                if (place) places.offer(place, this.hass);
+                const read = () => take(place ? places.forecast(place, 'temperature', 'daily') : []);
+                // (a place that is not in the list of LCARdS Config: the entity's)
+                if (place && !places.get(place)) { off = null; followEntity(); return; }
+                off = place ? places.follow(place, read) : null;
+                read();
+            };
+            const mine = this._daysOff;
+            offs.push(() => { off?.(); off = null; });
+            Promise.resolve(core?.placesService?.load()).then(async (/** @type {any} */ places) => {
+                await places?.load();
+                // (it left the page, or took another config, while the places were read)
+                if (!places || this._daysOff !== mine) return;
+                attach(places);
+                if (of.place_key && typeof id === 'string') { const quit = consoles?.subscribe(id, [of.place_key], () => attach(places)); if (quit) offs.push(quit); }
+            }).catch((/** @type {any} */ err) => lcardsLog.warn('[LCARdSSlider] the places could not be read', err));
+        } else followEntity();
+        if (of.entity_key && typeof id === 'string') {
+            const quit = consoles?.subscribe(id, [of.entity_key], () => { if (!of.place && !of.place_key) followEntity(); });
+            if (quit) offs.push(quit);
+        }
+    }
+
+    /** @private */
+    _leaveDays() {
+        this._daysOff?.();
+        this._daysOff = null;
+        this._daysOf = '';
+    }
+
+    /**
      * `control.default` as the key holds it (`value`) and as the slider shows it (`at`: with a
      * list of values, its place in the list); null without a default.
      * @returns {{ value: number | string, at: number } | null}
@@ -1449,6 +1525,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._invertFill = !!invertFill;
 
         this._sliderStyle = style;
+        // (a preset brings the scale's format, and it can arrive after the config)
+        this._followDays();
         // the component's own orientation, on every pass (it used to be set only when the
         // component loaded, and the next style pass dropped it)
         this._applyComponentOrientation();
@@ -2995,7 +3073,9 @@ export class LCARdSSlider extends LCARdSButton {
             resolvedMarkerValues: this._resolvedMarkerValues,
             resolvedRangeBounds: this._resolvedRangeBounds,
             // a timeline's marks are on the clock: they move with the minute (_followClock)
-            clock: gaugeConfig?.scale?.labels?.format === 'hours_from_now' ? Math.floor(Date.now() / 60000) : 0
+            clock: gaugeConfig?.scale?.labels?.format === 'hours_from_now' ? Math.floor(Date.now() / 60000) : 0,
+            // and their names carry the days' forecast
+            days: gaugeConfig?.scale?.labels?.forecast ? this._daysSaid ?? '' : ''
         });
 
         if (this._memoizedGauge && this._memoizedGaugeConfig === configHash) {
@@ -3242,12 +3322,19 @@ export class LCARdSSlider extends LCARdSButton {
                 return clockTicks(min, max, major, minor, { hour12: useAmPm(this.hass) });
             })() : null;
             if (clock) {
+                const perHour = trackWidth / range;
                 const at = (/** @type {number} */ value) => { const x = ((value - min) / range) * trackWidth; return this._invertFill ? trackWidth - x : x; };
                 const tickY2 = majorHeight !== undefined ? majorHeight : trackHeight;
+                // (thin lanes under the marks: where the last of them ends)
+                const lanes = Number(gaugeConfig?.lanes?.height) > 0 ? bandLanes(this._sliderStyle?.ranges) : 0;
+                const last = lanes ? laneBox(lanes, lanes, trackHeight, gaugeConfig.lanes, Math.max(Number(tickConfig?.minor?.height) || 10, Number(gaugeConfig?.progress_bar?.height) || 12) + 4) : null;
+                const laneFoot = last ? last.from + last.size : minorHeight;
+                // the days' forecast stands beside their names: NOW's mark ends over them, and is named where there is room left
+                const forecast = labelConfig?.forecast && this._days?.size ? this._days : null;
                 if (majorEnabled) {
                     for (const m of clock.majors) {
                         const x = Math.min(Math.max(at(m.value), majorStrokeWidth / 2), trackWidth - majorStrokeWidth / 2);
-                        svg += `<line class="clock-tick" data-kind="${m.kind}" x1="${x}" y1="0" x2="${x}" y2="${tickY2}" stroke="${majorColor}" stroke-width="${majorStrokeWidth}" />`;
+                        svg += `<line class="clock-tick" data-kind="${m.kind}" x1="${x}" y1="0" x2="${x}" y2="${forecast && m.kind === 'now' ? Math.min(tickY2, laneFoot + 2) : tickY2}" stroke="${majorColor}" stroke-width="${majorStrokeWidth}" />`;
                     }
                 }
                 for (const value of clock.minors) {
@@ -3260,8 +3347,29 @@ export class LCARdSSlider extends LCARdSButton {
                     // NOW is the scale's anchor: it is named first, then the days, then the hours. A name
                     // stands right of its mark; at the track's end, where it would run out, left of it
                     // (NOW also when a name is in its way). One with no room is left to its mark alone
-                    const order = [...clock.majors.filter((m) => m.kind === 'now'), ...clock.majors.filter((m) => m.kind === 'day'), ...clock.majors.filter((m) => m.kind === 'hour')];
+                    const order = [...(forecast ? ['day', 'now'] : ['now', 'day']).flatMap((kind) => clock.majors.filter((m) => m.kind === kind)), ...clock.majors.filter((m) => m.kind === 'hour')];
                     const free = (/** @type {number} */ from, /** @type {number} */ to) => from >= 0 && to <= trackWidth && !taken.some(([a, b]) => from < b + labelPadding && to > a - labelPadding);
+                    // (each day's forecast stands beside its name. Where a day is too narrow for both, on a line under
+                    // the names; and where the track has no room for that line, the names stand alone)
+                    const now = Date.now(), icon = Math.round(labelFontSize * 1.15), gap = Math.round(labelFontSize * 0.35);
+                    /** @param {typeof clock.majors[number]} m */
+                    const dayOf = (m) => {
+                        const day = forecast && m.kind === 'day' ? forecast.get(dayKey(now + (m.value + 0.001) * 3600000)) : null;
+                        if (!day) return null;
+                        const path = skyIconPath(day.sky), lead = path ? icon + gap : 0;
+                        return { path, lead, text: day.text, width: lead + day.text.length * labelFontSize * 0.5 };
+                    };
+                    const days = clock.majors.filter((m) => m.kind === 'day');
+                    const narrow = !!forecast && days.some((m) => { const day = dayOf(m); return day && m.label.length * labelFontSize * 0.57 + day.width + 3 * gap + labelPadding > 24 * perHour; });
+                    // (the second line needs room under the lanes)
+                    const under = narrow && labelY - labelFontSize * 2 >= laneFoot;
+                    const nameY = under ? labelY - Math.round(labelFontSize * 1.1) : labelY;
+                    const forecastColor = labelConfig?.forecast?.color ? this._resolveColorValue(String(this._resolveStateValue({ actualState: this._entity?.state, classifiedState: this._classifyEntityState(), colorConfig: labelConfig.forecast.color, fallback: 'theme:components.slider.gauge.label.color.default' }) ?? '')) : tickLabelColor;
+                    const font = `font-size="${labelFontSize}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif"`;
+                    const drawDay = (/** @type {NonNullable<ReturnType<typeof dayOf>>} */ day, /** @type {number} */ x) => {
+                        if (day.path) svg += `<path class="clock-sky" d="${day.path}" transform="translate(${x} ${labelY - labelFontSize * 0.36 - icon / 2}) scale(${icon / 24})" fill="${forecastColor}" />`;
+                        svg += `<text class="clock-forecast" x="${x + day.lead}" y="${labelY}" ${font} fill="${forecastColor}" text-anchor="start">${escapeHtml(day.text)}</text>`;
+                    };
                     for (const m of order) {
                         const width = m.label.length * labelFontSize * 0.57;
                         const right = at(m.value) + labelPadding;
@@ -3270,7 +3378,15 @@ export class LCARdSSlider extends LCARdSButton {
                             : ((m.kind === 'now' || right + width > trackWidth) && free(left, left + width)) ? left : null;
                         if (from === null) continue;
                         taken.push([from, from + width]);
-                        svg += `<text class="clock-label" data-kind="${m.kind}" data-at="${at(m.value)}" x="${from}" y="${labelY}" font-size="${labelFontSize}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif" fill="${tickLabelColor}" text-anchor="start">${escapeHtml(m.label)}</text>`;
+                        const day = dayOf(m);
+                        if (day && under) {
+                            // (a line of its own: only the track's end can cut it)
+                            if (at(m.value) + labelPadding + day.width <= trackWidth) drawDay(day, at(m.value) + labelPadding);
+                        } else if (day && !narrow) {
+                            const x = from + width + gap;
+                            if (x + day.width <= trackWidth) { taken.push([x, x + day.width]); drawDay(day, x); }
+                        }
+                        svg += `<text class="clock-label" data-kind="${m.kind}" data-at="${at(m.value)}" x="${from}" y="${m.kind === 'hour' && !under ? labelY : nameY}" font-size="${labelFontSize}px" font-weight="400" font-family="var(--lcars-font, var(--lcars-fallback-font, Antonio)), Antonio, sans-serif" fill="${tickLabelColor}" text-anchor="start">${escapeHtml(m.label)}</text>`;
                     }
                 }
             }
@@ -6527,6 +6643,7 @@ export class LCARdSSlider extends LCARdSButton {
         if (this.config) this._followKey();
         this._followRangeKeys();
         this._followClock();
+        this._followDays();
     }
 
     /**
@@ -6542,6 +6659,7 @@ export class LCARdSSlider extends LCARdSButton {
         this._rangeKeysUnsubscribe = null;
         clearTimeout(this._clockTimer ?? undefined);
         this._clockTimer = null;
+        this._leaveDays();
         // A return that was due (control.reset_after) still happens when the slider leaves the page:
         // a timeline left in the past must not stay there because another view was opened
         const left = this._keyResetTimer ? this._keyTarget() : null;

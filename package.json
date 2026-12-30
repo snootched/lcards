@@ -100,7 +100,6 @@
     "release:commits": "node scripts/release-notes.mjs commits"
   },
   "devDependencies": {
-    "@mdi/js": "^7.4.47",
     "@playwright/test": "^1.64.0",
     "@types/three": "^0.187.0",
     "ajv": "^8.20.0",
@@ -126,6 +125,7 @@
     "@codemirror/view": "^6.39.4",
     "@fsegurai/codemirror-theme-vscode-dark": "^6.2.3",
     "@mapbox/vector-tile": "^3.0.0",
+    "@mdi/js": "^7.4.47",
     "@replit/codemirror-indentation-markers": "^6.5.3",
     "animejs": "^5.0.1",
     "custom-card-helpers": "^2.0.0",

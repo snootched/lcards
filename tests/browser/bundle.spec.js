@@ -94,7 +94,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // a failed save again and saves on page exit) and a live setting let go on a config change took it to 2.5516 MB.
     // 2,600,000 until 2026-12-29: the layout card's scroll with its edge marks, bands with a border and the weather
     // alert feeds in the weather layer service took it to 2.614 MB.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_650_000);
+    // 2,650,000 until 2026-12-30: a timeline's day names with the day's forecast (their sky icons, the follow of a
+    // place) and the list of late weather layers took it to 2.660 MB.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_700_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that
@@ -187,7 +189,8 @@ test('size budget: the astrometrics runtime and schema are lazy chunks of their 
     const size = (f) => statSync(new URL(`chunks/${f}`, DIST)).size;
     expect(size(/** @type {string} */ (runtime))).toBeLessThanOrEqual(240_000);
     // (69.0 KB br on 2026-12-27, with the same work; 68,000 until then)
-    expect(size(`${runtime}.br`)).toBeLessThanOrEqual(73_000);
+    // (73.05 KB br on 2026-12-30, with the pointers' darts and the alerts of one feed or place; 73,000 until then)
+    expect(size(`${runtime}.br`)).toBeLessThanOrEqual(75_000);
     // the edit maths stays out of the runtime chunk
     expect(js.some(f => /^edit-tools-[\w-]{8}\.js$/.test(f)), 'the edit-tools chunk').toBe(true);
     // sphere layers (the layer material and its pictures) are a chunk of their own, loaded when a sphere

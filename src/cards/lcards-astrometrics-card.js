@@ -95,6 +95,8 @@ function normalizeScenePatch(patch) {
  */
 const RESET_TAP_MS = 500;
 const RESET_SEQUENCE_MS = 900;
+/** How many of the late layers and feeds `source_tags.state_key` lists */
+const LATE_ROWS = 6;
 
 const SCENE_KEYS = ['camera', 'backdrop', 'labels', 'points', 'objects', 'units', 'time_scale', 'clock', 'look', 'model_scale'];
 
@@ -2309,7 +2311,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * `source_tags.state_key`: what each tag says about its layer goes to the card's console,
      * as `<key>.<layer id>.state` (ok, loading, held, nodata, stale, failing, noservice, off) and
      * `<key>.<layer id>.status` (the words the tag shows: the time of the data, and its state),
-     * and `<key>.count`: how many of the scene's layers show. A layer that stops showing loses its keys.
+     * and `<key>.count`: how many of the scene's layers show. `<key>.late.count`, and for each of the first of them
+     * `<key>.late.<n>.name`, `.state` and `.status`: the layers and alert feeds that are out of date or failed to update. A layer that stops showing loses its keys.
      * For every catalogue layer of the scene, shown or not, `<key>.<layer id>.enabled`: whether the
      * integration has it switched on. On this page only, as the tags are.
      * @private
@@ -2328,6 +2331,15 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             next[`${key}.${t.id}.state`] = t.state === 'ok' && t.stale ? 'stale' : t.state;
             next[`${key}.${t.id}.status`] = t.status || null;
         }
+        // what is late, as a list: a layer whose picture is older than it should be, an alert feed that was not
+        // received or fails (once, whatever object draws it)
+        const late = tags.filter((t, i) => t.id && (t.state === 'failing' || (t.state === 'ok' && t.stale)) && tags.findIndex((o) => o.layer === t.layer) === i);
+        next[`${key}.late.count`] = late.length;
+        late.slice(0, LATE_ROWS).forEach((t, i) => {
+            next[`${key}.late.${i + 1}.name`] = t.name || null;
+            next[`${key}.late.${i + 1}.state`] = t.state === 'ok' ? 'stale' : t.state;
+            next[`${key}.late.${i + 1}.status`] = t.status || null;
+        });
         // how many of the scene's own layers show (a console's LAYERS block says it): a layer on the
         // globe and on a map counts once, by its id
         const own = new Set((Array.isArray(this.config?.objects) ? this.config.objects : [])

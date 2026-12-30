@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hoursFromNowLabel, detentValue, bandLanes, bandAcross, clockTicks, timelineBadgeText, laneBox } from '../../src/cards/slider-timeline.js';
+import { hoursFromNowLabel, detentValue, bandLanes, bandAcross, clockTicks, timelineBadgeText, laneBox, dayKey, dayForecasts } from '../../src/cards/slider-timeline.js';
 import { SLIDER_PRESETS } from '../../src/core/packs/style-presets/sliders/index.js';
 
 test('labels: NOW at zero, else the weekday and day the hour falls on', () => {
@@ -38,6 +38,23 @@ test('detent: a release within a few steps of the value lands on it', () => {
     assert.equal(detentValue(1, null, 1), 1);
     assert.equal(detentValue(1, 'now', 1), 1);
     assert.equal(detentValue(1, 0, NaN), 0, 'a slider with no step counts in ones');
+});
+
+test('a day carries its forecast: the sky, the high and the low, by the calendar\'s day', () => {
+    const days = dayForecasts([
+        { datetime: '2026-12-30T17:00:00Z', condition: 'cloudy', temperature: null, templow: -2.4 },
+        { datetime: '2026-12-31T17:00:00Z', condition: 'partlycloudy', temperature: 7, templow: -0.3 },
+        { datetime: '2027-01-01T17:00:00Z', condition: 'rainy', temperature: 3.6 },
+        { datetime: '2027-01-01T23:00:00Z', condition: 'sunny', temperature: 9 },
+        { datetime: '2027-01-02T17:00:00Z' }, { condition: 'sunny' }, null
+    ], (v) => String(v).replace('-', '−'), true);
+    // (an evening with no high left says that it is the low; the first entry of a day counts; no minus zero)
+    assert.deepEqual([...days], [
+        [dayKey(Date.parse('2026-12-30T01:00:00Z'), true), { sky: 'cloudy', text: 'LOW −2°' }],
+        [dayKey(Date.parse('2026-12-31T23:59:00Z'), true), { sky: 'partlycloudy', text: '7° 0°' }],
+        [dayKey(Date.parse('2027-01-01T00:00:00Z'), true), { sky: 'rainy', text: '4°' }]
+    ]);
+    assert.equal(dayForecasts(undefined).size, 0);
 });
 
 test('the timeline preset: a ruler with a tick a day, labelled as days', () => {

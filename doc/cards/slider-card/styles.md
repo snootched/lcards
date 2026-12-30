@@ -151,6 +151,11 @@ style:
 | `scale.labels.color` | colour | theme | Label colour |
 | `scale.labels.font_size` | number | `14` | Label size, px |
 | `scale.labels.padding` | number | `3` | Space round the labels, px |
+| `scale.labels.forecast.entity` | string | | With `format: hours_from_now`: a weather entity whose daily forecast each day name carries (sky, high and low) |
+| `scale.labels.forecast.entity_key` | string | | A key of the card's `console` that holds the weather entity's id |
+| `scale.labels.forecast.place` | string | | The same from a place of LCARdS Config, by its id |
+| `scale.labels.forecast.place_key` | string | | A key of the card's `console` that holds the place's id |
+| `scale.labels.forecast.color` | colour | the labels' colour | Colour of the sky, the high and the low |
 | `scale.labels.align` | string | `end` | `end`: at the far edge (right of an upright gauge, under a level one). `start`: beside the ticks, so a narrow gauge stays one column in a wide card |
 | `indicator.enabled` | boolean / string | off | Show the value indicator. Setting `type`, `color` or `size` also turns it on |
 | `indicator.type` | string | `line` | `line`, `round` or `triangle` |
