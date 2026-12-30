@@ -1199,7 +1199,9 @@ export function createAstroScene(host, config, options = {}) {
     const out = [];
     for (const [id, metres] of zoneRadii) {
       const def = pointConfig(id);
-      if (!def || def.zone_radius !== true || String(def.object ?? '') !== objectId || def.visible === false) continue;
+      if (!def || def.zone_radius !== true || String(def.object ?? '') !== objectId) continue;
+      // (whether the point shows now: a `visible` that follows a key is not written into its config)
+      if ((pointAlpha.get(id) ?? 1) <= 0) continue;
       const at = pointLatLon(id);
       if (at && metres > 0) out.push({ id, lat: at[0], lon: at[1], metres });
     }

@@ -418,6 +418,27 @@ test('levels: the globe and the map trade places, the map centres on the selecte
     await expectNoErrors(page);
 });
 
+test('the ring of a zone point comes and goes with the point (visible on a console key)', async ({ page }) => {
+    await mountCase(page, 'astro-map-levels');
+    const set = (values) => page.evaluate((values) => /** @type {any} */ (window).lcards.core.consoleStateService.set('lv', values), values);
+    await page.evaluate(() => /** @type {any} */ (window).__setState('zone.test_home', { state: '0', attributes: { latitude: 43.65, longitude: -79.38, radius: 50000, friendly_name: 'Home' } }));
+    await set({ 'place.point': 'home', 'view.level': 1 });
+    // hidden when the scene is built, as a console that opens on its globe
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window); const raw = JSON.parse(JSON.stringify(w.__card._rawConfig));
+        raw.points[0].visible = { when: { key: 'ring.on', state: true, default: false } };
+        w.__reconfigure(raw);
+    });
+    await expect.poll(async () => (await info(page))?.known, { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => (await info(page))?.rings, { timeout: 15_000 }).toBe(0);
+    await set({ 'ring.on': true });
+    await expect.poll(async () => (await info(page)).rings, { timeout: 10_000 }).toBe(1);
+    await set({ 'ring.on': false });
+    await expect.poll(async () => (await info(page)).rings, { timeout: 10_000 }).toBe(0);
+    await expectNoErrors(page);
+});
+
 test('pictures over the map: a layer is drawn on it, its opacity follows a key, a hidden one loads nothing', async ({ page }) => {
     await mountCase(page, 'astro-map-layers');
     const layers = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world?.objects.get('region')?.layers?.debug() ?? null);
