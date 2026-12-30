@@ -650,7 +650,7 @@ const wideGrid = (text, alert, deck, lanes = 0, inst = false, marks = false) => 
     // The marks drawer is a column of its own beside the layers', one open at a time. The instruments' column
     // stands between the drawers and the map, and is open at the local level only)
     'grid-template-columns': `clamp(110px, 10.25%, 140px) clamp(190px, 19%, 300px)${marks ? ' clamp(190px, 19%, 300px)' : ''}${inst ? ' clamp(150px, 15%, 220px)' : ''} minmax(0, 1fr)${alert ? ' clamp(260px, 26%, 420px)' : ''}`,
-    'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(240px, 42%, 430px)' : ''} clamp(${text.row * 3 + 8}px, 17%, ${text.row * 3 + 20}px)${lanes ? ` ${lanes}px` : ''}`,
+    'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(240px, 49%, 500px)' : ''} clamp(${text.row * 2 + 8}px, 12.5%, ${text.row * 2 + 20}px)${lanes ? ` ${lanes}px` : ''}`,
     // (the deck is as wide as the timeline under it: its chart lies over the timeline's own hours)
     'grid-template-areas': [across('header'), ...(alert ? [`"rail ${side} ${inst ? 'band ' : ''}band alert"`] : []), `"rail ${side} ${inst ? 'inst ' : ''}globe${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time'), ...(lanes ? [across('lanes')] : [])].join('\n')
   };
@@ -1609,17 +1609,15 @@ export default {
     // (the rail's buttons share the height there is: none is lower than a finger needs, and nothing is left over)
     const pairRow = (/** @type {string} */ d) => [twelve(`c_${d}`, `d_${d}`), `minmax(${T.row + 4}px, 1fr)`];
     // The rail over ALERTS: a button for each area feed with how many of its alerts are in force (together the number on
-    // ALERTS), whose tap opens the list of that feed's alone, and under them a line for each source of events, which only
-    // counts. (The rail's height is shared by the rows open on a fresh display: a feed that is switched off has none.) They share the height as the rail's other buttons do; a low screen scrolls them
+    // ALERTS), whose tap opens the list of that feed's alone. (The events' counts stand in the MARKS drawer, with their switches.) (The rail's height is shared by the rows open on a fresh display; a feed that is switched off now has half a share, for when it is on.) They share the height as the rail's other buttons do; a low screen scrolls them
     const COUNT_ROW = T.fine + 12;
     const countRows = [
       ...feeds.map((f) => ({
-        area: `n_${f.id}`, name: f.name, feed: f.id, share: 1, on: f.enabled !== false || f.id === 'enabled', key: `alert.feeds.${f.id}.count`,
+        area: `n_${f.id}`, name: f.name, feed: f.id, on: f.enabled !== false || f.id === 'enabled', key: `alert.feeds.${f.id}.count`,
         // (following LCARdS Config: while the feed is switched on there; the one for every other feed while any of those is in force)
         when: !followsFeeds ? null : f.id === 'enabled' ? { key: `alert.feeds.${f.id}.count`, above: 0, default: false } : { key: `alert.feeds.${f.id}.enabled`, state: true, default: f.enabled },
         tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': f.id, 'alert.index': null } }
-      })),
-      ...events.map((e) => ({ area: `n_${e.id}`, name: e.name, feed: null, share: 0.6, on: true, key: `events.${e.id}.count`, when: null, tap_action: { action: 'none' } }))
+      }))
     ];
     const railRows = [
       [twelve('cap_t'), `${T.row}px`],
@@ -1630,7 +1628,7 @@ export default {
       // (the highest level on top, as the view goes down to the ground)
       ...levelNames.map((_, n) => [twelve(`l_${n}`), `minmax(${T.row}px, 1fr)`]).reverse(),
       ...(levels ? [[twelve('zin', 'zout', 6), `minmax(${T.row}px, 1fr)`], gap, [twelve('north'), `${T.row + GROUP}px`]] : []),
-      [twelve('fill'), `minmax(0, ${countRows.length ? Math.round(countRows.reduce((sum, r) => sum + (r.on ? r.share : 0), 0) * 10) / 10 : 1}fr)`],
+      [twelve('fill'), `minmax(0, ${countRows.length ? Math.round(countRows.reduce((sum, r) => sum + (r.on ? 1 : 0.5), 0) * 10) / 10 : 1}fr)`],
       // (the alerts at the foot, where the references keep their alert)
       ...(drawers.includes('alert') ? [gap, pairRow('alert')] : []),
       [twelve('cap_b'), `${Math.round(T.row * 0.7)}px`]
@@ -1642,20 +1640,20 @@ export default {
       layout: {
         // (the gap is in each row, so a closed one leaves none)
         scroll: true, glide_changes: false, 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)',
-        'grid-template-rows': countRows.map((r) => `minmax(${COUNT_ROW + 4}px, ${r.share}fr)`).join(' '),
+        'grid-template-rows': countRows.map((r) => `minmax(${COUNT_ROW + 4}px, 1fr)`).join(' '),
         'grid-template-areas': countRows.map((r) => `"${r.area}"`).join('\n'),
         ...(countRows.some((r) => r.when) ? { areas: Object.fromEntries(countRows.filter((r) => r.when).map((r) => [r.area, { visible: { when: r.when } }])) } : {})
       },
       cards: countRows.map((r) => ({
-        type: 'custom:lcards-button', id: `${id}_rail_${r.area}`, console: id, preset: r.feed ? 'outline' : 'text-only', min_height: 0, view_layout: { 'grid-area': r.area, margin: '4px 0 0 0' },
+        type: 'custom:lcards-button', id: `${id}_rail_${r.area}`, console: id, preset: 'outline', min_height: 0, view_layout: { 'grid-area': r.area, margin: '4px 0 0 0' },
         // (the name leaves the number its room, and a long one is cut: nothing here is smaller than the fine size)
         text: {
           name: { show: false },
-          label: { content: r.name, show: true, position: 'center-left', font_size: T.fine, color: r.feed ? byFeed(r.feed, ON, OFF) : OFF, padding: { left: 8, right: Math.round(T.fine * 2.4) }, fit: { ...ONE_LINE, min_font_size: T.fine } },
-          count: { content: `{console:${r.key}}`, show: true, position: 'center-right', font_size: T.fine, color: r.feed ? byFeed(r.feed, ON, LIGHT) : LIGHT, padding: { right: 8 } }
+          label: { content: r.name, show: true, position: 'center-left', font_size: T.fine, color: byFeed(r.feed, ON, OFF), padding: { left: 8, right: Math.round(T.fine * 2.4) }, fit: { ...ONE_LINE, min_font_size: T.fine } },
+          count: { content: `{console:${r.key}}`, show: true, position: 'center-right', font_size: T.fine, color: byFeed(r.feed, ON, LIGHT), padding: { right: 8 } }
         },
         // (the feed whose list is open is outlined, as the level on show is)
-        ...(r.feed ? { style: { card: { color: { background: byFeed(r.feed, PAGE, DEEP) } }, border: { color: byFeed(r.feed, ON, DEEP), radius: 0 } } } : {}),
+        style: { card: { color: { background: byFeed(r.feed, PAGE, DEEP) } }, border: { color: byFeed(r.feed, ON, DEEP), radius: 0 } },
         tap_action: r.tap_action
       }))
     } : fill('fill', DEEP);
@@ -2609,39 +2607,42 @@ export default {
     const playLit = { key: 'time.offset_h.playing', active: ON, inactive: OFF, default: OFF };
     const nowButton = button('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 });
     const playButton = button('play', '▶ Play', playLit, play(from, to));
+    /** A block of the timeline's cluster: its word in the middle, and no wider than the block @param {any} card */
+    const centredWord = (card) => ({ ...card, text: { ...card.text, label: { ...card.text.label, position: 'center', padding: { left: 4, right: 4 }, fit: ONE_LINE } } });
     // the rate steps on a tap: 1, 4 and 12 hours a second, a block for each of which the one in use shows
     const RATES = [1, 4, 12];
     const rateButton = {
       type: 'custom:lcards-layout-card', id: `${id}_rates`, console: id,
       layout: oneOf('time.offset_h.rate', RATES.map((r) => [r, {}]), PLAY_RATE),
-      cards: RATES.map((r, n) => ({
-        ...block(`rate_${r}`, `${r} H/S`, null, { key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }, `s_${r}`)
-      }))
+      cards: RATES.map((r, n) => centredWord(block(`rate_${r}`, `${r} H/S`, null, { key: 'time.offset_h.rate', value: RATES[(n + 1) % RATES.length] }, `s_${r}`)))
     };
     /** By a switch: `lit` while it is on */
     const bySwitch = (/** @type {string} */ key, /** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key, active: lit, inactive: quiet, default: quiet } });
     const PLAYING = 'time.offset_h.playing', LOOPS = 'time.offset_h.loop';
+    /** A block with an icon in its middle and no words @param {string} name @param {string} icon @param {any} colour @param {any} background @param {Record<string, any>} action @param {string} area */
+    const iconBlock = (name, icon, colour, background, action, area) => ({
+      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': area },
+      show_icon: true, icon, icon_area: 'none', icon_style: { position: 'center', size: Math.round(T.control * 1.5), color: colour },
+      text: { name: { show: false } }, style: { card: { color: { background } } },
+      tap_action: { action: 'set-state', ...action }
+    });
+    // (an icon's colour does not follow a key: a block for each state of the switch)
     const loopSwitch = {
-      ...block('loop', 'Loop', null, { key: LOOPS, toggle: true, default: false }, 'loop'),
-      text: { label: { content: 'LOOP', show: true, position: 'bottom-right', font_size: T.control, color: bySwitch(LOOPS, PAGE, OFF) } },
-      style: { card: { color: { background: bySwitch(LOOPS, ON, DEEP) } } }
+      type: 'custom:lcards-layout-card', id: `${id}_loop_states`, console: id, view_layout: { 'grid-area': 'loop' }, layout: { ...oneOf(LOOPS, [['false', {}], ['true', {}]], 'false'), areas: Object.fromEntries([false, true].map((on) => [`s_${on}`, { visible: { when: { key: LOOPS, state: on, default: !on } } }])) },
+      cards: [false, true].map((on) => iconBlock(`loop_${on ? 'on' : 'off'}`, 'mdi:repeat', on ? PAGE : OFF, on ? ON : DEEP, { key: LOOPS, toggle: true, default: false }, `s_${on}`))
     };
-    // PLAY is a pair, as the rail's: its mark in a cell of its own and its name. It runs to the end of the span that
-    // is chosen, so there is a pair for each span, of which the one in use shows
-    const playPair = {
-      type: 'custom:lcards-layout-card', id: `${id}_play_spans`, console: id, view_layout: { 'grid-area': 'play' },
-      layout: oneOf('time.span', spans.map((n) => [n, {}]), SPAN),
-      cards: spans.map((n) => {
+    // PLAY is one block with its icon, which is a pause while it plays. It runs to the end of the span that is
+    // chosen, so there is one for each span and state, of which one shows
+    const playBlock = {
+      type: 'custom:lcards-layout-card', id: `${id}_play_states`, console: id, view_layout: { 'grid-area': 'play' },
+      layout: {
+        'grid-gap': '0px', 'grid-template-columns': Array(spans.length * 2).fill('minmax(0, 1fr)').join(' '), 'grid-template-rows': 'minmax(0, 1fr)',
+        'grid-template-areas': `"${spans.flatMap((n) => [`go_${n}`, `stop_${n}`]).join(' ')}"`,
+        areas: Object.fromEntries(spans.flatMap((n) => [false, true].map((playing) => [`${playing ? 'stop' : 'go'}_${n}`, { visible: { when: [{ key: 'time.span', state: n, default: n === SPAN }, { key: PLAYING, state: playing, default: !playing }] } }])))
+      },
+      cards: spans.flatMap((n) => {
         const run = play(SPANS[n].from, SPANS[n].to);
-        const mark = (/** @type {string} */ sign, /** @type {boolean} */ playing) => ({ content: sign, position: 'center', font_size: T.control, color: playing ? PAGE : LIGHT, show: { when: { key: PLAYING, state: playing, default: !playing } } });
-        return {
-          type: 'custom:lcards-layout-card', id: `${id}_play_pair_${n}`, view_layout: { 'grid-area': `s_${n}` },
-          layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 3fr) minmax(0, 5fr)', 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"mark name"' },
-          cards: [
-            { ...block(`play_mark_${n}`, '', null, run, 'mark'), text: { name: { show: false }, go: mark('▶', false), stop: mark('■', true) }, style: { card: { color: { background: bySwitch(PLAYING, ON, DARK) } } } },
-            block(`play_${n}`, 'Play', playLit, run, 'name')
-          ]
-        };
+        return [iconBlock(`play_${n}`, 'mdi:play', PAGE, OFF, run, `go_${n}`), iconBlock(`pause_${n}`, 'mdi:pause', PAGE, ON, run, `stop_${n}`)];
       })
     };
     // (the span as the level on the rail: dark blocks, the chosen one outlined)
@@ -2656,22 +2657,21 @@ export default {
     });
     const transport = spans.length ? {
       type: 'custom:lcards-layout-card', id: `${id}_transport`,
-      // Three rows of the rail's blocks: PLAY and NOW, the span, and what PLAY does (LOOP and the rate).
-      // Twelve columns: PLAY has eight, a span four (with three of them), LOOP and the rate six each
+      // Two rows of the rail's blocks: what playing does (PLAY, back to NOW, LOOP, the rate) and the span.
+      // Twelve columns: three for each of the first row, four for a span (with three of them)
       layout: {
         'grid-gap': '4px',
         'grid-template-columns': 'repeat(12, minmax(0, 1fr))',
-        'grid-template-rows': 'repeat(3, minmax(0, 1fr))',
+        'grid-template-rows': 'repeat(2, minmax(0, 1fr))',
         'grid-template-areas': [
-          [...Array(8).fill('play'), ...Array(4).fill('now')],
-          spans.flatMap((n) => Array(12 / spans.length).fill(`span_${n}`)),
-          [...Array(6).fill('loop'), ...Array(6).fill('rate')]
+          ['play', 'now', 'loop', 'rate'].flatMap((n) => Array(3).fill(n)),
+          spans.flatMap((n) => Array(12 / spans.length).fill(`span_${n}`))
         ].map((row) => `"${row.join(' ')}"`).join('\n')
       },
       cards: [
-        playPair,
+        playBlock,
         // (lit while the timeline is away from now)
-        block('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 }, 'now'),
+        centredWord(block('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 }, 'now')),
         ...spanButtons,
         loopSwitch,
         { ...rateButton, view_layout: { 'grid-area': 'rate' } }
@@ -2682,6 +2682,8 @@ export default {
       // NOW is lit while the timeline is away from now
       cards: [nowButton, playButton]
     };
+    /** The lane the alerts stand in. On a wide console the forecast goes on where the record ends, in one lane */
+    const ALERT_LANE = ahead && !wide ? 3 : 2;
     /** The height of a lane of the timeline, px: its name is written in it */
     const LANE = T.fine;
     const time = {
@@ -2713,14 +2715,14 @@ export default {
             // (a band stops at the track's ends, so each lane reaches as far as its data does on any span)
             ranges: [
               { min: wide ? -back : from, max: 0, lane: 1, color: MID, opacity: 0.5, ...(wide ? { label: { text: 'OBSERVED' } } : {}) },
-              ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: 2, color: ON, opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
+              ...(ahead ? [{ min: 0, max: wide ? ahead : to, lane: wide ? 1 : 2, color: ON, opacity: 0.5, ...(wide ? { hatch: true, label: { text: 'FORECAST' } } : {}) }] : []),
               // the alert being read (a tap, a row of the list), wherever it is...
-              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: bySeverity('alert.severity', ALERT), opacity: wide ? 1 : 0.7, ...(wide ? { label: { text: '{console:alert.title}' } } : {}) }] : []),
+              ...(feed ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ALERT_LANE, color: bySeverity('alert.severity', ALERT), opacity: wide ? 1 : 0.7, ...(wide ? { label: { text: '{console:alert.title}' } } : {}) }] : []),
               // ...every alert over the selected place, a bar each from the hour it starts to the hour it ends, in its own
               // colour with its name in it: the most severe drawn last, over the others...
-              ...(feed && wide && first ? Array.from({ length: PLACE_BARS }, (_, i) => PLACE_BARS - i).map((n) => ({ min: `{console:alert.place.list.${n}.from_h}`, max: `{console:alert.place.list.${n}.until_h}`, lane: ahead ? 3 : 2, color: bySeverity(`alert.place.list.${n}.severity`, ALERT), opacity: 1, label: { text: `{console:alert.place.list.${n}.title}` } })) : []),
+              ...(feed && wide && first ? Array.from({ length: PLACE_BARS }, (_, i) => PLACE_BARS - i).map((n) => ({ min: `{console:alert.place.list.${n}.from_h}`, max: `{console:alert.place.list.${n}.until_h}`, lane: ALERT_LANE, color: bySeverity(`alert.place.list.${n}.severity`, ALERT), opacity: 1, label: { text: `{console:alert.place.list.${n}.title}` } })) : []),
               // ...and round the one being read an outline alone, so that it never covers a more severe one
-              ...(feed && wide ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ahead ? 3 : 2, color: LIGHT, opacity: 0, border: { color: LIGHT, width: 2 } }] : [])
+              ...(feed && wide ? [{ min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: ALERT_LANE, color: LIGHT, opacity: 0, border: { color: LIGHT, width: 2 } }] : [])
             ]
           }
         }

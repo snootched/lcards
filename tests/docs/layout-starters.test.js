@@ -654,27 +654,30 @@ test('the questions in sections: the places open first, and every section says i
     for (const g of starter.groups) assert.ok(!/\u2014/.test(String(g.summary(values, { catalogue }))));
 });
 
-test('the transport: three rows of the rail\'s blocks: PLAY and NOW, the span, LOOP and the rate', () => {
+test('the transport: two rows of the rail\'s blocks: PLAY, NOW, LOOP and the rate, over the span', () => {
     // (sheet 18, T1: two ovals over small blocks looked odd, and a span was 31 px wide, 2026-12-28)
     const view = build({ console_id: 'wx', places: PLACES, layers: 'clouds, air_temperature' }).view;
     const cards = flat(view.cards);
     const transport = cards.find((c) => c.id === 'wx_transport');
     const rows = transport.layout['grid-template-areas'].split('\n').map((r) => r.replace(/"/g, '').split(' '));
     const spans = [...new Set(rows[1])];
-    assert.deepEqual([[...new Set(rows[0])], [...new Set(rows[2])]], [['play', 'now'], ['loop', 'rate']]);
+    assert.equal(rows.length, 2);
+    assert.deepEqual([...new Set(rows[0])], ['play', 'now', 'loop', 'rate']);
     assert.ok(spans.length >= 2 && spans.every((n) => /^span_/.test(n) && rows[1].filter((x) => x === n).length === 12 / spans.length));
-    // PLAY: a mark in a cell of its own (a stop while it plays) and its name, one tap; a pair for each span, to the end of which it runs
+    // PLAY: one block with an icon, a pause while it plays; one for each span, to the end of which it runs
+    const states = cards.find((c) => c.id === 'wx_play_states').layout.areas;
     for (const n of spans.map((x) => x.replace('span_', ''))) {
-        const mark = cards.find((c) => c.id === `wx_play_mark_${n}`), name = cards.find((c) => c.id === `wx_play_${n}`);
-        assert.deepEqual(mark.tap_action, name.tap_action);
-        assert.deepEqual([mark.text.go.content, mark.text.go.show.when.state, mark.text.stop.content, mark.text.stop.show.when.state], ['▶', false, '■', true]);
+        const go = cards.find((c) => c.id === `wx_play_${n}`), pause = cards.find((c) => c.id === `wx_pause_${n}`);
+        assert.deepEqual(pause.tap_action, go.tap_action);
+        assert.deepEqual([go.icon, pause.icon, go.show_icon, pause.show_icon], ['mdi:play', 'mdi:pause', true, true]);
+        assert.deepEqual([states[`go_${n}`], states[`stop_${n}`]].map((a) => a.visible.when.map((w) => [w.key, w.state])), [false, true].map((playing) => [['time.span', n], ['time.offset_h.playing', playing]]));
         // the span: the chosen one outlined, as the level on the rail
         const span = cards.find((c) => c.id === `wx_span_${n}`);
         assert.deepEqual([span.preset, span.tap_action, span.style.border.color.map_range[n]], ['outline', { action: 'set-state', key: 'time.span', value: n }, 'theme:colors.card.buttonOn']);
     }
     // the rate: a tap steps it (1, 4, 12 hours a second and round again)
     assert.deepEqual(cards.filter((c) => /^wx_rate_\d+$/.test(c.id)).map((c) => [c.text.label.content, c.tap_action.value]), [['1 H/S', 4], ['4 H/S', 12], ['12 H/S', 1]]);
-    assert.deepEqual(cards.find((c) => c.id === 'wx_loop').tap_action, { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false });
+    for (const on of ['off', 'on']) assert.deepEqual([cards.find((c) => c.id === `wx_loop_${on}`).icon, cards.find((c) => c.id === `wx_loop_${on}`).tap_action], ['mdi:repeat', { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false }]);
     // the rail's long block with no feed and no events: one dark block that only fills, with no tap
     const rest = cards.find((c) => c.id === 'wx_rail_fill');
     assert.deepEqual([rest.type, rest.tap_action, rest.text], ['custom:lcards-button', undefined, undefined]);
@@ -776,22 +779,18 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     });
     // the cursor says its time, over the track
     assert.deepEqual(timeline.drag_badge, { enabled: true, always: true, position: 'above', font_size: 16, border: { color: 'theme:colors.card.buttonOn' } });
-    // PLAY runs to the end of the span in use: a button for each span, in a track that is open while its span is chosen
+    // PLAY runs to the end of the span in use: a play and a pause for each span, of which one shows
     const plays = cards.filter((c) => c.tap_action?.play === 'toggle');
-    assert.deepEqual(plays.map((c) => [c.id, c.tap_action.min, c.tap_action.max, c.view_layout['grid-area']]), [['24h', -6, 18], ['3d', -24, 48], ['10d', -48, 192]].flatMap(([span, min, max]) => [[`wx_play_mark_${span}`, min, max, 'mark'], [`wx_play_${span}`, min, max, 'name']]));
-    assert.deepEqual(cards.find((c) => c.id === 'wx_play_spans').layout.areas, {
-        s_24h: { visible: { when: { key: 'time.span', state: '24h', default: false } } },
-        s_3d: { visible: { when: { key: 'time.span', state: '3d', default: true } } },
-        s_10d: { visible: { when: { key: 'time.span', state: '10d', default: false } } }
-    });
+    assert.deepEqual(plays.map((c) => [c.id, c.tap_action.min, c.tap_action.max, c.view_layout['grid-area']]), [['24h', -6, 18], ['3d', -24, 48], ['10d', -48, 192]].flatMap(([span, min, max]) => [[`wx_play_${span}`, min, max, `go_${span}`], [`wx_pause_${span}`, min, max, `stop_${span}`]]));
+    const playStates = cards.find((c) => c.id === 'wx_play_states').layout.areas;
+    assert.deepEqual(Object.entries(playStates).filter(([, a]) => a.visible.when.every((w) => w.default)).map(([n]) => n), ['go_3d']);
     // how PLAY runs, beside it: LOOP is a switch on the key the player reads, and the rate steps on a tap (1, 4, 12 hours a second)
-    assert.deepEqual(cards.find((c) => c.id === 'wx_loop').tap_action, { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false });
-    assert.equal(cards.find((c) => c.id === 'wx_loop').preset, 'filled');
+    for (const on of ['off', 'on']) assert.deepEqual([cards.find((c) => c.id === `wx_loop_${on}`).icon, cards.find((c) => c.id === `wx_loop_${on}`).tap_action], ['mdi:repeat', { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false }]);
     assert.deepEqual([1, 4, 12].map((r) => cards.find((c) => c.id === `wx_rate_${r}`)).map((c) => [c.text.label.content, c.tap_action.value]), [['1 H/S', 4], ['4 H/S', 12], ['12 H/S', 1]]);
     assert.equal(cards.find((c) => c.id === 'wx_rates').layout.areas.s_4.visible.when.default, true);
     // its lanes, thin and named: what was recorded and the forecast, each as far as the layers reach (a band stops at the track's ends)
     assert.deepEqual(timeline.style.gauge.lanes, { height: 16, gap: 2 });
-    assert.deepEqual(timeline.style.ranges.map((r) => [r.min, r.max, r.lane, r.label.text, r.hatch]), [[-72, 0, 1, 'OBSERVED', undefined], [0, 240, 2, 'FORECAST', true]]);
+    assert.deepEqual(timeline.style.ranges.map((r) => [r.min, r.max, r.lane, r.label.text, r.hatch]), [[-72, 0, 1, 'OBSERVED', undefined], [0, 240, 1, 'FORECAST', true]]);
     // the drawers: an area of the layout each, on a key the rail's buttons toggle; all closed on a fresh display, never saved
     const open = (name) => ({ visible: { when: { key: `drawer.${name}`, state: true, default: false } } });
     // (the layers' lanes under the timeline open with the layers drawer)
@@ -1028,8 +1027,8 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // the alert lane of the timeline is about the selected place (a bar for each of its alerts), and the alert being read has an outline over them
     assert.deepEqual(cards.find((c) => c.preset === 'timeline' && c.id === 'wx_timeline').style.ranges.slice(-2), [
         // (each band in the colour of its own alert's severity, as the alert has everywhere; the theme's red while nothing says)
-        { min: '{console:alert.place.list.1.from_h}', max: '{console:alert.place.list.1.until_h}', lane: 3, color: severity('alert.place.list.1.severity', 'base(colors.status.error)'), opacity: 1, label: { text: '{console:alert.place.list.1.title}' } },
-        { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 3, color: 'var(--primary-text-color)', opacity: 0, border: { color: 'var(--primary-text-color)', width: 2 } }
+        { min: '{console:alert.place.list.1.from_h}', max: '{console:alert.place.list.1.until_h}', lane: 2, color: severity('alert.place.list.1.severity', 'base(colors.status.error)'), opacity: 1, label: { text: '{console:alert.place.list.1.title}' } },
+        { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 2, color: 'var(--primary-text-color)', opacity: 0, border: { color: 'var(--primary-text-color)', width: 2 } }
     ]);
     // every other key a control writes or a display follows is declared
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
@@ -1621,7 +1620,7 @@ test('LOCAL at a place of LCARdS Config: instruments for what it has, its own en
     assert.ok(!/_station|local\./.test(JSON.stringify(build({ places: PLACES, zoom: 'area' }).view)));
 });
 
-test('the rail counts what is in force: a row for each feed and each source of events, over ALERTS', () => {
+test('the rail counts the alerts in force: a row for each feed, over ALERTS; the events count in the marks drawer', () => {
     const areas = { alerts_canada: { name: 'Weather alerts, Canada', enabled: true }, alerts_norway: { name: 'Weather alerts, Norway', enabled: false } };
     const params = { console_id: 'wx', places: PLACES, zoom: 'area', alerts: 'enabled', lightning: 'blitzortung' };
     const { view } = starter.build(layoutStarterParams(starter, params), { areas });
@@ -1629,17 +1628,18 @@ test('the rail counts what is in force: a row for each feed and each source of e
     const rows = fill.cards.filter((c) => c.text?.count);
     assert.deepEqual(rows.map((c) => [c.text.label.content, c.text.count.content]), [
         ['CANADA', '{console:alert.feeds.alerts_canada.count}'], ['NORWAY', '{console:alert.feeds.alerts_norway.count}'],
-        ['OTHER FEEDS', '{console:alert.feeds.enabled.count}'], ['LIGHTNING', '{console:events.blitzortung.count}']]);
+        ['OTHER FEEDS', '{console:alert.feeds.enabled.count}']]);
+    assert.equal(cards.find((c) => c.id === 'wx_mark_events_blitzortung').text.label.content, 'LIGHTNING · {console:events.blitzortung.count}');
     // (a feed's row while it is switched on in LCARdS Config; the one for the others while any of theirs is in force)
     assert.deepEqual(fill.layout.areas, {
         n_alerts_canada: { visible: { when: { key: 'alert.feeds.alerts_canada.enabled', state: true, default: true } } },
         n_alerts_norway: { visible: { when: { key: 'alert.feeds.alerts_norway.enabled', state: true, default: false } } },
         n_enabled: { visible: { when: { key: 'alert.feeds.enabled.count', above: 0, default: false } } }
     });
-    // a tap on a feed opens the list of that feed's alerts alone, and its row is outlined; strikes are only counted, in a plain line
-    assert.deepEqual([rows[0].tap_action, rows[3].tap_action], [{ action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': 'alerts_canada', 'alert.index': null } }, { action: 'none' }]);
+    // a tap on a feed opens the list of that feed's alerts alone, and its row is outlined
+    assert.deepEqual(rows[0].tap_action, { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': 'alerts_canada', 'alert.index': null } });
     assert.equal(rows[0].style.border.color.map_range.alerts_canada, 'theme:colors.card.buttonOn');
-    assert.deepEqual([rows[0].preset, rows[3].preset, rows[3].style], ['outline', 'text-only', undefined]);
+    assert.equal(rows[0].preset, 'outline');
     // ALERTS is every feed again, and so is the drawer closed; in the list ALL FEEDS is
     const tap = (id) => cards.find((c) => c.id === id).tap_action;
     assert.deepEqual([tap('wx_drawer_alert').values['alert.feed'], tap('wx_drawer_alert_close').values['alert.feed'], tap('wx_alert_feed_all').key], [null, null, 'alert.feed']);
@@ -1647,7 +1647,7 @@ test('the rail counts what is in force: a row for each feed and each source of e
     // the rail's buttons share its height: no block that only fills it
     const rail = cards.find((c) => c.id === 'wx_rail');
     assert.equal(cards.find((c) => c.id === 'wx_rail_rest'), undefined);
-    assert.match(rail.layout['grid-template-rows'], /minmax\(48px, 1fr\).* minmax\(0, 2\.6fr\) /);
+    assert.match(rail.layout['grid-template-rows'], /minmax\(48px, 1fr\).* minmax\(0, 2\.5fr\) /);
     // how old the alerts are, on the map that shows
     const age = cards.find((c) => c.id === 'wx_age_alerts');
     assert.deepEqual(Object.values(age.text).slice(1).map((t) => t.content), ['earth', 'region', 'area', 'streets'].map((at) => `ALERTS {console:layer.wx_alerts_${at}.status}`));

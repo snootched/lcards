@@ -20,7 +20,7 @@ layout:
   padding: 8px
   grid-gap: 8px
   grid-template-columns: clamp(110px, 10.25%, 140px) clamp(190px, 19%, 300px) clamp(190px, 19%, 300px) clamp(150px, 15%, 220px) minmax(0, 1fr) clamp(260px, 26%, 420px)
-  grid-template-rows: 56px 48px minmax(0, 1fr) clamp(240px, 42%, 430px) clamp(152px, 17%, 164px) 124px
+  grid-template-rows: 56px 48px minmax(0, 1fr) clamp(240px, 49%, 500px) clamp(104px, 12.5%, 116px) 124px
   grid-template-areas: |-
     "rail header header header header header"
     "rail layers marks band band alert"
@@ -22622,7 +22622,7 @@ cards:
       grid-template-columns: repeat(12, minmax(0, 1fr))
       grid-template-rows: >-
         48px minmax(52px, 1fr) minmax(52px, 1fr) 6px minmax(52px, 1fr) 6px minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px,
-        1fr) 6px 58px minmax(0, 4.8fr) 6px minmax(52px, 1fr) 34px
+        1fr) 6px 58px minmax(0, 4fr) 6px minmax(52px, 1fr) 34px
       grid-template-areas: |-
         "cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t"
         "c_layers c_layers c_layers c_layers c_layers d_layers d_layers d_layers d_layers d_layers d_layers d_layers"
@@ -23421,18 +23421,13 @@ cards:
           glide_changes: false
           grid-gap: 0px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: >-
-            minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 0.6fr) minmax(32px, 0.6fr) minmax(32px,
-            0.6fr)
+          grid-template-rows: minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr) minmax(32px, 1fr)
           grid-template-areas: |-
             "n_alerts_canada"
             "n_alerts_germany"
             "n_alerts_norway"
             "n_alerts_united_states"
             "n_enabled"
-            "n_blitzortung"
-            "n_usgs_earthquakes_feed"
-            "n_gdacs"
           areas:
             n_alerts_canada:
               visible:
@@ -23765,105 +23760,6 @@ cards:
                 drawer.alert: true
                 alert.feed: enabled
                 alert.index: null
-          - type: custom:lcards-button
-            id: weather_world_rail_n_blitzortung
-            console: weather_world
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: n_blitzortung
-              margin: 4px 0 0 0
-            text:
-              name:
-                show: false
-              label:
-                content: LIGHTNING
-                show: true
-                position: center-left
-                font_size: 16
-                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                padding:
-                  left: 8
-                  right: 38
-                fit:
-                  max_lines: 1
-                  min_font_size: 16
-              count:
-                content: '{console:events.blitzortung.count}'
-                show: true
-                position: center-right
-                font_size: 16
-                color: var(--primary-text-color)
-                padding:
-                  right: 8
-            tap_action:
-              action: none
-          - type: custom:lcards-button
-            id: weather_world_rail_n_usgs_earthquakes_feed
-            console: weather_world
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: n_usgs_earthquakes_feed
-              margin: 4px 0 0 0
-            text:
-              name:
-                show: false
-              label:
-                content: EARTHQUAKES
-                show: true
-                position: center-left
-                font_size: 16
-                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                padding:
-                  left: 8
-                  right: 38
-                fit:
-                  max_lines: 1
-                  min_font_size: 16
-              count:
-                content: '{console:events.usgs_earthquakes_feed.count}'
-                show: true
-                position: center-right
-                font_size: 16
-                color: var(--primary-text-color)
-                padding:
-                  right: 8
-            tap_action:
-              action: none
-          - type: custom:lcards-button
-            id: weather_world_rail_n_gdacs
-            console: weather_world
-            preset: text-only
-            min_height: 0
-            view_layout:
-              grid-area: n_gdacs
-              margin: 4px 0 0 0
-            text:
-              name:
-                show: false
-              label:
-                content: DISASTERS
-                show: true
-                position: center-left
-                font_size: 16
-                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                padding:
-                  left: 8
-                  right: 38
-                fit:
-                  max_lines: 1
-                  min_font_size: 16
-              count:
-                content: '{console:events.gdacs.count}'
-                show: true
-                position: center-right
-                font_size: 16
-                color: var(--primary-text-color)
-                padding:
-                  right: 8
-            tap_action:
-              action: none
       - type: custom:lcards-button
         id: weather_world_rail_cap_b
         preset: filled
@@ -40467,357 +40363,257 @@ cards:
         layout:
           grid-gap: 4px
           grid-template-columns: repeat(12, minmax(0, 1fr))
-          grid-template-rows: repeat(3, minmax(0, 1fr))
+          grid-template-rows: repeat(2, minmax(0, 1fr))
           grid-template-areas: |-
-            "play play play play play play play play now now now now"
+            "play play play now now now loop loop loop rate rate rate"
             "span_24h span_24h span_24h span_24h span_3d span_3d span_3d span_3d span_10d span_10d span_10d span_10d"
-            "loop loop loop loop loop loop rate rate rate rate rate rate"
         cards:
           - type: custom:lcards-layout-card
-            id: weather_world_play_spans
+            id: weather_world_play_states
             console: weather_world
             view_layout:
               grid-area: play
             layout:
               grid-gap: 0px
-              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
               grid-template-rows: minmax(0, 1fr)
-              grid-template-areas: '"s_24h s_3d s_10d"'
+              grid-template-areas: '"go_24h stop_24h go_3d stop_3d go_10d stop_10d"'
               areas:
-                s_24h:
+                go_24h:
                   visible:
                     when:
-                      key: time.span
-                      state: 24h
-                      default: false
-                s_3d:
+                      - key: time.span
+                        state: 24h
+                        default: false
+                      - key: time.offset_h.playing
+                        state: false
+                        default: true
+                stop_24h:
                   visible:
                     when:
-                      key: time.span
-                      state: 3d
-                      default: true
-                s_10d:
+                      - key: time.span
+                        state: 24h
+                        default: false
+                      - key: time.offset_h.playing
+                        state: true
+                        default: false
+                go_3d:
                   visible:
                     when:
-                      key: time.span
-                      state: 10d
-                      default: false
+                      - key: time.span
+                        state: 3d
+                        default: true
+                      - key: time.offset_h.playing
+                        state: false
+                        default: true
+                stop_3d:
+                  visible:
+                    when:
+                      - key: time.span
+                        state: 3d
+                        default: true
+                      - key: time.offset_h.playing
+                        state: true
+                        default: false
+                go_10d:
+                  visible:
+                    when:
+                      - key: time.span
+                        state: 10d
+                        default: false
+                      - key: time.offset_h.playing
+                        state: false
+                        default: true
+                stop_10d:
+                  visible:
+                    when:
+                      - key: time.span
+                        state: 10d
+                        default: false
+                      - key: time.offset_h.playing
+                        state: true
+                        default: false
             cards:
-              - type: custom:lcards-layout-card
-                id: weather_world_play_pair_24h
+              - type: custom:lcards-button
+                id: weather_world_play_24h
+                console: weather_world
+                preset: filled
+                min_height: 0
                 view_layout:
-                  grid-area: s_24h
-                layout:
-                  grid-gap: 4px
-                  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr)
-                  grid-template-rows: minmax(0, 1fr)
-                  grid-template-areas: '"mark name"'
-                cards:
-                  - type: custom:lcards-button
-                    id: weather_world_play_mark_24h
-                    console: weather_world
-                    preset: filled
-                    min_height: 0
-                    view_layout:
-                      grid-area: mark
-                    text:
-                      name:
-                        show: false
-                      go:
-                        content: ▶
-                        position: center
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-card-top-text, var(--primary-text-color))
-                            default: var(--lcars-card-top-text, var(--primary-text-color))
-                        show:
-                          when:
-                            key: time.offset_h.playing
-                            state: false
-                            default: true
-                      stop:
-                        content: ■
-                        position: center
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-card-top-text, var(--primary-text-color))
-                            default: var(--lcars-card-top-text, var(--primary-text-color))
-                        show:
-                          when:
-                            key: time.offset_h.playing
-                            state: true
-                            default: false
-                    style:
-                      card:
-                        color:
-                          background:
-                            map_range:
-                              key: time.offset_h.playing
-                              active: theme:colors.card.buttonOn
-                              inactive: theme:colors.card.topColor
-                              default: theme:colors.card.topColor
-                    tap_action:
-                      action: set-state
-                      key: time.offset_h
-                      play: toggle
-                      step: 1
-                      interval: 250
-                      min: -6
-                      max: 18
-                      default: 0
-                  - type: custom:lcards-button
-                    id: weather_world_play_24h
-                    console: weather_world
-                    preset: filled
-                    min_height: 0
-                    view_layout:
-                      grid-area: name
-                    text:
-                      label:
-                        content: PLAY
-                        show: true
-                        position: bottom-right
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-ui-secondary-text, black)
-                            default: var(--lcars-ui-secondary-text, black)
-                    style:
-                      card:
-                        color:
-                          background:
-                            map_range:
-                              key: time.offset_h.playing
-                              active: theme:colors.card.buttonOn
-                              inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                              default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                    tap_action:
-                      action: set-state
-                      key: time.offset_h
-                      play: toggle
-                      step: 1
-                      interval: 250
-                      min: -6
-                      max: 18
-                      default: 0
-              - type: custom:lcards-layout-card
-                id: weather_world_play_pair_3d
+                  grid-area: go_24h
+                show_icon: true
+                icon: mdi:play
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--primary-background-color, black)
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -6
+                  max: 18
+                  default: 0
+              - type: custom:lcards-button
+                id: weather_world_pause_24h
+                console: weather_world
+                preset: filled
+                min_height: 0
                 view_layout:
-                  grid-area: s_3d
-                layout:
-                  grid-gap: 4px
-                  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr)
-                  grid-template-rows: minmax(0, 1fr)
-                  grid-template-areas: '"mark name"'
-                cards:
-                  - type: custom:lcards-button
-                    id: weather_world_play_mark_3d
-                    console: weather_world
-                    preset: filled
-                    min_height: 0
-                    view_layout:
-                      grid-area: mark
-                    text:
-                      name:
-                        show: false
-                      go:
-                        content: ▶
-                        position: center
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-card-top-text, var(--primary-text-color))
-                            default: var(--lcars-card-top-text, var(--primary-text-color))
-                        show:
-                          when:
-                            key: time.offset_h.playing
-                            state: false
-                            default: true
-                      stop:
-                        content: ■
-                        position: center
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-card-top-text, var(--primary-text-color))
-                            default: var(--lcars-card-top-text, var(--primary-text-color))
-                        show:
-                          when:
-                            key: time.offset_h.playing
-                            state: true
-                            default: false
-                    style:
-                      card:
-                        color:
-                          background:
-                            map_range:
-                              key: time.offset_h.playing
-                              active: theme:colors.card.buttonOn
-                              inactive: theme:colors.card.topColor
-                              default: theme:colors.card.topColor
-                    tap_action:
-                      action: set-state
-                      key: time.offset_h
-                      play: toggle
-                      step: 1
-                      interval: 250
-                      min: -24
-                      max: 48
-                      default: 0
-                  - type: custom:lcards-button
-                    id: weather_world_play_3d
-                    console: weather_world
-                    preset: filled
-                    min_height: 0
-                    view_layout:
-                      grid-area: name
-                    text:
-                      label:
-                        content: PLAY
-                        show: true
-                        position: bottom-right
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-ui-secondary-text, black)
-                            default: var(--lcars-ui-secondary-text, black)
-                    style:
-                      card:
-                        color:
-                          background:
-                            map_range:
-                              key: time.offset_h.playing
-                              active: theme:colors.card.buttonOn
-                              inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                              default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                    tap_action:
-                      action: set-state
-                      key: time.offset_h
-                      play: toggle
-                      step: 1
-                      interval: 250
-                      min: -24
-                      max: 48
-                      default: 0
-              - type: custom:lcards-layout-card
-                id: weather_world_play_pair_10d
+                  grid-area: stop_24h
+                show_icon: true
+                icon: mdi:pause
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--primary-background-color, black)
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -6
+                  max: 18
+                  default: 0
+              - type: custom:lcards-button
+                id: weather_world_play_3d
+                console: weather_world
+                preset: filled
+                min_height: 0
                 view_layout:
-                  grid-area: s_10d
-                layout:
-                  grid-gap: 4px
-                  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr)
-                  grid-template-rows: minmax(0, 1fr)
-                  grid-template-areas: '"mark name"'
-                cards:
-                  - type: custom:lcards-button
-                    id: weather_world_play_mark_10d
-                    console: weather_world
-                    preset: filled
-                    min_height: 0
-                    view_layout:
-                      grid-area: mark
-                    text:
-                      name:
-                        show: false
-                      go:
-                        content: ▶
-                        position: center
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-card-top-text, var(--primary-text-color))
-                            default: var(--lcars-card-top-text, var(--primary-text-color))
-                        show:
-                          when:
-                            key: time.offset_h.playing
-                            state: false
-                            default: true
-                      stop:
-                        content: ■
-                        position: center
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-card-top-text, var(--primary-text-color))
-                            default: var(--lcars-card-top-text, var(--primary-text-color))
-                        show:
-                          when:
-                            key: time.offset_h.playing
-                            state: true
-                            default: false
-                    style:
-                      card:
-                        color:
-                          background:
-                            map_range:
-                              key: time.offset_h.playing
-                              active: theme:colors.card.buttonOn
-                              inactive: theme:colors.card.topColor
-                              default: theme:colors.card.topColor
-                    tap_action:
-                      action: set-state
-                      key: time.offset_h
-                      play: toggle
-                      step: 1
-                      interval: 250
-                      min: -48
-                      max: 192
-                      default: 0
-                  - type: custom:lcards-button
-                    id: weather_world_play_10d
-                    console: weather_world
-                    preset: filled
-                    min_height: 0
-                    view_layout:
-                      grid-area: name
-                    text:
-                      label:
-                        content: PLAY
-                        show: true
-                        position: bottom-right
-                        font_size: 20
-                        color:
-                          map_range:
-                            key: time.offset_h.playing
-                            active: var(--lcars-ui-tertiary-text, black)
-                            inactive: var(--lcars-ui-secondary-text, black)
-                            default: var(--lcars-ui-secondary-text, black)
-                    style:
-                      card:
-                        color:
-                          background:
-                            map_range:
-                              key: time.offset_h.playing
-                              active: theme:colors.card.buttonOn
-                              inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                              default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                    tap_action:
-                      action: set-state
-                      key: time.offset_h
-                      play: toggle
-                      step: 1
-                      interval: 250
-                      min: -48
-                      max: 192
-                      default: 0
+                  grid-area: go_3d
+                show_icon: true
+                icon: mdi:play
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--primary-background-color, black)
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -24
+                  max: 48
+                  default: 0
+              - type: custom:lcards-button
+                id: weather_world_pause_3d
+                console: weather_world
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: stop_3d
+                show_icon: true
+                icon: mdi:pause
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--primary-background-color, black)
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -24
+                  max: 48
+                  default: 0
+              - type: custom:lcards-button
+                id: weather_world_play_10d
+                console: weather_world
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: go_10d
+                show_icon: true
+                icon: mdi:play
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--primary-background-color, black)
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -48
+                  max: 192
+                  default: 0
+              - type: custom:lcards-button
+                id: weather_world_pause_10d
+                console: weather_world
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: stop_10d
+                show_icon: true
+                icon: mdi:pause
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--primary-background-color, black)
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  key: time.offset_h
+                  play: toggle
+                  step: 1
+                  interval: 250
+                  min: -48
+                  max: 192
+                  default: 0
           - type: custom:lcards-button
             id: weather_world_now
             console: weather_world
@@ -40829,8 +40625,13 @@ cards:
               label:
                 content: NOW
                 show: true
-                position: bottom-right
+                position: center
                 font_size: 20
+                padding:
+                  left: 4
+                  right: 4
+                fit:
+                  max_lines: 1
                 color:
                   map_range:
                     key: time.offset_h
@@ -40982,39 +40783,82 @@ cards:
               action: set-state
               key: time.span
               value: 10d
-          - type: custom:lcards-button
-            id: weather_world_loop
+          - type: custom:lcards-layout-card
+            id: weather_world_loop_states
             console: weather_world
-            preset: filled
-            min_height: 0
             view_layout:
               grid-area: loop
-            text:
-              label:
-                content: LOOP
-                show: true
-                position: bottom-right
-                font_size: 20
-                color:
-                  map_range:
-                    key: time.offset_h.loop
-                    active: var(--primary-background-color, black)
-                    inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                    default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-            style:
-              card:
-                color:
-                  background:
-                    map_range:
+            layout:
+              grid-gap: 0px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: minmax(0, 1fr)
+              grid-template-areas: '"s_false s_true"'
+              areas:
+                s_false:
+                  visible:
+                    when:
                       key: time.offset_h.loop
-                      active: theme:colors.card.buttonOn
-                      inactive: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
-                      default: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
-            tap_action:
-              action: set-state
-              key: time.offset_h.loop
-              toggle: true
-              default: false
+                      state: false
+                      default: true
+                s_true:
+                  visible:
+                    when:
+                      key: time.offset_h.loop
+                      state: true
+                      default: false
+            cards:
+              - type: custom:lcards-button
+                id: weather_world_loop_off
+                console: weather_world
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: s_false
+                show_icon: true
+                icon: mdi:repeat
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))
+                tap_action:
+                  action: set-state
+                  key: time.offset_h.loop
+                  toggle: true
+                  default: false
+              - type: custom:lcards-button
+                id: weather_world_loop_on
+                console: weather_world
+                preset: filled
+                min_height: 0
+                view_layout:
+                  grid-area: s_true
+                show_icon: true
+                icon: mdi:repeat
+                icon_area: none
+                icon_style:
+                  position: center
+                  size: 30
+                  color: var(--primary-background-color, black)
+                text:
+                  name:
+                    show: false
+                style:
+                  card:
+                    color:
+                      background: theme:colors.card.buttonOn
+                tap_action:
+                  action: set-state
+                  key: time.offset_h.loop
+                  toggle: true
+                  default: false
           - type: custom:lcards-layout-card
             id: weather_world_rates
             console: weather_world
@@ -41054,9 +40898,14 @@ cards:
                   label:
                     content: 1 H/S
                     show: true
-                    position: bottom-right
+                    position: center
                     font_size: 20
                     color: var(--lcars-card-top-text, var(--primary-text-color))
+                    padding:
+                      left: 4
+                      right: 4
+                    fit:
+                      max_lines: 1
                 style:
                   card:
                     color:
@@ -41076,9 +40925,14 @@ cards:
                   label:
                     content: 4 H/S
                     show: true
-                    position: bottom-right
+                    position: center
                     font_size: 20
                     color: var(--lcars-card-top-text, var(--primary-text-color))
+                    padding:
+                      left: 4
+                      right: 4
+                    fit:
+                      max_lines: 1
                 style:
                   card:
                     color:
@@ -41098,9 +40952,14 @@ cards:
                   label:
                     content: 12 H/S
                     show: true
-                    position: bottom-right
+                    position: center
                     font_size: 20
                     color: var(--lcars-card-top-text, var(--primary-text-color))
+                    padding:
+                      left: 4
+                      right: 4
+                    fit:
+                      max_lines: 1
                 style:
                   card:
                     color:
@@ -41187,7 +41046,7 @@ cards:
                 text: OBSERVED
             - min: 0
               max: 240
-              lane: 2
+              lane: 1
               color: theme:colors.card.buttonOn
               opacity: 0.5
               hatch: true
@@ -41195,7 +41054,7 @@ cards:
                 text: FORECAST
             - min: '{console:alert.from_h}'
               max: '{console:alert.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.severity
@@ -41209,7 +41068,7 @@ cards:
                 text: '{console:alert.title}'
             - min: '{console:alert.place.list.8.from_h}'
               max: '{console:alert.place.list.8.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.8.severity
@@ -41223,7 +41082,7 @@ cards:
                 text: '{console:alert.place.list.8.title}'
             - min: '{console:alert.place.list.7.from_h}'
               max: '{console:alert.place.list.7.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.7.severity
@@ -41237,7 +41096,7 @@ cards:
                 text: '{console:alert.place.list.7.title}'
             - min: '{console:alert.place.list.6.from_h}'
               max: '{console:alert.place.list.6.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.6.severity
@@ -41251,7 +41110,7 @@ cards:
                 text: '{console:alert.place.list.6.title}'
             - min: '{console:alert.place.list.5.from_h}'
               max: '{console:alert.place.list.5.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.5.severity
@@ -41265,7 +41124,7 @@ cards:
                 text: '{console:alert.place.list.5.title}'
             - min: '{console:alert.place.list.4.from_h}'
               max: '{console:alert.place.list.4.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.4.severity
@@ -41279,7 +41138,7 @@ cards:
                 text: '{console:alert.place.list.4.title}'
             - min: '{console:alert.place.list.3.from_h}'
               max: '{console:alert.place.list.3.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.3.severity
@@ -41293,7 +41152,7 @@ cards:
                 text: '{console:alert.place.list.3.title}'
             - min: '{console:alert.place.list.2.from_h}'
               max: '{console:alert.place.list.2.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.2.severity
@@ -41307,7 +41166,7 @@ cards:
                 text: '{console:alert.place.list.2.title}'
             - min: '{console:alert.place.list.1.from_h}'
               max: '{console:alert.place.list.1.until_h}'
-              lane: 3
+              lane: 2
               color:
                 map_range:
                   key: alert.place.list.1.severity
@@ -41321,7 +41180,7 @@ cards:
                 text: '{console:alert.place.list.1.title}'
             - min: '{console:alert.from_h}'
               max: '{console:alert.until_h}'
-              lane: 3
+              lane: 2
               color: var(--primary-text-color)
               opacity: 0
               border:
