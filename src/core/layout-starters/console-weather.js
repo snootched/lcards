@@ -64,7 +64,7 @@ const ALERT_BAR = 6;
 /** A button inside the content area that is not the chosen one (a view, a span, a switch that is off): nearly the page's own background. What only shows data has none: it stands on the page (the maintainer, 2026-12-30) */
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 /** The ways the Place deck shows the selected place, in the order of their buttons: the first is the one a display opens on */
-const VIEWS = ['forecast', 'charts', 'history', 'compare'];
+const VIEWS = ['forecast', 'charts', 'history', 'compare', 'sky'];
 /** How many days FORECAST has a column for: as far as a weather service's daily forecast goes */
 const FORECAST_DAYS = 8;
 /** The readings FORECAST always shows, whatever is switched on: the high and the low, and the rain */
@@ -385,6 +385,12 @@ const placeName = (p, before = '') => (p.central
   : `${before}${p.name.toUpperCase()}`);
 /** The selected place's name, on a card that follows the place's key: a place of LCARdS Config as it is called now, another one as its reticle wrote it */
 const SELECTED_NAME = "(entity && String(entity.entity_id).startsWith('weather.place_') ? String(entity.attributes.friendly_name).toUpperCase() : '{console:place.name}')";
+/**
+ * (JavaScript) a console key's value as text, for a script that works with it: the tokens of a text are filled in
+ * after its scripts have run. The token in the comment is what the card follows the key by.
+ * @param {string} key
+ */
+const keyText = (key) => `String(window.lcards?.core?.consoleStateService?.get(config.console, '${key}') ?? '' /* {console:${key}} */)`;
 /**
  * (JavaScript) a weather entity's condition in words. On some page loads Home Assistant's own state words never
  * arrive (two of its translation answers land together, seen with 2026.12) and it gives the bare state back:
@@ -1850,7 +1856,7 @@ export default {
               name: { show: false },
               // (the time leads the words: `30 DEC 03:00 · STALE`, `RECEIVED 30 DEC 03:10 · UPDATE FAILED`)
               label: {
-                content: `[[[ const at = '{console:layer.late.${n}.status}'.split(' · ')[0], since = at.startsWith('RECEIVED '); return \`{console:layer.late.${n}.name}\`.split(',')[0].toUpperCase() + ': ' + (since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\\d/.test(at) ? 'LAST PICTURE ' + at : at); ]]]`,
+                content: `[[[ const at = ${keyText(`layer.late.${n}.status`)}.split(' · ')[0], since = at.startsWith('RECEIVED '); return ${keyText(`layer.late.${n}.name`)}.split(',')[0].toUpperCase() + ': ' + (since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\\d/.test(at) ? 'LAST PICTURE ' + at : at); ]]]`,
                 show: true, position: 'center-left', font_size: T.fine, color: PAGE, background: AREA_COLORS[1], background_padding: 5, background_radius: 0, padding: { left: 5, right: 12 }, fit: ONE_LINE
               }
             },
@@ -2279,7 +2285,7 @@ export default {
     };
     const inView = (/** @type {string} */ view, yes = true) => ({ key: 'deck.view', [yes ? 'state' : 'not_state']: view, default: (view === VIEWS[0]) === yes });
     /** While a view of one reading at a time is open (HISTORY, COMPARE) */
-    const oneReading = [inView('forecast', false), inView('charts', false)];
+    const oneReading = [inView('forecast', false), inView('charts', false), inView('sky', false)];
     // The ways to look at the place, at the end of the row of places
     const viewTabs = {
       type: 'custom:lcards-layout-card', id: `${id}_views`, console: id, view_layout: { 'grid-area': 'views' },
@@ -2414,16 +2420,31 @@ export default {
       style: { font_size: T.fine, gap: 6, colors: { day: DARK, selected: ON, rain: ON, low: ON } },
       hold_action: { action: 'more-info' }
     };
+    // SKY: the day the timeline stands on, over the place. Its tiles only show what they read; a tap opens the reading's chart
+    const skyTile = (/** @type {keyof typeof READINGS} */ name) => {
+      const tile = readingSwitch(name);
+      return {
+        ...tile, id: `${id}_sky_${name}`,
+        text: { ...tile.text, label: { ...tile.text.label, color: OFF } }, style: onPage(DARK),
+        tap_action: { action: 'set-state', values: { [`deck.${name}`]: true, 'deck.view': 'charts' } }
+      };
+    };
+    const sky = {
+      type: 'custom:lcards-sky', id: `${id}_sky`, console: id, ...own, height: '100%', view_layout: { 'grid-area': 'sky', margin: `0 16px 0 ${CHART_AXIS + 8}px` },
+      cursor: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } }, color: LIGHT },
+      style: { font_size: T.fine, colors: { sun: MARK, moon: OFF, night: ON, twilight: ON, fact: DARK, selected: ON, hours: ON, label: OFF } }
+    };
     const readingViews = {
       type: 'custom:lcards-layout-card', id: `${id}_reading_views`, console: id, view_layout: { 'grid-area': 'readings', overflow: 'hidden' },
       layout: {
-        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-areas': '"days"\n"switches"\n"picks"',
-        areas: { days: { visible: { when: inView('forecast') } }, switches: { visible: { when: inView('charts') } }, picks: { visible: { when: oneReading } } }
+        'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'repeat(4, minmax(0, 1fr))', 'grid-template-areas': '"days"\n"switches"\n"picks"\n"sky"',
+        areas: { days: { visible: { when: inView('forecast') } }, switches: { visible: { when: inView('charts') } }, picks: { visible: { when: oneReading } }, sky: { visible: { when: inView('sky') } } }
       },
       cards: [
         { ...readingBlock, view_layout: { ...readingBlock.view_layout, 'grid-area': 'switches' } },
         { ...readingBlock, id: `${id}_day_tiles`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'days' }, cards: [{ ...statusOnly, id: `${id}_days_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(dayTile)] },
-        { ...readingBlock, id: `${id}_picks`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'picks' }, cards: [{ ...statusOnly, id: `${id}_picks_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(pickTile)] }
+        { ...readingBlock, id: `${id}_picks`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'picks' }, cards: [{ ...statusOnly, id: `${id}_picks_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(pickTile)] },
+        { ...readingBlock, id: `${id}_sky_tiles`, view_layout: { ...readingBlock.view_layout, 'grid-area': 'sky' }, cards: [{ ...statusOnly, id: `${id}_sky_status`, view_layout: { 'grid-area': 'status' } }, ...picked.map(skyTile)] }
       ]
     };
     const charts = {
@@ -2431,14 +2452,14 @@ export default {
       layout: {
         'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
         // (one of the views is open: the rows of the others are closed)
-        'grid-template-rows': `minmax(0, 1fr) minmax(0, 1fr) ${T.fine + 6}px minmax(0, 1fr) minmax(0, 1fr)`,
-        'grid-template-areas': '"forecast"\n"panes"\n"shown"\n"compare"\n"history"',
+        'grid-template-rows': `minmax(0, 1fr) minmax(0, 1fr) ${T.fine + 6}px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)`,
+        'grid-template-areas': '"forecast"\n"panes"\n"shown"\n"compare"\n"history"\n"sky"',
         areas: {
           forecast: { visible: { when: inView('forecast') } }, panes: { visible: { when: inView('charts') } },
-          shown: { visible: { when: inView('compare') } }, compare: { visible: { when: inView('compare') } }, history: { visible: { when: inView('history') } }
+          shown: { visible: { when: inView('compare') } }, compare: { visible: { when: inView('compare') } }, history: { visible: { when: inView('history') } }, sky: { visible: { when: inView('sky') } }
         }
       },
-      cards: [daysAhead, panes, readingName('shown'), placesChart, history]
+      cards: [daysAhead, panes, readingName('shown'), placesChart, history, sky]
     };
     const wideDeck = !places.length || !wide ? null : {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),
@@ -2907,7 +2928,7 @@ export default {
         name: { show: false },
         label: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.value, fit: true },
         // (how many cover the place, and when the most severe one ends, where its source says so)
-        more: { content: `[[[ const until = '{console:alert.place.until}'; return '{console:alert.place.count} OVER ' + ${anyCentral ? SELECTED_NAME : "'{console:place.name}'"} + (until ? ' · UNTIL ' + until : '') + ' ▸'; ]]]`, show: true, position: 'center-right', font_size: T.fine }
+        more: { content: `[[[ const until = ${keyText('alert.place.until')}; return '{console:alert.place.count} OVER ' + ${anyCentral ? SELECTED_NAME : "'{console:place.name}'"} + (until ? ' · UNTIL ' + until : '') + ' ▸'; ]]]`, show: true, position: 'center-right', font_size: T.fine }
       },
       style: { card: { color: { background: bySeverity('alert.place.severity') } } },
       tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 'place' } }

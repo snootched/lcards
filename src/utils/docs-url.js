@@ -86,6 +86,7 @@ export const DOCS = Object.freeze({
   selectMenu: '/cards/select-menu/',
   keypad: '/cards/keypad/',
   forecast: '/cards/forecast/',
+  sky: '/cards/sky/',
   alertOverlay: '/cards/alert-overlay/',
   layoutCard: '/cards/layout-card/',
   // The New Dashboard picker entry for the lcars-shell strategy.

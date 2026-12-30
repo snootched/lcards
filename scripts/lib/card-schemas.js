@@ -21,6 +21,7 @@ import { getAlertOverlaySchema } from '../../src/cards/schemas/lcards-alert-over
 import { getSelectMenuSchema }   from '../../src/cards/schemas/select-menu-schema.js';
 import { getKeypadSchema }       from '../../src/cards/schemas/keypad-schema.js';
 import { getForecastSchema }     from '../../src/cards/schemas/forecast-schema.js';
+import { getSkySchema }          from '../../src/cards/schemas/sky-schema.js';
 import { layoutCardSchema, layoutViewSchema } from '../../src/cards/schemas/layout-card-schema.js';
 import { getMsdSchema }          from '../../src/cards/schemas/msd-schema.js';
 import { astrometricsSchema }    from '../../src/cards/schemas/astrometrics-schema.js';
@@ -63,6 +64,7 @@ export function getSchemaEntries() {
     { kind: 'card',     tag: 'lcards-select-menu',   schema: getSelectMenuSchema({ availablePresets: o.buttonPresets }) },
     { kind: 'card',     tag: 'lcards-keypad',        schema: getKeypadSchema({ availablePresets: o.buttonPresets, availableKeypadPresets: o.keypadPresets }) },
     { kind: 'card',     tag: 'lcards-forecast',      schema: getForecastSchema() },
+    { kind: 'card',     tag: 'lcards-sky',           schema: getSkySchema() },
     { kind: 'card',     tag: 'lcards-layout-card',   schema: layoutCardSchema },
     { kind: 'card',     tag: 'lcards-msd-card',      schema: getMsdSchema() },
     { kind: 'card',     tag: 'lcards-astrometrics-card', schema: astrometricsSchema },

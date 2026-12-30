@@ -11,6 +11,7 @@ import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schema
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
+import { consoleTokenKeys } from '../../src/core/templates/console-tokens.js';
 import { AREA_COLORS } from '../../src/core/astrometrics/names.js';
 import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, consoleRings, feedCovering, readingText, eventLook, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
@@ -29,6 +30,8 @@ const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterPa
 /** A globe's reticles: its points without the ones that only carry a place's card */
 // (a place's or a tracker's own marks: not a card's carrier, and not one of the points the camera looks at)
 const reticles = (globe) => (globe['points'] ?? []).filter((p) => !p.card && p.marker !== 'none' && !/_named$/.test(p.id));
+/** A text's script as a card runs it: with the console's keys, before the {console:key} tokens are filled in @param {string} text @param {Record<string, any>} keys */
+const inScript = (text, keys) => new Function('config', 'window', text.slice(3, -3))({ console: 'wx' }, { lcards: { core: { consoleStateService: { get: (/** @type {string} */ id, /** @type {string} */ key) => (id === 'wx' ? keys[key] : undefined) } } } });
 const flat = (cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
 // the rail's deep blocks (a level that is not the selected one, a switch that is off)
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
@@ -229,12 +232,12 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // weather writes "none", which is no entity id: its readouts are empty, not the first place's
     const deck = out.view.cards.find((c) => c.id === 'wx_deck');
     // (each has a second tile for the days ahead, and a third for the views that show one reading at a time)
-    const tiles = flat(deck.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab'), readouts = tiles.filter((c) => !/^wx_(day|pick)_/.test(c.id));
+    const tiles = flat(deck.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab'), readouts = tiles.filter((c) => !/^wx_(day|pick|sky)_/.test(c.id));
     for (const kind of ['day_', 'pick_']) assert.deepEqual(tiles.filter((c) => c.id.startsWith(`wx_${kind}`)).map((c) => c.id.replace(kind, '')), readouts.map((c) => c.id));
     assert.deepEqual(readouts.map((c) => c.id), ['wx_temperature', 'wx_feels_like', 'wx_precipitation_chance', 'wx_precipitation', 'wx_wind', 'wx_humidity', 'wx_pressure', 'wx_cloud']);
     assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(8).fill(['place.weather', 'weather.home', 'wx']));
     const allWeather = flat(build({ console_id: 'wx', places: PLACES.slice(0, 2), zoom: 'none' }).view.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab');
-    assert.deepEqual(allWeather.map((c) => c.entity), Array(24).fill('weather.home'));
+    assert.deepEqual(allWeather.map((c) => c.entity), Array(32).fill('weather.home'));
     // their values in the size read at the console (shrunk to the tile when long), their names in the fine print
     for (const c of readouts) assert.deepEqual([c.text.value.font_size, c.text.value.fit, c.text.label.font_size, c.text.name], [20, { max_lines: 1 }, 16, { show: false }]);
     // (the way the wind blows from stands across from the name, not in the value: the two broke over the name, 2026-12-28)
@@ -256,7 +259,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual([out.declaration.keys['deck.wind'], out.declaration.keys['deck.cloud']], [{ type: 'boolean', default: true }, { type: 'boolean', default: false }]);
     // (their block scrolls when they do not fit; the starter's `readings` picks them and their order)
     assert.equal(flat(deck.cards).find((c) => c.id === 'wx_readings').layout.scroll, true);
-    assert.deepEqual(flat(build({ console_id: 'wx', places: PLACES, readings: 'Wind, dew-point, nonsense, wind' }).view.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab' && !/_(day|pick)_/.test(c.id)).map((c) => c.id), ['wx_wind', 'wx_dew_point']);
+    assert.deepEqual(flat(build({ console_id: 'wx', places: PLACES, readings: 'Wind, dew-point, nonsense, wind' }).view.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab' && !/_(day|pick|sky)_/.test(c.id)).map((c) => c.id), ['wx_wind', 'wx_dew_point']);
     // the strip of places over them: a tile each, lit while it is the selected place, a tap selects it as its reticle does
     const strip = flat(deck.cards).find((c) => c.id === 'wx_strip');
     // (more than fit: it scrolls, with a mark at each edge, and moves to the tile of the selected place)
@@ -372,7 +375,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.deepEqual([chart.style.legend, chart.style.xaxis, chart.style.yaxis], [{ show: true, position: 'top', align: 'left', show_icon: false, font_size: 16 }, { labels: { show: false } }, { labels: { show: false, width: 18 }, show_range: true }]);
     // the days: the timeline's own day names carry the selected place's sky, high and low
     assert.deepEqual(cards.find((c) => c.id === 'wx_timeline').style.gauge.scale.labels.forecast, { entity: 'weather.home', entity_key: 'place.weather', color: 'var(--primary-text-color)' });
-    assert.equal(cards.find((c) => c.id === 'wx_charts').layout['grid-template-areas'], '"forecast"\n"panes"\n"shown"\n"compare"\n"history"');
+    assert.equal(cards.find((c) => c.id === 'wx_charts').layout['grid-template-areas'], '"forecast"\n"panes"\n"shown"\n"compare"\n"history"\n"sky"');
     assert.match(paneBlock.layout['grid-template-areas'], /^"t_temperature j_temperature"\n"b_temperature p_temperature"\n"b_temperature p_feels_like"\n"\. p_precipitation_chance"\n"\. p_precipitation"\n"\. p_wind"\n"t_humidity j_humidity"\n"b_humidity p_humidity"\n"b_humidity p_cloud"\n"\. p_pressure"$/);
     for (const c of panes) assert.deepEqual([c.sync_group, c.graph_span, c.cursor], [chart.sync_group, chart.graph_span, chart.cursor]);
     // (a wide console has a span control: the chart's window follows the span's name, a time span for each)
@@ -554,7 +557,7 @@ test('no card with an entity is left to a button\'s default tap, which toggles: 
         assert.deepEqual(buttons.filter((c) => !c.tap_action).map((c) => c.id), [], `${name}: each has an action of its own`);
         assert.deepEqual(buttons.filter((c) => c.tap_action.action === 'toggle').map((c) => c.id), [], `${name}: none toggles`);
         // a hold on each opens Home Assistant's own dialog for its entity; the line under the strip is only read
-        assert.deepEqual(buttons.filter((c) => c.hold_action?.action !== 'more-info').map((c) => c.id.replace(/^weather_/, '')).filter((i) => !/^instrument_/.test(i)), buttons.some((c) => /_picks_status$/.test(c.id)) ? ['place_status', 'days_status', 'picks_status'] : ['place_status'], `${name}: a hold opens more info`);
+        assert.deepEqual(buttons.filter((c) => c.hold_action?.action !== 'more-info').map((c) => c.id.replace(/^weather_/, '')).filter((i) => !/^instrument_/.test(i)), buttons.some((c) => /_picks_status$/.test(c.id)) ? ['place_status', 'days_status', 'picks_status', 'sky_status'] : ['place_status'], `${name}: a hold opens more info`);
     }
 });
 
@@ -571,7 +574,8 @@ test('the header: a bar, how old the map is, and three words that are taps; a li
     assert.equal(cards.some((c) => /_chip_/.test(c.id ?? '')), false);
     const late = cards.find((c) => c.id === 'wx_late');
     assert.deepEqual(late.layout.areas, Object.fromEntries([1, 2, 3].map((n) => [`late_${n}`, { visible: { when: { key: `layer.late.${n}.name`, not_state: '', default: false } } }])));
-    const says = (/** @type {string} */ name, /** @type {string} */ status) => new Function(late.cards[0].text.label.content.slice(3, -3).replace('{console:layer.late.1.name}', name).replace('{console:layer.late.1.status}', status))();
+    const says = (/** @type {string} */ name, /** @type {string} */ status) => inScript(late.cards[0].text.label.content, { 'layer.late.1.name': name, 'layer.late.1.status': status });
+    assert.deepEqual(consoleTokenKeys(late.cards[0].text.label.content).sort(), ['layer.late.1.name', 'layer.late.1.status'], 'the plate follows both keys');
     assert.deepEqual([says('Clouds', '30 DEC 03:00 · STALE'), says('Alerts, Canada', 'RECEIVED 30 DEC 03:10 · UPDATE FAILED'), says('Wind', 'UPDATE FAILED')],
         ['CLOUDS: LAST PICTURE 30 DEC 03:00', 'ALERTS: NOT RECEIVED SINCE 30 DEC 03:10', 'WIND: UPDATE FAILED']);
     // the place: a tap opens the list of places (a key of this display, never saved, that returns with the drawers)
@@ -698,7 +702,7 @@ test('one place: a reticle with nothing to choose; no place has weather: no read
     assert.equal(point.opacity, undefined);
     // (the one place is the selected one)
     assert.equal(point.selected, true);
-    assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'toggle-tab' && !/_(day|pick)_/.test(c.id)).length, 8);
+    assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'toggle-tab' && !/_(day|pick|sky)_/.test(c.id)).length, 8);
     // (one place: its tile in the strip has nothing to select, and says so: with no action a button toggles its entity)
     assert.deepEqual(flat(one.view.cards).find((c) => c.id === 'weather_strip_home').tap_action, { action: 'none' });
     const dry = build({ places: [{ latitude: 10, longitude: 20, name: 'Buoy' }] });
@@ -986,6 +990,8 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const band = out.view.cards.find((c) => c.id === 'wx_band');
     assert.deepEqual([band.view_layout['grid-area'], band.text.label.content, band.text.label.font_size], ['band', '{console:alert.place.title}', 28]);
     assert.deepEqual(band.style.card.color.background, severity('alert.place.severity'));
+    // (until when, while that is known)
+    assert.deepEqual([{}, { 'alert.place.until': 'WED 18:00' }].map((keys) => inScript(band.text.more.content, keys)), ['{console:alert.place.count} OVER {console:place.name} ▸', '{console:alert.place.count} OVER {console:place.name} · UNTIL WED 18:00 ▸']);
     // (a tap opens the alerts on the place's own alert: the list's first row)
     assert.deepEqual(band.tap_action, { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 'place' } });
     // each shows with what it stands on: the same opacity on the level as the globe and the map have
@@ -1544,7 +1550,7 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     assert.deepEqual([rows3.chart_type, rows3.sync_group, rows3.style.heatmap.same_scale, rows3.sources.map((x) => [x.place ?? x.entity, x.attribute_key, x.forecast?.record])],
         ['heatmap', 'wx_time', true, [['toronto', 'deck.reading', true], ['yard', 'deck.reading', true], ['weather.x', 'deck.reading', undefined]]]);
     assert.deepEqual(days7.map((c) => [c.chart_type, c.graph_span.map_range.history, c.graph_span.map_range.default, c.sources[0].place_key]), [['surface', '168h', '1h', 'place'], ['bar3D', '168h', '1h', 'place']]);
-    assert.deepEqual(['forecast', 'charts', 'history', 'compare'].map((view) => cards.find((c) => c.id === `wx_view_${view}`).tap_action), ['forecast', 'charts', 'history', 'compare'].map((value) => ({ action: 'set-state', key: 'deck.view', value })));
+    assert.deepEqual(['forecast', 'charts', 'history', 'compare', 'sky'].map((view) => cards.find((c) => c.id === `wx_view_${view}`).tap_action), ['forecast', 'charts', 'history', 'compare', 'sky'].map((value) => ({ action: 'set-state', key: 'deck.view', value })));
     assert.deepEqual(cards.find((c) => c.id === 'wx_pick_wind').tap_action, { action: 'set-state', values: { 'deck.reading': 'wind_speed', 'deck.reading.name': 'WIND', 'deck.reading.form': 'skyline', 'deck.reading.days': 'range' } });
     assert.deepEqual(['deck.view', 'deck.reading', 'deck.reading.form', 'deck.reading.days'].map((k) => out.declaration.keys[k]), ['forecast', 'temperature', 'landscape', 'range'].map((value) => ({ type: 'string', default: value, saved: false })));
     // HISTORY, beside the week: each of its days from low to high, or for what falls the most of it, which also counts
@@ -1555,6 +1561,10 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
         ['column', { func: 'max', duration: '1d', fill: 'null' }, undefined, 'deck.data.days', { end: 'day', offset: '-1min' }, '10079min']]);
     assert.equal(cards.find((c) => c.id === 'wx_pick_precipitation')?.tap_action.values['deck.reading.days'] ?? 'highest', 'highest');
     assert.deepEqual(cards.find((c) => c.id === 'wx_history_forms').layout.areas.unrecorded, { visible: { when: { key: 'deck.data.days', below: 0.5, default: false } } });
+    // SKY: the place's own sky at the timeline's hour; a tap on a reading there opens its chart
+    const sky = cards.find((c) => c.type === 'custom:lcards-sky');
+    assert.deepEqual([sky.place_key, sky.place, sky.cursor.offset], ['place', 'toronto', { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } }]);
+    assert.deepEqual(cards.find((c) => c.id === 'wx_sky_wind').tap_action, { action: 'set-state', values: { 'deck.wind': true, 'deck.view': 'charts' } });
     // FORECAST, what a display opens on: a column for each day over the timeline's hours, a tap moves the timeline there, and
     // the readings that are switched on for CHARTS have a line under every day
     const ahead = cards.find((c) => c.id === 'wx_days');

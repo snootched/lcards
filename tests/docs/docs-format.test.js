@@ -16,6 +16,7 @@ const FORMATTED = [
   'doc/core/console-state.md',
   'doc/cards/keypad/index.md',
   'doc/cards/forecast/index.md',
+  'doc/cards/sky/index.md',
   'doc/cards/layout-view/index.md',
   'doc/configuration/fonts.md',
   'doc/configuration/weather-sources.md',

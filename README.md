@@ -61,6 +61,7 @@ Requires **Home Assistant 2026.11 or newer**, and nothing else. Pair it with an 
 | `lcards-slider` | Bars and gauges to show or set a value |
 | `lcards-select-menu` | A grid of buttons for an `input_select` or `select` entity |
 | `lcards-forecast` | The days ahead, a column each: sky, high and low, rain, and the readings you pick |
+| `lcards-sky` | A day of the sky: the way of the sun and the moon, cloud and UV by the hour, daylight, and when it is dark and clear |
 | `lcards-keypad` | A keypad that types a code or number and sends it to an alarm panel, a lock or a helper |
 | `lcards-data-grid` | Tables of live values, or decorative data cascades |
 | `lcards-chart` | Charts of history, statistics and data sources (Apache ECharts) |

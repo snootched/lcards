@@ -255,6 +255,13 @@ const DETAILED = {
     control: '/cards/forecast/#follow-a-timeline',
     style: '/cards/forecast/#look'
   },
+  sky: {
+    '': '/cards/sky/#card-options',
+    cursor: '/cards/sky/#follow-a-timeline',
+    readings: '/cards/sky/#strips',
+    facts: '/cards/sky/#blocks',
+    style: '/cards/sky/#look'
+  },
   datasource: {
     '': '/core/datasources/'
   },
@@ -312,6 +319,7 @@ const CARD_PAGES = {
   'select-menu': '/cards/select-menu/',
   keypad: '/cards/keypad/',
   forecast: '/cards/forecast/',
+  sky: '/cards/sky/',
   'alert-overlay': '/cards/alert-overlay/',
   'layout-card': '/cards/layout-card/',
   astrometrics: '/cards/astrometrics/'
@@ -412,6 +420,7 @@ const EDITOR_TABS = {
     Style: '/cards/keypad/#look',
   },
   forecast: { Config: '/cards/forecast/#card-options' },
+  sky: { Config: '/cards/sky/#card-options' },
   'alert-overlay': { Configuration: '/cards/alert-overlay/#alert-studio' },
   chart: { Configuration: '/cards/chart/' },
   'data-grid': { Configuration: '/cards/data-grid/' },

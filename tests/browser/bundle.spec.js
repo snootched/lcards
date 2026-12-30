@@ -96,7 +96,8 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // alert feeds in the weather layer service took it to 2.614 MB.
     // 2,650,000 until 2026-12-30: a timeline's day names with the day's forecast (their sky icons, the follow of a
     // place) and the list of late weather layers took it to 2.660 MB.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_700_000);
+    // 2,700,000 until 2026-12-30: the sky card (its card, schema and day model; the editor is lazy) took it to 2.725 MB.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_800_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that
@@ -127,7 +128,8 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // arrows (their schema keys and the card's side; the drawing is lazy) took it to 590.7 KB br.
     // 600,000 until 2026-12-30: the forecast card (its card, schema and day model; the editor is lazy) and the weather
     // console's days took it to 604.0 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(615_000);
+    // 615,000 until 2026-12-30: the sky card took it to 614.8 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(630_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

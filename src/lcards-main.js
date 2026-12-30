@@ -65,6 +65,7 @@ import { LCARdSAlertOverlay } from './cards/lcards-alert-overlay.js';
 import { LCARdSSelectMenu } from './cards/lcards-select-menu.js';
 import { LCARdSKeypad } from './cards/lcards-keypad.js';
 import { LCARdSForecast } from './cards/lcards-forecast.js';
+import { LCARdSSky } from './cards/lcards-sky.js';
 import { LCARdSLayoutCard } from './cards/lcards-layout-card.js';
 import { LCARdSAstrometricsCard } from './cards/lcards-astrometrics-card.js';
 // Config panel: a small shell; the panel itself loads when it is opened.
@@ -412,6 +413,7 @@ initializeCustomCard()
         if (!customElements.get('lcards-select-menu')) customElements.define('lcards-select-menu', LCARdSSelectMenu);
         if (!customElements.get('lcards-keypad')) customElements.define('lcards-keypad', LCARdSKeypad);
         if (!customElements.get('lcards-forecast')) customElements.define('lcards-forecast', LCARdSForecast);
+        if (!customElements.get('lcards-sky')) customElements.define('lcards-sky', LCARdSSky);
         if (!customElements.get('lcards-layout-card')) customElements.define('lcards-layout-card', LCARdSLayoutCard);
         if (!customElements.get('lcards-astrometrics-card')) customElements.define('lcards-astrometrics-card', LCARdSAstrometricsCard);
 
@@ -430,6 +432,7 @@ initializeCustomCard()
             if (LCARdSSelectMenu.registerSchema) LCARdSSelectMenu.registerSchema();
             if (LCARdSKeypad.registerSchema) LCARdSKeypad.registerSchema();
             if (LCARdSForecast.registerSchema) LCARdSForecast.registerSchema();
+            if (LCARdSSky.registerSchema) LCARdSSky.registerSchema();
             if (LCARdSLayoutCard.registerSchema) LCARdSLayoutCard.registerSchema();
             if (LCARdSAstrometricsCard.registerSchema) LCARdSAstrometricsCard.registerSchema();
 
@@ -532,6 +535,14 @@ const LCARdSCardClasses = [
         description: 'The days ahead, a column each: sky, high and low, rain, and the readings you pick',
         documentationURL: docsUrl(DOCS.forecast),
         getEntitySuggestion: (_hass, entityId) => (entityId.startsWith('weather.') ? { config: { ...LCARdSForecast.getStubConfig(), entity: entityId } } : null),
+    },
+    {
+        type: 'lcards-sky',
+        name: 'LCARdS Sky',
+        preview: true,
+        description: 'A day of the sky: the way of the sun and the moon, cloud and UV by the hour, daylight, and when it is dark and clear',
+        documentationURL: docsUrl(DOCS.sky),
+        getEntitySuggestion: (_hass, entityId) => (entityId.startsWith('weather.') ? { config: { ...LCARdSSky.getStubConfig(), entity: entityId } } : null),
     },
     {
         type: 'lcards-alert-overlay',

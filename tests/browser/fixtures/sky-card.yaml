@@ -1,0 +1,4 @@
+# The sky card: a day over the position of Home Assistant, with a weather entity for the strips
+type: custom:lcards-sky
+entity: weather.home
+height: 380

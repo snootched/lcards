@@ -2155,10 +2155,15 @@ export class LCARdSCard extends LCARdSNativeCard {
         }).catch((/** @type {any} */ err) => { this._placeWait = null; lcardsLog.warn('[LCARdSCard] the places could not be read', err); });
     }
 
+    /** How many hours of a place's record the card reads: back to the hour its offset names @returns {number} @protected */
+    _recordHours() {
+        return -this._forecastOffset();
+    }
+
     /** Follow the place named now, with as much of the record as its offset needs, in whole days @private */
     _attachPlace() {
         const id = this._places && this.isConnected ? this._placeNamed() : null;
-        const back = Math.max(0, Math.ceil(-this._forecastOffset() / 24) * 24), now = this._placeFollow;
+        const back = Math.max(0, Math.ceil(this._recordHours() / 24) * 24), now = this._placeFollow;
         if (now && now.id === id && back <= now.back) return;
         if (id) this._places.offer(id, this.hass);
         const off = id ? this._places.follow(id, () => this.requestUpdate(), { back }) : null;

@@ -74,6 +74,17 @@ description: "Every LCARdS card at a glance (button, elbow, slider, chart, data 
 
 [Forecast Documentation](forecast/)
 
+=== Sky
+
+#### **`lcards-sky`**
+**A day of the sky over a place, midnight to midnight: the way of the sun and the moon over one horizon, with the cloud and the UV index of every hour under them.**
+
+- Sunrise, sunset, twilight, and the moon in its phase.
+- Beside it the daylight, the sun at its highest, the moon, and the hours that are dark and clear.
+- Follows a timeline: the line stands at its hour, and the picture is of its day.
+
+[Sky Documentation](sky/)
+
 === Keypad
 
 #### **`lcards-keypad`**

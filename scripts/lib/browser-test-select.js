@@ -35,6 +35,7 @@ export const AREAS = {
     'data-grid': { specs: /^data-grid/, cards: 'data[- ]grid' },
     elbow:      { specs: /^(elbow-|short-rows)/, cards: 'elbow' },
     forecast:   { specs: /^forecast-card/, cards: 'forecast' },
+    sky:        { specs: /^sky-card/, cards: 'sky' },
     layout:     { specs: /^(layout-|short-rows|card-sizing)/, cards: 'layout' },
     msd:        { specs: /^(msd-|asset-source-picker|texture-offscreen)/, cards: 'msd' },
     select:     { specs: /^(select-menu|short-rows|keypad)/, cards: 'select[- ]menu|keypad' },
@@ -70,7 +71,7 @@ export const NOT_COMPONENT = ['visual.spec.js'];
 /** Keywords in a src file name, in match order, and their area. */
 const NAME_AREAS = [
     ['alert', 'alert'], ['astro', 'astro'], ['chart', 'chart'], ['data-grid', 'data-grid'],
-    ['elbow', 'elbow'], ['lcards-forecast', 'forecast'], ['forecast-', 'forecast'], ['layout', 'layout'], ['msd', 'msd'], ['select-menu', 'select'], ['keypad', 'select'],
+    ['elbow', 'elbow'], ['lcards-forecast', 'forecast'], ['forecast-', 'forecast'], ['lcards-sky', 'sky'], ['sky-', 'sky'], ['layout', 'layout'], ['msd', 'msd'], ['select-menu', 'select'], ['keypad', 'select'],
     ['slider', 'slider'], ['text-field', 'text'], ['template', 'templates'], ['yaml', 'yaml'],
 ];
 

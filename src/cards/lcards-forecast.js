@@ -184,6 +184,17 @@ export class LCARdSForecast extends LCARdSCard {
         this.requestUpdate();
     }
 
+    /** @protected */
+    _handleFirstUpdate() {
+        // (rules, and settings that follow a console key or an entity, reach the card through this)
+        this._registerOverlayForRules(this.config?.id || `lcards-forecast-${this._cardGuid}`, 'forecast', this.config?.tags || []);
+    }
+
+    /** @protected */
+    _onRulePatchesChanged() {
+        this.requestUpdate();
+    }
+
     async _onConnected() {
         await super._onConnected();
         this._followKeys();

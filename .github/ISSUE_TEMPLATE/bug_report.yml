@@ -42,6 +42,7 @@ body:
         - lcards-layout-card
         - lcards-msd-card
         - lcards-select-menu
+        - lcards-sky
         - lcards-slider
         - lcards-layout-view (view type)
         - Dashboard or section strategies (lcars-shell)

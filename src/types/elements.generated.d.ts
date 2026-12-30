@@ -96,6 +96,8 @@ declare global {
         'lcards-shape-texture-editor': import('../editor/components/lcards-shape-texture-editor.js').LCARdSShapeTextureEditor;
         'lcards-shell-strategy-editor': import('../strategies/index.js').LCARdSShellStrategyEditor;
         'lcards-shield-bubble-diagram': import('../editor/components/shared/lcards-shield-bubble-diagram.js').LCARdSShieldBubbleDiagram;
+        'lcards-sky': import('../cards/lcards-sky.js').LCARdSSky;
+        'lcards-sky-editor': import('../editor/cards/lcards-sky-editor.js').LCARdSSkyEditor;
         'lcards-slider': import('../cards/lcards-slider.js').LCARdSSlider;
         'lcards-slider-editor': import('../editor/cards/lcards-slider-editor.js').LCARdSSliderEditor;
         'lcards-slider-range-visualizer': import('../editor/components/editors/lcards-slider-range-visualizer.js').LCARdSSliderRangeVisualizer;
