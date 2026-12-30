@@ -42,9 +42,16 @@ const only = args.filter((a) => !a.startsWith('--'));
 const raw = JSON.parse(readFileSync(join(ROOT, 'custom_components/lcards/weather_layers/catalogue.json'), 'utf8'));
 const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([id, l]) => [id, { ...l, sources: l.sources ?? [l], source: (l.sources ?? [l])[0].source }])) };
 
-/** A starter's card for its picture: default answers, facing North America, filling the frame */
+/** What a starter is asked for in its picture, where its default answers would show an empty place */
+const ANSWERS = {
+  weather_console: { places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto', weather: 'weather.picture' }, { latitude: 49.3, longitude: -123.1, name: 'Vancouver', weather: 'weather.picture' }] }
+};
+/** The weather of those places */
+const STATES = { 'weather.picture': { state: 'partlycloudy', attributes: { friendly_name: 'Toronto', temperature: 12, temperature_unit: '\u00b0C', humidity: 64, wind_speed: 18, wind_bearing: 240, wind_speed_unit: 'km/h', pressure: 1014, pressure_unit: 'hPa', supported_features: 3, sample_days: [['partlycloudy', 13, 6], ['rainy', 11, 5], ['sunny', 14, 4]] } } };
+
+/** A starter's card for its picture: default answers but for ANSWERS, facing North America, filling the frame */
 function pictureCard(starter) {
-  const { card } = starter.build(layoutStarterParams(starter, { longitude: -95, latitude: 35, home: '' }), { catalogue });
+  const { card } = starter.build(layoutStarterParams(starter, { longitude: -95, latitude: 35, ...ANSWERS[starter.id] }), { catalogue });
   return { ...card, layout: { ...card.layout, height: `${HEIGHT}px` } };
 }
 
@@ -73,11 +80,14 @@ async function main() {
     const theme = noTheme ? null : loadPictureTheme();
     console.log(theme ? `theme: ${theme.name}` : 'theme: none (the harness default)');
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // the page's own date is the sample data's (its timers run on)
+    await page.clock.setFixedTime(NOW);
     for (const starter of LAYOUT_STARTERS.filter((s) => !only.length || only.includes(s.id))) {
       const query = new URLSearchParams({ case: 'layout-card-children', width: String(WIDTH), height: String(HEIGHT), now: String(NOW), seed: '7', freeze: '1', weather: '1' });
       await page.goto(`${base}/harness.html?${query}`);
       await page.waitForFunction(() => window.__ready !== false, null, { timeout: 20_000 });
       if (theme) await applyThemeVars(page, theme.vars);
+      await page.evaluate((states) => { for (const [id, st] of Object.entries(states)) window.__setState(id, st); }, STATES);
       await page.evaluate((c) => window.__reconfigure(c), pictureCard(starter));
       // a 3D card in the layout draws on demand: wait until it stops; a frame of plain cards only needs a moment
       const scene = await page.evaluate(() => !!document.querySelector('#mount > *')?.shadowRoot?.querySelector('lcards-astrometrics-card'));

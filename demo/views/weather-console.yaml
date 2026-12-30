@@ -6065,6 +6065,7 @@ cards:
       pan: ground
       view:
         key: view.level
+        default: 0
         views:
           - orbit
           - region

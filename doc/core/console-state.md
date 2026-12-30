@@ -453,7 +453,8 @@ data:
 - Per device means per browser. The same person on a phone and on a tablet has two sets of values.
 - An administrator can declare a console per user (the values follow the person to every device) or shared (every display shows the same, and any signed-in user may change it). Declaring is done with the integration's `lcards/console/declare` command, described under [Console State](../development/backend-api#console-state) in the developer docs.
 - A declaration can also give each key a default, and mark a key as not saved: it is shared between the cards on a page and starts over on a reload. A time offset is a good example, so a display never stays in the past.
-- A console holds at most 200 keys.
+- A console holds at most 200 keys, and Home Assistant keeps the declarations of at most 16 consoles.
+- **LCARdS Config > Storage** lists the consoles under **Consoles** and deletes one you no longer use: its declaration and every value kept for it. A dashboard that still names the console goes on working, per device and from the defaults in its cards.
 
 | Scope | Values belong to | Who may write |
 |-------|------------------|---------------|

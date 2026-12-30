@@ -91,7 +91,7 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await expect(studio.locator('[data-place]')).toHaveCount(byHand);
     // the questions are in sections that say their answers; the places are open, the rest are closed
     await expect(studio.locator('[data-starter-detail="weather_console"] [data-question-group="places"]')).toHaveAttribute('expanded', '');
-    expect(await studio.locator('[data-question-group="advanced"]').evaluate((el) => /** @type {any} */ (el).secondary)).toMatch(/^id weather(_\d+)? · per device · wide · standard text$/);
+    expect(await studio.locator('[data-question-group="advanced"]').evaluate((el) => /** @type {any} */ (el).secondary)).toMatch(/^id weather(_\d+)? · per device · standard text$/);
     await openSection(page, 'advanced');
     // (one at a time: the places closed, and say how many there are)
     expect(await studio.locator('[data-question-group="places"]').evaluate((el) => [/** @type {any} */ (el).expanded === true, /** @type {any} */ (el).secondary])).toEqual([false, `${first} place${first === 1 ? '' : 's'}`]);
@@ -109,10 +109,6 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await expect(studio.locator('ha-button[data-action="use"]')).toBeInViewport();
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared');
-    // (the field is at the top of its host: under it stands a helper of three lines, where a click in the host's middle would land)
-    await page.locator(`${STUDIO} ha-selector[data-param="arrangement"]`).click({ position: { x: 80, y: 26 } });
-    await page.locator('text="Phone" >> visible=true').last().click({ timeout: 5000 });
-    await page.waitForTimeout(600);
     await openSection(page, 'map');
     await typeInto(page, `${STUDIO} ha-selector[data-param="longitude"]`, '-79.4');
 
@@ -125,8 +121,8 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await typeInto(page, `${STUDIO} ha-selector[data-param="latitude"]`, '40');
     await page.waitForTimeout(900);
     await clickOn(page, `${STUDIO} ha-button[data-action="keep"]`);
-    // (the phone arrangement: six cards, and an alert drawer where a feed covers this home)
-    await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(6);
+    // (header, layers, marks, globe, rail, corner, deck and timeline at least)
+    await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
     // (it is shown as it will look; the switch over it opens the grid tools, and closes them)
     const tools = studio.locator('lcards-grid-edit-overlay');
     await expect(tools).toBeHidden();
@@ -141,22 +137,23 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
 
     await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
     await expect(studio).toHaveCount(0);
-    // what Home Assistant holds for the card: the console, in the phone grid, with this card's own place kept
-    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(6);
+    // what Home Assistant holds for the card: the console's grid, with this card's own place kept
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
     const { held: card, editor } = await held(page);
     expect(editor).toEqual(card);
     expect(card.type).toBe('custom:lcards-layout-card');
     expect(card.view_layout).toEqual({ 'grid-area': 'main' });
-    expect(card.layout['grid-template-areas']).toContain('"globe"');
-    // the phone arrangement: one column, everything open (no drawers)
-    expect(card.cards.map((c) => c.id.replace(`${CONSOLE}_`, '')).filter((id) => id !== 'alert')).toEqual(['header', 'globe', 'levels', 'time', 'layers', 'deck']);
-    expect(card.layout.areas).toBeUndefined();
+    expect(card.layout['grid-template-areas']).toContain('"rail header');
+    expect(card.cards.map((c) => c.id.replace(`${CONSOLE}_`, ''))).toEqual(expect.arrayContaining(['header', 'layers', 'marks', 'globe', 'rail', 'corner', 'deck', 'time']));
+    // the drawers are areas that follow their keys
+    expect(Object.keys(card.layout.areas)).toEqual(expect.arrayContaining(['layers', 'marks', 'deck']));
     const cards = flat(card.cards);
     for (const c of cards) expect(String(c.id).startsWith(`${CONSOLE}_`)).toBe(true);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     expect(globe.console).toBe(CONSOLE);
     // (a place of LCARdS Config is in the card by its id alone)
-    expect(globe.points.filter((p) => p.place && String(p.object).endsWith('_earth'))).toHaveLength(ticked);
+    // (each has more than one point there: its reticle, its card, its name)
+    expect(new Set(globe.points.filter((p) => p.place && String(p.object).endsWith('_earth')).map((p) => p.place)).size).toBe(ticked);
     expect(globe.camera.views.orbit.yaw).toBe(-79.4);
     expect(globe.camera.views.orbit.tilt).toBe(40);
     // (the console follows the Weather page unless a list is chosen: the globe has every layer of the catalogue,
@@ -193,7 +190,7 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     // Replace puts the console into the Studio; Cancel there still changes nothing
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await confirm.locator('ha-button:has-text("Replace")').click();
-    // (the wide arrangement: title, layers, map, glance, rail, deck, timeline, and a band and an alert drawer where a feed covers this home)
+    // (header, layers, map, rail, deck, timeline, and a band and an alert drawer where a feed covers this home)
     await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
     await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
     await expect(studio).toHaveCount(0);

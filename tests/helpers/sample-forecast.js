@@ -3,7 +3,9 @@
  * site (neither has a Home Assistant behind it): what `weather/subscribe_forecast`
  * would send. Hourly entries start at the hour that is running and step the
  * temperature by one a hour from the entity's own; daily entries are stamped at noon.
- * Browser-safe (no node imports).
+ * The days are 100 degrees over the entity's temperature, so a test can tell them from the
+ * hours; an entity made for a picture gives its own in the attribute `sample_days`
+ * ([condition, high, low] a day). Browser-safe (no node imports).
  */
 
 /**
@@ -29,12 +31,15 @@ export function sampleForecast(entity, type, now = Date.now()) {
     const step = type === 'daily' ? 24 * H : 12 * H;
     const noon = new Date(now);
     noon.setHours(12, 0, 0, 0);
-    return Array.from({ length: type === 'daily' ? 7 : 14 }, (_, i) => ({
-        datetime: new Date(noon.getTime() + i * step).toISOString(),
-        condition: 'rainy',
-        temperature: base + 100 + i,
-        templow: base + 90 + i,
-        humidity: 60,
-        wind_speed: 12
-    }));
+    return Array.from({ length: type === 'daily' ? 7 : 14 }, (_, i) => {
+        const own = entity?.attributes?.sample_days?.[i % (entity.attributes.sample_days.length || 1)];
+        return {
+            datetime: new Date(noon.getTime() + i * step).toISOString(),
+            condition: own?.[0] ?? 'rainy',
+            temperature: own?.[1] ?? base + 100 + i,
+            templow: own?.[2] ?? base + 90 + i,
+            humidity: 60,
+            wind_speed: 12
+        };
+    });
 }

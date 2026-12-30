@@ -360,15 +360,16 @@ export const isTourView = (view) => isBinding(view) && ((typeof view.entity === 
 /**
  * Where a tour goes for an entity's value: a number picks `views[n]` (from
  * 0, rounded, clamped); text names a view (or matches a stop's `view`). A
- * stop is a view name or `{ view, date?, rate? }`.
+ * stop is a view name or `{ view, date?, rate? }`. With no value, `default` stands in for it.
  * @param {Record<string, any>} tour - the camera.view binding
  * @param {any} entity
  * @returns {{ view: string, date?: any, rate?: any } | null}
  */
 export function tourStop(tour, entity) {
-  if (!entity) return null;
-  const raw = typeof tour.attribute === 'string' && tour.attribute ? entity.attributes?.[tour.attribute] : entity.state;
-  if (raw === undefined || raw === null || raw === '' || raw === 'unknown' || raw === 'unavailable') return null;
+  const none = (/** @type {any} */ v) => v === undefined || v === null || v === '' || v === 'unknown' || v === 'unavailable';
+  const own = typeof tour.attribute === 'string' && tour.attribute ? entity?.attributes?.[tour.attribute] : entity?.state;
+  const raw = none(own) ? tour.default : own;
+  if (none(raw)) return null;
   const stops = Array.isArray(tour.views) ? tour.views : [];
   const asStop = (/** @type {any} */ s) => (typeof s === 'string' ? { view: s } : s && typeof s === 'object' && typeof s.view === 'string' ? s : null);
   const n = Number(raw);

@@ -175,7 +175,7 @@ test('the bundled starter tool lists every starter and links a setting to an ent
     const frame = spawnSync(process.execPath, [tool, 'build', 'frame_classic_bracket', 'heading=Deck four', '--as', 'card'], { encoding: 'utf8' });
     assert.equal(frame.status, 0, frame.stderr);
     assert.ok(/^type: custom:lcards-layout-card$/m.test(frame.stdout) && frame.stdout.includes('DECK FOUR') && /display/.test(frame.stdout));
-    const consoleView = spawnSync(process.execPath, [tool, 'build', 'weather_console', 'layers=[clouds, air-temperature]', 'arrangement=phone'], { encoding: 'utf8' });
+    const consoleView = spawnSync(process.execPath, [tool, 'build', 'weather_console', 'layers=[clouds, air-temperature]'], { encoding: 'utf8' });
     assert.equal(consoleView.status, 0, consoleView.stderr);
     // (every layer has a switch of its own)
     assert.ok(/^type: custom:lcards-layout-view$/m.test(consoleView.stdout) && /layer\.air_temperature\.on/.test(consoleView.stdout), consoleView.stdout.slice(0, 400));

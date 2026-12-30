@@ -62,6 +62,7 @@ export class LCARdSStorageExplorerTab extends LitElement {
     _loaded:        { state: true },   // a read has succeeded
     _filter:        { state: true },   // key search text
     _openGroups:    { state: true },   // Set<string>: groups whose rows are rendered
+    _consoles:      { state: true },   // { limit, consoles } from lcards/console/list; null without it
   };
 
   constructor() {
@@ -82,6 +83,8 @@ export class LCARdSStorageExplorerTab extends LitElement {
     this._loaded        = false;
     this._filter        = '';
     this._openGroups    = new Set(['settings']);
+    /** @type {{ limit: number, consoles: { console: string, scope: string, keys: number | null, held: number }[] } | null} */
+    this._consoles      = null;
   }
 
   connectedCallback() {
@@ -120,12 +123,41 @@ export class LCARdSStorageExplorerTab extends LitElement {
       const value = result?.value;
       this._data = (value && typeof value === 'object' && !Array.isArray(value)) ? value : {};
       this._loaded = true;
+      await this._loadConsoles();
       lcardsLog.debug('[StorageExplorer] Loaded', Object.keys(this._data).length, 'keys');
     } catch (err) {
       this._error = `Failed to load storage: ${err?.message ?? err}`;
       lcardsLog.error('[StorageExplorer] Load failed:', err);
     } finally {
       this._loading = false;
+    }
+  }
+
+  /** The consoles the integration keeps (a store of their own, not a key of this one). An integration without the command: no section. */
+  async _loadConsoles() {
+    try {
+      const reply = await this.hass.connection.sendMessagePromise({ type: 'lcards/console/list' });
+      this._consoles = Array.isArray(reply?.consoles) ? reply : null;
+    } catch (err) {
+      this._consoles = null;
+      lcardsLog.debug('[StorageExplorer] No list of consoles', err);
+    }
+  }
+
+  /** @param {string} id */
+  async _askDeleteConsole(id) {
+    const confirmed = await showConfirmDeleteDialog({
+      title: `Delete console "${id}"?`,
+      message: 'This permanently deletes what is kept for it: where its values are kept, its defaults and every value on every device. A dashboard that still uses it goes on working from the defaults in its cards, per device.',
+      confirmText: 'Delete',
+    });
+    if (!confirmed) return;
+    try {
+      await this.hass.connection.sendMessagePromise({ type: 'lcards/console/declare', console: id, scope: null });
+      await this._loadConsoles();
+    } catch (err) {
+      this._error = `Could not delete console "${id}": ${err?.message ?? err}`;
+      lcardsLog.error('[StorageExplorer] Console delete failed:', err);
     }
   }
 
@@ -394,9 +426,44 @@ export class LCARdSStorageExplorerTab extends LitElement {
               <p>No keys match "${this._filter}"</p>
             </div>
           ` : groups.map(g => this._renderGroup(g, !!filter))}
+          ${this._renderConsoles(filter)}
         </div>
       </div>
     `;
+  }
+
+  /** The consoles of the dashboards: what is declared for each, and Delete for one nobody uses any more @param {string} filter */
+  _renderConsoles(filter) {
+    if (!this._consoles?.consoles.length) return '';
+    const { consoles, limit } = this._consoles;
+    const shown = filter ? consoles.filter(c => c.console.includes(filter)) : consoles;
+    if (!shown.length) return '';
+    const declared = consoles.filter(c => c.keys !== null).length;
+    const kept = /** @type {Record<string, string>} */ ({ device: 'Per device', user: 'Per user', shared: 'Shared' });
+    return html`
+      <lcards-form-section
+        data-section="consoles"
+        header="Consoles"
+        icon="mdi:monitor-dashboard"
+        secondary=${`${declared} of ${limit} registered`}
+        description="The consoles your dashboards use, such as the weather console: where each keeps its values, and its defaults."
+        ?expanded=${!!filter || this._openGroups.has('consoles')}
+        ?outlined=${true}
+        @expanded-changed=${(e) => {
+          const next = new Set(this._openGroups);
+          if (e.detail.expanded) next.add('consoles'); else next.delete('consoles');
+          this._openGroups = next;
+        }}>
+        ${shown.map(c => html`
+          <div class="console-row" data-console=${c.console}>
+            <span class="console-id">${c.console}</span>
+            <span class="hint">${[kept[c.scope] ?? c.scope, c.keys === null ? 'not registered' : `${c.keys} key${c.keys !== 1 ? 's' : ''}`,
+              c.scope === 'shared' ? '' : `values of ${c.held} ${c.scope === 'user' ? 'user' : 'device'}${c.held !== 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</span>
+            <ha-icon-button class="danger-icon" .label=${`Delete ${c.console}`} @click=${() => this._askDeleteConsole(c.console)}>
+              <ha-icon icon="mdi:delete"></ha-icon>
+            </ha-icon-button>
+          </div>`)}
+      </lcards-form-section>`;
   }
 
   /** One section per key group; its rows render only while it is open (there can be thousands of device keys). */
@@ -554,6 +621,18 @@ export class LCARdSStorageExplorerTab extends LitElement {
     .banner-text {
       flex: 1;
     }
+
+    .console-row {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-3);
+      padding-inline-start: var(--ha-space-3);
+      border-bottom: var(--ha-border-width-sm) solid var(--divider-color);
+    }
+
+    .console-row:last-of-type { border-bottom: none; }
+    .console-id { font-weight: var(--ha-font-weight-medium); }
+    .console-row .hint { flex: 1; min-width: 0; }
 
     .toolbar {
       display: flex;

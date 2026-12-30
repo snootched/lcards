@@ -8092,6 +8092,7 @@ cards:
       pan: ground
       view:
         key: view.level
+        default: 0
         views:
           - orbit
           - region
@@ -27973,7 +27974,7 @@ cards:
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
               grid-template-rows: >-
                 22px minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px) minmax(48px, 67px)
-                minmax(48px, 67px)
+                minmax(48px, 67px) auto
               grid-template-areas: |-
                 "status status"
                 "r_temperature r_feels_like"
@@ -27984,6 +27985,7 @@ cards:
                 "r_visibility r_uv"
                 "r_air_quality r_rain_rate"
                 "r_snow_rate r_snow_rate"
+                "own own"
             cards:
               - type: custom:lcards-button
                 id: weather_world_place_status
@@ -30817,6 +30819,575 @@ cards:
                       key: deck.compare.snow_rate
                       toggle: true
                       default: false
+              - type: custom:lcards-layout-card
+                id: weather_world_own_tiles
+                console: weather_world
+                view_layout:
+                  grid-area: own
+                layout:
+                  glide_changes: false
+                  grid-gap: 0px 4px
+                  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+                  grid-template-rows: 62px 62px 62px 62px
+                  grid-template-areas: |-
+                    "own_1 own_2"
+                    "own_3 own_4"
+                    "own_5 own_6"
+                    "own_7 own_8"
+                  areas:
+                    own_1:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 0
+                          default: false
+                    own_2:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 1
+                          default: false
+                    own_3:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 2
+                          default: false
+                    own_4:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 3
+                          default: false
+                    own_5:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 4
+                          default: false
+                    own_6:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 5
+                          default: false
+                    own_7:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 6
+                          default: false
+                    own_8:
+                      visible:
+                        when:
+                          key: local.entity.count
+                          above: 7
+                          default: false
+                cards:
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_1
+                    console: weather_world
+                    entity_key: local.entity.1
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_1
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.1
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.1
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.1
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_2
+                    console: weather_world
+                    entity_key: local.entity.2
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_2
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.2
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.2
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.2
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_3
+                    console: weather_world
+                    entity_key: local.entity.3
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_3
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.3
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.3
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.3
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_4
+                    console: weather_world
+                    entity_key: local.entity.4
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_4
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.4
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.4
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.4
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_5
+                    console: weather_world
+                    entity_key: local.entity.5
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_5
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.5
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.5
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.5
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_6
+                    console: weather_world
+                    entity_key: local.entity.6
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_6
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.6
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.6
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.6
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_7
+                    console: weather_world
+                    entity_key: local.entity.7
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_7
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.7
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.7
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.7
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
+                  - type: custom:lcards-button
+                    id: weather_world_own_tile_8
+                    console: weather_world
+                    entity_key: local.entity.8
+                    preset: toggle-tab
+                    min_height: 0
+                    height: 58
+                    view_layout:
+                      grid-area: own_8
+                      align-self: start
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: '[[[ return entity ? String(entity.attributes.friendly_name || entity.entity_id).toUpperCase() : ''''; ]]]'
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        padding:
+                          left: 13
+                        color:
+                          map_range:
+                            key: deck.own.8
+                            active: theme:colors.card.buttonOn
+                            inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                            default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
+                      value:
+                        content: '[[[ if (!entity) return ''''; return hass && hass.formatEntityState ? hass.formatEntityState(entity) : String(entity.state); ]]]'
+                        show: true
+                        text_transform: none
+                        position: bottom-right
+                        font_size: 20
+                        padding:
+                          bottom: 7
+                        fit:
+                          max_lines: 1
+                        color: var(--primary-text-color)
+                    style:
+                      card:
+                        color:
+                          background: var(--primary-background-color, black)
+                      border:
+                        width:
+                          top: 0
+                          right: 0
+                          bottom: 0
+                          left: 5
+                        radius: 0
+                        color:
+                          map_range:
+                            key: deck.own.8
+                            active: theme:colors.card.buttonOn
+                            inactive: theme:colors.card.topColor
+                            default: theme:colors.card.topColor
+                    tap_action:
+                      action: set-state
+                      key: deck.own.8
+                      toggle: true
+                      default: false
+                    hold_action:
+                      action: more-info
           - type: custom:lcards-layout-card
             id: weather_world_day_tiles
             console: weather_world

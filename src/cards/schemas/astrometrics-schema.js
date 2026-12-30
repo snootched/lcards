@@ -361,6 +361,7 @@ const cameraSchema = {
                         key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'Follow a console key in place of an entity: a number picks the nth view, text names one.' },
                         console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With key: the console the key belongs to. Default: the card\'s own console.' },
                         attribute: { type: 'string', description: 'Read this attribute instead of the state.' },
+                        default: { type: ['number', 'string'], description: 'The value while the entity or the key has none: a number picks the nth view, text names one. Left out: the camera stays where it is, on the first of camera.views when the card opens.' },
                         views: {
                             type: 'array',
                             description: 'The stops in order: a number n flies to the nth (from 0, rounded, clamped). A stop is a view name, or { view, date, rate } to set the scene clock there too. Leave out when the state names the view.',

@@ -691,6 +691,8 @@ export class LCARdSAstroSchemaForm extends LitElement {
             <ha-icon icon="mdi:plus" slot="start"></ha-icon> Add stop
           </ha-button>
         </div>
+        ${this._selector(`${key}~default`, { text: {} }, value.default === undefined ? '' : String(value.default), 'Default', 'The stop (from 0) or the view while there is no value. Empty: the camera stays where it is.', '',
+          (v) => { const text = String(v ?? '').trim(); set({ default: text === '' ? undefined : Number.isFinite(Number(text)) ? Number(text) : text }); })}
         </div>
       </lcards-form-section>`;
   }

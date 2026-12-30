@@ -279,6 +279,7 @@ When a new frame is stored the integration fires `lcards_event` with `action: we
 | `lcards/console/get` | Any signed-in user | `console`, `device_id` | The declaration and values once |
 | `lcards/console/set` | Any signed-in user | `console`, `device_id`, `values`, `origin`, `seq` | Validates, merges and saves, then tells the subscribers |
 | `lcards/console/declare` | Administrator | `console`, `scope`, `keys` | Creates or replaces a declaration. `null` removes it and its values |
+| `lcards/console/list` | Administrator | none | Every console with its scope, its number of declared keys and how many places hold values of it |
 
 - The user id always comes from the connection. The scope comes from the declaration, never from the caller.
 - `origin` is an id the page makes for itself and `seq` a number it counts up. Both come back with every change, so a page ignores its own changes and any change older than its last local write to that key.

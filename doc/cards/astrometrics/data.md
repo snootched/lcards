@@ -394,6 +394,7 @@ objects:
 - A stop can set the [scene clock](./scale#the-scene-clock) too: `view`, with `date` and `rate`.
 - Leave `views` out when the entity's state is the view's name.
 - A console key works in place of an entity: `view: { key: view.level, views: [...] }` flies when a button on the same console writes the key.
+- `default` is the value while the entity or the key has none, so the card opens on that view: `default: 1` for the second.
 
 ```yaml live controls
 type: custom:lcards-astrometrics-card
@@ -480,6 +481,7 @@ objects:
 | `camera.view.key` | string | - | A [console](../../core/console-state) key in place of an entity: a number picks the nth view, text names one |
 | `camera.view.console` | string | the card's `console` | The console the key belongs to |
 | `camera.view.attribute` | string | - | Read this attribute instead of the state |
+| `camera.view.default` | number / string | - | The value while the entity or the key has none: a number picks the nth view, text names one |
 | `camera.view.views` | list | - | The stops in order: a view name, or `view` with `date` and `rate` |
 | `camera.view.views[].view` | string | required | The named view to fly to |
 | `camera.view.views[].date` | string | - | Set the scene date there: `now` or an ISO date |

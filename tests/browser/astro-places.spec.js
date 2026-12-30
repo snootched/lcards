@@ -1,7 +1,7 @@
 /**
  * The weather console's places (src/core/layout-starters/console-weather.js): a reticle
  * for each place, a tap selects one (set-state with `values`: three keys in one write),
- * the selected one stands out, and the local panel's cards follow it (`entity_key`,
+ * the selected one stands out, and the place deck's cards follow it (`entity_key`,
  * `{console:place.name}`). The console is the starter's own output, built here.
  */
 import { test, expect } from '@playwright/test';
@@ -13,8 +13,7 @@ const PLACES = [
     { latitude: 25.8, longitude: -80.2, name: 'Coast', weather: 'weather.coast' },
     { latitude: 60, longitude: -110, name: 'Camp' },
 ];
-// (the phone arrangement: everything open in one column, with the place's readouts as a panel of their own)
-const built = starter.build({ console_id: 'wx', places: PLACES, layers: '', longitude: -90, latitude: 40, arrangement: 'phone' });
+const built = starter.build({ console_id: 'wx', places: PLACES, layers: '', longitude: -90, latitude: 40, readings: 'temperature' });
 
 /** Every element matching `selector`, through shadow roots */
 const deep = (page, selector, read) => page.evaluate(([selector, fn]) => {
@@ -42,7 +41,21 @@ const steady = async (page, id) => {
 const keys = (page) => page.evaluate(() => { const s = /** @type {any} */ (window).lcards.core.consoleStateService; return [s.get('wx', 'place'), s.get('wx', 'place.weather'), s.get('wx', 'place.name')]; });
 const panel = async (page) => (await deep(page, 'lcards-button', (c) => (c.config?.id ?? '') + '=' + [...c.shadowRoot.querySelectorAll('text')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('|')))
     .filter((t) => /^wx_(showing|place_status|temperature)=/.test(t));
-const readoutEntities = (page) => deep(page, 'lcards-button', (c) => (c.config?.entity_key ? c._entity?.entity_id ?? null : undefined)).then((all) => all.filter((e) => e !== undefined));
+const readoutEntities = (page) => deep(page, 'lcards-button', (c) => (c.config?.entity_key ? c._entity?.entity_id ?? null : undefined)).then((all) => [...new Set(all.filter((e) => e !== undefined))]);
+const write = (page, values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', v), values);
+/** Click a button once it stands still (the drawers slide open) */
+const press = async (page, id) => {
+    const where = async () => (await deep(page, 'lcards-button', (c) => { const r = c.getBoundingClientRect(); return { id: c.config?.id, x: r.x + r.width / 2, y: r.y + r.height / 2, shown: r.width > 0 && r.height > 0 }; })).find((b) => b.id === id);
+    let box = await where();
+    for (let i = 0; i < 40; i++) {
+        await page.waitForTimeout(150);
+        const now = await where();
+        const still = now?.shown && box && Math.hypot(now.x - box.x, now.y - box.y) < 0.5;
+        box = now;
+        if (still) break;
+    }
+    await page.mouse.click(box.x, box.y);
+};
 
 test('a tap on a reticle selects its place: three keys in one write, and the panel follows', async ({ page }) => {
     test.setTimeout(90_000);
@@ -62,10 +75,9 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     const first = await steady(page, 'wx_place_home');
     await page.mouse.click(first.x, first.y);
     await expect.poll(() => keys(page)).toEqual(['home', 'weather.home', 'HOME']);
-    await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill('weather.home'));
+    await expect.poll(() => readoutEntities(page)).toEqual(['weather.home']);
     // (the title row names the selected place)
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_showing=')) ?? '').toContain('HOME');
-    await expect.poll(async () => (await panel(page)).join(' / ')).toContain('21');
 
     // (the globe turns to each place that is selected: a place is tapped where it stands then)
     // (one that left the frame is tapped on its pointer at the frame's edge)
@@ -78,49 +90,53 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     };
     await tap('wx_place_coast');
     await expect.poll(() => keys(page)).toEqual(['coast', 'weather.coast', 'COAST']);
-    await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill('weather.coast'));
+    await expect.poll(() => readoutEntities(page)).toEqual(['weather.coast']);
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_showing=')) ?? '').toContain('COAST');
-    await expect.poll(async () => (await panel(page)).join(' / ')).toContain('29');
     // the tap was taken: the place's mark (or its pointer at the frame's edge) flashed
     expect((await deep(page, 'lcards-astrometrics-card', (c) => [...c._scene.debug().labelLayer._flashed.keys()]))[0]).toContain('wx_place_coast');
-    // the selected place stands out by its plate, not by dimming the others: its name is on a plate in the selected
-    // colour with dark text, the others' on dark plates with light text, all at full strength
+    // the selected place stands out by its name on a plate, not by dimming the others: with the places' cards on, the
+    // others are their marks alone (their cards name them), all at full strength
     const plates = async () => (await deep(page, '.astro-label', (el) => { const f = el.querySelector('.f'); return f ? { id: el.dataset.id, box: getComputedStyle(f).backgroundColor, text: getComputedStyle(f).color } : null; })).filter(Boolean);
     await expect.poll(async () => {
         const all = await plates();
         const coast = all.find((x) => x.id === 'wx_place_coast'), home = all.find((x) => x.id === 'wx_place_home');
-        return !!coast && !!home && coast.box !== home.box && coast.text === home.box && coast.box !== 'rgba(0, 0, 0, 0)' && home.box !== 'rgba(0, 0, 0, 0)';
+        return !!coast && !!home && coast.box !== 'rgba(0, 0, 0, 0)' && coast.text !== coast.box && home.box === 'rgba(0, 0, 0, 0)' && home.text === 'rgba(0, 0, 0, 0)';
     }, { timeout: 10_000 }).toBe(true);
     await expect.poll(async () => [(await point(page, 'wx_place_coast')).opacity > 0.9, (await point(page, 'wx_place_home')).opacity > 0.9, (await point(page, 'wx_place_camp')).opacity > 0.9]).toEqual([true, true, true]);
+    // the place deck opens from the rail, on the charts: from here a place is picked on its strip
+    await press(page, 'wx_drawer_place');
+    await write(page, { 'deck.view': 'charts' });
+    const pick = (/** @type {string} */ id) => press(page, `wx_strip_${id}`);
+    await expect.poll(async () => (await panel(page)).join(' / ')).toContain('29');
     // the status line is empty: this place has weather, and the timeline is at now
     expect((await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=');
 
     // a place with no weather entity: selectable, the readouts let go, and the panel says so
-    await tap('wx_place_camp');
+    await pick('camp');
     await expect.poll(() => keys(page)).toEqual(['camp', 'none', 'CAMP']);
-    await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill(null));
+    await expect.poll(() => readoutEntities(page)).toEqual([null]);
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=NO WEATHER ENTITY FOR THIS PLACE');
     expect((await panel(page)).join(' / ')).not.toContain('29');
 
     // away from now on the timeline the readouts show the forecast for that hour (the harness's
     // sample forecast adds one degree an hour to the entity's 29), and the status line says so
-    await tap('wx_place_coast');
+    await pick('coast');
     const status = async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='));
     const temperature = async () => (await panel(page)).find((t) => t.startsWith('wx_temperature='));
     await expect.poll(temperature).toContain('29');
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 5 }));
     await expect.poll(status).toBe('wx_place_status=FORECAST');
     await expect.poll(temperature).toContain('34');
-    expect(await readoutEntities(page)).toEqual(Array(5).fill('weather.coast'));
+    expect(await readoutEntities(page)).toEqual(['weather.coast']);
     // past the hourly forecast's reach: the day's entry (the sample's daily temperatures start at 129)
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 72 }));
     await expect.poll(temperature).toMatch(/13[0-3]/);
     expect(await status()).toBe('wx_place_status=FORECAST');
-    // the past, and further than any forecast reaches: none, and a reading is a dash
+    // the past, and further than any forecast reaches: none, and a reading says so in words
     for (const offset of [-6, 400]) {
         await page.evaluate((o) => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': o }), offset);
         await expect.poll(status).toBe('wx_place_status=NO FORECAST FOR THIS TIME');
-        await expect.poll(temperature).toBe('wx_temperature=TEMPERATURE|-');
+        await expect.poll(temperature).toMatch(offset < 0 ? /^wx_temperature=TEMPERATURE\|NOT RECORDED$/ : /^wx_temperature=TEMPERATURE(\|\D+)?$/);
     }
     // back at now: the weather as it is, and nothing in the status line
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 0 }));
@@ -133,17 +149,17 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ entity: 'weather.coast', kind: 'forecast', first: 29 });
     // (the hours of the chart's window)
     expect((await chart()).points).toBeGreaterThan(20);
-    await tap('wx_place_home');
+    await pick('home');
     await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ entity: 'weather.home', first: 21 });
     // a place with no weather entity: no series
-    await tap('wx_place_camp');
+    await pick('camp');
     await expect.poll(async () => (await chart())?.entity ?? null).toBe(null);
     await expectNoErrors(page);
 });
 
 test('zoom levels: REGION and LOCAL put a map of the selected place where the globe was, ORBIT brings it back', async ({ page }) => {
     test.setTimeout(120_000);
-    const zoomed = starter.build({ console_id: 'wz', places: PLACES, layers: '', longitude: -90, latitude: 40, arrangement: 'tablet', zoom: 'local' });
+    const zoomed = starter.build({ console_id: 'wz', places: PLACES, layers: '', longitude: -90, latitude: 40, zoom: 'local' });
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.goto('/harness.html?width=1100');
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 20_000 });
@@ -154,10 +170,6 @@ test('zoom levels: REGION and LOCAL put a map of the selected place where the gl
         return { distance: Math.round(d.keys.distance), earth: d.live['wz_earth.opacity']?.to, region: d.objectInfo('wz_region'), streets: d.objectInfo('wz_streets') };
     }))[0];
     const level = () => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('wz', 'view.level'));
-    const press = async (id) => {
-        const box = (await deep(page, 'lcards-button', (c) => { const r = c.getBoundingClientRect(); return { id: c.config?.id, x: r.x + r.width / 2, y: r.y + r.height / 2 }; })).find((b) => b.id === id);
-        await page.mouse.click(box.x, box.y);
-    };
     // a tap on a place names the point the maps centre on
     const home = await steady(page, 'wz_place_home');
     await page.mouse.click(home.x, home.y);
@@ -167,7 +179,7 @@ test('zoom levels: REGION and LOCAL put a map of the selected place where the gl
     // the street map has not started: it does not show yet
     expect((await state()).streets.street.state).toBe('idle');
 
-    await press('wz_level_region');
+    await press(page, 'wz_level_region');
     await expect.poll(level).toBe(1);
     await expect.poll(async () => (await state()).earth, { timeout: 10_000 }).toBe(0);
     await expect.poll(async () => (await state()).distance, { timeout: 15_000 }).toBe(72);
@@ -184,14 +196,14 @@ test('zoom levels: REGION and LOCAL put a map of the selected place where the gl
     expect(await offTarget('wz_region_home')).toBeGreaterThan(10);
     expect((await state()).region.centre[0]).toBeCloseTo(43.7, 3);
 
-    await press('wz_level_local');
+    await press(page, 'wz_level_local');
     await expect.poll(level).toBe(2);
     await expect.poll(async () => (await state()).streets.street.state, { timeout: 60_000 }).toBe('ready');
     await expect.poll(async () => (await state()).streets.street.shown, { timeout: 30_000 }).toBe(true);
     expect((await state()).streets.centre[0]).toBeCloseTo(25.8, 3);
     await expect.poll(async () => (await point(page, 'wz_street_coast'))?.visible, { timeout: 10_000 }).toBe(true);
 
-    await press('wz_level_orbit');
+    await press(page, 'wz_level_orbit');
     await expect.poll(level).toBe(0);
     await expect.poll(async () => (await state()).earth, { timeout: 10_000 }).toBe(1);
     await expect.poll(async () => (await point(page, 'wz_place_coast'))?.visible, { timeout: 10_000 }).toBe(true);

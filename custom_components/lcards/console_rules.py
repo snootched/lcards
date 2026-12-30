@@ -295,6 +295,27 @@ def apply_declare(store: dict, console: str, scope: Any, keys: Any) -> tuple[boo
     return True, None
 
 
+def overview(store: dict) -> dict:
+    """Every console the store knows, by id: its scope, how many keys it declares (None: not declared) and how many places hold values of it."""
+    held: dict[str, int] = {}
+    for consoles in _all_consoles(store):
+        for console, values in consoles.items():
+            if values:
+                held[console] = held.get(console, 0) + 1
+    return {
+        "limit": MAX_DECLARED,
+        "consoles": [
+            {
+                "console": console,
+                "scope": scope_of(store, console),
+                "keys": len(store["declarations"][console]["keys"]) if console in store["declarations"] else None,
+                "held": held.get(console, 0),
+            }
+            for console in sorted({*store["declarations"], *held})
+        ],
+    }
+
+
 def _all_consoles(store: dict):
     yield store["values"]["shared"]
     for scope in ("device", "user"):

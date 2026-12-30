@@ -51,6 +51,9 @@ export function buildStarter(studio, starter) {
     return { built, config: applyLayoutStarter(studio.config, built, studio.target) };
 }
 
+/** The answers typed so far, as one text to compare @param {any} studio @param {{ id: string }} starter @returns {string} */
+export const answersText = (studio, starter) => JSON.stringify(Object.entries(studio._starterAnswers[starter.id] ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /** A gallery picture; the icon when the picture is missing @param {string} src @param {string} icon */
 const picture = (src, icon) => html`
     <div class="starter-picture">
@@ -157,7 +160,8 @@ function renderField(studio, starter, p, values) {
         <ha-selector .hass=${studio.hass} .label=${p.label} .helper=${p.helper ?? ''} .value=${value} .selector=${selector} .required=${false}
             data-param=${p.key}
             @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setAnswer(studio, starter, p.key, e.detail.value ?? ''); }}>
-        </ha-selector>`;
+        </ha-selector>
+        ${typeof p.problem === 'function' && p.problem(value) ? html`<lcards-message type="error" data-problem=${p.key} .message=${`${p.problem(value)}.`}></lcards-message>` : nothing}`;
 }
 
 /**
@@ -245,7 +249,7 @@ function renderPlaces(studio, starter, p, values) {
                     <label class="starter-tick" data-tick-place=${k.id}>
                         <input type="checkbox" .checked=${ticked.has(k.id)} @change=${(/** @type {any} */ e) => tick(k.id, e.target.checked)}>
                         <span>${k.name}</span>
-                        <span class="what">${k.sources ? `${k.sources} ${k.sources === 1 ? 'source' : 'sources'}` : 'nothing linked'}</span>
+                        <span class="what">${k.near ? `the weather of ${k.near}` : k.sources ? `${k.sources} ${k.sources === 1 ? 'source' : 'sources'}` : 'nothing linked'}</span>
                     </label>`)}
                 </div>` : nothing}
             ${rows.map((row, i) => row.place ? nothing : html`
@@ -321,6 +325,10 @@ function renderDetail(studio, starter) {
     const trying = studio._trying?.id === starter.id;
     // (a typed console id that another console has; the layout's own is no clash)
     const clash = studio._consoleClash?.(values.console_id) ?? '';
+    // (an answer the starter cannot build with, in the starter's own words; its field says so too, but may be in a closed section)
+    const problem = starter.params.map((/** @type {any} */ p) => (typeof p.problem === 'function' ? p.problem(values[p.key]) : '')).find(Boolean) ?? '';
+    // (put into the layout, then answered differently: the layout still has the first answers)
+    const stale = !trying && !problem && studio._usedAnswers?.id === starter.id && studio._usedAnswers.answers !== answersText(studio, starter);
     const enabled = enabledLayers(studio._catalogue);
     const asksLayers = starter.params.some((/** @type {any} */ p) => p.type === 'layers');
     const what = studio.target === 'view' ? 'view' : 'card';
@@ -365,7 +373,9 @@ function renderDetail(studio, starter) {
                 <pre class="starter-yaml">${starterYaml(studio, starter)}</pre>
             </lcards-form-section>
             <div class="starter-bar">
-            ${studio._starterMessage?.starter === starter.id
+            ${problem ? html`<lcards-message type="error" data-starter-problem .message=${`${problem}.`}></lcards-message>` : nothing}
+            ${stale ? html`<lcards-message type="warning" data-starter-stale message="An answer has changed since this starter was put into the layout. The layout still has the answers from before: use the starter again to bring it up to date."></lcards-message>`
+                : studio._starterMessage?.starter === starter.id
                 ? html`<lcards-message type=${studio._starterMessage.type} .message=${studio._starterMessage.text}></lcards-message>` : nothing}
             ${clash ? html`
                 <lcards-message type="warning" data-console-clash message=${`The console id "${clash}" is in use. Two consoles with one id share their values, and saving replaces the settings of the other one.`}></lcards-message>` : nothing}
@@ -376,17 +386,17 @@ function renderDetail(studio, starter) {
                     </ha-button>` : nothing}
                 ${trying ? html`
                     <ha-button appearance="plain" data-action="discard" @click=${() => studio._discardTry()}>Discard</ha-button>
-                    <ha-button variant="brand" data-action="keep" @click=${() => studio._keepTry()}>
+                    <ha-button variant="brand" data-action="keep" ?disabled=${!!problem} @click=${() => studio._keepTry()}>
                         <ha-icon icon="mdi:check" slot="start"></ha-icon>
                         Keep
                     </ha-button>` : html`
-                    <ha-button appearance="plain" data-action="try" @click=${() => studio._tryStarter(starter)}>
+                    <ha-button appearance="plain" data-action="try" ?disabled=${!!problem} @click=${() => studio._tryStarter(starter)}>
                         <ha-icon icon="mdi:eye-outline" slot="start"></ha-icon>
                         Try in the preview
                     </ha-button>
-                    <ha-button data-action="use" @click=${() => studio._useStarter(starter)}>
+                    <ha-button data-action="use" ?disabled=${!!problem} @click=${() => studio._useStarter(starter)}>
                         <ha-icon icon="mdi:swap-horizontal" slot="start"></ha-icon>
-                        Use this starter
+                        ${stale ? 'Use it again' : 'Use this starter'}
                     </ha-button>`}
             </div>
             </div>

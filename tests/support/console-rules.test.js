@@ -251,3 +251,23 @@ test('a saved store with junk in it is read without the junk', { skip }, () => {
     assert.deepEqual(Object.keys(store.declarations), ['weather']);
     assert.deepEqual(store.values, { shared: { wall: { mode: 'night' } }, device: { 'aaaa-1111': { weather: { field: 'clouds' } } }, user: {} });
 });
+
+test('the list of consoles: declared or not, where each is kept, and how many places hold its values', { skip }, () => {
+    const out = run([
+        ['apply_declare', '$store', 'weather', 'device', WEATHER],
+        ['apply_declare', '$store', 'wall', 'shared', {}],
+        ['apply_set', '$store', 'weather', DEV_A, { field: 'clouds' }],
+        ['apply_set', '$store', 'weather', DEV_B, { field: 'radar' }],
+        ['apply_set', '$store', 'mine', DEV_A, { a: 1 }],
+        ['overview', '$store'],
+        // a deleted one is gone, with its values on every device
+        ['apply_declare', '$store', 'weather', null, null],
+        ['overview', '$store'],
+    ]);
+    assert.deepEqual(out[5], { limit: 16, consoles: [
+        { console: 'mine', scope: 'device', keys: null, held: 1 },
+        { console: 'wall', scope: 'shared', keys: 0, held: 0 },
+        { console: 'weather', scope: 'device', keys: 4, held: 2 },
+    ] });
+    assert.deepEqual(out[7].consoles.map((c) => c.console), ['mine', 'wall']);
+});

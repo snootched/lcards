@@ -53,7 +53,7 @@ import { cleanConsoleId } from '../utils/console-key.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import { starterGalleryStyles } from './starter-gallery-styles.js';
-import { renderStartersTab, buildStarter } from './layout-studio/starters-tab.js';
+import { renderStartersTab, buildStarter, answersText } from './layout-studio/starters-tab.js';
 import { LAYOUT_STARTERS } from '../../core/layout-starters/index.js';
 
 const ALIGN_V_OPTIONS = [
@@ -116,6 +116,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             _starterAnswers: { state: true },
             _starterMessage: { state: true },
             _trying:        { state: true },
+            _usedAnswers:   { state: true },
             _catalogue:     { state: true },
             _areaFeeds:     { state: true },
             _placesService: { state: true },
@@ -153,6 +154,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._starterAnswers = {};
         /** @type {{ starter: string, type: 'error' | 'success', text: string } | null} */
         this._starterMessage = null;
+        /** The starter in the layout and what was answered when it was put there @type {{ id: string, answers: string } | null} */
+        this._usedAnswers = null;
         /** @type {{ id: string, config: Record<string, any> } | null} the starter in the preview, not yet kept */
         this._trying = null;
         /** @type {any} the weather catalogue, null until read (or without the integration) */
@@ -172,6 +175,10 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._previewEl = null;
         this._overlayEl = null;
         this._pickerDialog = null;
+        /** The question about unsaved changes is on the screen */
+        this._asking = false;
+        /** (before Home Assistant's dialog has the key: it stops it at itself) */
+        this._escapeFirst = { capture: true, handleEvent: (/** @type {KeyboardEvent} */ e) => this._onDialogKeydown(e) };
     }
 
     connectedCallback() {
@@ -352,6 +359,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         }
         if (out.built.declaration && out.built.console) this._declarations.set(out.built.console, out.built.declaration);
         this._trying = null;
+        this._usedAnswers = { id: starter.id, answers: answersText(this, starter) };
         // (a console is shown as it will look: with every drawer open for editing its map has no room. The switch over the preview opens the grid tools)
         this._editAreas = null;
         this._starterMessage = { starter: starter.id, type: 'success', text: `${starter.title} is in the layout. Its cards have their own tabs now; nothing is saved until you save.` };
@@ -363,6 +371,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
      * A console's scope and defaults live with the integration: declare the consoles the
      * starters built that are still in the layout. Without the integration (or for someone
      * who is not an administrator) a console works from the defaults in its bindings.
+     * A refusal is told: the layout is saved either way, but the answer to where the
+     * values are kept is not (the integration holds a limited number of consoles).
      */
     async _declareConsoles() {
         if (!this._declarations.size || !this.hass?.user?.is_admin) return;
@@ -374,6 +384,11 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 await this.hass.connection.sendMessagePromise({ type: 'lcards/console/declare', console: id, scope: declaration.scope, keys: declaration.keys });
             } catch (error) {
                 lcardsLog.warn('[LayoutStudio] could not declare the console; it will be kept per device, with the defaults in its cards', error);
+                const reason = String(/** @type {any} */ (error)?.message ?? error ?? '');
+                showInfoDialog({
+                    title: 'The console is not registered',
+                    message: `The layout is saved, but Home Assistant did not register the console "${id}"${reason ? ` (${reason})` : ''}. It works, and each display keeps its own values${declaration.scope === 'device' ? '' : ', not the shared or per user values you asked for'}.\n\n${/at most/.test(reason) ? 'Delete a console you no longer use in LCARdS Config > Storage, then use the starter again and save.' : 'Use the starter again and save to try once more.'}`
+                });
             }
         }
     }
@@ -610,6 +625,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         return html`
             <ha-dialog
                 open
+                .preventScrimClose=${this._changed}
+                @keydown=${this._escapeFirst}
                 @closed=${this._onDialogClosed}
                 flexcontent
                 header-title="Layout Studio">
@@ -1135,6 +1152,36 @@ export class LCARdSLayoutStudioDialog extends LitElement {
     _onDialogClosed(e) {
         e.stopPropagation();
         if (e.target === e.currentTarget) this._handleCancel();
+    }
+
+    /** Whether closing without Save would lose something: a changed layout, or answers typed for a starter */
+    get _changed() {
+        return !this._handled && (!!this._trying || Object.values(this._starterAnswers).some((a) => Object.keys(a).length)
+            || JSON.stringify(this._workingConfig) !== JSON.stringify(this._initialConfig));
+    }
+
+    /**
+     * Escape with something to lose asks first (`preventScrimClose` keeps Home Assistant's dialog open for it,
+     * and for a click beside the dialog). A menu, a picker or a dialog over this one keeps its own Escape.
+     * @param {KeyboardEvent} e
+     * @private
+     */
+    async _onDialogKeydown(e) {
+        if (e.key !== 'Escape' || !this._changed || this._asking) return;
+        const own = /** @type {any} */ (e.currentTarget);
+        const path = /** @type {any[]} */ (e.composedPath());
+        const inside = path.slice(0, path.indexOf(own)).filter((n) => n.getRootNode?.() !== own.shadowRoot);
+        if (this._pickerDialog?.open || inside.some((n) => /^(ha|wa)-(dialog|dropdown|popup|popover|select|bottom-sheet|generic-picker)$/i.test(n.tagName ?? '') && (n.open || n.active || n._opened))) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this._asking = true;
+        const leave = await showConfirmDialog({
+            title: 'Leave without saving?',
+            message: 'What you changed in the Layout Studio is not saved yet.',
+            confirmText: 'Leave', dismissText: 'Stay', destructive: true, startEl: this
+        });
+        this._asking = false;
+        if (leave) this._handleCancel();
     }
 
     _handleCancel() {

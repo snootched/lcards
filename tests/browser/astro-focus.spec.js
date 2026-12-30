@@ -50,6 +50,25 @@ test('a globe view stands over the selected place and turns to another, the dist
     await expectNoErrors(page);
 });
 
+test('the place changes while the camera is on its way to the map: it still lands on the map\'s own angle and distance', async ({ page }) => {
+    await mountCase(page, 'astro-focus', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    // (the level is known first as the globe: the view a card starts on is not flown to)
+    await set(page, { 'view.level': 0 });
+    await page.waitForTimeout(100);
+    await set(page, { 'view.level': 1 });
+    await page.waitForTimeout(150);
+    // (still turning: a console that opens on a map gets its place this late)
+    expect(Math.abs(turn((await keys(page)).yaw))).toBeGreaterThan(5);
+    await set(page, { 'place.point': 'thunder_bay' });
+    await expect.poll(() => off(page, 'thunder_bay'), { timeout: 15_000 }).toBeLessThan(0.01);
+    const landed = await keys(page);
+    expect(turn(landed.yaw)).toBeCloseTo(0, 1);
+    expect(landed.tilt).toBeCloseTo(90, 1);
+    expect(landed.distance).toBeCloseTo(80, 2);
+    await expectNoErrors(page);
+});
+
 test('a selected alert takes the camera: its middle is a point, the map pans to it and back to the place when it is put away', async ({ page }) => {
     await mountCase(page, 'astro-focus', { weather: '1' });
     await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);

@@ -152,6 +152,10 @@ test('tour: a number picks views[n] (rounded, clamped), text names a view, a sto
   assert.deepEqual(tourStop({ entity: 'input_select.v' }, { state: 'mars' }), { view: 'mars' }, 'no list: the state names the view');
   assert.equal(tourStop(tour, { state: 'unavailable' }), null);
   assert.equal(tourStop(tour, undefined), null);
+  // default: the value while the entity or the key has none
+  assert.deepEqual(tourStop({ ...tour, default: 2 }, undefined), { view: 'sol' });
+  assert.deepEqual(tourStop({ ...tour, default: 'sol' }, { state: 'unavailable' }), { view: 'sol' });
+  assert.deepEqual(tourStop({ ...tour, default: 2 }, { state: '0' }), { view: 'galaxy' }, 'a value of its own wins');
 });
 
 test('easeStep: smoothstep from to, done at the end, 0 ms steps', () => {

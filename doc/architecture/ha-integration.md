@@ -340,6 +340,7 @@ Saving reloads the entry (unload, then setup), so every option applies without a
 | `lcards/console/get` | any user | `console.ws_console_get` | `console`, `device_id?` | `{ console, scope, declaration, values }` |
 | `lcards/console/set` | any user (20 writes in 10 seconds per connection) | `console.ws_console_set` | `console`, `device_id?`, `values`, `origin?`, `seq?` | `{ console, scope }`; `invalid_format`, `rate_limited` |
 | `lcards/console/declare` | admin | `console.ws_console_declare` | `console`, `scope` (`null` removes), `keys?` | `{ console, changed, declaration }` |
+| `lcards/console/list` | admin | `console.ws_console_list` | none | `{ limit, consoles: [ { console, scope, keys, held } ] }` |
 | `lcards/weather/catalogue` | any user | `weather_layers.ws` | none | the catalogue with `enabled`, `available` and `source` on each layer |
 | `lcards/weather/frames` | any user | `weather_layers.ws` | `layer` | `{ contract, layer, source, offered, frames }` |
 | `lcards/weather/request` | any user | `weather_layers.ws` | `layer`, `time?` | `{ state }` (`cached` with `time`, `fetching`, `none`, `disabled`); starts an on-demand fetch |

@@ -3,7 +3,7 @@
  * make-weather-console-demo.mjs: writes demo/views/weather-console.yaml, the
  * weather console exactly as the layout starter generates it
  * (src/core/layout-starters/console-weather.js), so the demo stays in step
- * with the starter. Tablet arrangement, facing North America (where the radar
+ * with the starter, facing North America (where the radar
  * layer has data), three places at typed coordinates with no weather entity
  * (demo views use only the test helpers): a tap on a reticle selects its place.
  * It also writes demo/consoles/weather_console.yaml, the console's declaration
@@ -32,7 +32,7 @@ const areas = Object.fromEntries(Object.entries(raw.areas).map(([id, f]) => [id,
 
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
 /** What both consoles ask for */
-const COMMON = { longitude: -100, latitude: 40, arrangement: 'wide', zoom: 'area', alerts: 'enabled', lightning: 'lcards_demo_lightning, blitzortung', trackers: 'device_tracker.lcards_demo_shuttle, device_tracker.lcards_demo_away_team, device_tracker.lcards_demo_runabout' };
+const COMMON = { longitude: -100, latitude: 40, zoom: 'area', alerts: 'enabled', lightning: 'lcards_demo_lightning, blitzortung', trackers: 'device_tracker.lcards_demo_shuttle, device_tracker.lcards_demo_away_team, device_tracker.lcards_demo_runabout' };
 const typed = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', ...COMMON,
     // (the local level: home's zone on the street map, and test helpers as two places' own instruments: three in Toronto, two in Vancouver, none in Halifax)
     // (every reading the starter offers, so the deck has its groups: temperature with feels like and dew point, wind with gusts, humidity with cloud)

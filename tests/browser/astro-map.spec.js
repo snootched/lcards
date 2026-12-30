@@ -441,7 +441,7 @@ test('the ring of a zone point comes and goes with the point (visible on a conso
 
 test('pictures over the map: a layer is drawn on it, its opacity follows a key, a hidden one loads nothing', async ({ page }) => {
     await mountCase(page, 'astro-map-layers');
-    const layers = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world?.objects.get('region')?.layers?.debug() ?? null);
+    const layers = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene?.debug()?.world?.objects.get('region')?.layers?.debug() ?? null);
     await expect.poll(async () => (await layers())?.layers.picture.loaded, { timeout: 30_000 }).toBe(1);
     await expect.poll(async () => Math.round((await layers()).layers.picture.weight * 100), { timeout: 10_000 }).toBe(80);
     const first = await layers();

@@ -75,6 +75,7 @@ The commands browser code calls, registered by `async_setup_ws()`. A `?` marks a
 | `lcards/console/get` | any user | `console`, `device_id?` | `{ console, scope, declaration, values }` |
 | `lcards/console/set` | any user | `console`, `device_id?`, `values`, `origin?`, `seq?` | `{ console, scope }` |
 | `lcards/console/declare` | admin | `console`, `scope` (`null` removes), `keys?` | `{ console, changed, declaration }` |
+| `lcards/console/list` | admin | none | `{ limit, consoles: [ { console, scope, keys, held } ] }`: `keys` is null for a console nobody declared, `held` counts the devices, users or the shared record with values of it |
 
 ---
 

@@ -279,7 +279,18 @@ async def ws_console_declare(hass: HomeAssistant, connection: websocket_api.Acti
     connection.send_result(msg["id"], {"console": console, "changed": changed, "declaration": manager.store["declarations"].get(console)})
 
 
-COMMANDS = (ws_console_subscribe, ws_console_get, ws_console_set, ws_console_declare)
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/console/list"})
+@websocket_api.async_response
+async def ws_console_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """lcards/console/list (administrator): every console with its scope, its number of keys and how many places hold values."""
+    if not connection.user.is_admin:
+        connection.send_error(msg["id"], _UNAUTHORIZED, "Admin access required")
+        return
+    manager = await async_manager(hass)
+    connection.send_result(msg["id"], rules.overview(manager.store))
+
+
+COMMANDS = (ws_console_subscribe, ws_console_get, ws_console_set, ws_console_declare, ws_console_list)
 
 
 async def async_action_set(hass: HomeAssistant, console: str, values: dict, device_ids: list, user_ids: list) -> str | None:

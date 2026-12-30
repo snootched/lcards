@@ -26,8 +26,8 @@
  */
 /**
  * A place of LCARdS Config as a starter's questions read it: its name, its first weather entity ('' for none)
- * and how many sources it links.
- * @typedef {{ id: string, name: string, weather: string, sources: number }} KnownPlace
+ * how many sources it links, and the name of the place whose weather it shows when it has none of its own.
+ * @typedef {{ id: string, name: string, weather: string, sources: number, near?: string }} KnownPlace
  */
 import weatherConsole from './console-weather.js';
 import { FRAME_STARTERS } from './frames.js';
@@ -36,12 +36,13 @@ export const LAYOUT_STARTERS = [...FRAME_STARTERS, weatherConsole];
 
 /**
  * The places of LCARdS Config, as a starter reads them.
- * @param {{ places: { id: string, name: string }[], resolve: (id: string) => any } | null | undefined} service - the places service
+ * @param {{ places: { id: string, name: string }[], resolve: (id: string) => any, near?: (id: string) => any } | null | undefined} service - the places service
  * @returns {KnownPlace[]}
  */
 export const knownPlaces = (service) => (service?.places ?? []).map((p) => {
   const sources = service?.resolve(p.id)?.sources ?? [];
-  return { id: p.id, name: p.name, weather: sources.find((/** @type {any} */ s) => s.weather)?.weather ?? '', sources: sources.length };
+  const from = service?.near?.(p.id)?.name;
+  return { id: p.id, name: p.name, weather: sources.find((/** @type {any} */ s) => s.weather)?.weather ?? '', sources: sources.length, ...(from ? { near: from } : {}) };
 });
 
 /** @param {string} id */

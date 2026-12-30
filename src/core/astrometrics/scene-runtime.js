@@ -133,7 +133,7 @@ const KEY_COMMANDS = {
  * @property {any} [hass]
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
  * @property {(tap: { object: string, config: any, area: any | null, index?: number | null, everyFeed?: boolean }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
- * @property {(report: { config: any, count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
+ * @property {(report: { config: any, past?: boolean, waiting?: number, count: number | null, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null } | null }) => void} [onAreas] - an areas object with select_key counted its areas in force again (and the ones over its `place`)
  * @property {(report: { config: any, count: number }) => void} [onGeo] - a geo_locations object with count_key counted its events again
  * @property {(config: any) => string | null} [areaConsole] - the console an areas object's select_key belongs to (its own, else the card's)
  * @property {(hit: AstroTapHit) => boolean | void} [onTap] - return true when handled (else a point flies to itself)
@@ -1186,19 +1186,28 @@ export function createAstroScene(host, config, options = {}) {
     else if (turn && ready) {
       // (the globe turns to the new place: the angle changes, the target and the distance stay)
       const v = views[/** @type {string} */ (viewNow)];
-      const keys = () => overKeys(v, v.target !== undefined ? viewToKeys({ target: v.target }, resolveRef) : {});
-      if (Object.keys(keys()).length) flyKeys(keys, { ref: v.target }, { duration: num(cfg.camera?.fly_duration, 1600), ease: cfg.camera?.ease });
+      const over = () => overKeys(v, v.target !== undefined ? viewToKeys({ target: v.target }, resolveRef) : {});
+      const keys = () => ({ ...landing(), ...over() });
+      if (Object.keys(over()).length) flyKeys(keys, { ref: v.target }, { duration: num(cfg.camera?.fly_duration, 1600), ease: cfg.camera?.ease });
     }
   }
 
   /**
+   * What a running flight lands on (nothing with none): the flight that takes over from it
+   * keeps that angle and distance, not the ones the camera passes at this moment.
+   * @returns {Partial<import('./camera-rig.js').CameraKeys>}
+   */
+  const landing = () => (rig.fly ? { ...rig.fly.to } : {});
+
+  /**
    * Fly the camera's target to a point and follow it there, keeping the angle and the distance
-   * the camera has: what a view does when the point it targets is moved to another place.
+   * the camera has (or was flying to): what a view does when the point it targets is moved to
+   * another place.
    * @param {string} id
    */
   function flyTarget(id) {
     if (!ready || !resolveRef(id)) return;
-    flyKeys(() => { const p = resolveRef(id); return p ? { tx: p.x, ty: p.y, tz: p.z } : {}; }, { ref: id }, { duration: num(cfg.camera?.fly_duration, 1600), ease: cfg.camera?.ease });
+    flyKeys(() => { const p = resolveRef(id); return p ? { ...landing(), tx: p.x, ty: p.y, tz: p.z } : {}; }, { ref: id }, { duration: num(cfg.camera?.fly_duration, 1600), ease: cfg.camera?.ease });
   }
 
   /** fly(), by a name that the loops above can use beside their own `fly` @type {typeof fly} */
