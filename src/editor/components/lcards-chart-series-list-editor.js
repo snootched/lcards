@@ -18,7 +18,7 @@ import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
 import { renderTargetFilter } from './shared/target-filter.js';
 import { editorStyles } from '../base/editor-styles.js';
-import { arrayChartProblem, longHistoryHint, normalizeChartSources, readsPlace, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
+import { arrayChartProblem, followedColor, longHistoryHint, normalizeChartSources, readsPlace, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
 import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import { chartVariantOf } from '../../charts/chart-types.js';
@@ -523,7 +523,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         .required=${!series.entity_key}
         .selector=${{ entity: {} }}
         data-field="entity"
-        @value-changed=${(e) => this._patch(index, { entity: e.detail.value, attribute: undefined })}>
+        @value-changed=${(e) => (e.detail.value ?? '') !== (series.entity ?? '') && this._patch(index, { entity: e.detail.value, attribute: undefined })}>
       </ha-selector>
       <div class="full" data-field="entity_key">
         ${this._textHelp('Entity from a console key (optional)', series.entity_key, (v) => this._patch(index, { entity_key: v }), 'place.weather',
@@ -695,6 +695,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       <lcards-color-picker .hass=${this.hass} .value=${value ?? ''} .showPreview=${preview}
         @value-changed=${(e) => onChange(e.detail.value || undefined)}>
       </lcards-color-picker>`;
+    // a colour that follows a key of the console is not a list of bands: say so and leave it alone
+    const followed = followedColor(series);
+    if (followed) return html`<div class="full" data-field="color-followed"><lcards-message type="info">This colour follows the console key ${followed.key}. Its values are set in YAML: picking a colour here replaces them.</lcards-message>${picker('Colour', '', (v) => v && this._patch(index, { color: v }))}</div>`;
     if (!bands) {
       if (map) return html`<div class="full"><lcards-message type="info">This series has colours by value, which this chart type doesn't use: picking a colour here replaces them.</lcards-message>${picker('Colour', '', (v) => this._patch(index, { color: v }))}</div>`;
       return html`<div class="full">${picker('Colour', series.color, (v) => this._patch(index, { color: v }))}</div>`;
