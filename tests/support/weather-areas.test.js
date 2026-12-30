@@ -430,3 +430,18 @@ listed = areas.public_feeds(feeds, {"feeds": {"user_quakes": {"enabled": True}}}
 out = [len(read), bare, problem, listed["user_quakes"]["count"], listed["user_quakes"]["no_outline"]]`, { doc: { type: 'FeatureCollection', features: [point('a'), point('b'), point('c')] }, now: NOW });
     assert.deepEqual(out, [0, 3, null, 0, 3]);
 });
+
+test('an alert keeps its source\'s own word for its level, in the page\'s language', () => {
+    const shape = { type: 'Polygon', coordinates: [square(0, 0, 1, 1)] };
+    const read = (properties, reader, lang = 'en') => {
+        const [areas] = digest([{ type: 'Feature', id: 'a', properties, geometry: shape }], reader);
+        return py('out = areas.public("f", data["areas"], data["lang"])["areas"][0].get("level")', { areas, lang });
+    };
+    const canada = { alert_name_en: 'flood warning', alert_type: 'warning', risk_colour_en: 'orange', risk_colour_fr: 'orang\u00e9' };
+    assert.deepEqual([read(canada, 'eccc_alerts'), read(canada, 'eccc_alerts', 'fr')], ['orange', 'orang\u00e9']);
+    assert.equal(read({ event: 'Flood Warning', severity: 'Severe' }, 'nws'), 'Severe');
+    assert.equal(read({ EVENT: 'STURMB\u00d6EN', SEVERITY: 'Moderate' }, 'dwd'), 'Moderate');
+    assert.equal(read({ event: 'gale', severity: 'Moderate', riskMatrixColor: 'Yellow' }, 'metno'), 'Yellow', 'Norway names a colour');
+    assert.equal(read({ title: 'A', level: 3 }, 'geojson'), null, 'a number is no word');
+    assert.equal(read({ title: 'A', severity: 'Unknown' }, 'nws'), null);
+});

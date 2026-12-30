@@ -373,7 +373,9 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     // each place has a reticle on the globe, on the regional map, on the area's map and on the street map
     // (corner brackets on the globe and the two wider maps, a dot on the street map)
     // (the other points have no mark of their own: a place's card, and the points the camera looks at)
-    const marks = globe.points.filter((p) => p.marker?.shape);
+    // (on the globe a place has a twin with its name, shown while the places' cards are off)
+    expect(globe.points.filter((p) => /_named$/.test(p.id)).length).toBeGreaterThanOrEqual(2);
+    const marks = globe.points.filter((p) => p.marker?.shape && !/_named$/.test(p.id));
     expect(marks.map((p) => p.marker.shape)).toEqual(['corners', 'corners', 'corners', 'dot', 'corners', 'corners', 'corners', 'dot']);
     const onGlobe = marks.filter((p) => String(p.object).endsWith('_earth'));
     expect(onGlobe).toHaveLength(2);

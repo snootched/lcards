@@ -188,7 +188,7 @@ export function areasByFeed(ordered, rows = AREAS_LIST_MAX) {
  * @param {Record<string, [number, number] | null> | null} [places] - named places (`places`), each [lat, lon] or null while it is not known: how many areas in force cover each, and the most severe one's severity
  * @param {any[]} [listed] - the areas the list is of (`list: in_view`: those on the map); default: all in force
  * @param {string} [order] - `feed`: the list feed by feed
- * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, source: string, first: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, listed: number }} `listed`: how many areas the list is the first of
+ * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, level: string, over: boolean, source: string, first: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, listed: number }} `listed`: how many areas the list is the first of
  */
 export function areasReport(inForce, place, known = inForce, places = null, listed = inForce, order = 'severity') {
   if (places) {
@@ -204,7 +204,7 @@ export function areasReport(inForce, place, known = inForce, places = null, list
   const list = areasInOrder(listed, place, order).slice(0, AREAS_LIST_MAX).map((a, i, rows) => ({
     // (by feed: the first row of each feed)
     first: order === 'feed' && a.feed !== rows[i - 1]?.feed,
-    id: String(a.id), title: String(a.short ?? a.title ?? ''), area: areaName(a), until: a.until ?? null, severity: Number(a.severity ?? 0), over: held.has(a), source: String(a.source ?? '')
+    id: String(a.id), title: String(a.short ?? a.title ?? ''), area: areaName(a), until: a.until ?? null, severity: Number(a.severity ?? 0), level: String(a.level ?? ''), over: held.has(a), source: String(a.source ?? '')
   }));
   if (!place) return { count, list, listed: listed.length, place: null };
   const first = areasInOrder(over, null)[0];

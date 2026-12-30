@@ -10,7 +10,7 @@
  * (its scope and every key with its default): npm run demo:push sends it, as the
  * Layout Studio does when a starter is saved. Without it a display that opens the
  * view for the first time has no selected place's weather entity. A second view and
- * declaration (weather-console-places, weather_places) are the same console on the
+ * declaration (weather-console-next, weather_places) are the same console on the
  * places of LCARdS Config.
  *
  *   node scripts/make-weather-console-demo.mjs          # write the view
@@ -74,7 +74,9 @@ ${yaml.dump({ console: id, ...declaration }, { lineWidth: 160, noRefs: true })}`
 };
 const all = [
     ...files(typed, 'weather_console', 'weather-console', 'Weather console', 'with places typed in it'),
-    ...files(central, 'weather_places', 'weather-console-places', 'Weather console, places', 'on the places of LCARdS Config'),
+    // (weather-console-places.yaml is the console as it was on 29 December 2026, kept to compare with this one: it is
+    // no longer written here. Both share the console weather_places, so going from one to the other keeps what is selected)
+    ...files(central, 'weather_places', 'weather-console-next', 'Weather console, new look', 'on the places of LCARdS Config'),
 ];
 
 if (process.argv.includes('--check')) {

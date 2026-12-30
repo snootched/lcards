@@ -112,7 +112,7 @@ test('a report: how many areas are in force, and the ones over a place, the most
         { id: 'b', short: 'snow squall warning', title: 'Snow squall warning in effect', severity: 3, shape: [square(-81, 43, -79, 45)] },
         { id: 'c', title: 'wind warning', severity: 2, shape: [square(-70, 44, -60, 48)] }
     ];
-    const row = (id, title, severity, over) => ({ id, title, area: '', until: null, severity, over, source: '', first: false });
+    const row = (id, title, severity, over) => ({ id, title, area: '', until: null, severity, level: '', over, source: '', first: false });
     // no place: the most severe first (the order chooseAreas gives, turned round)
     const sorted = [inForce[0], inForce[2], inForce[1]];
     assert.deepEqual(areasReport(sorted, null), { count: 3, listed: 3, list: [row('b', 'snow squall warning', 3, false), row('c', 'wind warning', 2, false), row('a', 'frost advisory', 1, false)], place: null });

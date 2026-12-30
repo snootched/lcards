@@ -735,7 +735,7 @@ export function buildCartesian(ctx) {
   const showRange = style.yaxis?.show_range === true && !horizontal && !stripsOnly;
   const notes = showRange || config.cursor ? {
     color: yColor, fontFamily: text.fontFamily, fontSize: text.fontSize, above: titled,
-    ...(showRange && { range: (/** @type {number} */ low, /** @type {number} */ high) => `${formatValue(hass, low, { decimals: rangeDecimals })} TO ${formatValue(hass, high, { decimals: rangeDecimals, unit: rangeUnit })}`.toUpperCase() }),
+    ...(showRange && { range: (/** @type {number} */ low, /** @type {number} */ high) => `${formatValue(hass, low, { decimals: rangeDecimals })} TO ${formatValue(hass, high, { decimals: rangeDecimals, unit: rangeUnit })}` }),
     ...(config.cursor && { noData: (/** @type {number} */ last) => `NO DATA PAST ${hoursFromNowText(1, last - 3600000, !!ctx.wallClock)}` })
   } : null;
 

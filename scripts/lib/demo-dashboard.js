@@ -5,9 +5,9 @@
  * here, from LCARdS cards only, so the Home Assistant boards and the docs site's live
  * demo render the same chrome.
  *
- * Boards: `dev` (lcards-demo) and `dev2` (lcards-demo-2) share every view between
+ * Boards: `dev` (lcards-demo), `dev2` (lcards-demo-2) and `dev3` (lcards-demo-3, the consoles) share every view between
  * them by topic, and `public` (lcards-demo-public) has the public views. The dev views
- * are split over two boards because Home Assistant takes at most 4 MiB in one
+ * are split over three boards because Home Assistant takes at most 4 MiB in one
  * WebSocket message, and a board is saved in one message (MAX_BOARD_BYTES). scripts/demo-push.mjs pushes them, doc/.vitepress/theme/demo.data.js
  * gives the docs one release of the public board, tests/docs/demo-dashboard.test.js
  * checks it all offline.
@@ -30,6 +30,8 @@ export const GALLERY_PREFIX = 'gallery/';
 export const BOARDS = {
     dev: { urlPath: 'lcards-demo', title: 'LCARdS Demo (dev)', label: 'Main', icon: 'mdi:flask', dev: true, otherTopics: true },
     dev2: { urlPath: 'lcards-demo-2', title: 'LCARdS Demo (dev): graphics', label: 'Graphics', icon: 'mdi:flask-outline', dev: true, topics: ['astrometrics', 'msd', 'backgrounds'] },
+    // (a console is a view of its own of half a megabyte and more)
+    dev3: { urlPath: 'lcards-demo-3', title: 'LCARdS Demo (dev): consoles', label: 'Consoles', icon: 'mdi:view-dashboard-variant', dev: true, topics: ['consoles'] },
     public: { urlPath: 'lcards-demo-public', title: 'LCARdS Demo', label: 'Public', icon: 'mdi:rocket-launch', dev: false },
 };
 /** Home Assistant's WebSocket takes at most 4 MiB a message (aiohttp's max_msg_size); keep each board well under it */

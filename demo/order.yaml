@@ -18,6 +18,9 @@ topics:
         views: [gallery/picard-console, gallery/picard-display, gallery/picard-split, gallery/picard-portrait, gallery/picard-tiles]
       - title: Design guide, classic
         views: [gallery/classic-console, gallery/classic-data, gallery/classic-bracket, gallery/classic-list, gallery/classic-wings]
+  - id: consoles
+    title: Consoles
+    views: [weather-console, weather-console-places, weather-console-next, layout-drawers]
   - id: buttons
     title: Buttons and elbows
     groups:
@@ -52,7 +55,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, weather-console-places, astro-map, astro-geo, astro-areas, layout-drawers]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, astro-map, astro-geo, astro-areas]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -193,6 +196,14 @@ releases:
         session: "Weather console W8 round 2"
         public: false
         header: false
+      - file: weather-console-next
+        header: false
+        summary: "The weather console's new look, beside the one it is compared with (Weather console, places)"
+        description:
+          - "Four text sizes, controls a finger can hit, one selected tile outlined, dark rail blocks, an elbow at the corner, an alert's level in its source's own word, and units as they are written."
+          - "It shares its state with Weather console, places: select a place in one and it is selected in the other."
+        session: "Weather console: overall view"
+        public: false
       - file: weather-console-places
         header: false
         summary: "The weather console on the places of LCARdS Config > Weather > Places: its readings, charts and instruments come from what each place links"

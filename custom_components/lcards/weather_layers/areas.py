@@ -5,8 +5,9 @@ administrator switches it on, asked for only while a display shows it. What it
 returns is read into one common shape, so a card never sees a provider's own
 field names, and thinned so a tablet gets tens of kilobytes, not hundreds.
 
-An area: ``{"id", "kind", "severity", "title", "short", "text", "area",
-"from", "until", "shape"}``. Only ``id`` and ``shape`` are certain: an area
+An area: ``{"id", "kind", "severity", "level", "title", "short", "text", "area",
+"from", "until", "shape"}``. ``severity`` is 0 to 3, the colour it is drawn in; ``level`` is
+the source's own word for it ("Orange", "Severe"). Only ``id`` and ``shape`` are certain: an area
 need not be an alert. ``shape`` is a list of polygons, each a list of rings
 (the first the outline, the rest holes), each ring a list of ``[lon, lat]``.
 Text fields are a string, or ``{"en": ..., "fr": ...}`` where the source has
@@ -212,6 +213,12 @@ def _severity(value) -> int:
     return _SEVERITY_WORDS.get(str(value or "").strip().lower(), 0)
 
 
+def _level(value) -> str | None:
+    """The source's own word for how severe an alert is, as it writes it; a number or "unknown" is no word."""
+    text = _text(value, 40) if isinstance(value, str) else None
+    return text if text and re.search(r"[^\W\d_]", text) and text.lower() not in ("unknown", "none") else None
+
+
 def _kind(*texts) -> str | None:
     for text in texts:
         words = str(text or "").lower()
@@ -260,7 +267,7 @@ def _eccc(feature: dict, shape: list) -> dict | None:
     until = _time(props.get("event_end_datetime")) or _time(props.get("expiration_datetime"))
     return {
         "id": f"{props.get('feature_id') or feature.get('id') or ''}.{props.get('alert_code') or ''}".strip("."),
-        "kind": kind, "severity": _severity(props.get("risk_colour_en")),
+        "kind": kind, "severity": _severity(props.get("risk_colour_en")), "level": _pair(props, "risk_colour", 40),
         # (the provider's own short name is "Snow squall" for a watch and a warning alike: the name on a map says which)
         "title": _pair(props, "alert_name", 200), "short": _pair(props, "alert_name", 80) or _pair(props, "alert_short_name", 80),
         "text": _pair(props, "alert_text"), "area": _pair(props, "feature_name", 200),
@@ -313,6 +320,7 @@ def _generic(feature: dict, shape: list, index: int) -> dict | None:
         "id": str(_first(props, ("id", "identifier")) or feature.get("id") or f"area_{index}")[:120],
         "kind": _kind(_first(props, ("kind", "messagetype")), props.get("event"), title),
         "severity": _severity(_first(props, ("severity", "risk", "level"))),
+        "level": _level(_first(props, ("severity", "risk", "level"))),
         "title": title, "short": _text(_first(props, ("event", "short", "name")), 80),
         "text": text, "area": _text(_first(props, ("areadesc", "area", "areasaffected", "region")), 200),
         "from": start, "until": end,
@@ -338,6 +346,8 @@ def _metno(feature: dict, shape: list, index: int) -> dict | None:
     if area is None:
         return None
     name = _text(_first(props, ("eventawarenessname", "event")), 80)
+    # (its warnings are known by their colour)
+    area["level"] = _level(props.get("riskmatrixcolor")) or area["level"]
     area.update(kind="warning", title=name or area["title"], short=name or area["short"], text=_words(props, ("description", "consequences", "instruction")))
     return area
 
@@ -678,7 +688,7 @@ def public(fid: str, areas: list, lang: str, fetched=None, dropped: int = 0, wai
             item["at"] = area["at"]
         if area.get("kind"):
             item["kind"] = area["kind"]
-        for key in ("title", "short", "area"):
+        for key in ("title", "short", "area", "level"):
             value = _one(area.get(key), lang)
             if value:
                 item[key] = value
