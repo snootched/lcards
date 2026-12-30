@@ -802,7 +802,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     for (const name of ['layers', 'marks', 'place']) {
         assert.deepEqual(out.declaration.keys[`drawer.${name}`], { type: 'boolean', default: false, saved: false });
         // LAYERS, MARKS and PLACE are one at a time: the shut block opens its drawer and closes the others, the open one closes its own
-        const opens = { action: 'set-state', values: { [`drawer.${name}`]: true, ...Object.fromEntries(['layers', 'marks', 'place'].filter((d) => d !== name).map((d) => [`drawer.${d}`, false])) } };
+        const opens = { action: 'set-state', values: { [`drawer.${name}`]: true, ...Object.fromEntries(['layers', 'marks', 'place'].filter((d) => d !== name).map((d) => [`drawer.${d}`, false])), ...(name === 'place' ? { 'drawer.times': false } : {}) } };
         assert.deepEqual(cards.find((c) => c.id === `wx_drawer_${name}`).tap_action, opens);
         assert.deepEqual(cards.find((c) => c.id === `wx_drawer_${name}_close`).tap_action, { action: 'set-state', key: `drawer.${name}`, value: false });
         const states = cards.find((c) => c.id === `wx_drawer_${name}_states`);
@@ -870,8 +870,8 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     const lanes = out.view.cards.find((c) => c.id === 'wx_times');
     assert.deepEqual([lanes.view_layout['grid-row'], lanes.view_layout['grid-column'], lanes.view_layout['align-self']], ['globe', 'time', 'end']);
     assert.match(out.view.layout['grid-template-areas'], /"rail time( time)+"$/, 'the timeline is the last row and does not move');
-    // (while a layer is on, the deck and the alerts are closed, and the level is one that shows layers: the street map shows none)
-    const room = [{ key: 'layer.count', above: 0, default: true }, { key: 'drawer.place', state: false, default: true }, { key: 'drawer.alert', state: false, default: true }, { key: 'view.level', below: 1.5, default: true }];
+    // (while a layer is on, the deck is closed (and the alerts, on a console with a feed: this one has none), and the level is one that shows layers: the street map shows none)
+    const room = [{ key: 'layer.count', above: 0, default: true }, { key: 'drawer.place', state: false, default: true }, { key: 'view.level', below: 1.5, default: true }];
     const opened = { key: 'drawer.times', state: true, default: false };
     assert.deepEqual(lanes.layout.areas.times_head, { visible: { when: [...room, opened] } });
     assert.deepEqual(lanes.layout.areas.n_clouds, { visible: { when: [shows.clouds.visible.when, ...room, opened] } });
