@@ -1921,7 +1921,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     /**
      * `<select_key>.index` changed and it was not this card that wrote it (a NEXT or BACK button
      * stepped it): the scene selects the area at that place, and its details go to the console as
-     * a tap's do, with the index it settled on (0 and past the end go round).
+     * a tap's do, with the index it settled on (0 and past the end go round; `place`: the most
+     * severe one over the place the objects watch).
      * @private
      * @param {{ console: string, key: string }} a
      */
@@ -1934,7 +1935,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             this._onAreaTap({ object: '', config: { console: a.console, select_key: a.key }, area: null, quiet: true });
             return;
         }
-        if (typeof value !== 'number' || !Number.isFinite(value) || value === this._areaIndex.get(group)) return;
+        if (value !== 'place' && (typeof value !== 'number' || !Number.isFinite(value) || value === this._areaIndex.get(group))) return;
         const picked = this._scene?.selectAreaAt(group, value);
         if (picked) this._onAreaTap({ ...picked, quiet: true });
     }
@@ -1952,7 +1953,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * Areas objects with the same key are one report, whatever feed each draws: `<key>.feeds.<feed>.count` and `.enabled`
      * say how much of it is each feed's, and `<key>.list.<n>.source` whose a row is. `<key>.place.list.<n>.title`, `.severity`,
      * `.from_h` and `.until_h` are every alert the feeds have over the place, at any time.
-     * @param {{ config: any, count: number, listed?: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, level?: string, source?: string, first?: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
+     * @param {{ config: any, count: number, listed?: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, level?: string, source?: string, first?: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, ends?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
      */
     _onAreasReport(report) {
         const consoleId = this._areaConsole(report.config);
@@ -2025,7 +2026,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 [`${key}.place.from_h`]: hoursFromNow(here.from),
                 [`${key}.place.until_h`]: hoursFromNow(here.until),
                 // (and when it ends, in words: a band over the map says until when)
-                [`${key}.place.until`]: ends(here.until) || null
+                [`${key}.place.until`]: ends(here.ends) || null
             } : {}),
             // (each named place: how many areas in force cover it, and the most severe one's severity)
             ...Object.fromEntries(Object.entries(report.places ?? {}).flatMap(([name, at]) => [

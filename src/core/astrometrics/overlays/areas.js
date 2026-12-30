@@ -188,7 +188,7 @@ export function areasByFeed(ordered, rows = AREAS_LIST_MAX) {
  * @param {Record<string, [number, number] | null> | null} [places] - named places (`places`), each [lat, lon] or null while it is not known: how many areas in force cover each, and the most severe one's severity
  * @param {any[]} [listed] - the areas the list is of (`list: in_view`: those on the map); default: all in force
  * @param {string} [order] - `feed`: the list feed by feed
- * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, level: string, over: boolean, source: string, first: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, listed: number }} `listed`: how many areas the list is the first of
+ * @returns {{ count: number, list: { id: string, title: string, area: string, until: string | null, severity: number, level: string, over: boolean, source: string, first: boolean }[], place: { count: number, title: string, severity: number, id: string, from: string | null, until: string | null, ends: string | null, list: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, listed: number }} `listed`: how many areas the list is the first of
  */
 export function areasReport(inForce, place, known = inForce, places = null, listed = inForce, order = 'severity') {
   if (places) {
@@ -212,6 +212,8 @@ export function areasReport(inForce, place, known = inForce, places = null, list
   const ever = known === inForce ? areasInOrder(over, null) : areasInOrder(known.filter((a) => areaHolds(a, place[1], place[0])), null);
   const timed = ever[0];
   return { count, list, listed: listed.length, place: { count: over.length, title: first ? String(first.short ?? first.title ?? '') : '', severity: first ? Number(first.severity ?? 0) : 0, id: first ? String(first.id) : '', from: timed?.from ?? null, until: timed?.until ?? null,
+    // (and when the one named above ends: at a time a timeline was moved to it can be another one)
+    ends: (first ?? timed)?.until ?? null,
     // (each of them with its hours, the most severe first)
     list: ever.slice(0, PLACE_LIST_MAX).map((a) => ({ title: String(a.short ?? a.title ?? ''), severity: Number(a.severity ?? 0), from: a.from ?? null, until: a.until ?? null })) } };
 }
@@ -577,6 +579,16 @@ export function buildAreas(cfg, ctx) {
   /** @type {any} */ (out).areasList = (/** @type {boolean} */ everyFeed = false) => {
     const at = placesNow().at;
     return areasInOrder(listed(group().map((o) => o.areasNow()), everyFeed ? null : onlyNow()), Array.isArray(at) ? /** @type {[number, number]} */ (at) : null, order);
+  };
+  /** Where in that list the most severe area over the place it watches stands, from 1; 0 when none does (`<select_key>.index: place`) */
+  /** @type {any} */ (out).placeIndex = () => {
+    const { at } = placesNow();
+    if (!Array.isArray(at)) return 0;
+    let best = 0, most = -1;
+    /** @type {any} */ (out).areasList().forEach((/** @type {any} */ a, /** @type {number} */ i) => {
+      if (Number(a.severity ?? 0) > most && areaHolds(a, at[1], at[0])) { best = i + 1; most = Number(a.severity ?? 0); }
+    });
+    return best;
   };
   /** Whether it draws an area now */
   /** @type {any} */ (out).showsArea = (/** @type {any} */ area) => !!area && shown.some((a) => a.id === area.id && a.feed === area.feed);

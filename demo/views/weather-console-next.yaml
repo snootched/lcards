@@ -8281,8 +8281,9 @@ cards:
         fit: true
       more:
         content: >-
-          [[[ return '{console:alert.place.count} OVER ' + (entity && String(entity.entity_id).startsWith('weather.place_') ?
-          String(entity.attributes.friendly_name).toUpperCase() : '{console:place.name}') + ' · UNTIL {console:alert.place.until} ▸'; ]]]
+          [[[ const until = '{console:alert.place.until}'; return '{console:alert.place.count} OVER ' + (entity &&
+          String(entity.entity_id).startsWith('weather.place_') ? String(entity.attributes.friendly_name).toUpperCase() : '{console:place.name}') + (until ? ' ·
+          UNTIL ' + until : '') + ' ▸'; ]]]
         show: true
         position: center-right
         font_size: 16
@@ -8302,7 +8303,7 @@ cards:
       values:
         drawer.alert: true
         alert.feed: null
-        alert.index: 1
+        alert.index: place
   - type: custom:lcards-astrometrics-card
     id: weather_places_globe
     console: weather_places

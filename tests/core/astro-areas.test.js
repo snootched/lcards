@@ -118,14 +118,14 @@ test('a report: how many areas are in force, and the ones over a place, the most
     assert.deepEqual(areasReport(sorted, null), { count: 3, listed: 3, list: [row('b', 'snow squall warning', 3, false), row('c', 'wind warning', 2, false), row('a', 'frost advisory', 1, false)], place: null });
     // Toronto: inside a and b; the warning leads, then by severity (the maintainer, 2026-12-29: "by severity" had yellow over orange)
     const toronto = areasReport(sorted, [43.7, -79.4]);
-    assert.deepEqual(toronto.place, { count: 2, title: 'snow squall warning', severity: 3, id: 'b', from: null, until: null, list: [{ title: 'snow squall warning', severity: 3, from: null, until: null }, { title: 'frost advisory', severity: 1, from: null, until: null }] });
+    assert.deepEqual(toronto.place, { count: 2, title: 'snow squall warning', severity: 3, id: 'b', from: null, until: null, ends: null, list: [{ title: 'snow squall warning', severity: 3, from: null, until: null }, { title: 'frost advisory', severity: 1, from: null, until: null }] });
     assert.deepEqual(toronto.list.map((r) => [r.id, r.over]), [['b', true], ['c', false], ['a', true]]);
     assert.deepEqual(areasInOrder(sorted, [43.7, -79.4]).map((a) => a.id), ['b', 'c', 'a']);
     // equally severe: the one over the place first
     assert.deepEqual(areasInOrder([{ ...inForce[0], severity: 2 }, inForce[2]], [43.7, -79.4]).map((a) => a.id), ['a', 'c']);
     // Vancouver: none over it
-    assert.deepEqual(areasReport(sorted, [49.3, -123.1]).place, { count: 0, title: '', severity: 0, id: '', from: null, until: null, list: [] });
-    assert.deepEqual(areasReport([], [43.7, -79.4]), { count: 0, listed: 0, list: [], place: { count: 0, title: '', severity: 0, id: '', from: null, until: null, list: [] } });
+    assert.deepEqual(areasReport(sorted, [49.3, -123.1]).place, { count: 0, title: '', severity: 0, id: '', from: null, until: null, ends: null, list: [] });
+    assert.deepEqual(areasReport([], [43.7, -79.4]), { count: 0, listed: 0, list: [], place: { count: 0, title: '', severity: 0, id: '', from: null, until: null, ends: null, list: [] } });
     // the place's leading alert carries its hours; the list stops at its limit
     const timed = areasReport([{ ...inForce[1], from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z', area: 'City of Toronto' }], [43.7, -79.4]);
     assert.deepEqual([timed.place.from, timed.place.until, timed.list[0].area, timed.list[0].until], ['2026-12-27T08:00:00Z', '2026-12-28T14:00:00Z', 'City of Toronto', '2026-12-28T14:00:00Z']);
@@ -133,8 +133,11 @@ test('a report: how many areas are in force, and the ones over a place, the most
     // timeline moved to before it starts nothing is in force, and a band on the timeline still has its hours
     // (as chooseAreas gives them: the least severe first)
     const known = [{ ...inForce[0], from: '2026-12-27T02:00:00Z', until: '2026-12-29T00:00:00Z' }, { ...inForce[1], from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z' }];
-    assert.deepEqual(areasReport([], [43.7, -79.4], known).place, { count: 0, title: '', severity: 0, id: '', from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z', list: [{ title: 'snow squall warning', severity: 3, from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z' }, { title: 'frost advisory', severity: 1, from: '2026-12-27T02:00:00Z', until: '2026-12-29T00:00:00Z' }] });
-    assert.deepEqual(areasReport([], [49.3, -123.1], known).place, { count: 0, title: '', severity: 0, id: '', from: null, until: null, list: [] });
+    assert.deepEqual(areasReport([], [43.7, -79.4], known).place, { count: 0, title: '', severity: 0, id: '', from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z', ends: '2026-12-28T14:00:00Z', list: [{ title: 'snow squall warning', severity: 3, from: '2026-12-27T08:00:00Z', until: '2026-12-28T14:00:00Z' }, { title: 'frost advisory', severity: 1, from: '2026-12-27T02:00:00Z', until: '2026-12-29T00:00:00Z' }] });
+    assert.deepEqual(areasReport([], [49.3, -123.1], known).place, { count: 0, title: '', severity: 0, id: '', from: null, until: null, ends: null, list: [] });
+    // the most severe one is over at the scene's time and another is in force: when that one ends, not the first
+    assert.deepEqual((({ title, until, ends }) => [title, until, ends])(/** @type {any} */ (areasReport([known[0]], [43.7, -79.4], known).place)), ['frost advisory', '2026-12-28T14:00:00Z', '2026-12-29T00:00:00Z']);
+    assert.equal(areasReport([{ ...known[0], until: null }], [43.7, -79.4], known).place?.ends, null);
     // named places: how many areas in force cover each, and the most severe one's severity; a place that is not known has none
     const each = areasReport(sorted, [43.7, -79.4], sorted, { toronto: [43.7, -79.4], halifax: [44.65, -63.57], vancouver: [49.3, -123.1], lost: null });
     assert.deepEqual(each.places, { toronto: { count: 2, severity: 3 }, halifax: { count: 1, severity: 2 }, vancouver: { count: 0, severity: 0 }, lost: { count: 0, severity: 0 } });

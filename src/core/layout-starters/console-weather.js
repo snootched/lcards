@@ -2766,11 +2766,11 @@ export default {
       text: {
         name: { show: false },
         label: { content: '{console:alert.place.title}', show: true, position: 'center-left', font_size: T.value, fit: true },
-        // (how many cover the place, and when the most severe one ends)
-        more: { content: anyCentral ? `[[[ return '{console:alert.place.count} OVER ' + ${SELECTED_NAME} + ' · UNTIL {console:alert.place.until} ▸'; ]]]` : '{console:alert.place.count} OVER {console:place.name} · UNTIL {console:alert.place.until} ▸', show: true, position: 'center-right', font_size: T.fine }
+        // (how many cover the place, and when the most severe one ends, where its source says so)
+        more: { content: `[[[ const until = '{console:alert.place.until}'; return '{console:alert.place.count} OVER ' + ${anyCentral ? SELECTED_NAME : "'{console:place.name}'"} + (until ? ' · UNTIL ' + until : '') + ' ▸'; ]]]`, show: true, position: 'center-right', font_size: T.fine }
       },
       style: { card: { color: { background: bySeverity('alert.place.severity') } } },
-      tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 1 } }
+      tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 'place' } }
     } : null;
 
     // ── Your own instruments: a column beside the street map, at the local level, of the selected place's own

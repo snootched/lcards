@@ -978,7 +978,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     assert.deepEqual([band.view_layout['grid-area'], band.text.label.content, band.text.label.font_size], ['band', '{console:alert.place.title}', 28]);
     assert.deepEqual(band.style.card.color.background, severity('alert.place.severity'));
     // (a tap opens the alerts on the place's own alert: the list's first row)
-    assert.deepEqual(band.tap_action, { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 1 } });
+    assert.deepEqual(band.tap_action, { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 'place' } });
     // each shows with what it stands on: the same opacity on the level as the globe and the map have
     const [earth] = globe.objects, region = globe.objects.find((o) => o.id === 'wx_region');
     assert.deepEqual(areas[0].opacity, earth.opacity);

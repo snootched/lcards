@@ -2165,16 +2165,18 @@ export function createAstroScene(host, config, options = {}) {
 
   /**
    * Select an area by its place in the list (`<select_key>.index` was written: a NEXT button): 1 is
-   * the most severe; 0 and anything past the end go round. Every object of the group marks it.
+   * the most severe; 0 and anything past the end go round; `place`: the most severe one over the place
+   * the objects watch, none when there is none. Every object of the group marks it.
    * @param {string} group - `<console>|<select_key>`
-   * @param {number} n
+   * @param {number | 'place'} n
    * @returns {{ object: string, config: any, area: any | null, index: number | null } | null} what the card writes to the console; null without such objects
    */
   function selectAreaAt(group, n) {
     const objects = areaGroups().get(group);
     if (!objects?.length) return null;
-    const list = (objects.find((b) => b.config?.place !== undefined) ?? objects[0]).areasList();
-    const at = list.length ? (((Math.round(n) - 1) % list.length) + list.length) % list.length : -1;
+    const watching = objects.find((b) => b.config?.place !== undefined) ?? objects[0];
+    const list = watching.areasList();
+    const at = n === 'place' ? watching.placeIndex() - 1 : list.length ? (((Math.round(n) - 1) % list.length) + list.length) % list.length : -1;
     const area = at < 0 ? null : list[at];
     for (const b of objects) b.selectArea(area);
     const from = objects.find((b) => b.showsArea(area)) ?? objects[0];

@@ -6441,7 +6441,9 @@ cards:
         font_size: 28
         fit: true
       more:
-        content: '{console:alert.place.count} OVER {console:place.name} · UNTIL {console:alert.place.until} ▸'
+        content: >-
+          [[[ const until = '{console:alert.place.until}'; return '{console:alert.place.count} OVER ' + '{console:place.name}' + (until ? ' · UNTIL ' + until :
+          '') + ' ▸'; ]]]
         show: true
         position: center-right
         font_size: 16
@@ -6461,7 +6463,7 @@ cards:
       values:
         drawer.alert: true
         alert.feed: null
-        alert.index: 1
+        alert.index: place
   - type: custom:lcards-astrometrics-card
     id: weather_console_globe
     console: weather_console

@@ -127,6 +127,12 @@ test('another card steps through the areas: <select_key>.index selects by place 
     await write(0);
     await expect.poll(() => value('alert.index'), { timeout: 10_000 }).toBe(3);
     expect((await info(page, 'alerts')).selected).toBe(await value('alert.id'));
+    // place: the most severe one over the place it watches (Toronto), not the first of the list
+    await write('place');
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
+    expect(await value('alert.index')).toBe(2);
+    await write(1);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('ont.WDW');
     // a tap writes the tapped area's place, so a step goes on from it
     const name = page.locator('#mount > *').getByText('SNOW SQUALL WARNING', { exact: true });
     const box = await name.boundingBox();
