@@ -51,8 +51,8 @@ const MAP_GREYS = {
   water: { color: GROUND, fill: `color-mix(in srgb, ${GROUND} 25%, black)` },
   rivers: { color: GROUND }, states: { color: 'var(--lcards-gray)' }, names: { color: GROUND }
 };
-/** What asks for attention: an alert in force */
-const ALERT = 'theme:colors.status.error';
+/** What asks for attention: an alert in force. This, the severities and the selected place's orange stay as they are in an alert mode (`base()`): they say something of their own */
+const ALERT = 'base(colors.status.error)';
 /**
  * An alert's colour by its severity, as the map draws its area: the yellow, orange and red a weather
  * service names it with (the maintainer, 2026-12-28), and the resting colour for one without a level.
@@ -72,7 +72,7 @@ const LIT_CELL = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-
 /** Text on a dark block or tile */
 const LIGHT = 'var(--primary-text-color)';
 /** A selected place's reticle: an orange that stands off a map drawn in the lit colour (the maintainer, 2026-12-27) */
-const MARK = 'var(--lcars-orange, var(--lcards-orange-medium))';
+const MARK = 'base(var(--lcars-orange, var(--lcards-orange-medium)))';
 /** How thick the line from a point to its card is, px */
 const LEAD = 5;
 /** The page's own background: a name's plate on the map, and the text on a selected (orange) one */

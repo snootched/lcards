@@ -186,7 +186,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     ]);
     // a name is on a plate, so it reads over any map: dark with light text, and the selected one's in the selected
     // orange with dark text (the page's own background, with black beside it: the variable alone is see-through there)
-    const page = 'var(--primary-background-color, black)', mark = 'var(--lcars-orange, var(--lcards-orange-medium))';
+    const page = 'var(--primary-background-color, black)', mark = 'base(var(--lcars-orange, var(--lcards-orange-medium)))';
     // (on the globe a point is one of two: with PLACE CARDS on only the selected place has its plate, with them off every one)
     const byCards = (id) => globe.points.find((p) => p.id === id).visible.when.find((w) => w.key === 'cards.on');
     assert.deepEqual([byCards('wx_place_home'), byCards('wx_place_home_named')], [{ key: 'cards.on', state: true, default: true }, { key: 'cards.on', state: false, default: false }]);
@@ -217,7 +217,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
         { when: { key: 'place', state: 'jay', default: false } },
     ]);
     // (the selected one in an orange that stands off the map's lines)
-    for (const p of reticles(globe)) assert.deepEqual(p.color, { default: 'var(--primary-text-color)', selected: 'var(--lcars-orange, var(--lcards-orange-medium))' });
+    for (const p of reticles(globe)) assert.deepEqual(p.color, { default: 'var(--primary-text-color)', selected: 'base(var(--lcars-orange, var(--lcards-orange-medium)))' });
     // (no levels: a hold has nowhere to go)
     for (const p of reticles(globe)) assert.equal(p.hold_action, undefined);
     assert.deepEqual([out.declaration.keys.place, out.declaration.keys['place.weather'], out.declaration.keys['place.name']],
@@ -591,7 +591,7 @@ test('the header: a bar, how old the map is, and three words that are taps; a li
     assert.deepEqual(Object.fromEntries(Object.entries(header.layout.areas).filter(([name]) => /^when/.test(name))), { when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } });
     assert.deepEqual(['wx_when', 'wx_when_moved'].map((i) => { const c = cards.find((x) => x.id === i); return [c.text.shown.content, c.text.shown.color, c.tap_action]; }), [
         ['{console:time.offset_h:hours_from_now}', 'theme:colors.card.buttonOn', { action: 'set-state', key: 'time.offset_h', value: 0 }],
-        ['{console:time.offset_h:hours_from_now}', 'var(--lcars-orange, var(--lcards-orange-medium))', { action: 'set-state', key: 'time.offset_h', value: 0 }]
+        ['{console:time.offset_h:hours_from_now}', 'base(var(--lcars-orange, var(--lcards-orange-medium)))', { action: 'set-state', key: 'time.offset_h', value: 0 }]
     ]);
     // The list: in the map's own cell, over its corner. A row for each place (its reading now, the selected one
     // outlined), which selects the place and closes the list; a last row opens the place deck. Each row is an area
@@ -939,7 +939,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const mark = (source) => marks.cards.find((c) => c.id === `wx_mark_events_${source}_g`);
     assert.deepEqual([mark('blitzortung').icon, mark('usgs_earthquakes_feed').icon, mark('blitzortung').show_icon, mark('blitzortung').icon_area], ['mdi:flash', 'mdi:record-circle-outline', true, 'none']);
     const dotColour = (source) => mark(source).icon_style.color;
-    assert.deepEqual([dotColour('blitzortung'), dotColour('usgs_earthquakes_feed')], ['var(--lcars-orange, var(--lcards-orange-medium))', 'var(--lcars-yellow, var(--lcards-yellow-medium))']);
+    assert.deepEqual([dotColour('blitzortung'), dotColour('usgs_earthquakes_feed')], ['base(var(--lcars-orange, var(--lcards-orange-medium)))', 'var(--lcars-yellow, var(--lcards-yellow-medium))']);
     // (a source the starter does not know is named by its id)
     assert.deepEqual([eventLook('gdacs'), eventLook('my_own_feed')], [{ name: 'DISASTERS', short: 'GDACS', shape: 'triangle' }, { name: 'MY OWN FEED', short: 'MY', shape: 'dot' }]);
     // (...with a glyph when its id says what it is)
@@ -961,7 +961,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // (with the number of alerts in force in its own cell, as the areas object counts them, in the alert colour while there is one)
     const count = cards.find((c) => c.id === 'wx_drawer_alert_count');
     assert.equal(count.text.label.content, '{console:alert.count}');
-    assert.deepEqual(count.style.card.color.background, { map_range: { key: 'alert.count', non_zero: 'theme:colors.status.error', default: 'theme:colors.card.topColor' } });
+    assert.deepEqual(count.style.card.color.background, { map_range: { key: 'alert.count', non_zero: 'base(colors.status.error)', default: 'theme:colors.card.topColor' } });
     // the feed is drawn on the globe and on the regional map, where a tap on either writes the same keys, and on
     // the street map, where it takes no tap
     const areas = globe.objects.filter((o) => o.type === 'areas');
@@ -1028,7 +1028,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // the alert lane of the timeline is about the selected place (a bar for each of its alerts), and the alert being read has an outline over them
     assert.deepEqual(cards.find((c) => c.preset === 'timeline' && c.id === 'wx_timeline').style.ranges.slice(-2), [
         // (each band in the colour of its own alert's severity, as the alert has everywhere; the theme's red while nothing says)
-        { min: '{console:alert.place.list.1.from_h}', max: '{console:alert.place.list.1.until_h}', lane: 3, color: severity('alert.place.list.1.severity', 'theme:colors.status.error'), opacity: 1, label: { text: '{console:alert.place.list.1.title}' } },
+        { min: '{console:alert.place.list.1.from_h}', max: '{console:alert.place.list.1.until_h}', lane: 3, color: severity('alert.place.list.1.severity', 'base(colors.status.error)'), opacity: 1, label: { text: '{console:alert.place.list.1.title}' } },
         { min: '{console:alert.from_h}', max: '{console:alert.until_h}', lane: 3, color: 'var(--primary-text-color)', opacity: 0, border: { color: 'var(--primary-text-color)', width: 2 } }
     ]);
     // every other key a control writes or a display follows is declared

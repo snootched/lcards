@@ -53,6 +53,15 @@ const central = starter.build(layoutStarterParams(starter, { console_id: 'weathe
     readings: 'temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate, snow_rate',
     places: PLACES.map((p) => ({ place: p.id })) }, { catalogue, areas, places: PLACES }), { catalogue, areas, places: PLACES });
 
+// The console with places round the world and real events (no demo lightning), for trying everything at once and
+// for showing it: zones of 5 to 25 km, both hemispheres, one place beside the date line. No home in it
+const WORLD = [...PLACES.filter((p) => p.id !== 'home').map((p) => (p.id === 'toronto_islands' ? { ...p, name: 'Toronto' } : p)),
+    ...[['tromso', 'Tromsø', '69_6496_18_9558585'], ['hamburg', 'Hamburg', '53_5501721_9_9937'], ['oklahoma_city', 'Oklahoma City', '35_4729886_97_5170536'], ['wellington', 'Wellington', '41_2235474_175_4157576'], ['suva', 'Suva', '18_1415884_178_4421662']]
+        .map(([id, name, at]) => ({ id, name, weather: `weather.engineering_met_no_${at}`, sources: 1 }))];
+const world = starter.build(layoutStarterParams(starter, { console_id: 'weather_world', ...COMMON, lightning: 'blitzortung, usgs_earthquakes_feed, gdacs',
+    readings: 'temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate, snow_rate',
+    places: WORLD.map((p) => ({ place: p.id })) }, { catalogue, areas, places: WORLD }), { catalogue, areas, places: WORLD });
+
 // A demo view is the console alone, as a weather dashboard's view would be: no demo board header over it
 // (the maintainer, 2026-12-27). A least height, for a short window.
 /**
@@ -77,6 +86,7 @@ const all = [
     // (weather-console-places.yaml is the console as it was on 29 December 2026, kept to compare with this one: it is
     // no longer written here. Both share the console weather_places, so going from one to the other keeps what is selected)
     ...files(central, 'weather_places', 'weather-console-next', 'Weather console, new look', 'on the places of LCARdS Config'),
+    ...files(world, 'weather_world', 'weather-console-world', 'Weather console, world', 'on places of LCARdS Config round the world'),
 ];
 
 if (process.argv.includes('--check')) {

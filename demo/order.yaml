@@ -20,7 +20,7 @@ topics:
         views: [gallery/classic-console, gallery/classic-data, gallery/classic-bracket, gallery/classic-list, gallery/classic-wings]
   - id: consoles
     title: Consoles
-    views: [weather-console, weather-console-places, weather-console-next, layout-drawers]
+    views: [weather-console, weather-console-places, weather-console-next, weather-console-world, layout-drawers]
   - id: buttons
     title: Buttons and elbows
     groups:
@@ -203,6 +203,14 @@ releases:
           - "Four text sizes, controls a finger can hit, one selected tile outlined, dark rail blocks, an elbow at the corner, an alert's level in its source's own word, and units as they are written."
           - "It shares its state with Weather console, places: select a place in one and it is selected in the other."
         session: "Weather console: overall view"
+        public: false
+      - file: weather-console-world
+        header: false
+        summary: "The weather console with places round the world and real events, for trying everything at once"
+        description:
+          - "Eight places of LCARdS Config, zones of 5 to 25 km, both hemispheres, one place beside the date line."
+          - "Lightning, earthquakes and disasters from Home Assistant's own integrations. Alert feeds as they are switched on in LCARdS Config."
+        session: "Weather console, real data"
         public: false
       - file: weather-console-places
         header: false

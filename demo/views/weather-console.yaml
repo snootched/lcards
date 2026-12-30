@@ -1156,7 +1156,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
-            color: var(--lcars-orange, var(--lcards-orange-medium))
+            color: base(var(--lcars-orange, var(--lcards-orange-medium)))
         style:
           card:
             color:
@@ -5914,7 +5914,7 @@ cards:
         show_icon: true
         icon_area: none
         icon_style:
-          color: var(--lcars-orange, var(--lcards-orange-medium))
+          color: base(var(--lcars-orange, var(--lcards-orange-medium)))
           size: 20
           position: center
       - type: custom:lcards-button
@@ -6451,9 +6451,9 @@ cards:
           background:
             map_range:
               key: alert.place.severity
-              above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-              between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-              between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+              above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+              between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+              between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
               below:0.5: theme:colors.ui.secondary
               default: theme:colors.ui.secondary
     tap_action:
@@ -6562,7 +6562,7 @@ cards:
             position: top-right
             background:
               default: transparent
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -6571,7 +6571,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -6631,7 +6631,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -6640,7 +6640,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -6699,7 +6699,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -6708,7 +6708,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -6765,7 +6765,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -6774,7 +6774,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -6826,7 +6826,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -7446,7 +7446,7 @@ cards:
             position: top-right
             background:
               default: transparent
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -7455,7 +7455,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -7515,7 +7515,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -7524,7 +7524,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -7583,7 +7583,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -7592,7 +7592,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -7649,7 +7649,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -7658,7 +7658,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -7710,7 +7710,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -8330,7 +8330,7 @@ cards:
             position: top-right
             background:
               default: transparent
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -8339,7 +8339,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -8399,7 +8399,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -8408,7 +8408,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -8467,7 +8467,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -8476,7 +8476,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -8533,7 +8533,7 @@ cards:
             icon: mdi:map-marker
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -8542,7 +8542,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -8594,7 +8594,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: place
@@ -9080,7 +9080,7 @@ cards:
             position: bottom-right
             background:
               default: transparent
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9089,7 +9089,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -9135,7 +9135,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9144,7 +9144,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -9286,7 +9286,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9296,7 +9296,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -9436,7 +9436,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9446,7 +9446,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -9586,7 +9586,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9596,7 +9596,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -9734,7 +9734,7 @@ cards:
             position: bottom-right
             background:
               default: transparent
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9743,7 +9743,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -9789,7 +9789,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9798,7 +9798,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -9940,7 +9940,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -9950,7 +9950,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -10090,7 +10090,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -10100,7 +10100,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -10240,7 +10240,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -10250,7 +10250,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -10388,7 +10388,7 @@ cards:
             position: bottom-right
             background:
               default: transparent
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -10397,7 +10397,7 @@ cards:
         overlap: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -10443,7 +10443,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -10452,7 +10452,7 @@ cards:
         overlap: spread
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -10594,7 +10594,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -10604,7 +10604,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -10744,7 +10744,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -10754,7 +10754,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -10894,7 +10894,7 @@ cards:
             icon: mdi:crosshairs-gps
             background:
               default: var(--primary-background-color, black)
-              selected: var(--lcars-orange, var(--lcards-orange-medium))
+              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
             background_padding: 5
             background_radius: 0
             color:
@@ -10904,7 +10904,7 @@ cards:
         pointer: true
         color:
           default: var(--primary-text-color)
-          selected: var(--lcars-orange, var(--lcards-orange-medium))
+          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
         selected:
           when:
             key: tracker
@@ -11713,7 +11713,7 @@ cards:
         object: weather_console_earth
         source: lcards_demo_lightning
         shape: bolt
-        color: var(--lcars-orange, var(--lcards-orange-medium))
+        color: base(var(--lcars-orange, var(--lcards-orange-medium)))
         max: 1000
         opacity:
           map_range:
@@ -12242,7 +12242,7 @@ cards:
         object: weather_console_region
         source: lcards_demo_lightning
         shape: bolt
-        color: var(--lcars-orange, var(--lcards-orange-medium))
+        color: base(var(--lcars-orange, var(--lcards-orange-medium)))
         max: 1000
         opacity:
           map_range:
@@ -12772,7 +12772,7 @@ cards:
         object: weather_console_area
         source: lcards_demo_lightning
         shape: bolt
-        color: var(--lcars-orange, var(--lcards-orange-medium))
+        color: base(var(--lcars-orange, var(--lcards-orange-medium)))
         max: 1000
         opacity:
           map_range:
@@ -12969,7 +12969,7 @@ cards:
         object: weather_console_streets
         source: lcards_demo_lightning
         shape: bolt
-        color: var(--lcars-orange, var(--lcards-orange-medium))
+        color: base(var(--lcars-orange, var(--lcards-orange-medium)))
         max: 1000
         opacity:
           map_range:
@@ -13825,7 +13825,7 @@ cards:
               background:
                 map_range:
                   key: alert.count
-                  non_zero: theme:colors.status.error
+                  non_zero: base(colors.status.error)
                   default: theme:colors.card.topColor
         tap_action:
           action: set-state
@@ -13881,7 +13881,7 @@ cards:
                   background:
                     map_range:
                       key: alert.count
-                      non_zero: theme:colors.status.error
+                      non_zero: base(colors.status.error)
                       default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
             tap_action:
               action: set-state
@@ -13906,7 +13906,7 @@ cards:
                 color:
                   map_range:
                     key: alert.count
-                    non_zero: theme:colors.status.error
+                    non_zero: base(colors.status.error)
                     default: var(--primary-background-color, black)
             style:
               card:
@@ -13920,7 +13920,7 @@ cards:
                 color:
                   map_range:
                     key: alert.count
-                    non_zero: theme:colors.status.error
+                    non_zero: base(colors.status.error)
                     default: theme:colors.card.buttonOn
                 radius: 0
             tap_action:
@@ -14784,9 +14784,9 @@ cards:
                   background:
                     map_range:
                       key: alert.places.toronto.severity
-                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                      between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                      between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                       below:0.5: theme:colors.ui.secondary
                       default: transparent
               border:
@@ -14908,9 +14908,9 @@ cards:
                   background:
                     map_range:
                       key: alert.places.vancouver.severity
-                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                      between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                      between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                       below:0.5: theme:colors.ui.secondary
                       default: transparent
               border:
@@ -15009,9 +15009,9 @@ cards:
                   background:
                     map_range:
                       key: alert.places.halifax.severity
-                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                      between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                      between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                       below:0.5: theme:colors.ui.secondary
                       default: transparent
               border:
@@ -19574,7 +19574,7 @@ cards:
                     colors:
                       - theme:colors.card.topColor
                       - theme:colors.card.buttonOn
-                      - var(--lcars-orange, var(--lcards-orange-medium))
+                      - base(var(--lcars-orange, var(--lcards-orange-medium)))
                     camera_distance: 0.8
                 sources:
                   - entity: weather.toronto
@@ -19606,7 +19606,7 @@ cards:
                     colors:
                       - theme:colors.card.topColor
                       - theme:colors.card.buttonOn
-                      - var(--lcars-orange, var(--lcards-orange-medium))
+                      - base(var(--lcars-orange, var(--lcards-orange-medium)))
                     camera_distance: 0.8
                 sources:
                   - entity: weather.toronto
@@ -20143,9 +20143,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.1.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -20199,9 +20199,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.1.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -20258,9 +20258,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.2.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -20314,9 +20314,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.2.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -20373,9 +20373,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.3.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -20429,9 +20429,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.3.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -20488,9 +20488,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.4.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -20544,9 +20544,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.4.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -20603,9 +20603,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.5.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -20659,9 +20659,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.5.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -20718,9 +20718,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.6.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -20774,9 +20774,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.6.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -20833,9 +20833,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.7.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -20889,9 +20889,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.7.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -20948,9 +20948,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.8.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21004,9 +21004,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.8.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21063,9 +21063,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.9.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21119,9 +21119,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.9.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21178,9 +21178,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.10.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21234,9 +21234,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.10.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21293,9 +21293,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.11.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21349,9 +21349,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.11.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21408,9 +21408,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.12.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21464,9 +21464,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.12.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21523,9 +21523,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.13.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21579,9 +21579,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.13.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21638,9 +21638,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.14.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21694,9 +21694,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.14.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21753,9 +21753,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.15.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21809,9 +21809,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.15.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21868,9 +21868,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.16.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -21924,9 +21924,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.16.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -21983,9 +21983,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.17.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22039,9 +22039,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.17.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22098,9 +22098,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.18.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22154,9 +22154,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.18.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22213,9 +22213,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.19.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22269,9 +22269,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.19.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22328,9 +22328,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.20.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22384,9 +22384,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.20.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22443,9 +22443,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.21.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22499,9 +22499,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.21.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22558,9 +22558,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.22.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22614,9 +22614,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.22.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22673,9 +22673,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.23.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22729,9 +22729,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.23.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22788,9 +22788,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.24.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
               where:
@@ -22844,9 +22844,9 @@ cards:
                 color:
                   map_range:
                     key: alert.list.24.severity
-                    above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                    between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                    between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                    above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                    between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                    between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                     below:0.5: theme:colors.ui.secondary
                     default: theme:colors.ui.secondary
             tap_action:
@@ -22899,9 +22899,9 @@ cards:
                   background:
                     map_range:
                       key: alert.severity
-                      above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                      between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                      between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                      above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                      between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                      between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                       below:0.5: theme:colors.ui.secondary
                       default: theme:colors.ui.secondary
           - type: custom:lcards-button
@@ -23784,11 +23784,11 @@ cards:
               color:
                 map_range:
                   key: alert.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.title}'
@@ -23798,11 +23798,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.8.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.8.title}'
@@ -23812,11 +23812,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.7.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.7.title}'
@@ -23826,11 +23826,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.6.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.6.title}'
@@ -23840,11 +23840,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.5.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.5.title}'
@@ -23854,11 +23854,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.4.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.4.title}'
@@ -23868,11 +23868,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.3.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.3.title}'
@@ -23882,11 +23882,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.2.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.2.title}'
@@ -23896,11 +23896,11 @@ cards:
               color:
                 map_range:
                   key: alert.place.list.1.severity
-                  above:2.5: var(--lcars-red, var(--lcards-orange-dark))
-                  between:1.5:2.5: var(--lcars-orange, var(--lcards-orange-medium))
-                  between:0.5:1.5: var(--lcars-yellow, var(--lcards-yellow-medium))
+                  above:2.5: base(var(--lcars-red, var(--lcards-orange-dark)))
+                  between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
+                  between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
                   below:0.5: theme:colors.ui.secondary
-                  default: theme:colors.status.error
+                  default: base(colors.status.error)
               opacity: 1
               label:
                 text: '{console:alert.place.list.1.title}'

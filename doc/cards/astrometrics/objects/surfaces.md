@@ -1151,7 +1151,7 @@ objects:
 
 - **Where the areas come from:** the LCARdS integration fetches the feed on your Home Assistant server, as it does weather layers. Switch the feed on in **LCARdS Config > Weather**; nothing is fetched for a feed that is off.
 - **On a map** each area is an outline with a lightly filled inside, cut to the map's edge. **On a sphere** it is the outline only.
-- **Colours come from your theme**, by severity: yellow, orange and red for the three steps, and the theme's secondary colour for an area without one.
+- **Colours come from your theme**, by severity: yellow, orange and red for the three steps, and the theme's secondary colour for an area without one. The three severity colours stay as they are in an [alert mode](../../../core/alert-mode), so a severe alert still reads as orange while the rest of the screen turns red or blue.
 - **What shows:** warnings, watches and advisories by default. `kinds` adds statements, which cover large regions; `min_severity` leaves out the lesser ones.
 - **On a timeline** an area shows while it is in force at the scene clock's time, so moving ahead shows which alerts still stand then.
 - **A tap shows what an alert says:** with `select_key`, a tap selects the area under it and writes its title, area, text and end time to [console keys](../../../core/console-state), so any card can show them.
