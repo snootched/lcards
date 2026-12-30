@@ -26,6 +26,8 @@ test('the days share one scale, from the lowest low to the highest high, with th
 
 test('the rain: dry, a chance, an amount, or nothing where the forecast does not say', () => {
     assert.deepEqual(rainOf(day({ precipitation_probability: 0, precipitation: 0 }), write), { text: 'DRY', more: '', wet: false, share: 0 });
+    // rain in the day's condition with a chance of 0 (Environment Canada): it is not a dry day
+    assert.deepEqual(rainOf({ ...day({ precipitation_probability: 0 }), state: 'rainy' }, write), { text: 'RAIN', more: '', wet: true, share: 0 });
     assert.deepEqual(rainOf(day({ precipitation_probability: 41 }), write), { text: '41%', more: '', wet: true, share: 41 });
     assert.deepEqual(rainOf(day({ precipitation_probability: 100, precipitation: 1.94 }), write), { text: '100%', more: '1.9 mm', wet: true, share: 100 });
     assert.deepEqual(rainOf(day({ precipitation: 3 }), write), { text: '3 mm', more: '', wet: true, share: 100 });

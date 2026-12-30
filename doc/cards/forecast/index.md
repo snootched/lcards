@@ -9,7 +9,7 @@ description: "Forecast card: the days ahead of a weather entity or a place, a co
 **The days ahead side by side: each day has its sky, its high and low, its rain, and a line for each reading you pick.** It shows the daily forecast of a `weather` entity, or of a [place of LCARdS Config](../../configuration/weather-sources#places).
 
 - The bar in the middle of a day runs from its low to its high. All days share one scale, so you can see at a glance which day is warmer. A thin line marks freezing when it is on the scale.
-- The rain says DRY, or its chance and its amount, whichever the forecast gives.
+- The rain says DRY, or its chance and its amount, whichever the forecast gives. A day whose sky is rain or snow and that has neither says RAIN or SNOW.
 - A day the forecast does not reach says so.
 
 The examples need a weather entity, which this site does not have, so they are YAML only.

@@ -687,6 +687,8 @@ const LETTERS = /** @type {Record<string, number>} */ ({
  * As wide as a drawer beside the map: 19 % of the view is 21.2 % of what the rail leaves of it
  */
 const TIME_SIDE = 'clamp(190px, 21.2%, 300px)';
+/** px the wide console's deck and timeline keep from the rail besides the grid's gap, so they start where the instruments at LOCAL do: the rail is a frame, nothing leans on it (the maintainer, 2026-12-30) */
+const OFF_RAIL = 16;
 
 /** Room for the y-axis labels of the deck's chart, px: with the chart's own edges, where its plot starts */
 const CHART_AXIS = 44;
@@ -2462,7 +2464,7 @@ export default {
       cards: [daysAhead, panes, readingName('shown'), placesChart, history, sky]
     };
     const wideDeck = !places.length || !wide ? null : {
-      type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),
+      type: 'custom:lcards-layout-card', id: `${id}_deck`, view_layout: { 'grid-area': 'deck', margin: `0 0 0 ${OFF_RAIL}px` },
       layout: {
         'grid-gap': '8px',
         // (the readings in the column the timeline's buttons stand in, the charts over the timeline itself)
@@ -2811,7 +2813,7 @@ export default {
     /** Whose daily forecast the timeline's days carry: the selected place's */
     const forecastOf = anyWeather ? { ...readsOf(resting), entity_key: 'place.weather', ...(anyCentral ? { place_key: 'place' } : {}) } : null;
     const time = {
-      type: 'custom:lcards-layout-card', id: `${id}_time`, ...place('time'),
+      type: 'custom:lcards-layout-card', id: `${id}_time`, view_layout: { 'grid-area': 'time', ...(wide ? { margin: `0 0 0 ${OFF_RAIL}px` } : {}) },
       layout: { 'grid-gap': '8px', 'grid-template-columns': `${wide ? TIME_SIDE : '160px'} minmax(0, 1fr)`, 'grid-template-rows': 'minmax(0, 1fr)' },
       cards: [
         transport,
@@ -2879,7 +2881,7 @@ export default {
       },
       {
         type: 'custom:lcards-layout-card', id: `${id}_times`, console: id,
-        view_layout: { ...overMap('3'), margin: `0 0 0 calc(${TIME_SIDE} + 8px)` },
+        view_layout: { ...overMap('3'), margin: `0 0 0 calc(clamp(190px, (100% - ${OFF_RAIL}px) * 0.212, 300px) + ${OFF_RAIL + 8}px)` },
         layout: {
           height: 'auto', 'grid-gap': '0px',
           'grid-template-columns': `minmax(0, 1fr) ${TIMES.width}px`,

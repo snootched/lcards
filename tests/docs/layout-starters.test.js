@@ -1570,6 +1570,8 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
     const ahead = cards.find((c) => c.id === 'wx_days');
     assert.deepEqual([ahead.type, ahead.place_key, ahead.days, ahead.control.key], ['custom:lcards-forecast', 'place', 8, 'time.offset_h']);
     assert.equal(ahead.view_layout.margin, '0 16px 0 52px', 'where the timeline\'s hours are');
+    // the deck and the timeline stand off the rail alike, where the instruments at LOCAL start
+    assert.deepEqual(['wx_deck', 'wx_time'].map((id) => cards.find((c) => c.id === id).view_layout.margin), ['0 0 0 16px', '0 0 0 16px']);
     assert.ok(ahead.readings.length && !ahead.readings.some((r) => ['temperature', 'precipitation', 'precipitation_probability'].includes(r.attribute)), 'what every day shows anyway has no line of its own');
     assert.deepEqual(ahead.readings.find((r) => r.attribute === 'wind_speed'), { attribute: 'wind_speed', name: 'Wind', visible: { when: { key: 'deck.wind', state: true, default: true } } });
     // its tiles are the same switches; one that is always there opens its chart, one the daily forecast does not have is dim

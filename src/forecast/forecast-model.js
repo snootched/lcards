@@ -39,6 +39,9 @@ export function readingValueText(state, attribute, write) {
     return unit ? `${write(n, digits)} ${unit}` : write(n, digits);
 }
 
+/** What falls under a condition that says so @type {Record<string, string>} */
+const WET = { rainy: 'RAIN', pouring: 'HEAVY RAIN', 'lightning-rainy': 'STORMS', snowy: 'SNOW', 'snowy-rainy': 'SLEET', hail: 'HAIL' };
+
 /**
  * The rain of a day in words, and how full its bar is: `DRY`, `41%`, `100% · 1.9 mm`.
  * @param {any} state @param {(value: number, digits: number) => string} write
@@ -48,7 +51,9 @@ export function rainOf(state, write) {
     const chance = figure(state?.attributes?.precipitation_probability), amount = figure(state?.attributes?.precipitation);
     if (chance === null && amount === null) return { text: '', more: '', wet: false, share: 0 };
     const wet = (chance ?? 0) > 0 || (amount ?? 0) > 0;
-    if (!wet) return { text: 'DRY', more: '', wet, share: 0 };
+    // (some services name rain for a day and give it no chance, or 0: Environment Canada. That day is not dry)
+    const named = WET[state?.state];
+    if (!wet) return named ? { text: named, more: '', wet: true, share: 0 } : { text: 'DRY', more: '', wet, share: 0 };
     const much = (amount ?? 0) > 0 ? readingValueText(state, 'precipitation', write) : '';
     // (an amount with no chance: rain is what the forecast says)
     return chance === null ? { text: much, more: '', wet, share: 100 } : { text: `${write(chance, 0)}%`, more: much, wet, share: Math.min(100, Math.max(0, chance)) };

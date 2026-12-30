@@ -22434,7 +22434,7 @@ cards:
       grid-column: time
       align-self: end
       z-index: '3'
-      margin: 0 0 0 calc(clamp(190px, 21.2%, 300px) + 8px)
+      margin: 0 0 0 calc(clamp(190px, (100% - 16px) * 0.212, 300px) + 24px)
     layout:
       height: auto
       grid-gap: 0px
@@ -25415,6 +25415,7 @@ cards:
     id: weather_world_deck
     view_layout:
       grid-area: deck
+      margin: 0 0 0 16px
     layout:
       grid-gap: 8px
       grid-template-columns: clamp(190px, 21.2%, 300px) minmax(0, 1fr)
@@ -45827,6 +45828,7 @@ cards:
     id: weather_world_time
     view_layout:
       grid-area: time
+      margin: 0 0 0 16px
     layout:
       grid-gap: 8px
       grid-template-columns: clamp(190px, 21.2%, 300px) minmax(0, 1fr)
