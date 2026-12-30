@@ -123,7 +123,7 @@ test('E8 starbases: the built-in starbases load and points sit on their parts', 
     // a point not placed yet, when the models report ready: a load race on a busy machine)
     const states = () => page.evaluate(() => {
         const s = /** @type {any} */ (document.querySelector('#mount > *'))?._scene?.debug();
-        if (!s) return null;
+        if (!s?.world) return null;
         return [...['ds9', 'dock', 'dry'].map((id) => s.world.objects.get(id)?.loadState()),
             ...['ops', 'doors', 'berth'].map((id) => (s.world.places.get(id) ? 'placed' : null))];
     });
@@ -154,7 +154,7 @@ test('UX1 P6c real size: without size in a km scene the built-in models sit in p
         const s = /** @type {any} */ (document.querySelector('#mount > *'))?._scene;
         return s ? Object.fromEntries(['station', 'ship', 'feet', 'sized', 'long'].map((id) => [id, s.modelInfo(id)])) : null;
     });
-    await expect.poll(async () => Object.values((await info()) ?? {}).every(Boolean), { timeout: 20_000 }).toBe(true);
+    await expect.poll(async () => Object.values((await info()) ?? { none: null }).every(Boolean), { timeout: 20_000 }).toBe(true);
     const m = await info();
     expect(m.ship.real).toBe(true);
     expect(m.ship.size).toBeCloseTo(0.305, 2);

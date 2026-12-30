@@ -362,6 +362,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._mode = 'pills'; // 'pills' or 'gauge'
         this._sliderStyle = null;
         this._containerSize = { width: 200, height: 60 };
+        /** An update ran while the card was off the page: its animation scope is made when it is back */
+        this._scopeWaiting = false;
 
         // SVG component state
         this._componentLoaded = false;
@@ -6623,6 +6625,8 @@ export class LCARdSSlider extends LCARdSButton {
         const container = this.shadowRoot?.querySelector('.slider-container');
         // Not before the component has rendered (the loading placeholder has no svg)
         if (!animationManager || !container?.querySelector('svg')) return;
+        // An update that was under way when the card was removed: a scope made now would keep it in memory
+        if (!this.isConnected) { this._scopeWaiting = true; return; }
         if (container === this._animationContainer && this.config === this._animationConfig) return;
         this._animationContainer = container;
         this._animationConfig = this.config;
@@ -6639,6 +6643,7 @@ export class LCARdSSlider extends LCARdSButton {
      */
     connectedCallback() {
         super.connectedCallback();
+        if (this._scopeWaiting) { this._scopeWaiting = false; this.requestUpdate(); }
         // a console key is followed only while the card is on the page
         if (this.config) this._followKey();
         this._followRangeKeys();

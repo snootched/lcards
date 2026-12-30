@@ -2080,7 +2080,8 @@ export class AnimationManager extends BaseService {
 
     // Find all segment scopes for this card
     this.scopes.forEach((scopeData, scopeKey) => {
-      if (scopeData.isSegment && scopeData.cardId === cardId) {
+      // (a dashboard that is built again has a new card with the same id: its segments are on the page, and stay)
+      if (scopeData.isSegment && scopeData.cardId === cardId && !scopeData.element?.isConnected) {
         keysToDestroy.push(scopeKey);
       }
     });

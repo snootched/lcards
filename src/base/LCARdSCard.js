@@ -452,6 +452,8 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // DataSource tracking for cleanup
         this._registeredDataSources = new Set(); // Track datasources registered by this card
+        /** Was on the page and left it (a card that was not on it yet has not left it) */
+        this._offPage = false;
         this._datasourceSubscriptions = new Map(); // Track datasource subscriptions (sourceId -> unsubscribe function)
 
         // Light colour CSS variable state (populated by _updateLightColorVariable)
@@ -734,6 +736,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                         this._getDisplayId(),  // Pass card identifier (uses config.id if available)
                         false            // Not auto-created (explicit config)
                     );
+                    if (this._leftDatasource(name)) return source;
 
                     // Track this datasource for cleanup
                     this._registeredDataSources.add(name);
@@ -750,11 +753,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                         }
                     });
 
-                    // Track subscription for cleanup
-                    if (!this._datasourceSubscriptions) {
-                        this._datasourceSubscriptions = new Map();
-                    }
-                    this._datasourceSubscriptions.set(name, unsubscribe);
+                    // Track subscription for cleanup (one its templates made for the same source stays, and ends with it)
+                    const held = this._datasourceSubscriptions.get(name);
+                    this._datasourceSubscriptions.set(name, held ? () => { held(); unsubscribe(); } : unsubscribe);
 
                     lcardsLog.debug(`[LCARdSCard] Created DataSource '${name}'`, {
                         entity: config.entity,
@@ -821,6 +822,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 } catch (error) {
                     lcardsLog.warn(`[LCARdSCard] Failed to register as dependent of datasource ${sourceId}:`, error);
                 }
+                if (this._leftDatasource(sourceId)) return;
 
                 // Track for cleanup
                 if (!this._registeredDataSources) {
@@ -855,6 +857,19 @@ export class LCARdSCard extends LCARdSNativeCard {
                 });
             }
         }
+    }
+
+    /**
+     * Whether the card left the page while a datasource was being made or waited for. Subscribing then
+     * would keep the card in memory for good: it lets go of the source, and asks again when it is back.
+     * @param {string} sourceId
+     * @returns {boolean}
+     * @private
+     */
+    _leftDatasource(sourceId) {
+        if (!this._offPage) return false;
+        this._singletons?.dataSourceManager?.removeCardFromSource(sourceId, this._getDisplayId());
+        return true;
     }
 
     /**
@@ -1165,6 +1180,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         }
 
         // Initialize singleton access
+        this._offPage = false;
         this._initializeSingletons();
 
         // Reconnected before its rules were released (a move, edit mode): keep them
@@ -4893,6 +4909,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _onDisconnected() {
         super._onDisconnected();
+        this._offPage = true;
         this._unfollowConsoleKeys();
         this._unfollowEntityKey();
         this._consoleTokenOff?.();

@@ -232,6 +232,8 @@ export class LCARdSButton extends LCARdSCard {
         /** @type {Map<string, number>} segment id → latest text evaluation (newest wins) */
         this._segmentTextSeq = new Map();
         this._registeredSegmentAnimations = new Set(); // Tracks which segments have animations registered
+        /** An update ran while the card was off the page: its actions and animation scopes are set up when it is back (_setupWaitsForPage) */
+        this._setupWaiting = false;
 
         // Background animation support
         this._backgroundRenderer = null;
@@ -1501,6 +1503,18 @@ export class LCARdSButton extends LCARdSCard {
     }
 
     /**
+     * Whether the card is off the page. A card that was removed may still finish an update it had under
+     * way: what it registered then (its animation scopes) would keep it in memory for good, as nothing
+     * takes it away a second time. It is set up again when the card comes back (_onConnected).
+     * @returns {boolean}
+     * @private
+     */
+    _setupWaitsForPage() {
+        if (!this.isConnected) this._setupWaiting = true;
+        return !this.isConnected;
+    }
+
+    /**
      * Setup segment animations after interactivity is established
      * Called after _setupSegmentInteractivity() in updated()
      * @protected
@@ -1515,12 +1529,14 @@ export class LCARdSButton extends LCARdSCard {
             lcardsLog.debug('[LCARdSButton] AnimationManager not available, skipping segment animations');
             return;
         }
+        if (this._setupWaitsForPage()) return;
 
         // Generate unique card ID for animation scope
         const cardId = this._getAnimationCardId();
 
         // Wait for next frame to ensure SVG is fully rendered in shadow DOM
         requestAnimationFrame(() => {
+            if (this._setupWaitsForPage()) return;
             // ?. : a config change can clear the segments before this frame runs
             this._processedSegments?.forEach(segment => {
                 // Skip segments without animations
@@ -1774,10 +1790,12 @@ export class LCARdSButton extends LCARdSCard {
             lcardsLog.debug('[LCARdSButton] AnimationManager not available, skipping component animations');
             return;
         }
+        if (this._setupWaitsForPage()) return;
 
         const cardId = this._getAnimationCardId();
 
         requestAnimationFrame(() => {
+            if (this._setupWaitsForPage()) return;
             const svgContainer = this.shadowRoot?.querySelector('.button-bg-svg svg');
             if (!svgContainer) {
                 lcardsLog.warn('[LCARdSButton] SVG container not found for component animations');
@@ -2489,6 +2507,13 @@ export class LCARdSButton extends LCARdSCard {
      */
     async _onConnected() {
         super._onConnected();
+
+        // What an update left out while the card was off the page (_setupWaitsForPage)
+        if (this._setupWaiting) {
+            this._setupWaiting = false;
+            this._lastActionElement = null;
+            this.requestUpdate();
+        }
 
         // Restart background animation that was suspended during a disconnect/reconnect
         // cycle (e.g., HA view switch).  Use updateComplete so the shadow DOM is fully
@@ -3683,6 +3708,7 @@ export class LCARdSButton extends LCARdSCard {
             lcardsLog.trace(`[LCARdSButton] HASS not available yet, deferring action setup`);
             return;
         }
+        if (this._setupWaitsForPage()) return;
 
         // Clean up previous actions
         if (this._actionCleanup) {
@@ -7204,15 +7230,12 @@ export class LCARdSButton extends LCARdSCard {
             this._segmentCleanups = [];
         }
 
-        // Clean up segment animations
-        if (this._registeredSegmentAnimations && this._registeredSegmentAnimations.size > 0) {
-            const animationManager = this._singletons?.animationManager;
-            if (animationManager) {
-                const cardId = this._getAnimationCardId();
-                animationManager.destroyCardSegmentScopes(cardId);
-            }
-            this._registeredSegmentAnimations.clear();
-        }
+        // Clean up segment animations: every one this card has a scope for (a component's own, and those that
+        // were only pointed at new elements after a render, are not in the card's list)
+        this._singletons?.animationManager?.destroyCardSegmentScopes(this._getAnimationCardId());
+        this._registeredSegmentAnimations?.clear();
+        // (set up again when the card comes back)
+        this._setupWaiting = true;
 
         // Clean up main overlay scope (entity subscriptions, while-animations, etc.)
         if (this._singletons?.animationManager) {

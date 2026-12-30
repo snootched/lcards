@@ -107,6 +107,7 @@ _onDisconnected() {
 
 - Wait for the card's DOM with `await this.updateComplete` (it resolves after the held render), never with a timer or "the microtask after `firstUpdated()`".
 - Don't add a `requestUpdate()` on a timer, on `document.fonts.ready` or "to be safe": fonts are watched once for the page (`src/utils/font-watch.js`).
+- **Nothing registers a card that is off the page.** Home Assistant builds every card again after a lost connection and on a return from another page; the old card may still finish an update after `disconnectedCallback`. Whatever that update hands to something that outlives the card (an animation scope, a datasource, a `window` listener) keeps the card and its whole view in memory. Check `isConnected` first and set it up on reconnect (`_setupWaitsForPage()` in the button, `_leftDatasource()` in the base); hold the card weakly in a listener that must stay. `tests/browser/card-removed.spec.js` has a list to add a new card to.
 - Don't reset `_containerSize`: `_setupAutoSizing()` keeps a measured size across a reconnect and measurements run in a shared pass.
 - Code that appends a node to another card's shadow root (the elbow's imprint) waits for that card's `updateComplete` first.
 - A card connected again in a view whose theme Home Assistant has not written yet holds its render for it (`themeManager.viewThemePending()`, `lcards:theme-scope-changed`); don't resolve concrete colours in `_onConnected()`.

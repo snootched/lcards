@@ -24,6 +24,23 @@ import { animate, utils } from 'animejs';
 import { EffectHandle } from './effect-handle.js';
 import { webglAvailable, WEBGL_RESTORED_EVENT } from './webgl/webgl-support.js';
 
+/**
+ * What a renderer listens with for the return of WebGL. It holds the renderer weakly: a card off the
+ * page is only suspended, for it may come back, and one that does not must be free to go. (A function
+ * of its own: a closure made inside the renderer keeps the renderer's `this`.)
+ * @param {BackgroundAnimationRenderer} renderer
+ * @returns {() => void}
+ */
+function restoredHandler(renderer) {
+  const held = new (/** @type {any} */ (globalThis).WeakRef)(renderer);
+  const handler = () => {
+    const live = held.deref();
+    if (live) live._onWebGLRestored();
+    else window.removeEventListener(WEBGL_RESTORED_EVENT, handler);
+  };
+  return handler;
+}
+
 /** Default glide for an entity-bound value, in ms (`background_animation[].transition`) */
 export const DEFAULT_BINDING_TRANSITION = 500;
 
@@ -163,7 +180,7 @@ export class BackgroundAnimationRenderer {
 
       // Create renderer — forward the per-card FPS cap from config.
       this.renderer = new Canvas2DRenderer(this.canvas, { targetFps: this._targetFps });
-      this._webglRestoredHandler ??= () => this._onWebGLRestored();
+      this._webglRestoredHandler ??= restoredHandler(this);
       window.addEventListener(WEBGL_RESTORED_EVENT, this._webglRestoredHandler);
 
       // Load effects from preset or config

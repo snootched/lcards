@@ -2879,7 +2879,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (this._webglRestoreListener) window.removeEventListener(WEBGL_RESTORED_EVENT, this._webglRestoreListener);
         this._webglRestoreListener = null;
         this._stopScene();
-        // the base drops every entity subscription: follow them again on reconnect
+        // the entities, console keys and places are let go of here, and followed again on reconnect
+        this._entityUnsubs.forEach((off) => off());
         this._entityUnsubs = [];
         this._subscribedKey = null;
         super._onDisconnected();
