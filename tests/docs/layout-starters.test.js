@@ -445,9 +445,12 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     assert.match(rail.layout['grid-template-areas'], /^"cap_t( cap_t){11}"/);
     // (the head is an elbow that reaches into the header's bar, its arm as wide as the rail)
     const corner = out.view.cards.find((c) => c.id === 'wx_corner');
-    // (a block that grows with the rail, then an elbow of a fixed size for the bend: an elbow cannot measure its card)
+    // (one whose bar grows with the rail, turned as the dashboard's frame is, then one of a fixed size for the bend)
     assert.deepEqual([corner.view_layout['grid-area'], corner.view_layout.margin, corner.layout['grid-template-columns']], ['rail', '0 -75px 0 0', 'minmax(0, 1fr) 83px']);
-    assert.deepEqual(corner.cards.map((c) => [c.type, c.view_layout['grid-area'], c.elbow?.segment.bar_width]), [['custom:lcards-button', 'arm', undefined], ['custom:lcards-elbow', 'bend', 10]]);
+    assert.deepEqual(corner.cards.map((c) => [c.type, c.view_layout['grid-area'], c.elbow?.segment.bar_width]), [['custom:lcards-elbow', 'arm', 40], ['custom:lcards-elbow', 'bend', 10]]);
+    assert.deepEqual([corner.cards[0].elbow.segment.outer_curve, corner.cards[0].elbow.segment.bar_height], [32, 48]);
+    // (its foot is square)
+    assert.equal(rail.cards.find((c) => c.id === 'wx_rail_cap_b').style.border.radius, 0);
     // no camera pad on the map: the rail and the fingers are the controls
     assert.equal(globe.camera.buttons, undefined);
     // a hold on a place selects it and goes one level down at it (and back to orbit from the last): the map never
@@ -555,18 +558,21 @@ test('no card with an entity is left to a button\'s default tap, which toggles: 
     }
 });
 
-test('the header: a bar, chips with the console\'s name, and three words that are taps; a list of places drops from the first', () => {
+test('the header: a bar, how old the map is, and three words that are taps; a list of places drops from the first', () => {
     const out = build({ console_id: 'wx', places: PLACES, title: 'Sky watch', zoom: 'area' });
     const cards = flat(out.view.cards);
     const header = cards.find((c) => c.id === 'wx_header');
-    // a cap, a bar that takes what the words leave, a thin rule under it and the chips under that; a square cap at the end
+    // a cap, a bar that takes what the words leave, a thin rule under it and how old the map is under that; a square cap at the end
     const rows = header.layout['grid-template-areas'].split('\n').map((r) => r.replace(/"/g, '').split(' '));
-    assert.deepEqual(rows, [['cap', 'bar'], ['.', 'rule'], ['.', 'chips']].map((left) => [...left, 'showing', 'level_0', 'level_1', 'level_2', 'level_3', 'when_now', 'when_moved', 'end']));
+    assert.deepEqual(rows, [['cap', 'bar'], ['.', 'rule'], ['.', 'ages']].map((left) => [...left, 'showing', 'level_0', 'level_1', 'level_2', 'level_3', 'when_now', 'when_moved', 'end']));
     assert.equal(header.layout['grid-template-columns'].split(' ').filter((t) => t === 'minmax(0,' ).length, 1, 'one track takes the rest: the bar');
-    // the console's name is asked, and stands as the first chip; the day and the clock are Home Assistant's own
+    // no title, day or clock: a cell for each layer while it is on (not on the street map), with the time of its data
     assert.ok(starter.params.some((p) => p.key === 'title' && p.default === 'Weather'));
-    assert.deepEqual(['name', 'date', 'clock'].map((n) => cards.find((c) => c.id === `wx_chip_${n}`).text.label.content), [':: SKY WATCH', "{{ now().strftime('%a %-d %b') | upper }}", "{{ now().strftime('%H:%M') }}"]);
-    assert.equal(flat(build({ console_id: 'wx', places: PLACES }).view.cards).find((c) => c.id === 'wx_chip_name').text.label.content, ':: WEATHER');
+    assert.equal(cards.some((c) => /_chip_/.test(c.id ?? '')), false);
+    const ages = cards.find((c) => c.id === 'wx_ages');
+    const clouds = ages.cards.find((c) => c.id === 'wx_age_clouds');
+    assert.deepEqual([clouds.text.age_0.content, clouds.text.age_0.show, clouds.tap_action], ['CLOUDS {console:layer.clouds.status}', true, { action: 'none' }]);
+    assert.deepEqual(ages.layout.areas.a_clouds.visible.when, [{ key: 'layer.clouds.on', state: true, default: true }, { key: 'view.level', below: 2.5, default: true }]);
     // the place: a tap opens the list of places (a key of this display, never saved, that returns with the drawers)
     assert.deepEqual(cards.find((c) => c.id === 'wx_showing').tap_action, { action: 'set-state', key: 'list.places', toggle: true, default: false });
     assert.deepEqual(out.declaration.keys['list.places'], { type: 'boolean', default: false, saved: false });
@@ -669,9 +675,9 @@ test('the transport: three rows of the rail\'s blocks: PLAY and NOW, the span, L
     // the rate: a tap steps it (1, 4, 12 hours a second and round again)
     assert.deepEqual(cards.filter((c) => /^wx_rate_\d+$/.test(c.id)).map((c) => [c.text.label.content, c.tap_action.value]), [['1 H/S', 4], ['4 H/S', 12], ['12 H/S', 1]]);
     assert.deepEqual(cards.find((c) => c.id === 'wx_loop').tap_action, { action: 'set-state', key: 'time.offset_h.loop', toggle: true, default: false });
-    // the rail's long block: code blocks that only fill (sheet 18, D1), with no tap
-    const codes = cards.filter((c) => /^wx_rail_code_\d$/.test(c.id));
-    assert.deepEqual([codes.length, codes.some((c) => c.tap_action || c.entity)], [4, false]);
+    // the rail's long block with no feed and no events: one dark block that only fills, with no tap
+    const rest = cards.find((c) => c.id === 'wx_rail_rest');
+    assert.deepEqual([rest.tap_action, rest.text, cards.find((c) => c.id === 'wx_rail_fill').cards.length], [undefined, undefined, 1]);
     assert.deepEqual(issues({ views: [view] }), []);
 });
 
@@ -1613,4 +1619,34 @@ test('LOCAL at a place of LCARdS Config: instruments for what it has, its own en
     // no LOCAL level, no column; a console of typed places has none of these keys
     assert.ok(!/_station|"local"/.test(JSON.stringify(make({ zoom: 'region' }).view)));
     assert.ok(!/_station|local\./.test(JSON.stringify(build({ places: PLACES, zoom: 'area' }).view)));
+});
+
+test('the rail counts what is in force: a row for each feed and each source of events, over ALERTS', () => {
+    const areas = { alerts_canada: { name: 'Weather alerts, Canada', enabled: true }, alerts_norway: { name: 'Weather alerts, Norway', enabled: false } };
+    const params = { console_id: 'wx', places: PLACES, zoom: 'area', alerts: 'enabled', lightning: 'blitzortung' };
+    const { view } = starter.build(layoutStarterParams(starter, params), { areas });
+    const cards = flat(view.cards), fill = cards.find((c) => c.id === 'wx_rail_fill');
+    const rows = fill.cards.filter((c) => c.text?.count);
+    assert.deepEqual(rows.map((c) => [c.text.label.content, c.text.count.content]), [
+        ['CANADA', '{console:alert.feeds.alerts_canada.count}'], ['NORWAY', '{console:alert.feeds.alerts_norway.count}'],
+        ['OTHER FEEDS', '{console:alert.feeds.enabled.count}'], ['LIGHTNING', '{console:events.blitzortung.count}']]);
+    // (a feed's row while it is switched on in LCARdS Config; the one for the others while any of theirs is in force)
+    assert.deepEqual(fill.layout.areas, {
+        n_alerts_canada: { visible: { when: { key: 'alert.feeds.alerts_canada.enabled', state: true, default: true } } },
+        n_alerts_norway: { visible: { when: { key: 'alert.feeds.alerts_norway.enabled', state: true, default: false } } },
+        n_enabled: { visible: { when: { key: 'alert.feeds.enabled.count', above: 0, default: false } } }
+    });
+    // a tap on a feed opens the list by feed; strikes are only counted
+    assert.deepEqual([rows[0].tap_action, rows[3].tap_action], [{ action: 'set-state', values: { 'drawer.alert': true, 'alert.order': 'feed' } }, { action: 'none' }]);
+    // how old the alerts are, on the map that shows
+    const age = cards.find((c) => c.id === 'wx_age_alerts');
+    assert.deepEqual(Object.values(age.text).slice(1).map((t) => t.content), ['earth', 'region', 'area', 'streets'].map((at) => `ALERTS {console:layer.wx_alerts_${at}.status}`));
+    assert.deepEqual(issues({ views: [view] }), []);
+});
+
+test('names on the map move apart; a globe that shows only the selected name does not move it', () => {
+    const { view } = build({ console_id: 'wx', places: PLACES, zoom: 'area' });
+    const globe = flat(view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    const at = (id) => globe.points.find((p) => p.id === id).overlap;
+    assert.deepEqual([at('wx_place_home'), at('wx_place_home_named'), at('wx_region_home'), at('wx_area_home')], [true, 'spread', 'spread', 'spread']);
 });

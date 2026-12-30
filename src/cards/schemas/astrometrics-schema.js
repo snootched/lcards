@@ -533,6 +533,9 @@ const dustSchema = {
 
 // ── Label text (the LCARdS text system) ─────────────────────────────────────
 
+/** `overlap` of a label, a style and the card: hidden, shown over the others, or moved off them @param {string} description */
+const overlapSchema = (description) => ({ description, oneOf: [{ type: 'boolean', title: 'On or off' }, { type: 'string', enum: ['spread'], title: 'Move apart' }] });
+
 /** A label style name: a built-in or one declared in labels.styles */
 const styleNameSchema = (/** @type {string} */ description) => ({
     type: 'string',
@@ -770,7 +773,7 @@ const pointSchema = {
                 }
             ]
         },
-        overlap: { type: 'boolean', description: 'When labels overlap, this one is never hidden: it still moves to the other side of its point when that is free, else it shows where it is (over the other one). Default: the style\'s, else labels.overlap (false).' },
+        overlap: overlapSchema('When labels overlap, this one is never hidden. true: it moves to the other side of its point when that is free, else it shows where it is (over the other one). spread: its text moves to the nearest free place, on a line from its point, so names at one spot can all be read. Default: the style\'s, else labels.overlap (false).'),
         fade: tuple(2, 'Distance fade [start, end], scene units from the camera: fully shown nearer than start, gone past end.'),
         min_distance: setting('Hidden when the camera is closer than this, scene units.', { minimum: 0 }),
         max_distance: setting('Hidden when the camera is farther than this, scene units (detail that appears as you zoom in).', { minimum: 0 }),
@@ -1971,11 +1974,11 @@ export const astrometricsSchema = {
                         properties: {
                             ...labelStyleProperties,
                             priority: number('Which label wins when two overlap (higher wins).'),
-                            overlap: { type: 'boolean', description: 'Labels of this style are never hidden by another label (they still move to a free side when they can).' }
+                            overlap: overlapSchema('Labels of this style are never hidden by another label. true: they still move to a free side when they can. spread: their text moves to the nearest free place, on a line from its point.')
                         }
                     }
                 },
-                overlap: { type: 'boolean', default: false, description: 'Every label on the card: never hidden when labels overlap (each still moves to a free side of its point when it can). false hides the lower-priority one, which keeps busy scenes readable. A style or a point can set its own.' },
+                overlap: { ...overlapSchema('Every label on the card: never hidden when labels overlap. true: each still moves to a free side of its point when it can. spread: each text moves to the nearest free place, on a line from its point. false hides the lower-priority one, which keeps busy scenes readable. A style or a point can set its own.'), default: false },
                 snap: { type: 'boolean', default: false, description: 'Round label positions to whole px (crisper text on weak devices; fast motion looks steppier). Default: sub-pixel.' },
                 selected: {
                     type: 'object',

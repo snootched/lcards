@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, OrthographicCamera, Vector3, Matrix4, Euler } from 'three';
-import { layoutLabels, labelItem, pickLabel, labelBox, rayHitsBox, leaderLine, pointerBox, clearOf, LEADER_PX } from '../../src/core/astrometrics/label-layer.js';
+import { layoutLabels, labelItem, pickLabel, labelBox, rayHitsBox, leaderLine, pointerBox, clearOf, LEADER_PX, spreadBox, spreadLine } from '../../src/core/astrometrics/label-layer.js';
 import { decodeViewDepth, depthNear } from '../../src/core/astrometrics/depth-occlusion.js';
 
 /** Camera at (0, 0, 100) looking at the origin, 800 x 600 */
@@ -459,3 +459,58 @@ test('a pointer stays clear of a box of the frame (the legend): it slides along 
   assert.ok(right.edge.x + right.edge.w > 700);
 });
 
+
+test('overlap: spread: names at one spot each find a free place on a line, the marks stay, and a tap is on its own name', () => {
+  // six marks of 40 px within a few px of each other, the text above right of each
+  const at = (id, x, y, extra = {}) => Object.assign(item(id, [x, y, 0], { overlap: true, spread: true, pickable: true, ...extra }), { w: 160, h: 90, ax: 45, ay: 45, textBox: [66, 0, 160, 26], markRadius: 20 });
+  const items = [at('a', 0, 0), at('b', 0.3, 0.2), at('c', 0.1, -0.4), at('d', 0, 0), at('e', 0.2, 0), at('f', -0.2, 0.1)];
+  const cam = camera();
+  layoutLabels(items, cam, 800, 600);
+  const boxes = items.map((it) => spreadBox(it, it.move));
+  assert.ok(items.every((it) => it.visible && it.reason === 'ok'));
+  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
+    const [p, q] = [boxes[i], boxes[j]];
+    assert.ok(p[0] >= q[2] || p[2] <= q[0] || p[1] >= q[3] || p[3] <= q[1], `${items[i].id} stands clear of ${items[j].id}`);
+  }
+  for (const it of items) for (const o of items) {
+    const [p, m] = [spreadBox(it, it.move), [o.sx - 20, o.sy - 20, o.sx + 20, o.sy + 20]];
+    if (it !== o) assert.ok(p[0] >= m[2] || p[2] <= m[0] || p[1] >= m[3] || p[3] <= m[1], `${it.id} covers no mark`);
+  }
+  // a line for each that has left its point's sides, which ends at its text
+  const apart = items.filter((it) => it.apart);
+  assert.ok(apart.length >= 2);
+  for (const it of apart) {
+    const [x, y, len, a] = spreadLine(it, spreadBox(it, it.move)), box = spreadBox(it, it.move);
+    const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+    assert.ok(ex >= box[0] - 0.01 && ex <= box[2] + 0.01 && ey >= box[1] - 0.01 && ey <= box[3] + 0.01);
+  }
+  for (const it of items) { const b = spreadBox(it, it.move); assert.equal(pickLabel(items, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2), it); }
+  // the next frames change nothing, also when the scene drifts by a px or two
+  const before = items.map((it) => it.move.map(Math.round));
+  layoutLabels(items, cam, 800, 600);
+  assert.deepEqual(items.map((it) => it.move.map(Math.round)), before);
+  for (const it of items) it.world.x += 0.05;
+  layoutLabels(items, cam, 800, 600);
+  assert.deepEqual(items.map((it) => it.move.map(Math.round)), before);
+});
+
+test('overlap: spread: alone a text stands as configured, at the card\'s edge on the other side, with no line', () => {
+  const at = (x) => Object.assign(item('a', [x, 0, 0], { overlap: true, spread: true }), { w: 160, h: 90, ax: 45, ay: 45, textBox: [66, 0, 160, 26], markRadius: 20 });
+  const a = at(0);
+  layoutLabels([a], camera(), 800, 600);
+  assert.deepEqual([a.move, a.apart], [[0, 0], false]);
+  assert.equal(spreadLine(a, spreadBox(a)), null);
+  const edge = at(44);
+  layoutLabels([edge], camera(), 800, 600);
+  assert.ok(edge.sx > 700 && edge.sx < 800 && !edge.apart, `${edge.sx}`);
+  const b = spreadBox(edge, edge.move);
+  assert.ok(b[2] <= edge.sx && b[0] >= 0);
+});
+
+test('overlap: spread: with no free place the text stays as configured and is shown', () => {
+  const at = (id) => Object.assign(item(id, [0, 0, 0], { overlap: true, spread: true }), { w: 160, h: 90, ax: 45, ay: 45, textBox: [66, 0, 160, 26], markRadius: 20 });
+  const items = [at('a'), at('b')];
+  layoutLabels(items, camera(), 100, 60);
+  assert.ok(items.every((it) => it.visible));
+  assert.deepEqual(items[1].move, [0, 0]);
+});

@@ -70,6 +70,10 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {boolean} empty - no marker and no text to show
  * @property {boolean} anchor - laid out even when empty (a card is pinned to the point); an empty anchor takes no room from other labels
  * @property {boolean} overlap - never hidden by a collision (shown where it is when no side is free)
+ * @property {boolean} spread - like overlap, but its text moves off what it would cover, on a line from its point; the marker stays
+ * @property {number[]} [move] - spread: how far (CSS px) its text stands from where it is configured, this frame's target [x, y]
+ * @property {boolean} [apart] - spread: the text left all four sides of its point (it has a line)
+ * @property {number[] | null} [moved] - spread: `move` as drawn, eased toward the target [x, y]; null: not drawn yet
  * @property {string} group - labels of one group say the same: where they touch one stands for them, and a label of another group never hides one (empty for none)
  * @property {number} flip - placement this frame: 0 as configured, 1 mirrored left-right, 2 up-down, 3 both (to dodge another label)
  * @property {Vector3 | null} world - position this frame
@@ -134,6 +138,7 @@ export function labelItem(o) {
     empty: false,
     anchor: false,
     overlap: false,
+    spread: false,
     group: '',
     flip: 0,
     world: null,
@@ -227,6 +232,82 @@ export function leadLine(it, box, flip = 0) {
   const len = d - from - 3;
   if (len < 4) return null;
   return [it.sx + (dx / d) * from, it.sy + (dy / d) * from, len, Math.atan2(dy, dx)];
+}
+
+/** A spread label's text: how fine and how far (CSS px) it looks for a free place up and down */
+const SPREAD_STEP = 4, SPREAD_REACH = 260;
+/** ... how far off its usual side it stands once it has left it, so its line shows, and the room between two texts */
+const SPREAD_OUT = 14, SPREAD_ROOM = 3;
+/** ... what going the other way than up or down, or to the other side, counts for, and how much nearer (px) a place must be to leave the one it has */
+const SPREAD_TURN = 24, SPREAD_SIDE = 60, SPREAD_STAY = 40;
+
+/**
+ * The text's box of a label (its marker left out), CSS px, as configured or moved.
+ * @param {LabelItem} it
+ * @param {number[]} [move]
+ * @returns {number[]}
+ */
+export function spreadBox(it, move = [0, 0]) {
+  const [x, y] = labelBox(it, 0);
+  const tb = it.textBox ?? [0, 0, it.w, it.h];
+  return [x + tb[0] + move[0], y + tb[1] + move[1], x + tb[2] + move[0], y + tb[3] + move[1]];
+}
+
+/**
+ * Where a spread label's text goes: as configured or on another side of its point when that is free,
+ * else the nearest free place beside it, up or down; where it was last frame unless one is clearly nearer.
+ * With no free place at all it stays as configured (shown over the others).
+ * @param {LabelItem} it
+ * @param {(box: number[], margin?: number) => boolean} free
+ * @param {number} lean - below 0: rather up (the point lies above those it is piled with)
+ * @returns {{ move: number[], apart: boolean }}
+ */
+export function spreadMove(it, free, lean = 0) {
+  const b = spreadBox(it);
+  const mx = 2 * it.sx - b[2] - b[0], my = 2 * it.sy - b[3] - b[1];
+  const at = (/** @type {number[]} */ m) => spreadBox(it, m);
+  const had = it.move && !it.apart ? it.move : null;
+  // beside the point: its own side, the one it had, the others
+  const sides = [[0, 0], [mx, 0], [0, my], [mx, my]];
+  // (a side it had: the same one of the four, as the point moves with its text)
+  if (had && free(at(had)) && (had[0] || had[1]) && !free(at([0, 0]), BACK_MARGIN)) return { move: had, apart: false };
+  for (const m of sides) if (free(at(m), it.apart ? BACK_MARGIN : 0)) return { move: m, apart: false };
+  // off it, on a line: level with the point, then further up and down
+  const level = it.sy - (b[1] + b[3]) / 2;
+  const right = (b[0] + b[2]) / 2 >= it.sx;
+  /** @type {{ move: number[], cost: number } | null} */
+  let best = null;
+  for (const other of [false, true]) {
+    const dx = (other ? mx : 0) + (right !== other ? SPREAD_OUT : -SPREAD_OUT);
+    for (let k = 0; k * SPREAD_STEP <= SPREAD_REACH; k++) {
+      for (const way of k ? [-1, 1] : [1]) {
+        const dy = level + way * k * SPREAD_STEP;
+        const cost = k * SPREAD_STEP + (other ? SPREAD_SIDE : 0) + (k && lean && Math.sign(lean) !== way ? SPREAD_TURN : 0);
+        if ((best && cost >= best.cost) || !free(at([dx, dy]))) continue;
+        best = { move: [dx, dy], cost };
+      }
+    }
+  }
+  if (it.apart && it.move && free(at(it.move))) {
+    const cost = Math.abs(it.move[1] - level);
+    if (!best || cost <= best.cost + SPREAD_STAY) return { move: it.move, apart: true };
+  }
+  return best ? { move: best.move, apart: true } : { move: [0, 0], apart: false };
+}
+
+/**
+ * The line from a spread label's point to its text, while the text has left its point's sides.
+ * @param {LabelItem} it
+ * @param {number[]} box - the text's box as drawn
+ * @returns {[number, number, number, number] | null} x, y, length, angle (radians)
+ */
+export function spreadLine(it, box) {
+  if (!it.leader || !it.apart) return null;
+  const ex = Math.min(Math.max(it.sx, box[0]), box[2]), ey = Math.min(Math.max(it.sy, box[1]), box[3]);
+  const d = Math.hypot(ex - it.sx, ey - it.sy);
+  const from = Math.max(4, it.reach);
+  if (d - from < 4) return null;
+  return [it.sx + ((ex - it.sx) / d) * from, it.sy + ((ey - it.sy) / d) * from, d - from, Math.atan2(ey - it.sy, ex - it.sx)];
 }
 
 /** Room (CSS px) between an object's edge and a label standing off it, the leader's length */
@@ -385,7 +466,29 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
   /** The boxes placed, by group @type {Map<string, number[][]>} */
   const groups = new Map();
   let culled = 0;
+  // The marks of the spread labels: their texts stay clear of every one of them, theirs too once off its sides
+  const spreads = live.filter((it) => it.spread);
+  /** @type {Map<LabelItem, number[]>} */
+  const marks = new Map(spreads.map((it) => { const r = it.markRadius ?? 0; return [it, [it.sx - r, it.sy - r, it.sx + r, it.sy + r]]; }));
+  const meets = (/** @type {number[]} */ p, /** @type {number[]} */ b, m = 0) => b[0] - m < p[2] && b[2] + m > p[0] && b[1] - m < p[3] && b[3] + m > p[1];
   for (const it of live) {
+    if (it.spread) {
+      const own = /** @type {number[]} */ (marks.get(it));
+      const others = spreads.filter((o) => o !== it).map((o) => /** @type {number[]} */ (marks.get(o)));
+      const free = (/** @type {number[]} */ b, m = 0) => b[0] >= m && b[1] >= m && b[2] <= width - m && b[3] <= height - m
+        && !placed.some((p) => meets(p, b, m + SPREAD_ROOM)) && !others.some((p) => meets(p, b, m)) && !keepOut.some((p) => meets(p, b, m));
+      const piled = others.filter((p) => meets(p, own));
+      const lean = piled.length ? it.sy - piled.reduce((sum, p) => sum + (p[1] + p[3]) / 2, 0) / piled.length : 0;
+      const { move, apart } = spreadMove(it, free, lean);
+      it.move = move;
+      it.apart = apart;
+      it.flip = 0;
+      placed.push(spreadBox(it, move));
+      if (own[2] > own[0]) placed.push(own);
+      it.visible = true;
+      it.reason = 'ok';
+      continue;
+    }
     // As configured when it fits (a mirrored label goes back only with room to
     // spare, so it does not flicker at the edge), else where it was last frame,
     // else mirrored left-right, up-down, both
@@ -440,7 +543,7 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
     it.reason = 'away';
     edges.push({ it, box });
   }
-  return { visible: placed.length, culled, occluded, fading };
+  return { visible: live.filter((it) => it.visible).length, culled, occluded, fading };
 }
 
 /** Two points lie the same way when their directions from the middle of the frame are within 20 degrees (its cosine) */
@@ -520,6 +623,12 @@ export function pickLabel(items, x, y, r = 18) {
     const e = it.edge;
     if (e && it.pickable && x >= e.x - PICK_PAD && x <= e.x + e.w + PICK_PAD && y >= e.y - PICK_PAD && y <= e.y + e.h + PICK_PAD) return it;
   }
+  // (a text that moved away from its point is its own: a tap on it is not a tap on a point beside it)
+  for (const it of items) {
+    if (!it.visible || !it.spread || !(it.pickable || (it.pickableWithObject && it.clear > 0))) continue;
+    const [x0, y0, x1, y1] = spreadBox(it, it.moved ?? it.move);
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return it;
+  }
   for (const it of items) {
     if (!it.visible || !(it.pickable || (it.pickableWithObject && it.clear > 0))) continue;
     const d = (it.sx - x) ** 2 + (it.sy - y) ** 2;
@@ -527,7 +636,7 @@ export function pickLabel(items, x, y, r = 18) {
     const rr = Math.max(r, it.reach);
     let on = d < rr * rr;
     if (!on && it.w > 0 && it.h > 0) {
-      const [x0, y0, x1, y1] = labelBox(it, it.flip);
+      const [x0, y0, x1, y1] = it.spread ? spreadBox(it, it.moved ?? it.move) : labelBox(it, it.flip);
       on = x >= x0 - PICK_PAD && x <= x1 + PICK_PAD && y >= y0 - PICK_PAD && y <= y1 + PICK_PAD;
     }
     if (on && d < bd) { bd = d; best = it; }
@@ -535,6 +644,8 @@ export function pickLabel(items, x, y, r = 18) {
   return best;
 }
 
+/** How fast a spread label's text eases to its new place, ms */
+const SPREAD_EASE_MS = 90;
 /** How long a tapped point's flash lasts, ms */
 const FLASH_MS = 400;
 
@@ -573,7 +684,8 @@ const CSS = `
 .astro-label .mk-img { display: block; }
 .astro-leader { position: absolute; left: 0; top: 0; height: 1px; transform-origin: 0 50%; background: currentColor;
   opacity: 0; transition: opacity var(--ha-animation-duration-fast, 150ms); will-change: transform; }
-.astro-label .f { display: inline-block; }
+.astro-leader.spread { height: 2px; margin-top: -1px; }
+.astro-label .f { display: inline-block; translate: var(--astro-move, none); }
 /* a field with an icon: the icon in front of the text; with a box behind the text, in a cell of its own in the
    text's colour at the box's left side (the icon area of a button), the icon in the box's colour */
 .astro-label .f.icon { display: inline-flex; align-items: center; gap: var(--ha-space-1); --mdc-icon-size: 1em; }
@@ -629,6 +741,7 @@ function writeBox(fe, box) {
  * @property {number} flip - the placement classes on the element
  * @property {string} color
  * @property {string} svg
+ * @property {string} [move] - a spread label's text as moved, written
  * @property {HTMLElement} ld - the leader line (a sibling: the label's own box is the text)
  * @property {string} ldKey - the leader as written (x, y, length, angle; '' hidden)
  * @property {{ el: HTMLElement, arrow: HTMLElement, name: HTMLElement, away: HTMLElement, more: HTMLElement, text: string, key: string } | null} pt - its pointer at the frame's edge (a point with `pointer`)
@@ -797,7 +910,7 @@ export class LabelLayer {
       fields.set(f.name, fe);
     }
     const ld = document.createElement('div');
-    ld.className = 'astro-leader';
+    ld.className = it.spread ? 'astro-leader spread' : 'astro-leader';
     ld.dataset.leader = it.id;
     this.root.append(ld, el);
     // its pointer, for when the point is outside the frame: an arrow on the side it lies, its name, how far, and "+n"
@@ -919,7 +1032,7 @@ export class LabelLayer {
       it.ax = e.flip & 1 ? it.w - mx : mx;
       it.ay = e.flip & 2 ? it.h - my : my;
       // text that stands off its marker: where the text is in the label, for the line between them
-      if (Number(it.lead) > 0 && e.mk) {
+      if (Number(it.lead) > 0 && e.mk && !it.spread) {
         let tb = null;
         for (const { el: f } of e.fields.values()) {
           if (!f.offsetWidth || f.parentElement === e.center) continue;
@@ -931,6 +1044,16 @@ export class LabelLayer {
           ? [e.flip & 1 ? it.w - tb[2] : tb[0], e.flip & 2 ? it.h - tb[3] : tb[1], e.flip & 1 ? it.w - tb[0] : tb[2], e.flip & 2 ? it.h - tb[1] : tb[3]]
           : tb;
         it.markRadius = Math.max(e.mk.offsetWidth, e.mk.offsetHeight) / 2;
+      } else if (it.spread) {
+        // (its text moves on its own: the box of all of it, the marker apart)
+        let tb = null;
+        for (const { el: f } of e.fields.values()) {
+          if (!f.offsetWidth) continue;
+          const fx = f.offsetLeft, fy = f.offsetTop;
+          tb = tb ? [Math.min(tb[0], fx), Math.min(tb[1], fy), Math.max(tb[2], fx + f.offsetWidth), Math.max(tb[3], fy + f.offsetHeight)] : [fx, fy, fx + f.offsetWidth, fy + f.offsetHeight];
+        }
+        it.textBox = tb;
+        it.markRadius = e.mk ? Math.max(e.mk.offsetWidth, e.mk.offsetHeight) / 2 : 0;
       } else it.textBox = null;
       n++;
     }
@@ -965,6 +1088,7 @@ export class LabelLayer {
       if (op !== e.op) { e.el.style.opacity = String(op); e.op = op; }
       if (e.pt) this._placePointer(it, e.pt, e, width, height);
       if (!it.visible) {
+        it.moved = null;
         if (e.ldKey) { e.ld.style.opacity = '0'; e.ldKey = ''; }
         continue;
       }
@@ -977,8 +1101,9 @@ export class LabelLayer {
       const x = this.snap ? Math.round(rx) : Math.round(rx * 100) / 100;
       const y = this.snap ? Math.round(ry) : Math.round(ry * 100) / 100;
       if (x !== e.x || y !== e.y) { e.el.style.transform = `translate3d(${x}px, ${y}px, 0)`; e.x = x; e.y = y; }
-      const box = labelBox(it, it.flip);
-      const line = Number(it.lead) > 0 ? leadLine(it, box, it.flip) : leaderLine(it, box);
+      if (it.spread) this._moveText(it, e, prefersReducedMotion() ? Infinity : dt);
+      const box = it.spread ? spreadBox(it, it.moved ?? it.move) : labelBox(it, it.flip);
+      const line = it.spread ? spreadLine(it, box) : Number(it.lead) > 0 ? leadLine(it, box, it.flip) : leaderLine(it, box);
       const key = line ? `${line[0].toFixed(1)} ${line[1].toFixed(1)} ${line[2].toFixed(1)} ${line[3].toFixed(3)} ${op}` : '';
       if (key !== e.ldKey) {
         if (line) {
@@ -986,11 +1111,28 @@ export class LabelLayer {
           e.ld.style.transform = `translate3d(${line[0].toFixed(1)}px, ${line[1].toFixed(1)}px, 0) rotate(${line[3].toFixed(3)}rad)`;
         }
         // a little fainter than its label
-        e.ld.style.opacity = line ? String(Math.round(op * 60) / 100) : '0';
+        // (a spread label's is all that says which point it belongs to: as strong as the label)
+        e.ld.style.opacity = line ? String(it.spread ? op : Math.round(op * 60) / 100) : '0';
         e.ldKey = key;
       }
     }
     this._placeHairs();
+  }
+
+  /**
+   * A spread label's text eases to its new place (at once when the label has just appeared, or under reduced motion).
+   * @param {LabelItem} it @param {LabelEls} e @param {number} dt - ms
+   */
+  _moveText(it, e, dt) {
+    const [tx, ty] = it.move ?? [0, 0];
+    const at = it.moved;
+    if (at && Number.isFinite(dt) && Math.hypot(tx - at[0], ty - at[1]) > 0.5) {
+      const k = 1 - Math.exp(-dt / SPREAD_EASE_MS);
+      it.moved = [at[0] + (tx - at[0]) * k, at[1] + (ty - at[1]) * k];
+      this.stats.fading++;
+    } else it.moved = [tx, ty];
+    const css = it.moved[0] || it.moved[1] ? `${it.moved[0].toFixed(1)}px ${it.moved[1].toFixed(1)}px` : 'none';
+    if (css !== e.move) { e.el.style.setProperty('--astro-move', css); e.move = css; }
   }
 
   /**

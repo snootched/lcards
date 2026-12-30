@@ -622,6 +622,8 @@ const CHART_AXIS = 44;
 const PANE_TAB = 22;
 /** The least a pane of the deck is high, px: with more panes than fit the block scrolls */
 const PANE_MIN = 72;
+/** The curve of the rail's head, px: HA-LCARS turns the dashboard's frame with 40 px, and the rail stands 8 px inside it */
+const FRAME_CURVE = 32;
 /** px of the block in a tile's corner that says how many sources its reading has */
 const SOURCES_BLOCK = 24;
 /** A text that shrinks to its room and never breaks into a second line */
@@ -687,7 +689,7 @@ export default {
     { key: 'rest_place', group: 'rest', when: { key: 'rest_level', not: 'orbit' }, label: 'Resting place', type: 'text', default: '', choicesOf: (/** @type {Record<string, any>} */ values, /** @type {any} */ context) => consolePlaces(values.places, context?.places).map((p) => ({ value: p.id, label: p.name })), helper: 'The place the resting level shows: the one selected on a fresh display, and the one the map returns to when it is left alone (if you ask for that below). One of the names under Places. Empty: the first place' },
     { key: 'rest', group: 'rest', label: 'When it is left alone', type: 'text', default: 'drawers', options: [{ value: 'none', label: 'Nothing returns' }, { value: 'drawers', label: 'The drawers close' }, { value: 'view', label: 'The drawers close and the map returns' }], helper: 'What happens once nobody has touched the console for a while. The drawers close: and the timeline goes back to now. The map returns: also the resting level with its resting place (from orbit, the first place), and no tracker or alert selected' },
     { key: 'rest_after', group: 'rest', when: { key: 'rest', not: 'none' }, label: 'After how many minutes', type: 'number', default: 5, helper: 'Minutes without a touch before it returns' },
-    { key: 'title', group: 'advanced', label: 'Name on the header', type: 'text', default: 'Weather', helper: 'The word the console is headed with, as a small chip on its header (the phone arrangement: its title bar)' },
+    { key: 'title', group: 'advanced', label: 'Name on the header', type: 'text', default: 'Weather', helper: 'The word on the title bar of the phone arrangement. A wide console has no title: its header says what the map shows' },
     { key: 'text_size', group: 'advanced', label: 'Text size', type: 'text', default: 'standard', options: [{ value: 'standard', label: 'Standard' }, { value: 'large', label: 'Large' }], helper: 'Standard is read from about two metres; large from further away, with taller rows. The sizes are written into the cards: change any of them afterwards' },
     { key: 'text_scale', group: 'advanced', label: 'Text scale', type: 'number', default: 1, helper: 'Every text size, and the rows that hold them, times this number. 1 is the normal size. Filled in from the HA-LCARS font scale helper when there is one; apply the starter again after changing it' },
     { key: 'zoom', group: 'map', label: 'Zoom levels', type: 'text', default: 'area', options: [{ value: 'area', label: 'Orbit, region, area and local' }, { value: 'local', label: 'Orbit, region and local' }, { value: 'region', label: 'Orbit and region' }, { value: 'none', label: 'Orbit only' }], helper: 'Orbit is the globe. Region adds a regional map, local also a street map of the selected place, and area a map of about 150 km between the two (where a radar shows what is coming). The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
@@ -1119,7 +1121,7 @@ export default {
       const on = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => [
         // (on the globe one of two, by PLACE CARDS, as the places)
         ...(level === 0 && cardsShown.length ? [true, false] : [null]).map((/** @type {boolean | null} */ cards) => ({
-          id: `${id}_tracker_${level}_${t.id}${cards === false ? '_named' : ''}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4) }, label: whoOnMap(t), style: 'place', text: cards ? quietPlate('bottom-right') : plate('bottom-right', TRACKER_ICON),
+          id: `${id}_tracker_${level}_${t.id}${cards === false ? '_named' : ''}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4) }, label: whoOnMap(t), style: 'place', text: cards ? quietPlate('bottom-right') : plate('bottom-right', TRACKER_ICON), overlap: cards ? true : 'spread',
           // (on a map, a pointer at the frame's edge while it is outside the frame)
           ...(level > 0 ? { pointer: true } : {}),
           // (the one whose card is open in the orange of a selected place: the lit colour is the map's own)
@@ -1222,7 +1224,7 @@ export default {
           const colours = { color: { default: 'theme:colors.ui.secondary', selected: MARK } };
           // corner brackets with the name up and to the right on a line
           // (its name on a plate against the brackets: no thin line between them)
-          const reticle = { marker: { shape: 'corners', size: T.reticle }, label: placeName(p, ''), style: 'place', text: plate('top-right', PLACE_ICON), overlap: true, ...colours };
+          const reticle = { marker: { shape: 'corners', size: T.reticle }, label: placeName(p, ''), style: 'place', text: plate('top-right', PLACE_ICON), overlap: 'spread', ...colours };
           // (a hold goes one level closer, at this place: it selects it too, so the map never goes to what was tapped before)
           const hold = (/** @type {number} */ level) => (levels ? { hold_action: { action: 'set-state', ...(places.length > 1 ? { values: { ...selectPlace(p).values, 'view.level': level < levels ? level + 1 : 0 } } : { key: 'view.level', value: level < levels ? level + 1 : 0 }) } } : {});
           // The place's card (a wide console): the selected place's name, its reading in large text and a
@@ -1304,7 +1306,7 @@ export default {
             // (the globe turns to the selected place, so another one can leave the frame of a short card: it has a pointer too)
             // (one of two, by PLACE CARDS: with the cards the names are in them and in the strip, without them every name shows)
             ...(cardsShown.length && places.length > 1 ? [true, false] : [null]).map((/** @type {boolean | null} */ cards) => ({
-              id: cards === false ? `${pointOf(p)}_named` : pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...(cards ? { text: quietPlate('top-right') } : {}), ...select, ...hold(0), ...(places.length > 1 ? { pointer: true } : {}),
+              id: cards === false ? `${pointOf(p)}_named` : pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...(cards ? { text: quietPlate('top-right'), overlap: true } : {}), ...select, ...hold(0), ...(places.length > 1 ? { pointer: true } : {}),
               ...(levels || placesShown.length ? { visible: { when: allOf(levels ? [atLevel(0)] : [], placesShown, cards === null ? [] : [{ key: 'cards.on', state: cards, default: cards }]) } } : {})
             })),
             // the same place on the regional map and the street map, each while its map shows. On the street map it
@@ -1547,10 +1549,10 @@ export default {
     };
     // (twelve columns: a count or a switch takes five and its name seven; the two steps take six each)
     const twelve = (/** @type {string} */ a, /** @type {string} */ b = a, /** @type {number} */ first = 5) => `${Array(first).fill(a).join(' ')} ${Array(12 - first).fill(b).join(' ')}`;
-    /** A block that only fills the rail: an elbow at its top or foot, or what is left between */
-    const fill = (/** @type {string} */ name, /** @type {string} */ colour, /** @type {Record<string, number> | null} */ radius = null) => ({
+    /** A block that only fills the rail */
+    const fill = (/** @type {string} */ name, /** @type {string} */ colour) => ({
       type: 'custom:lcards-button', id: `${id}_rail_${name}`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': name },
-      style: { card: { color: { background: colour } }, ...(radius ? { border: { radius: { top_left: 0, top_right: 0, bottom_right: 0, bottom_left: 0, ...radius } } } : {}) }
+      style: { card: { color: { background: colour } }, border: { radius: 0 } }
     });
     /** A gap between two groups of the rail: the references tell groups apart by a gap, with no caption */
     const gap = [twelve('.'), `${GROUP - 4}px`];
@@ -1569,19 +1571,43 @@ export default {
       ...(drawers.includes('alert') ? [gap, pairRow('alert')] : []),
       [twelve('cap_b'), `${Math.round(T.row * 0.7)}px`]
     ];
-    // What is left of the rail between the groups: blocks of uneven height with a code number each and a gap among
-    // them, as the references' (L026). They only fill, and shrink away on a low screen
-    const code = (/** @type {number} */ n, /** @type {string} */ number, /** @type {string} */ background, /** @type {string} */ color) => ({
-      type: 'custom:lcards-button', id: `${id}_rail_code_${n}`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `code_${n}`, overflow: 'hidden' },
-      text: { name: { show: false }, label: { content: number, show: true, position: 'bottom-right', font_size: T.fine, color } },
-      style: { card: { color: { background } } }
-    });
+    // What is left of the rail over ALERTS: a row for each area feed with how many of its alerts are in force (together
+    // the number on ALERTS), then one for each source of events, and a dark block over them for the room that is left.
+    // A tap on a feed's row opens the list by feed. A low screen scrolls the rows
+    const COUNT_ROW = T.fine + 12;
+    const countRows = [
+      ...feeds.map((f) => ({
+        area: `n_${f.id}`, name: f.name, key: `alert.feeds.${f.id}.count`,
+        // (following LCARdS Config: while the feed is switched on there; the one for every other feed while any of those is in force)
+        when: !followsFeeds ? null : f.id === 'enabled' ? { key: `alert.feeds.${f.id}.count`, above: 0, default: false } : { key: `alert.feeds.${f.id}.enabled`, state: true, default: f.enabled },
+        tap_action: { action: 'set-state', values: { 'drawer.alert': true, 'alert.order': 'feed' } }
+      })),
+      ...events.map((e) => ({ area: `n_${e.id}`, name: e.name, key: `events.${e.id}.count`, when: null, tap_action: { action: 'none' } }))
+    ];
     const railBlocks = {
-      type: 'custom:lcards-layout-card', id: `${id}_rail_fill`, view_layout: { 'grid-area': 'fill', overflow: 'hidden' },
-      layout: { 'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': `minmax(0, 11fr) ${T.fine + 10}px minmax(0, 1fr) ${T.fine + 10}px minmax(0, 10fr)`, 'grid-template-areas': '"code_1"\n"code_2"\n"."\n"code_3"\n"code_4"' },
-      cards: [code(1, '43-700', DEEP, DARK), code(2, '79-400', DARK, OFF), code(3, '28-034', DEEP, DARK), code(4, '48-584', DEEP, DARK)]
+      type: 'custom:lcards-layout-card', id: `${id}_rail_fill`, console: id, view_layout: { 'grid-area': 'fill', overflow: 'hidden' },
+      layout: {
+        scroll: true, glide_changes: false, 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)',
+        'grid-template-rows': `minmax(0, 1fr)${countRows.map(() => ` ${COUNT_ROW + 4}px`).join('')}`,
+        'grid-template-areas': ['rest', ...countRows.map((r) => r.area)].map((a) => `"${a}"`).join('\n'),
+        ...(countRows.some((r) => r.when) ? { areas: Object.fromEntries(countRows.filter((r) => r.when).map((r) => [r.area, { visible: { when: r.when } }])) } : {})
+      },
+      cards: [
+        { ...fill('rest', DEEP), view_layout: { 'grid-area': 'rest' } },
+        ...countRows.map((r) => ({
+          type: 'custom:lcards-button', id: `${id}_rail_${r.area}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': r.area, margin: '4px 0 0 0' },
+          // (the name leaves the number its room, and a long one is cut: nothing here is smaller than the fine size)
+          text: {
+            name: { show: false },
+            label: { content: r.name, show: true, position: 'center-left', font_size: T.fine, color: OFF, padding: { left: 8, right: Math.round(T.fine * 2.4) }, fit: { ...ONE_LINE, min_font_size: T.fine } },
+            count: { content: `{console:${r.key}}`, show: true, position: 'center-right', font_size: T.fine, color: LIGHT }
+          },
+          style: { card: { color: { background: DEEP } }, border: { radius: 0 } },
+          tap_action: r.tap_action
+        }))
+      ]
     };
-    const railFills = [railBlocks, fill('cap_b', DARK, { bottom_left: Math.round(T.row * 0.6) })];
+    const railFills = [railBlocks, fill('cap_b', DARK)];
     const rail = wide ? {
       type: 'custom:lcards-layout-card', id: `${id}_rail`, ...(levels ? { console: id } : {}), ...place('rail'),
       layout: {
@@ -1598,20 +1624,21 @@ export default {
     /**
      * The rail's head and the start of the header's bar as one elbow: it stands in the rail's column and reaches
      * over the gap into the header's first cell. An elbow measures a share of the window and not of its card, so
-     * the part that grows with the rail is a block, and the elbow after it (its least bar is 10 px, 2 of them over the block, and an outer curve of 0 would take the inner one with it) holds the bend
+     * it is two: one as high as the row, whose bar grows with the rail and turns round the frame's corner, and one
+     * after it (its least bar is 10 px, 2 of them over the first) that holds the bend under the header's bar
+     * (an outer curve of 0 would take the inner one with it)
      */
     const reach = 8 + Math.round(T.row * 1.4);
+    const elbow = (/** @type {string} */ name, /** @type {Record<string, any>} */ segment, /** @type {Record<string, any>} */ place) => ({
+      type: 'custom:lcards-elbow', id: `${id}_corner_${name}`, min_height: 0, elbow: { type: 'header-left', segment: { ...segment, color: OFF } }, view_layout: { 'grid-area': name, ...place }
+    });
     const corner = rail ? {
       type: 'custom:lcards-layout-card', id: `${id}_corner`,
       view_layout: { 'grid-area': 'rail', 'align-self': 'start', margin: `0 -${reach}px 0 0`, 'z-index': 2 },
       layout: { height: `${T.row}px`, 'grid-gap': '0px', 'grid-template-columns': `minmax(0, 1fr) ${reach + 8}px`, 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"arm bend"' },
       cards: [
-        { ...fill('corner_arm', OFF, { top_left: Math.round(T.row * 0.8) }), view_layout: { 'grid-area': 'arm' } },
-        {
-          type: 'custom:lcards-elbow', id: `${id}_corner_bend`, min_height: 0,
-          elbow: { type: 'header-left', segment: { bar_width: 10, bar_height: Math.round(T.row * 0.4), outer_curve: 1, inner_curve: Math.round(T.row * 0.4), color: OFF } },
-          view_layout: { 'grid-area': 'bend', margin: '0 0 0 -2px' }
-        }
+        elbow('arm', { bar_width: FRAME_CURVE + 8, bar_height: T.row, outer_curve: FRAME_CURVE, inner_curve: 0 }, {}),
+        elbow('bend', { bar_width: 10, bar_height: Math.round(T.row * 0.4), outer_curve: 1, inner_curve: Math.round(T.row * 0.4) }, { margin: '0 0 0 -2px' })
       ]
     } : null;
 
@@ -1692,13 +1719,21 @@ export default {
     // title, what the map shows in large text: the place, the level and the time. Each of the three is a tap: the
     // place opens the list of places (or, with one place, its deck), the level steps to the next and round again,
     // the time returns to now. A square cap ends it.
-    const chip = (/** @type {string} */ name, /** @type {string} */ content, /** @type {boolean} */ outlined = false) => ({
-      type: 'custom:lcards-button', id: `${id}_chip_${name}`, preset: outlined ? 'outline' : 'filled', min_height: 0, view_layout: { 'grid-area': `k_${name}` },
-      text: { name: { show: false }, label: { content, show: true, position: 'center', font_size: T.fine, fit: ONE_LINE, color: outlined ? ON : OFF } },
-      style: { card: { color: { background: outlined ? 'var(--primary-background-color)' : DEEP } }, border: { radius: 0, ...(outlined ? { color: ON } : {}) } }
-    });
-    /** A chip is as wide as its words need, and narrower with smaller words where the header has no room for that */
-    const chipWidth = (/** @type {number} */ letters) => Math.round(letters * (T.fine) * 0.5 + 18);
+    /**
+     * Under the header's bar: how old what the map shows is, a cell for each layer that is on (it writes its time
+     * and state to `layer.<id>.status`) and one for the alert areas. A cell is as wide as its words, narrower with
+     * smaller words where there are many
+     */
+    const dated = feeds.find((f) => f.enabled) ?? feeds[0];
+    const ages = [
+      ...layers.map((l) => ({ name: l.id, word: String(l.name.split(',')[0]).toUpperCase(), letters: 13, when: allOf(whileOn(l), notLocal), keys: [{ key: `layer.${l.id}.status`, when: null }] })),
+      // (the first feed that is on; each map has areas of its own: the time is the one that shows)
+      ...(dated ? [{
+        name: 'alerts', word: 'ALERTS', letters: 22, when: allOf(marked(feedOn(dated)), followsFeeds ? [{ key: `alert.feeds.${dated.id}.enabled`, state: true, default: dated.enabled }] : []),
+        keys: ['earth', ...maps].map((at, n) => ({ key: `layer.${id}_alerts_${at === 'local' ? 'streets' : at}${dated === feeds[0] ? '' : `_${dated.id}`}.status`, when: levels ? atLevel(n) : null }))
+      }] : [])
+    ];
+    const ageWidth = (/** @type {typeof ages[number]} */ a) => Math.round((a.word.length + a.letters) * T.fine * 0.42 + 20);
     const sideDrawersShut = Object.fromEntries(SIDE_DRAWERS.filter((d) => d !== 'place' && drawers.includes(d)).map((d) => [`drawer.${d}`, false]));
     const hasList = wide && places.length > 1;
     /** A word of the header is a tap with no block behind it: none on hover or press either */
@@ -1716,7 +1751,7 @@ export default {
         'grid-gap': '6px',
         'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr)${places.length ? ` ${Math.max(...places.map((p) => wordWidth(p.name)))}px` : ''}${levels ? levelNames.map((name) => ` ${wordWidth(levelWord(name))}px`).join('') : ''} ${HEAD.now}px ${HEAD.moved}px ${HEAD.end}px`,
         'grid-template-rows': `${Math.round(T.row * 0.4)}px 3px minmax(0, 1fr)`,
-        'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'chips']].map((left) => `"${[...left, ...(places.length ? ['showing'] : []), ...(levels ? levelNames.map((_, n) => `level_${n}`) : []), 'when_now', 'when_moved', 'end'].join(' ')}"`).join('\n'),
+        'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'ages']].map((left) => `"${[...left, ...(places.length ? ['showing'] : []), ...(levels ? levelNames.map((_, n) => `level_${n}`) : []), 'when_now', 'when_moved', 'end'].join(' ')}"`).join('\n'),
         // (a cell for each word the level and the time can show, each as wide as its word: the one shown is open)
         areas: { ...(levels ? Object.fromEntries(levelNames.map((_, n) => [`level_${n}`, { visible: { when: { key: 'view.level', state: n, default: n === rest } } }])) : {}), when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
       },
@@ -1725,15 +1760,20 @@ export default {
         { type: 'custom:lcards-button', id: `${id}_bar_rule`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'rule' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
         { type: 'custom:lcards-button', id: `${id}_bar_end`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'end' }, style: { card: { color: { background: OFF } }, border: { radius: 0 } } },
         {
-          type: 'custom:lcards-layout-card', id: `${id}_chips`, view_layout: { 'grid-area': 'chips', overflow: 'hidden' },
-          layout: { 'grid-gap': '5px', 'grid-template-columns': ['5px', ...[title.length + 3, 10, 5].map((n) => `minmax(0, ${chipWidth(n)}px)`)].join(' '), 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"k_tick k_name k_date k_clock"' },
-          cards: [
-            { type: 'custom:lcards-button', id: `${id}_chip_tick`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'k_tick' }, style: { card: { color: { background: ON } }, border: { radius: 0 } } },
-            chip('name', `:: ${title}`, true),
-            // (the day and the clock, as Home Assistant has them: it renders the two again every minute)
-            chip('date', "{{ now().strftime('%a %-d %b') | upper }}"),
-            chip('clock', "{{ now().strftime('%H:%M') }}")
-          ]
+          type: 'custom:lcards-layout-card', id: `${id}_ages`, console: id, view_layout: { 'grid-area': 'ages', overflow: 'hidden' },
+          layout: {
+            glide_changes: false, 'grid-gap': '0px', 'grid-template-columns': [...ages.map((a) => `minmax(0, ${ageWidth(a)}px)`), 'minmax(0, 0fr)'].join(' '), 'grid-template-rows': 'minmax(0, 1fr)',
+            'grid-template-areas': `"${[...ages.map((a) => `a_${a.name}`), '.'].join(' ')}"`,
+            areas: Object.fromEntries(ages.map((a) => [`a_${a.name}`, { visible: { when: a.when } }]))
+          },
+          cards: ages.map((a) => ({
+            type: 'custom:lcards-button', id: `${id}_age_${a.name}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `a_${a.name}` },
+            text: {
+              name: { show: false },
+              ...Object.fromEntries(a.keys.map((k, n) => [`age_${n}`, { content: `${a.word} {console:${k.key}}`, show: k.when ? { when: k.when } : true, position: 'center-left', font_size: T.fine, color: OFF, padding: { left: 0, right: 12 }, fit: ONE_LINE }]))
+            },
+            tap_action: { action: 'none' }
+          }))
         },
         ...(places.length ? [{
           type: 'custom:lcards-button', id: `${id}_showing`, console: id, ...named, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'showing' },

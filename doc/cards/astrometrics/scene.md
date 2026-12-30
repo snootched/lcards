@@ -219,7 +219,7 @@ objects:
 **How every label on the card is drawn: the text keys they all start from, the label styles, overlap and pixel snapping.** Point labels are LCARdS text, with the [text-field keys](/core/text-fields) of the other cards: fonts, sizes, weights, colours with state maps, background boxes, templates.
 
 - `labels.default` sets keys for every label. `labels.styles` changes the built-in styles (`title`, `major`, `minor`, `tiny`) or adds your own, which starts from `minor`; a point picks one with `style`. A style's keys win over `labels.default`, which wins over the built-in style.
-- When two labels overlap, the higher priority wins (the larger style), then the nearer one. `overlap: true` keeps them all shown; each still moves to a free side of its point when it can.
+- When two labels overlap, the higher priority wins (the larger style), then the nearer one. `overlap: true` keeps them all shown; each still moves to a free side of its point when it can. `overlap: spread` keeps them all and moves their texts apart, each on a line from its point ([label priority and overlap](/cards/astrometrics/points#priority-and-placement)).
 - Labels move by sub-pixel steps, which looks smooth while the scene turns. On a weak device, `snap: true` rounds them to whole px.
 - What a label says, and its fields round the point, are on [Points: labels](./points#labels).
 
@@ -275,8 +275,8 @@ objects:
 | `labels.default` | object | - | Text keys every label on the card starts from (`font_family`, `text_transform`, `letter_spacing` ...), over the built-in styles |
 | `labels.styles` | object | - | Label styles by name: a built-in (`title`, `major`, `minor`, `tiny`) to change, or your own. See [Points: styles and defaults](./points#styles-and-defaults) |
 | `labels.styles.<name>.priority` | number | by style | Which label wins when two overlap: higher wins. Built in: `title` 100, `major` 80, `minor` 40, `tiny` 10 |
-| `labels.styles.<name>.overlap` | boolean | `labels.overlap` | Labels of this style are never hidden by another label |
-| `labels.overlap` | boolean | `false` | Never hide a label when labels overlap. `false` hides the lower-priority one, which keeps busy scenes readable |
+| `labels.styles.<name>.overlap` | boolean or `spread` | `labels.overlap` | Labels of this style are never hidden by another label; with `spread` their texts move apart |
+| `labels.overlap` | boolean or `spread` | `false` | Never hide a label when labels overlap; `spread` also moves the texts apart. `false` hides the lower-priority one, which keeps busy scenes readable |
 | `labels.snap` | boolean | `false` | Round label positions to whole px: crisper text on weak devices, steppier fast motion |
 
 ## A header bar

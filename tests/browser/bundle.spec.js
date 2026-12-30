@@ -183,8 +183,9 @@ test('size budget: the astrometrics runtime and schema are lazy chunks of their 
     // W8 round 2 (2026-12-27): 214 KB raw after the weather console's camera work (a point that stands where
     // another stands, a view over a point, the flight to a moved target, pointers at the frame's edge, an
     // alert's own point, the areas list). The ceiling was 210,000 until then.
+    // 2026-12-29: 225.6 KB raw with labels that move apart (`overlap: spread`). The ceiling was 225,000 until then.
     const size = (f) => statSync(new URL(`chunks/${f}`, DIST)).size;
-    expect(size(/** @type {string} */ (runtime))).toBeLessThanOrEqual(225_000);
+    expect(size(/** @type {string} */ (runtime))).toBeLessThanOrEqual(240_000);
     // (69.0 KB br on 2026-12-27, with the same work; 68,000 until then)
     expect(size(`${runtime}.br`)).toBeLessThanOrEqual(73_000);
     // the edit maths stays out of the runtime chunk

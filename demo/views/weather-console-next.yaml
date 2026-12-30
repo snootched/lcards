@@ -88,7 +88,7 @@ cards:
       grid-template-areas: |-
         "cap bar showing level_0 level_1 level_2 level_3 when_now when_moved end"
         ". rule showing level_0 level_1 level_2 level_3 when_now when_moved end"
-        ". chips showing level_0 level_1 level_2 level_3 when_now when_moved end"
+        ". ages showing level_0 level_1 level_2 level_3 when_now when_moved end"
       areas:
         level_0:
           visible:
@@ -164,98 +164,811 @@ cards:
           border:
             radius: 0
       - type: custom:lcards-layout-card
-        id: weather_places_chips
+        id: weather_places_ages
+        console: weather_places
         view_layout:
-          grid-area: chips
+          grid-area: ages
           overflow: hidden
         layout:
-          grid-gap: 5px
-          grid-template-columns: 5px minmax(0, 98px) minmax(0, 98px) minmax(0, 58px)
+          glide_changes: false
+          grid-gap: 0px
+          grid-template-columns: >-
+            minmax(0, 148px) minmax(0, 228px) minmax(0, 141px) minmax(0, 208px) minmax(0, 262px) minmax(0, 181px) minmax(0, 228px) minmax(0, 134px) minmax(0,
+            181px) minmax(0, 141px) minmax(0, 168px) minmax(0, 201px) minmax(0, 262px) minmax(0, 181px) minmax(0, 141px) minmax(0, 154px) minmax(0, 175px)
+            minmax(0, 188px) minmax(0, 141px) minmax(0, 134px) minmax(0, 208px) minmax(0, 0fr)
           grid-template-rows: minmax(0, 1fr)
-          grid-template-areas: '"k_tick k_name k_date k_clock"'
+          grid-template-areas: >-
+            "a_clouds a_precipitation a_radar_north_america a_air_temperature a_sea_temperature a_true_colour a_pressure a_wind a_air_quality
+            a_radar_snow_north_america a_lightning_canada a_cloud_forecast a_precipitation_forecast a_wave_height a_fires a_sea_ice a_snow a_water_vapour
+            a_smoke a_dust a_alerts ."
+          areas:
+            a_clouds:
+              visible:
+                when:
+                  - key: layer.clouds.enabled
+                    state: true
+                    default: false
+                  - key: layer.clouds.on
+                    state: true
+                    default: true
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_precipitation:
+              visible:
+                when:
+                  - key: layer.precipitation.enabled
+                    state: true
+                    default: false
+                  - key: layer.precipitation.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_radar_north_america:
+              visible:
+                when:
+                  - key: layer.radar_north_america.enabled
+                    state: true
+                    default: false
+                  - key: layer.radar_north_america.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_air_temperature:
+              visible:
+                when:
+                  - key: layer.air_temperature.enabled
+                    state: true
+                    default: false
+                  - key: layer.air_temperature.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_sea_temperature:
+              visible:
+                when:
+                  - key: layer.sea_temperature.enabled
+                    state: true
+                    default: false
+                  - key: layer.sea_temperature.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_true_colour:
+              visible:
+                when:
+                  - key: layer.true_colour.enabled
+                    state: true
+                    default: false
+                  - key: layer.true_colour.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_pressure:
+              visible:
+                when:
+                  - key: layer.pressure.enabled
+                    state: true
+                    default: false
+                  - key: layer.pressure.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_wind:
+              visible:
+                when:
+                  - key: layer.wind.enabled
+                    state: true
+                    default: false
+                  - key: layer.wind.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_air_quality:
+              visible:
+                when:
+                  - key: layer.air_quality.enabled
+                    state: true
+                    default: false
+                  - key: layer.air_quality.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_radar_snow_north_america:
+              visible:
+                when:
+                  - key: layer.radar_snow_north_america.enabled
+                    state: true
+                    default: false
+                  - key: layer.radar_snow_north_america.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_lightning_canada:
+              visible:
+                when:
+                  - key: layer.lightning_canada.enabled
+                    state: true
+                    default: false
+                  - key: layer.lightning_canada.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_cloud_forecast:
+              visible:
+                when:
+                  - key: layer.cloud_forecast.enabled
+                    state: true
+                    default: false
+                  - key: layer.cloud_forecast.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_precipitation_forecast:
+              visible:
+                when:
+                  - key: layer.precipitation_forecast.enabled
+                    state: true
+                    default: false
+                  - key: layer.precipitation_forecast.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_wave_height:
+              visible:
+                when:
+                  - key: layer.wave_height.enabled
+                    state: true
+                    default: false
+                  - key: layer.wave_height.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_fires:
+              visible:
+                when:
+                  - key: layer.fires.enabled
+                    state: true
+                    default: false
+                  - key: layer.fires.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_sea_ice:
+              visible:
+                when:
+                  - key: layer.sea_ice.enabled
+                    state: true
+                    default: false
+                  - key: layer.sea_ice.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_snow:
+              visible:
+                when:
+                  - key: layer.snow.enabled
+                    state: true
+                    default: false
+                  - key: layer.snow.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_water_vapour:
+              visible:
+                when:
+                  - key: layer.water_vapour.enabled
+                    state: true
+                    default: false
+                  - key: layer.water_vapour.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_smoke:
+              visible:
+                when:
+                  - key: layer.smoke.enabled
+                    state: true
+                    default: false
+                  - key: layer.smoke.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_dust:
+              visible:
+                when:
+                  - key: layer.dust.enabled
+                    state: true
+                    default: false
+                  - key: layer.dust.on
+                    state: true
+                    default: false
+                  - key: view.level
+                    below: 2.5
+                    default: true
+            a_alerts:
+              visible:
+                when:
+                  - key: alerts.alerts_canada.on
+                    state: true
+                    default: true
+                  - key: marks.on
+                    state: true
+                    default: true
+                  - key: alert.feeds.alerts_canada.enabled
+                    state: true
+                    default: true
         cards:
           - type: custom:lcards-button
-            id: weather_places_chip_tick
-            preset: filled
+            id: weather_places_age_clouds
+            console: weather_places
+            preset: text-only
             min_height: 0
             view_layout:
-              grid-area: k_tick
-            style:
-              card:
-                color:
-                  background: theme:colors.card.buttonOn
-              border:
-                radius: 0
-          - type: custom:lcards-button
-            id: weather_places_chip_name
-            preset: outline
-            min_height: 0
-            view_layout:
-              grid-area: k_name
+              grid-area: a_clouds
             text:
               name:
                 show: false
-              label:
-                content: ':: WEATHER'
+              age_0:
+                content: CLOUDS {console:layer.clouds.status}
                 show: true
-                position: center
+                position: center-left
                 font_size: 16
-                fit:
-                  max_lines: 1
-                color: theme:colors.card.buttonOn
-            style:
-              card:
-                color:
-                  background: var(--primary-background-color)
-              border:
-                radius: 0
-                color: theme:colors.card.buttonOn
-          - type: custom:lcards-button
-            id: weather_places_chip_date
-            preset: filled
-            min_height: 0
-            view_layout:
-              grid-area: k_date
-            text:
-              name:
-                show: false
-              label:
-                content: '{{ now().strftime(''%a %-d %b'') | upper }}'
-                show: true
-                position: center
-                font_size: 16
-                fit:
-                  max_lines: 1
                 color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
-              border:
-                radius: 0
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
           - type: custom:lcards-button
-            id: weather_places_chip_clock
-            preset: filled
+            id: weather_places_age_precipitation
+            console: weather_places
+            preset: text-only
             min_height: 0
             view_layout:
-              grid-area: k_clock
+              grid-area: a_precipitation
             text:
               name:
                 show: false
-              label:
-                content: '{{ now().strftime(''%H:%M'') }}'
+              age_0:
+                content: PRECIPITATION RATE {console:layer.precipitation.status}
                 show: true
-                position: center
+                position: center-left
                 font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
                 fit:
                   max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_radar_north_america
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_radar_north_america
+            text:
+              name:
+                show: false
+              age_0:
+                content: RADAR {console:layer.radar_north_america.status}
+                show: true
+                position: center-left
+                font_size: 16
                 color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
-              border:
-                radius: 0
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_air_temperature
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_air_temperature
+            text:
+              name:
+                show: false
+              age_0:
+                content: AIR TEMPERATURE {console:layer.air_temperature.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_sea_temperature
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_sea_temperature
+            text:
+              name:
+                show: false
+              age_0:
+                content: SEA SURFACE TEMPERATURE {console:layer.sea_temperature.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_true_colour
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_true_colour
+            text:
+              name:
+                show: false
+              age_0:
+                content: TRUE COLOUR {console:layer.true_colour.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_pressure
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_pressure
+            text:
+              name:
+                show: false
+              age_0:
+                content: SEA LEVEL PRESSURE {console:layer.pressure.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_wind
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_wind
+            text:
+              name:
+                show: false
+              age_0:
+                content: WIND {console:layer.wind.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_air_quality
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_air_quality
+            text:
+              name:
+                show: false
+              age_0:
+                content: AIR QUALITY {console:layer.air_quality.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_radar_snow_north_america
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_radar_snow_north_america
+            text:
+              name:
+                show: false
+              age_0:
+                content: RADAR {console:layer.radar_snow_north_america.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_lightning_canada
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_lightning_canada
+            text:
+              name:
+                show: false
+              age_0:
+                content: LIGHTNING {console:layer.lightning_canada.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_cloud_forecast
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_cloud_forecast
+            text:
+              name:
+                show: false
+              age_0:
+                content: CLOUD FORECAST {console:layer.cloud_forecast.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_precipitation_forecast
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_precipitation_forecast
+            text:
+              name:
+                show: false
+              age_0:
+                content: CHANCE OF PRECIPITATION {console:layer.precipitation_forecast.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_wave_height
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_wave_height
+            text:
+              name:
+                show: false
+              age_0:
+                content: WAVE HEIGHT {console:layer.wave_height.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_fires
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_fires
+            text:
+              name:
+                show: false
+              age_0:
+                content: FIRES {console:layer.fires.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_sea_ice
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_sea_ice
+            text:
+              name:
+                show: false
+              age_0:
+                content: SEA ICE {console:layer.sea_ice.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_snow
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_snow
+            text:
+              name:
+                show: false
+              age_0:
+                content: SNOW COVER {console:layer.snow.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_water_vapour
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_water_vapour
+            text:
+              name:
+                show: false
+              age_0:
+                content: WATER VAPOUR {console:layer.water_vapour.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_smoke
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_smoke
+            text:
+              name:
+                show: false
+              age_0:
+                content: SMOKE {console:layer.smoke.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_dust
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_dust
+            text:
+              name:
+                show: false
+              age_0:
+                content: DUST {console:layer.dust.status}
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_age_alerts
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: a_alerts
+            text:
+              name:
+                show: false
+              age_0:
+                content: ALERTS {console:layer.weather_places_alerts_earth.status}
+                show:
+                  when:
+                    key: view.level
+                    below: 0.5
+                    default: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+              age_1:
+                content: ALERTS {console:layer.weather_places_alerts_region.status}
+                show:
+                  when:
+                    key: view.level
+                    above: 0.5
+                    below: 1.5
+                    default: false
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+              age_2:
+                content: ALERTS {console:layer.weather_places_alerts_area.status}
+                show:
+                  when:
+                    key: view.level
+                    above: 1.5
+                    below: 2.5
+                    default: false
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+              age_3:
+                content: ALERTS {console:layer.weather_places_alerts_streets.status}
+                show:
+                  when:
+                    key: view.level
+                    above: 2.5
+                    default: false
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 0
+                  right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
       - type: custom:lcards-button
         id: weather_places_showing
         console: weather_places
@@ -7601,7 +8314,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -7666,7 +8379,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -7729,7 +8442,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8581,7 +9294,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8646,7 +9359,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -8709,7 +9422,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -9565,7 +10278,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -9632,7 +10345,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -9697,7 +10410,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -10549,7 +11262,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -10614,7 +11327,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -10677,7 +11390,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
-        overlap: true
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -11467,6 +12180,7 @@ cards:
             color:
               default: transparent
               selected: var(--primary-background-color, black)
+        overlap: true
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -11520,6 +12234,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -11669,6 +12384,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -11817,6 +12533,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -11965,6 +12682,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -12111,6 +12829,7 @@ cards:
             color:
               default: transparent
               selected: var(--primary-background-color, black)
+        overlap: true
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -12164,6 +12883,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -12313,6 +13033,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -12461,6 +13182,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -12609,6 +13331,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -12755,6 +13478,7 @@ cards:
             color:
               default: transparent
               selected: var(--primary-background-color, black)
+        overlap: true
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -12808,6 +13532,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         color:
           default: theme:colors.ui.secondary
           selected: var(--lcars-orange, var(--lcards-orange-medium))
@@ -12957,6 +13682,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -13105,6 +13831,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -13253,6 +13980,7 @@ cards:
             color:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
+        overlap: spread
         pointer: true
         color:
           default: theme:colors.ui.secondary
@@ -16562,100 +17290,343 @@ cards:
           duration: 600
       - type: custom:lcards-layout-card
         id: weather_places_rail_fill
+        console: weather_places
         view_layout:
           grid-area: fill
           overflow: hidden
         layout:
-          grid-gap: 4px
+          scroll: true
+          glide_changes: false
+          grid-gap: 0px
           grid-template-columns: minmax(0, 1fr)
-          grid-template-rows: minmax(0, 11fr) 26px minmax(0, 1fr) 26px minmax(0, 10fr)
+          grid-template-rows: minmax(0, 1fr) 32px 32px 32px 32px 32px 32px 32px
           grid-template-areas: |-
-            "code_1"
-            "code_2"
-            "."
-            "code_3"
-            "code_4"
+            "rest"
+            "n_alerts_canada"
+            "n_alerts_germany"
+            "n_alerts_norway"
+            "n_alerts_united_states"
+            "n_enabled"
+            "n_lcards_demo_lightning"
+            "n_blitzortung"
+          areas:
+            n_alerts_canada:
+              visible:
+                when:
+                  key: alert.feeds.alerts_canada.enabled
+                  state: true
+                  default: true
+            n_alerts_germany:
+              visible:
+                when:
+                  key: alert.feeds.alerts_germany.enabled
+                  state: true
+                  default: false
+            n_alerts_norway:
+              visible:
+                when:
+                  key: alert.feeds.alerts_norway.enabled
+                  state: true
+                  default: false
+            n_alerts_united_states:
+              visible:
+                when:
+                  key: alert.feeds.alerts_united_states.enabled
+                  state: true
+                  default: false
+            n_enabled:
+              visible:
+                when:
+                  key: alert.feeds.enabled.count
+                  above: 0
+                  default: false
         cards:
           - type: custom:lcards-button
-            id: weather_places_rail_code_1
+            id: weather_places_rail_rest
             preset: filled
             min_height: 0
             view_layout:
-              grid-area: code_1
-              overflow: hidden
-            text:
-              name:
-                show: false
-              label:
-                content: 43-700
-                show: true
-                position: bottom-right
-                font_size: 16
-                color: theme:colors.card.topColor
+              grid-area: rest
             style:
               card:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
           - type: custom:lcards-button
-            id: weather_places_rail_code_2
+            id: weather_places_rail_n_alerts_canada
+            console: weather_places
             preset: filled
             min_height: 0
             view_layout:
-              grid-area: code_2
-              overflow: hidden
+              grid-area: n_alerts_canada
+              margin: 4px 0 0 0
             text:
               name:
                 show: false
               label:
-                content: 79-400
+                content: CANADA
                 show: true
-                position: bottom-right
+                position: center-left
                 font_size: 16
                 color: theme:colors.card.buttonOff
-            style:
-              card:
-                color:
-                  background: theme:colors.card.topColor
-          - type: custom:lcards-button
-            id: weather_places_rail_code_3
-            preset: filled
-            min_height: 0
-            view_layout:
-              grid-area: code_3
-              overflow: hidden
-            text:
-              name:
-                show: false
-              label:
-                content: 28-034
+                padding:
+                  left: 8
+                  right: 38
+                fit:
+                  max_lines: 1
+                  min_font_size: 16
+              count:
+                content: '{console:alert.feeds.alerts_canada.count}'
                 show: true
-                position: bottom-right
+                position: center-right
                 font_size: 16
-                color: theme:colors.card.topColor
+                color: var(--primary-text-color)
             style:
               card:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                drawer.alert: true
+                alert.order: feed
           - type: custom:lcards-button
-            id: weather_places_rail_code_4
+            id: weather_places_rail_n_alerts_germany
+            console: weather_places
             preset: filled
             min_height: 0
             view_layout:
-              grid-area: code_4
-              overflow: hidden
+              grid-area: n_alerts_germany
+              margin: 4px 0 0 0
             text:
               name:
                 show: false
               label:
-                content: 48-584
+                content: GERMANY
                 show: true
-                position: bottom-right
+                position: center-left
                 font_size: 16
-                color: theme:colors.card.topColor
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 8
+                  right: 38
+                fit:
+                  max_lines: 1
+                  min_font_size: 16
+              count:
+                content: '{console:alert.feeds.alerts_germany.count}'
+                show: true
+                position: center-right
+                font_size: 16
+                color: var(--primary-text-color)
             style:
               card:
                 color:
                   background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                drawer.alert: true
+                alert.order: feed
+          - type: custom:lcards-button
+            id: weather_places_rail_n_alerts_norway
+            console: weather_places
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: n_alerts_norway
+              margin: 4px 0 0 0
+            text:
+              name:
+                show: false
+              label:
+                content: NORWAY
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 8
+                  right: 38
+                fit:
+                  max_lines: 1
+                  min_font_size: 16
+              count:
+                content: '{console:alert.feeds.alerts_norway.count}'
+                show: true
+                position: center-right
+                font_size: 16
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                drawer.alert: true
+                alert.order: feed
+          - type: custom:lcards-button
+            id: weather_places_rail_n_alerts_united_states
+            console: weather_places
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: n_alerts_united_states
+              margin: 4px 0 0 0
+            text:
+              name:
+                show: false
+              label:
+                content: UNITED STATES
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 8
+                  right: 38
+                fit:
+                  max_lines: 1
+                  min_font_size: 16
+              count:
+                content: '{console:alert.feeds.alerts_united_states.count}'
+                show: true
+                position: center-right
+                font_size: 16
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                drawer.alert: true
+                alert.order: feed
+          - type: custom:lcards-button
+            id: weather_places_rail_n_enabled
+            console: weather_places
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: n_enabled
+              margin: 4px 0 0 0
+            text:
+              name:
+                show: false
+              label:
+                content: OTHER FEEDS
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 8
+                  right: 38
+                fit:
+                  max_lines: 1
+                  min_font_size: 16
+              count:
+                content: '{console:alert.feeds.enabled.count}'
+                show: true
+                position: center-right
+                font_size: 16
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+            tap_action:
+              action: set-state
+              values:
+                drawer.alert: true
+                alert.order: feed
+          - type: custom:lcards-button
+            id: weather_places_rail_n_lcards_demo_lightning
+            console: weather_places
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: n_lcards_demo_lightning
+              margin: 4px 0 0 0
+            text:
+              name:
+                show: false
+              label:
+                content: LCARDS DEMO LIGHTNING
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 8
+                  right: 38
+                fit:
+                  max_lines: 1
+                  min_font_size: 16
+              count:
+                content: '{console:events.lcards_demo_lightning.count}'
+                show: true
+                position: center-right
+                font_size: 16
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_rail_n_blitzortung
+            console: weather_places
+            preset: filled
+            min_height: 0
+            view_layout:
+              grid-area: n_blitzortung
+              margin: 4px 0 0 0
+            text:
+              name:
+                show: false
+              label:
+                content: LIGHTNING
+                show: true
+                position: center-left
+                font_size: 16
+                color: theme:colors.card.buttonOff
+                padding:
+                  left: 8
+                  right: 38
+                fit:
+                  max_lines: 1
+                  min_font_size: 16
+              count:
+                content: '{console:events.blitzortung.count}'
+                show: true
+                position: center-right
+                font_size: 16
+                color: var(--primary-text-color)
+            style:
+              card:
+                color:
+                  background: color-mix(in srgb, var(--lcars-card-top-color, var(--lcards-gray-dark)) 38%, var(--primary-background-color, black))
+              border:
+                radius: 0
+            tap_action:
+              action: none
       - type: custom:lcards-button
         id: weather_places_rail_cap_b
         preset: filled
@@ -16667,11 +17638,7 @@ cards:
             color:
               background: theme:colors.card.topColor
           border:
-            radius:
-              top_left: 0
-              top_right: 0
-              bottom_right: 0
-              bottom_left: 29
+            radius: 0
   - type: custom:lcards-layout-card
     id: weather_places_corner
     view_layout:
@@ -16686,22 +17653,19 @@ cards:
       grid-template-rows: minmax(0, 1fr)
       grid-template-areas: '"arm bend"'
     cards:
-      - type: custom:lcards-button
-        id: weather_places_rail_corner_arm
-        preset: filled
+      - type: custom:lcards-elbow
+        id: weather_places_corner_arm
         min_height: 0
+        elbow:
+          type: header-left
+          segment:
+            bar_width: 40
+            bar_height: 48
+            outer_curve: 32
+            inner_curve: 0
+            color: theme:colors.card.buttonOff
         view_layout:
           grid-area: arm
-        style:
-          card:
-            color:
-              background: theme:colors.card.buttonOff
-          border:
-            radius:
-              top_left: 38
-              top_right: 0
-              bottom_right: 0
-              bottom_left: 0
       - type: custom:lcards-elbow
         id: weather_places_corner_bend
         min_height: 0

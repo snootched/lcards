@@ -124,5 +124,8 @@ test('overlap: the point\'s, else its style\'s, else the card\'s; never a text k
   assert.equal(resolveLabel({ id: 'b', label: 'B', style: 'quiet' }, labels).overlap, false);
   assert.equal(resolveLabel({ id: 'c', label: 'C', style: 'quiet', overlap: true }, labels).overlap, true);
   assert.equal(resolveLabel({ id: 'd', label: 'D' }).overlap, false);
+  // spread: never hidden too, and its text moves
+  const both = (/** @type {any} */ p, l = labels) => { const r = resolveLabel({ id: 's', label: 'S', ...p }, l); return [r.overlap, r.spread]; };
+  assert.deepEqual([both({ overlap: 'spread' }), both({}), both({ overlap: true }, { overlap: 'spread' }), both({}, { styles: { minor: { overlap: 'spread' } } })], [[true, true], [true, false], [true, false], [true, true]]);
   assert.equal('overlap' in resolveLabel({ id: 'e', label: 'E' }, labels).fields[0].style, false);
 });

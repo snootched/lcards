@@ -161,6 +161,7 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
     style: spec.style,
     priority: spec.priority,
     overlap: spec.overlap,
+    spread: spec.spread,
     group: String(def.group ?? ''),
     marker,
     markerSize: mark.size,

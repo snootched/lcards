@@ -85,6 +85,7 @@ export const LABEL_OMITTED_KEYS = /** @type {const} */ ([
  * @property {any} color - the marker's colour: the point's, else the style's (plain or state map)
  * @property {LabelField[]} fields - in order: label first, then the point's own fields
  * @property {boolean} overlap - never hidden by another label (it still moves to a free side when it can)
+ * @property {boolean} spread - `overlap: spread`: never hidden, and its text moves off the others on a line from its point
  */
 
 /** @param {unknown} v */
@@ -183,9 +184,11 @@ export function resolveLabel(point, labelsCfg) {
     : Number(styled.priority ?? BUILTIN_LABEL_STYLES.minor.priority);
   // overlap: the point's, else its style's, else the card's
   const user = isObj(labelsCfg?.styles) && isObj(labelsCfg.styles[styleName]) ? labelsCfg.styles[styleName] : {};
-  const overlap = (point?.overlap ?? user.overlap ?? labelsCfg?.overlap) === true;
+  const over = point?.overlap ?? user.overlap ?? labelsCfg?.overlap;
+  const spread = over === 'spread';
+  const overlap = over === true || spread;
   // The marker: the point's colour, else its style's (a field's own colour is text only)
-  return { style: styleName, priority, color: pointColor ?? styled.color, fields, overlap };
+  return { style: styleName, priority, color: pointColor ?? styled.color, fields, overlap, spread };
 }
 
 /**

@@ -110,7 +110,8 @@ test('a street map that fails to start is started again by itself', async ({ pag
     await components(['map_tiles']);
     // no view moves and nothing is touched: it starts again about 5 seconds after it failed
     await expect.poll(async () => (await info(page)).street.shown, { timeout: 60_000 }).toBe(true);
-    expect((await info(page)).retries).toBe(0);
+    // (the picture is there a moment before the map says it is ready, which ends the tries)
+    await expect.poll(async () => (await info(page)).retries, { timeout: 10_000 }).toBe(0);
 });
 
 test('a street map whose tiles cannot be had says so, and draws when they can', async ({ page }) => {

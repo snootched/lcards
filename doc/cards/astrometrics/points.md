@@ -412,6 +412,7 @@ objects:
 - A label that moved keeps its new side while the scene turns, and goes back once its own side is clear.
 - Between two labels of the same priority, the nearer one wins.
 - `overlap: true` keeps a label from ever being hidden: it still moves to a free side when it can, else it shows over the other label. It suits a scene with few labels that must always show (compass letters, your home); in a busy galaxy, hiding the lower-priority labels keeps it readable.
+- `overlap: spread` keeps every label and moves its text off the others: to a free side of its point, else to the nearest free place beside it, on a line from the point. It suits places that lie close together, such as home and a town beside it on a globe. The markers stay where they are, and a tap on a text is a tap on its own point.
 
 ```yaml live
 type: custom:lcards-astrometrics-card
@@ -456,10 +457,10 @@ objects:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `priority` | number | by style | Which label wins when two overlap: higher wins. Overrides its style's |
-| `overlap` | boolean | the style's, else `labels.overlap` | Never hide this label when labels overlap |
-| `labels.overlap` | boolean | `false` | The same for every label on the card |
+| `overlap` | boolean or `spread` | the style's, else `labels.overlap` | `true`: never hide this label when labels overlap. `spread`: never hide it, and move its text to a free place, on a line from its point |
+| `labels.overlap` | boolean or `spread` | `false` | The same for every label on the card |
 | `labels.styles.<name>.priority` | number | - | The priority of labels in this style |
-| `labels.styles.<name>.overlap` | boolean | - | Labels in this style are never hidden |
+| `labels.styles.<name>.overlap` | boolean or `spread` | - | Labels in this style are never hidden; with `spread` their texts move apart |
 
 ### Labels on ships and planets
 
