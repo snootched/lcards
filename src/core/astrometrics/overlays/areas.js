@@ -115,6 +115,34 @@ export function feedState(set, service, now) {
   return now >= until ? tell('ok', true) : tell('ok', false, until);
 }
 
+/** The box round an outline, worked out once (an area's outline is never changed in place) @type {WeakMap<object, number[]>} */
+const boxes = new WeakMap();
+/** @param {number[][][][]} shape @returns {number[]} west, south, east, north */
+function shapeBox(shape) {
+  let box = boxes.get(shape);
+  if (!box) {
+    box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const polygon of shape) {
+      for (const [x, y] of polygon[0] ?? []) {
+        if (x < box[0]) box[0] = x;
+        if (y < box[1]) box[1] = y;
+        if (x > box[2]) box[2] = x;
+        if (y > box[3]) box[3] = y;
+      }
+    }
+    boxes.set(shape, box);
+  }
+  return box;
+}
+
+/**
+ * What the areas objects of one group work out together, kept for the rest of the frame: every
+ * object of a group that fills tells the same report (20 of them on a console with five feeds and
+ * four levels), and working it out goes through every area in force for every place.
+ * @type {WeakMap<object, Map<string, { sources: any[], peers: any[], all: any[], known: any[], reports: Map<string, any> }>>}
+ */
+const groupFrames = new WeakMap();
+
 /** An alert with no outline speaks for one place: it lies over the places this near to it, km */
 export const AT_KM = 10;
 
@@ -125,6 +153,9 @@ export const AT_KM = 10;
  */
 export function areaHolds(area, lon, lat) {
   if (!area.shape?.length) return Array.isArray(area.at) && Math.hypot((lon - area.at[0]) * Math.cos((lat * Math.PI) / 180), lat - area.at[1]) * 111.2 <= AT_KM;
+  // (its box first: a place is outside nearly every area there is, and an outline has hundreds of points)
+  const box = shapeBox(area.shape);
+  if (lon < box[0] || lon > box[2] || lat < box[1] || lat > box[3]) return false;
   const inside = (/** @type {number[][]} */ ring) => {
     let hit = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -417,20 +448,43 @@ export function buildAreas(cfg, ctx) {
    */
   const listed = (peers, of) => (of ? mergeAreas(peers.filter((x) => x.feed === of).map((x) => x.inForce)) : inMapView(mergeAreas(peers.map((x) => x.inForce))));
 
+  /**
+   * The group's areas now, shared by its objects for the rest of this frame (groupFrames): good while
+   * every feed's areas are the ones they were worked out from.
+   */
+  const groupNow = () => {
+    const scene = /** @type {object} */ (ctx.objects?.() ?? ctx), members = group();
+    const name = `${ctx.areaConsole?.(cfg) ?? cfg.console ?? ''}|${cfg.select_key}`;
+    const sources = members.flatMap((o) => o.areaSources?.() ?? []);
+    let frames = groupFrames.get(scene);
+    if (!frames) groupFrames.set(scene, frames = new Map());
+    let now = frames.get(name);
+    if (!now || now.sources.length !== sources.length || now.sources.some((v, i) => v !== sources[i])) {
+      const peers = members.map((o) => o.areasNow());
+      now = { sources, peers, all: mergeAreas(peers.map((x) => x.inForce)), known: mergeAreas(peers.map((x) => x.known)), reports: new Map() };
+      frames.set(name, now);
+      const kept = now;
+      queueMicrotask(() => { if (frames.get(name) === kept) frames.delete(name); });
+    }
+    return now;
+  };
+
   /** Tell the card what is in force: how many, which of them cover the place it watches, the list (it writes them to the console) */
   const tell = () => {
     if (typeof cfg.select_key !== 'string') return;
     const { at, each, key } = placesNow();
     placeWas = key;
-    const peers = group().map((o) => o.areasNow());
+    const { peers, all, known, reports } = groupNow();
     const place = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
-    const all = mergeAreas(peers.map((x) => x.inForce));
     // (alerts are not recorded: before now nothing says what was in force, and a count of those that had begun would read as one)
     const past = choiceNow().at < Date.now() - PAST_MS;
     // (a feed that never answered has no count, and with none known the whole is not 0)
     const count = past || (!all.length && peers.some((x) => x.unread)) ? null : all.length;
     const ofFeed = (/** @type {any} */ x) => (past || (x.unread && !x.inForce.length) ? null : all.filter((a) => x.of.includes(a.feed)).length);
-    const report = { past, waiting: Object.values(Object.assign({}, ...peers.map((x) => x.waiting))).reduce((/** @type {number} */ sum, /** @type {any} */ n) => sum + n, 0), ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(peers, onlyNow()), order), count, feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: ofFeed(x), enabled: x.enabled }])) };
+    const of = onlyNow(), asked = `${key}|${order}|${of}|${JSON.stringify(view)}`;
+    let made = reports.get(asked);
+    if (!made) reports.set(asked, made = areasReport(all, place, known, /** @type {any} */ (each), listed(peers, of), order));
+    const report = { past, waiting: Object.values(Object.assign({}, ...peers.map((x) => x.waiting))).reduce((/** @type {number} */ sum, /** @type {any} */ n) => sum + n, 0), ...made, count, feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: ofFeed(x), enabled: x.enabled }])) };
     // (its hours are written as hours from now: told again as they pass, when the feed is received again)
     const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
     if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
@@ -603,6 +657,8 @@ export function buildAreas(cfg, ctx) {
   };
   /** Whether one of its areas is the selected one */
   /** @type {any} */ (out).hasSelected = () => selected !== null;
+  /** What its part of the group's areas is worked out from: each feed's areas, its state and what it waits for, and the scene's time */
+  /** @type {any} */ (out).areaSources = () => [choiceNow().at, ...[...watched.keys()].flatMap((f) => { const set = feedNow(f); return [f, set.areas, set.status, set.fetched, set.waiting]; })];
   /** What it adds to its group's list: its areas in force and all it has, whether its feed is switched on (null: not known yet) */
   /** @type {any} */ (out).areasNow = () => {
     const areas = allAreas(), known = chooseAreas(areas, { kinds, minSeverity, at: NaN });
