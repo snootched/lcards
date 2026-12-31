@@ -103,6 +103,32 @@ test('Escape with something to lose asks first; with nothing to lose it is left 
     await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__events)).toEqual([['config-changed', false], ['closed', false]]);
 });
 
+test('Cancel and the close button ask first with something to lose, and leave at once with nothing', async ({ page }) => {
+    // (they left at once before 2026-12-31: one click threw a whole layout's changes away)
+    const question = page.locator('ha-dialog:has-text("is not saved yet")');
+    const events = () => page.evaluate(() => /** @type {any} */ (window).__events);
+    for (const button of ['cancel', 'close']) {
+        // nothing changed: it leaves, no question
+        await open(page);
+        await action(page, button);
+        await expect.poll(events).toEqual([['config-changed', false], ['closed', false]]);
+        expect(await question.count()).toBe(0);
+        // something changed: it asks; Stay keeps the Studio and what was changed
+        await open(page);
+        await answer(page, 'text_size', 'large');
+        await action(page, button);
+        await question.locator('ha-button:has-text("Stay")').click();
+        expect(await events()).toEqual([]);
+        expect(await page.evaluate(() => /** @type {any} */ (window).__studio._changed)).toBe(true);
+        await page.evaluate(() => document.querySelectorAll('body > ha-dialog').forEach((d) => d.remove()));
+        // and Leave leaves, with the layout as it was
+        await action(page, button);
+        await page.locator('ha-dialog:has-text("is not saved yet") ha-button:has-text("Leave")').last().click();
+        await expect.poll(events).toEqual([['config-changed', false], ['closed', false]]);
+        await page.evaluate(() => { document.querySelectorAll('body > ha-dialog').forEach((d) => d.remove()); /** @type {any} */ (window).__studio.remove(); });
+    }
+});
+
 test('a console the integration refuses: Save still saves, and says what was not kept and what to do', async ({ page }) => {
     await open(page);
     await answer(page, 'console_id', 'walk_c');

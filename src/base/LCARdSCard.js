@@ -1492,6 +1492,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (!this._sizeMeasured) this._containerSize = null;
         let firstMeasure = true;
         let firstMeasureQueued = false;
+        /** The last size seen was none: the card was not on the page */
+        let offPage = false;
 
         // Persist callback reference so it can be restored on reconnect
         this._autoSizingCallback = onResize;
@@ -1517,6 +1519,11 @@ export class LCARdSCard extends LCARdSNativeCard {
 
             const applySize = () => {
                 if (!this.isConnected) return;
+                // Not on the page (its area of a layout is closed, a hidden tab): no size to draw at.
+                // The card keeps the one it had, so it is right the moment it shows again. (Taking
+                // 0 by 0 drew every card of a drawer at that size, and each opening showed them so
+                // until the resize below caught up: squeezed text for a third of a second, 2026-12-31.)
+                if (width === 0 && height === 0) return;
 
                 // Only process if size actually changed (2 px hysteresis to absorb
                 // Android viewport jitter without masking real layout changes).
@@ -1665,15 +1672,24 @@ export class LCARdSCard extends LCARdSNativeCard {
                                 this.requestUpdate();
                             }
                         } else {
-                            // Element not yet visible (e.g. hidden tab, loading overlay).
-                            // Fall back to the ROb-captured value so we don't stay blank.
+                            // Element not yet visible (e.g. hidden tab, loading overlay, a closed
+                            // area): the size it gets when it shows is taken at once (offPage).
+                            offPage = true;
                             applySize();
                         }
                     }
                 });
             } else {
                 clearTimeout(_roDebounceTimer);
-                _roDebounceTimer = setTimeout(applySize, 150);
+                if (width === 0 && height === 0) { offPage = true; return; }
+                // On the page again, or for the first time: drawn at its size in the frame that shows
+                // it. Only a resize of a card that shows is gathered (a window being dragged).
+                if (offPage || !this._sizeMeasured) {
+                    offPage = false;
+                    applySize();
+                } else {
+                    _roDebounceTimer = setTimeout(applySize, 150);
+                }
             }
         });
 

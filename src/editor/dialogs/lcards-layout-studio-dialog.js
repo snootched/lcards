@@ -647,6 +647,10 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 @closed=${this._onDialogClosed}
                 flexcontent
                 header-title="Layout Studio">
+                <!-- (its own close button: the dialog's closes at once, with no way to ask first) -->
+                <ha-icon-button slot="headerNavigationIcon" data-action="close" .label=${'Close'} @click=${() => this._leave()}>
+                    <ha-icon icon="mdi:close"></ha-icon>
+                </ha-icon-button>
 
                 <div class="dialog-content">
                     <div class="studio-layout">
@@ -698,7 +702,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 </div>
 
                 <ha-dialog-footer slot="footer">
-                    <ha-button slot="secondaryAction" appearance="plain" @click=${this._handleCancel}>
+                    <ha-button slot="secondaryAction" appearance="plain" data-action="cancel" @click=${() => this._leave()}>
                         Cancel
                     </ha-button>
                     <ha-button slot="primaryAction" variant="brand" ?disabled=${!!this._trying} @click=${this._handleSave}>
@@ -1191,14 +1195,31 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         if (this._pickerDialog?.open || inside.some((n) => /^(ha|wa)-(dialog|dropdown|popup|popover|select|bottom-sheet|generic-picker)$/i.test(n.tagName ?? '') && (n.open || n.active || n._opened))) return;
         e.preventDefault();
         e.stopPropagation();
-        this._asking = true;
-        const leave = await showConfirmDialog({
-            title: 'Leave without saving?',
-            message: 'What you changed in the Layout Studio is not saved yet.',
-            confirmText: 'Leave', dismissText: 'Stay', destructive: true, startEl: this
-        });
-        this._asking = false;
-        if (leave) this._handleCancel();
+        await this._leave();
+    }
+
+    /**
+     * Leave without saving: Cancel, the close button in the header, and Escape. With something to
+     * lose it asks first, whichever way was taken (Cancel and the close button left at once before
+     * 2026-12-31, and a whole layout's changes went with one click).
+     * @returns {Promise<boolean>} whether the Studio was left
+     * @private
+     */
+    async _leave() {
+        if (this._handled) return true;
+        if (this._asking) return false;
+        if (this._changed) {
+            this._asking = true;
+            const leave = await showConfirmDialog({
+                title: 'Leave without saving?',
+                message: 'What you changed in the Layout Studio is not saved yet.',
+                confirmText: 'Leave', dismissText: 'Stay', destructive: true, startEl: this
+            });
+            this._asking = false;
+            if (!leave) return false;
+        }
+        this._handleCancel();
+        return true;
     }
 
     _handleCancel() {

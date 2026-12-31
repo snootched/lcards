@@ -194,6 +194,13 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     // (header, layers, map, rail, deck, timeline, and a band and an alert drawer where a feed covers this home)
     await expect.poll(() => studio.locator('ha-tab-group-tab[value^="card-"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
     await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
+    // (with something to lose Cancel asks first, as Escape does, since 2026-12-31: Stay keeps the Studio, Leave leaves)
+    const leave = page.locator('ha-dialog:has-text("is not saved yet")');
+    await leave.locator('ha-button:has-text("Stay")').click();
+    await page.waitForTimeout(400);
+    await expect(studio).toHaveCount(1);
+    await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
+    await leave.locator('ha-button:has-text("Leave")').last().click();
     await expect(studio).toHaveCount(0);
     await page.waitForTimeout(600);
     expect((await held(page)).held).toEqual(before);

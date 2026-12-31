@@ -603,7 +603,9 @@ export function buildAreas(cfg, ctx) {
     // an area comes into force or ends as the scene clock moves
     const date = ctx.date?.() ?? Date.now();
     // (the place it watches moved: another one was selected; or a named place did: a zone was moved)
-    if ((cfg.place !== undefined || placeNames) && typeof cfg.select_key === 'string' && placesNow().key !== placeWas) due = true;
+    // (told again, not drawn again: which areas cover a place is in the report, the outlines are the same.
+    // Drawing them again for every object made selecting a place wait for 20 fills, 2026-12-31)
+    if ((cfg.place !== undefined || placeNames) && typeof cfg.select_key === 'string' && placesNow().key !== placeWas) tell();
     if (typeof cfg.select_key === 'string' && viewMoved()) tell();
     if (due || h !== placedOn || key !== placedKey || date < span[0] || date >= span[1]) { placedKey = key; fill(); }
     // the feed was received again, went out of date, or fails: the card reads the source tags again
