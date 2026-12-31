@@ -51,6 +51,7 @@ import { LayoutEntrance } from '../views/layout-entrance.js';
 import { LayoutAreaTargets } from '../views/layout-area-targets.js';
 import { LayoutAreaVisible, areaVisibleStyles } from '../views/layout-area-visible.js';
 import { LayoutScroll, layoutScrollStyles } from '../views/layout-scroll.js';
+import { handHassDown } from '../utils/hass-snapshot.js';
 
 export class LCARdSLayoutCard extends LitElement {
 
@@ -77,6 +78,14 @@ export class LCARdSLayoutCard extends LitElement {
         this.editing   = false;
         this.preview   = false;
         this._cardElements = [];
+        /** Its cards are not made yet (_buildChildren) */
+        this._buildWaits = false;
+        /** Built in idle turns: how many of its cards are placed so far; null: all of them @type {number | null} */
+        this._placeUpTo = null;
+        /** @type {Promise<void> | null} its cards are being made */
+        this._making = null;
+        /** @type {MutationObserver | null} watches the closed area above for its opening */
+        this._watchClosed = null;
         this._helpers  = null;
         /** @type {{ mql: MediaQueryList, handler: () => void }[]} */
         this._mediaQueryLists = [];
@@ -112,6 +121,8 @@ export class LCARdSLayoutCard extends LitElement {
         if (this.hasUpdated) this._syncAreaTargets();
         if (this.hasUpdated) this._syncAreaVisible();
         if (this.hasUpdated) this._syncScroll();
+        // (the layout above marks a closed area's cards right after it places them: a turn later it is known)
+        if (this._buildPending()) queueMicrotask(() => { if (this.isConnected) this._settleBuild(); });
     }
 
     disconnectedCallback() {
@@ -123,6 +134,9 @@ export class LCARdSLayoutCard extends LitElement {
         this._areaTargets.clear();
         this._areaVisible.clear();
         this._scroll.clear();
+        this._watchClosed?.disconnect();
+        this._watchClosed = null;
+        buildLater.delete(this);
     }
 
     /** `layout.scroll`: the marks at the edges and the cards that come into view; not in the picker or the Layout Studio's grid editor. */
@@ -316,13 +330,102 @@ export class LCARdSLayoutCard extends LitElement {
     // Children
     // ─────────────────────────────────────────────────────────────────────────
 
-    async _buildChildren() {
+    /**
+     * Build the cards, now or later: later while the card sits in a closed area of a layout above
+     * it (buildLater). Never while a dashboard or the Layout Studio edits it, where every area is open.
+     */
+    _buildChildren() {
+        this._buildWaits = true;
+        this._placeUpTo = null;
+        if (this.isConnected) this._settleBuild();
+        // (not placed yet: whether its area is closed is known once it is, connectedCallback)
+    }
+
+    /**
+     * The closed area of a layout above that holds this card, however many layouts up: a layout card
+     * in an open area of a closed drawer shows as little as the drawer.
+     * @returns {Element | null}
+     * @private
+     */
+    _closedAbove() {
+        if (this.preview || this.editing || this._inPicker) return null;
+        for (let el = /** @type {Element | null} */ (this); el;) {
+            const closed = el.closest('[data-lcards-area-closed]');
+            if (closed) return closed;
+            const root = el.getRootNode();
+            el = root instanceof ShadowRoot ? root.host : null;
+        }
+        return null;
+    }
+
+    /** Whether cards of it are still to be made or placed @returns {boolean} @private */
+    _buildPending() {
+        return this._buildWaits || this._placeUpTo !== null || !!this._making;
+    }
+
+    /** Build now where the card shows; where it does not, when its area opens or in idle turns @private */
+    _settleBuild() {
+        this._watchClosed?.disconnect();
+        this._watchClosed = null;
+        if (!this._buildPending()) { buildLater.delete(this); return; }
+        const closed = this._closedAbove();
+        if (!closed) { this._finishBuild(); return; }
+        this._watchClosed = new MutationObserver(() => this._settleBuild());
+        this._watchClosed.observe(closed, { attributes: true, attributeFilter: ['data-lcards-area-closed'] });
+        buildLater.add(this);
+        queueBuildLater(BUILD_LATER_AFTER_MS);
+    }
+
+    /** Everything that waited, at once: the card shows now */
+    _finishBuild() {
+        buildLater.delete(this);
+        this._watchClosed?.disconnect();
+        this._watchClosed = null;
+        if (this._buildWaits) {
+            this._buildWaits = false;
+            this._buildChildrenNow();
+            return;
+        }
+        const place = () => { if (this._placeUpTo !== null) { this._placeUpTo = null; this._placeCards(); } };
+        if (this._making) this._making.then(place);
+        else place();
+    }
+
+    /**
+     * One step of building in idle turns: the first makes the cards (a wrapper each, nothing built in
+     * it yet), each one after places a few more in the grid, where they build what they hold.
+     * @returns {boolean} whether every card is placed
+     */
+    _buildStep() {
+        if (this._buildWaits) {
+            this._buildWaits = false;
+            this._placeUpTo = 0;
+            this._making = this._makeChildren().then(() => { this._making = null; });
+            return false;
+        }
+        if (this._making) return false;
+        if (this._placeUpTo === null) return true;
+        this._placeUpTo += BUILD_LATER_STEP;
+        if (this._placeUpTo >= (this._cardElements?.length ?? 0)) this._placeUpTo = null;
+        this._placeCards();
+        if (this._placeUpTo !== null) return false;
+        this._watchClosed?.disconnect();
+        this._watchClosed = null;
+        return true;
+    }
+
+    /** Make a card element for each card of the config (not placed yet) @private */
+    async _makeChildren() {
         if (!this._helpers && window.loadCardHelpers) {
             try { this._helpers = await window.loadCardHelpers(); } catch { /* ignore */ }
         }
         const cards = this._config?.cards ?? [];
         this._cardElements = cards.map((cfg) => this._createChild(cfg));
         this._propagateHass();
+    }
+
+    async _buildChildrenNow() {
+        await this._makeChildren();
         this.requestUpdate();
         this.updateComplete.then(() => this._placeCards());
     }
@@ -338,7 +441,7 @@ export class LCARdSLayoutCard extends LitElement {
                 const el = document.createElement('hui-card');
                 el.config = cardConfig;
                 el.preview = this.preview;
-                if (this._hass) el.hass = this._hass;
+                if (this._hass) handHassDown(el, this._hass);
                 return el;
             }
             if (this._helpers?.createCardElement) {
@@ -370,8 +473,9 @@ export class LCARdSLayoutCard extends LitElement {
 
     _propagateHass() {
         if (!this._hass) return;
+        // (a hui-card takes a batch of state changes from Home Assistant itself: handHassDown)
         for (const el of this._cardElements ?? []) {
-            try { el.hass = this._hass; } catch { /* ignore */ }
+            try { handHassDown(el, this._hass); } catch { /* ignore */ }
         }
         this._applyFallbackVisibility();
     }
@@ -418,6 +522,8 @@ export class LCARdSLayoutCard extends LitElement {
             for (const el of this._cardElements ?? []) el.preview = this.preview;
         }
         if (changed.has('preview') || changed.has('editing')) this._applyFallbackVisibility();
+        // (edited: every area is open, so cards that waited for theirs are built)
+        if ((changed.has('preview') || changed.has('editing')) && this._buildPending()) this._settleBuild();
         if (changed.has('_config') || changed.has('preview') || changed.has('editing')) this._syncAreaVisible();
 
         // The parent grid's fitted-cell mark (inFittedCell) changed since the last
@@ -477,7 +583,8 @@ export class LCARdSLayoutCard extends LitElement {
             applyGridItemHeight(cardEl, childCfg);
         });
         // cards already in place stay put (no disconnect and reconnect, #409)
-        placeGridChildren(grid, this._cardElements ?? [], surfaces);
+        // (built in idle turns: only the cards placed so far, _buildStep)
+        placeGridChildren(grid, this._placeUpTo === null ? this._cardElements ?? [] : (this._cardElements ?? []).slice(0, this._placeUpTo), surfaces);
         this._applyVisibilityTracks();
         if (this.preview || this.editing) this._entrance.cancel();
         else this._runEntrance();
@@ -506,3 +613,38 @@ export class LCARdSLayoutCard extends LitElement {
         }
     `];
 }
+/**
+ * Layout cards whose own cards are built later: a layout card in a closed area (a drawer, a view
+ * of a deck) shows nothing, and building what is in it at load was most of what a console of
+ * drawers cost to open (644 cards, 40 on the screen, 2026-12-31). Such a card builds when its
+ * area opens, or here: a few cards at a time while the page has nothing else to do, so a drawer
+ * is ready before it is first opened and the first frames belong to what shows.
+ * @type {Set<LCARdSLayoutCard>}
+ */
+const buildLater = new Set();
+/** @type {any} */
+let buildLaterTimer = 0;
+/** After the last card joined: the page's own load comes first, ms */
+const BUILD_LATER_AFTER_MS = 1200;
+/** How many cards a step places: a few, so no frame is long while the rest of the console is in use */
+const BUILD_LATER_STEP = 3;
+
+function buildNextLater() {
+    buildLaterTimer = 0;
+    const next = buildLater.values().next().value;
+    if (!next) return;
+    // a step: its cards are made, then a few of them are placed (what a placed card builds comes in the turns after)
+    if (next._buildStep()) buildLater.delete(next);
+    if (buildLater.size) requestAnimationFrame(() => queueBuildLater(0));
+}
+
+/** @param {number} after - ms to wait first */
+function queueBuildLater(after) {
+    clearTimeout(buildLaterTimer);
+    buildLaterTimer = setTimeout(() => {
+        const idle = /** @type {any} */ (window).requestIdleCallback;
+        if (typeof idle === 'function') idle(buildNextLater, { timeout: 2000 });
+        else buildNextLater();
+    }, after);
+}
+
