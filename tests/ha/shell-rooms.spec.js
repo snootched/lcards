@@ -28,6 +28,8 @@ test.beforeAll(async () => {
     await ensureHelpers(client, {
         [ROOM]: { type: 'input_select/create', name: 'LCARdS Test Room', options: Object.values(TEST_ROOMS.areas) },
     });
+    // (one made before the areas were renamed still offers the old names)
+    await client.call({ type: 'input_select/update', input_select_id: ROOM.split('.')[1], name: 'LCARdS Test Room', options: Object.values(TEST_ROOMS.areas) });
     const dashboards = await client.call({ type: 'lovelace/dashboards/list' });
     if (!dashboards.some((d) => d.url_path === DASHBOARD)) {
         await client.call({

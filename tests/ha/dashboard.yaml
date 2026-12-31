@@ -881,6 +881,26 @@ views:
           label:
             content: "MODE {{ states.input_select.lcards_test_mode.state | upper }}"
             show: true
+  # HA-LCARS compatibility (ha-lcars.spec.js): stock cards with the theme's classes, no LCARdS card.
+  - title: HA-LCARS
+    path: ha-lcars
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: markdown
+            content: HEADER
+            uix: { class: header-left }
+          - type: entities
+            uix: { class: middle-left }
+            entities: [sun.sun]
+          - type: markdown
+            content: FOOTER
+            uix: { class: footer-left }
+      - type: button
+        entity: sun.sun
+        uix: { class: button-lozenge-right }
+      - type: tile
+        entity: sun.sun
   # UIX theme styles (reports/perf-open, O0): LCARdS cards (the layout card too) opt out of the theme's
   # card styles (src/utils/uix-theme.js); other people's cards keep them, also inside an
   # elbow (symbiont) and a layout card; a card's own uix: block still applies.

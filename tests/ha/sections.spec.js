@@ -6,7 +6,7 @@
  * Home Assistant lists all three under Community sections in Create section.
  */
 import { test, expect } from '@playwright/test';
-import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestRooms, ensureTestPower, GALLERY_HELPERS, TEST_POWER } from './ha-client.mjs';
+import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestRooms, ensureTestPower, GALLERY_HELPERS, TEST_POWER, TEST_ROOMS } from './ha-client.mjs';
 
 const TOKEN = readToken();
 const DASH = 'lcards-test-sections';
@@ -70,7 +70,7 @@ test('LCARS sections: each renders its entities, in both looks; all three are in
     await expect.poll(async () => (await read()).length, { timeout: 30_000 }).toBe(4);
     await expect.poll(async () => (await read())[1].entities.length, { timeout: 15_000 }).toBe(2);
     const [readings, gauges, controls, picardControls] = await read();
-    expect(readings.title).toBe('LCARDS TEST BRIDGE');
+    expect(readings.title).toBe(TEST_ROOMS.areas.bridge.toUpperCase());
     expect(readings.rows).toEqual(['sensor.lcards_test_bridge_temperature', 'sensor.lcards_test_bridge_humidity', ...bridgePower]);
     expect(gauges).toMatchObject({ title: 'LEVELS', entities: numbers });
     expect(controls.entities).toEqual([...toggles, 'light.lcards_test_lamp']);

@@ -296,7 +296,10 @@ test('Use: what a feed asked for and holds is counted, with the limits; administ
     // (the refresh may be answered with nothing new: then it is one more request, one more unchanged answer, and no more bytes)
     expect(day[1]).toBeGreaterThanOrEqual(before[1]);
     expect(day[2] + day[3]).toBeGreaterThan(before[2] + before[3]);
-    expect(stats.limits).toMatchObject({ requests_per_day: 2000, requests_per_minute: 30, alert_checks_per_day: 600 });
+    // (a development catalogue may raise the daily limits, never lower them)
+    expect(stats.limits.requests_per_minute).toBe(30);
+    expect(stats.limits.requests_per_day).toBeGreaterThanOrEqual(2000);
+    expect(stats.limits.alert_checks_per_day).toBeGreaterThanOrEqual(600);
     const held = stats.cache.find((c) => c.layer === 'test_clouds' && c.source === 'test_source');
     expect(held.frames).toBeGreaterThan(0);
     expect(held.needs_frames).toBeGreaterThan(0);
@@ -403,8 +406,10 @@ test('the Layers sub-tab: tiles with the layers that are on first; a pick shows 
     // search, by typing; then a filter chip
     await tab.locator('ha-input.search input').first().click();
     await page.keyboard.type('test rain');
-    await expect(tab.locator('.tile')).toHaveCount(1);
+    // (a radar layer is found by "rain" too)
+    await expect(tab.locator('.tile')).toHaveCount(2);
     await expect(tile('test_rain')).toBeVisible();
+    await expect(tile('test_radar')).toBeVisible();
     await page.keyboard.press('Control+A');
     await page.keyboard.type('nothing has this name');
     await expect(tab.locator('[data-no-layers]')).toBeVisible();
@@ -470,6 +475,8 @@ test('Usage: totals, a tile per provider and per layer, the picked tile\'s chart
     test.setTimeout(150_000);
     const probe = await admin.call({ type: 'lcards/weather/stats' }).catch((e) => e);
     test.skip(probe?.code === 'unknown_command', 'this Home Assistant runs the integration from before the counters: restart it');
+    // (a development catalogue may raise the daily limits)
+    const { requests_per_day: daily, alert_checks_per_day: checks } = probe.limits, most = daily.toLocaleString('en-US');
     const live = await admin.subscribe({ type: 'lcards/weather/stats/subscribe' }, () => {}).then((stop) => { held.push(stop); return true; }, () => false);
     await settings({ layers: { test_clouds: { enabled: true }, test_rain: { enabled: true } } });
     await hold(['test_clouds', 'test_rain']);
@@ -512,24 +519,24 @@ test('Usage: totals, a tile per provider and per layer, the picked tile\'s chart
     await expect(use.locator('[data-total="received"] .total-value')).toHaveText(/ (MB|KB)$/);
     // requests to the suite's own provider (its tile picked): the last 24 hours as a line against the limit, on one scale with the bars
     const host = use.locator(`[data-use-host$=":${FIXTURE_PORT}"]`);
-    await expect(host.locator('.facts').filter({ hasText: 'requests' })).toHaveText(/^[\d,]+ of 2,000 requests$/);
+    await expect(host.locator('.facts').filter({ hasText: 'requests' })).toHaveText(new RegExp(`^[\\d,]+ of ${most} requests$`));
     await host.click();
     await expect.poll(() => drawn('requests'), { timeout: 40_000 }).not.toBeNull();
     await expect.poll(async () => (await drawn('requests')).series.find((s) => s.name === 'Last 24 hours')?.last ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
     const requests = await drawn('requests');
     expect(requests.slots).toBe(48);
-    expect(requests.series.find((s) => s.name === 'Last 24 hours')).toMatchObject({ type: 'line', mark: { yAxis: 2000 }, label: 'Limit: 2,000 in 24 hours' });
-    expect(requests.series.find((s) => s.name === 'Alert checks, last 24 hours').mark).toEqual({ yAxis: 600 });
+    expect(requests.series.find((s) => s.name === 'Last 24 hours')).toMatchObject({ type: 'line', mark: { yAxis: daily }, label: `Limit: ${most} in 24 hours` });
+    expect(requests.series.find((s) => s.name === 'Alert checks, last 24 hours').mark).toEqual({ yAxis: checks });
     await page.screenshot({ path: 'test-results/weather-use.png', fullPage: true });
     // 30 days: a day's bar against the day's limit
     await use.locator('.use-span ha-button', { hasText: '30 days' }).click();
     await expect.poll(async () => (await drawn('requests')).slots, { timeout: 10_000 }).toBe(30);
-    expect((await drawn('requests')).series[0].label).toBe('Limit: 2,000 a day');
+    expect((await drawn('requests')).series[0].label).toBe(`Limit: ${most} a day`);
     await use.locator('.use-span ha-button', { hasText: '48 hours' }).click();
     await expect.poll(async () => (await drawn('requests')).slots, { timeout: 10_000 }).toBe(48);
     // the limits in words, and a tile per layer: picked, its own charts and its cache with Clear
     await use.locator('lcards-form-section[data-section="limits"]').getByText('Limits', { exact: true }).first().click();
-    await expect(use.locator('lcards-form-section[data-section="limits"]')).toContainText('at most 2,000 requests in 24 hours');
+    await expect(use.locator('lcards-form-section[data-section="limits"]')).toContainText(`at most ${most} requests in 24 hours`);
     const more = use.locator('[data-action="use-more"]');
     if (await more.count()) await more.click();
     const row = use.locator('[data-use="test_clouds|test_source"]');

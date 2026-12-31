@@ -140,7 +140,8 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     // what Home Assistant holds for the card: the console's grid, with this card's own place kept
     await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
     const { held: card, editor } = await held(page);
-    expect(editor).toEqual(card);
+    // (the HACS layout-card, where installed, takes view_layout out of every card editor and gives it back to the dialog)
+    expect({ view_layout: card.view_layout, ...editor }).toEqual(card);
     expect(card.type).toBe('custom:lcards-layout-card');
     expect(card.view_layout).toEqual({ 'grid-area': 'main' });
     expect(card.layout['grid-template-areas']).toContain('"rail header');
