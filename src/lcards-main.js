@@ -643,7 +643,9 @@ window.lcards.setAlertMode = async (mode, opts = {}) => {
   if (hass && typeof hass.callService === 'function') {
     window.lcards.core.themeManager.updateHass(hass);
   } else if (mode === 'green_alert') {
-    lcardsLog.warn('⚠️ [LCARdS] HASS connection not available - green alert theme reload may fail', {
+    // (before the first card's hass the core holds its startup stub, which says it is not connected:
+    // the theme manager gets the real one with that card. Seen on about 3 loads in 10, 2026-12-31)
+    lcardsLog[hass && hass.connected === false ? 'debug' : 'warn']('⚠️ [LCARdS] HASS connection not available - green alert theme reload may fail', {
       hasHass: !!hass,
       hassType: hass ? typeof hass : 'undefined',
       hasCallService: !!(hass && hass.callService),

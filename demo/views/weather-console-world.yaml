@@ -24679,6 +24679,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color:
                   map_range:
                     key: drawer.layers
@@ -24715,6 +24717,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color: theme:colors.card.buttonOn
             style:
               card:
@@ -24805,6 +24809,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color:
                   map_range:
                     key: drawer.marks
@@ -24841,6 +24847,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color: theme:colors.card.buttonOn
             style:
               card:
@@ -24919,6 +24927,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color:
                   map_range:
                     key: drawer.place
@@ -24956,6 +24966,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color: theme:colors.card.buttonOn
             style:
               card:
@@ -25040,6 +25052,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color:
                   map_range:
                     key: alert.count
@@ -25073,6 +25087,8 @@ cards:
                 show: true
                 position: bottom-right
                 font_size: 20
+                fit:
+                  max_lines: 1
                 color:
                   map_range:
                     key: alert.count
@@ -28174,6 +28190,7 @@ cards:
                     font_size: 18
                     fit:
                       max_lines: 1
+                      min_font_size: 8
                     color:
                       map_range:
                         key: deck.view
@@ -28224,6 +28241,7 @@ cards:
                     font_size: 18
                     fit:
                       max_lines: 1
+                      min_font_size: 8
                     color:
                       map_range:
                         key: deck.view
@@ -28274,6 +28292,7 @@ cards:
                     font_size: 18
                     fit:
                       max_lines: 1
+                      min_font_size: 8
                     color:
                       map_range:
                         key: deck.view
@@ -28324,6 +28343,7 @@ cards:
                     font_size: 18
                     fit:
                       max_lines: 1
+                      min_font_size: 8
                     color:
                       map_range:
                         key: deck.view
@@ -28374,6 +28394,7 @@ cards:
                     font_size: 18
                     fit:
                       max_lines: 1
+                      min_font_size: 8
                     color:
                       map_range:
                         key: deck.view
@@ -48555,11 +48576,11 @@ cards:
                 show: true
                 position: center
                 font_size: 20
+                fit:
+                  max_lines: 1
                 padding:
                   left: 4
                   right: 4
-                fit:
-                  max_lines: 1
                 color:
                   map_range:
                     key: time.offset_h
@@ -48828,12 +48849,12 @@ cards:
                     show: true
                     position: center
                     font_size: 20
+                    fit:
+                      max_lines: 1
                     color: var(--lcars-card-top-text, var(--primary-text-color))
                     padding:
                       left: 4
                       right: 4
-                    fit:
-                      max_lines: 1
                 style:
                   card:
                     color:
@@ -48855,12 +48876,12 @@ cards:
                     show: true
                     position: center
                     font_size: 20
+                    fit:
+                      max_lines: 1
                     color: var(--lcars-card-top-text, var(--primary-text-color))
                     padding:
                       left: 4
                       right: 4
-                    fit:
-                      max_lines: 1
                 style:
                   card:
                     color:
@@ -48882,12 +48903,12 @@ cards:
                     show: true
                     position: center
                     font_size: 20
+                    fit:
+                      max_lines: 1
                     color: var(--lcars-card-top-text, var(--primary-text-color))
                     padding:
                       left: 4
                       right: 4
-                    fit:
-                      max_lines: 1
                 style:
                   card:
                     color:
@@ -49165,4 +49186,4 @@ starter:
     readings: >-
       temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
       snow_rate
-  built: rw4axw
+  built: gr8sq6

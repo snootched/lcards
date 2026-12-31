@@ -170,7 +170,9 @@ class CoreErrorFormatter {
 
     // the fallback template names {message}, which lives on the error, not its context
     const vars = { message: error.message, ...(error.context || {}) };
-    const message = this._interpolateTemplate(template, vars);
+    // (an entity that is not there is said once per card: how many more of its fields name it)
+    const more = error.type === 'missing_entity' ? Number(error.context?.more) || 0 : 0;
+    const message = this._interpolateTemplate(template, vars) + (more ? ` (named in ${more} more ${more === 1 ? 'place' : 'places'} of this card)` : '');
     const suggestion = this._interpolateTemplate(suggestionTemplate, vars);
 
     return {
@@ -878,15 +880,7 @@ export class CoreValidationService {
     // Check cache first
     if (this.entityCache.has(entityId)) {
       const cached = this.entityCache.get(entityId);
-      if (!cached.exists) {
-        result.warnings.push({
-          type: 'missing_entity',
-          field: path,
-          message: `Entity not found in Home Assistant`,
-          context: { entity: entityId },
-          severity: 'warning'
-        });
-      }
+      if (!cached.exists) this._warnMissingEntity(entityId, path, result);
       return;
     }
 
@@ -894,15 +888,28 @@ export class CoreValidationService {
     const exists = !!this.hass.states[entityId];
     this.entityCache.set(entityId, { exists, checkedAt: Date.now() });
 
-    if (!exists) {
-      result.warnings.push({
-        type: 'missing_entity',
-        field: path,
-        message: `Entity not found in Home Assistant`,
-        context: { entity: entityId },
-        severity: 'warning'
-      });
+    if (!exists) this._warnMissingEntity(entityId, path, result);
+  }
+
+  /**
+   * One warning for an entity that is not there, however many fields of the config name it:
+   * the first field, and how many more (`context.more`). A map with 24 points on three
+   * trackers that were gone said so 48 times.
+   * @private
+   */
+  _warnMissingEntity(entityId, path, result) {
+    const said = result.warnings.find((w) => w.type === 'missing_entity' && w.context?.entity === entityId);
+    if (said) {
+      said.context.more = (said.context.more ?? 0) + 1;
+      return;
     }
+    result.warnings.push({
+      type: 'missing_entity',
+      field: path,
+      message: `Entity not found in Home Assistant`,
+      context: { entity: entityId },
+      severity: 'warning'
+    });
   }
 
   /**

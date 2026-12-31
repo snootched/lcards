@@ -1483,7 +1483,8 @@ export default {
     const block = (/** @type {string} */ name, /** @type {string} */ text, /** @type {Record<string, any> | null} */ follow, /** @type {Record<string, any>} */ action, /** @type {string} */ area) => ({
       type: 'custom:lcards-button', id: `${id}_${name}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': area },
       // (a dark block's text is light)
-      text: { label: { content: text.toUpperCase(), show: true, position: 'bottom-right', font_size: T.control, ...(follow ? {} : { color: LIGHT }) } },
+      // (fitted: in Large text on the narrowest screen a console is for, LAYERS and PLACES ran out of their blocks at the left)
+      text: { label: { content: text.toUpperCase(), show: true, position: 'bottom-right', font_size: T.control, fit: ONE_LINE, ...(follow ? {} : { color: LIGHT }) } },
       style: { card: { color: { background: follow ? { map_range: follow } : DARK } } },
       tap_action: { action: 'set-state', ...action }
     });
@@ -2306,7 +2307,8 @@ export default {
         return {
           // (as the span and the level: dark blocks, the chosen one outlined)
           type: 'custom:lcards-button', id: `${id}_view_${view}`, console: id, preset: 'outline', min_height: 0,
-          text: { name: { show: false }, label: { content: view.toUpperCase(), show: true, position: 'center', font_size: T.fine + 2, fit: ONE_LINE, color: lit(ON, OFF) } },
+          // (a whole word before a large one: FORECAST was cut to FORECA... in Large text at 1024 wide)
+          text: { name: { show: false }, label: { content: view.toUpperCase(), show: true, position: 'center', font_size: T.fine + 2, fit: { ...ONE_LINE, min_font_size: 8 }, color: lit(ON, OFF) } },
           style: { card: { color: { background: lit(PAGE, DEEP) } }, border: { color: lit(ON, DEEP) } },
           tap_action: { action: 'set-state', key: 'deck.view', value: view }
         };

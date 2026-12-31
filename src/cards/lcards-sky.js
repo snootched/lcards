@@ -10,7 +10,7 @@
  *
  * What it says is worked out in src/sky/sky-model.js (pure).
  *
- * @see doc/cards/sky/
+ * @see doc/cards/weather-console/sky.md
  */
 import { html, css, svg, nothing } from 'lit';
 import { mdiWeatherSunsetDown as SUNSET, mdiWeatherSunsetUp as SUNRISE } from '@mdi/js';
@@ -106,6 +106,8 @@ export class LCARdSSky extends LCARdSCard {
                 .turns > .down { position: absolute; left: 0; top: var(--ha-space-1); color: var(--sky-color-label); }
                 /* (the line ends over the hours: a time is not struck through) */
                 .cursor { position: absolute; top: 0; bottom: 1.3em; width: 2px; margin-left: -1px; background: var(--sky-color-cursor); pointer-events: none; }
+                /* (nor the sentence that says a reading is not known by the hour: the line ends over it, 1.5 em is its height) */
+                .plot.says > .cursor { bottom: calc(1.3em + 1.5em); }
                 .facts { display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--ha-space-1); min-width: 0; min-height: 0; }
                 .fact { min-width: 0; min-height: 0; overflow: hidden; }
                 /* in a card of a set height each fact keeps its three lines: smaller where they would not fit (4.45 em is what they take) */
@@ -309,7 +311,7 @@ export class LCARdSSky extends LCARdSCard {
         const turn = (/** @type {number} */ t) => (x(t) > 82 ? `right: ${100 - x(t)}%` : `left: calc(${x(t)}% - 0.7em)`);
         const strips = this._readings().map((r) => this._strip(r, day)), unknown = strips.filter((s) => s.unknown).map((s) => readingName(s.reading));
         return html`<div class="sky ${facts.length ? '' : 'alone'} ${this.config?.height ? 'sized' : ''}" style=${look}>
-            <div class="plot">
+            <div class="plot ${unknown.length ? 'says' : ''}">
                 ${this._renderOver(day, at, time, x)}
                 <div class="turns">${day.sunTurns.map(({ t, up }) => html`<div class="turn" style=${turn(t)}>
                     <svg viewBox="0 0 24 24" role="img" aria-label=${up ? 'Sunrise' : 'Sunset'}>${svg`<path d=${up ? SUNRISE : SUNSET}></path>`}</svg><span>${this._clock(t)}</span></div>`)}${day.sunTurns.length ? nothing : html`<span class="down">${day.daylight ? 'The sun stays up' : 'The sun stays down'}</span>`}</div>
