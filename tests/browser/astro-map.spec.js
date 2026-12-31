@@ -426,6 +426,15 @@ test('levels: the globe and the map trade places, the map centres on the selecte
     expect((await info(page)).tiles).toBe(0);
     await page.evaluate(() => /** @type {any} */ (window).__setState('zone.test_home', { state: '0', attributes: { latitude: 43.65, longitude: -79.38, radius: 50000, friendly_name: 'Home' } }));
     await set({ 'place.point': 'home', 'view.level': 0 });
+    // level 0: the globe shows, the map does not. A map that does not show is not built for the place:
+    // it is when it shows (selecting a place built the maps of every level at once, 2026-12-31)
+    await page.waitForTimeout(800);
+    expect((await alphas()).earth).toBe(1);
+    expect((await alphas()).region).toBe(0);
+    expect((await info(page)).known).toBe(false);
+    expect((await info(page)).tiles).toBe(0);
+    // level 1: they trade places, and the map is built on the selected place
+    await set({ 'view.level': 1 });
     await expect.poll(async () => (await info(page)).known, { timeout: 15_000 }).toBe(true);
     await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
     const home = await info(page);
@@ -442,11 +451,7 @@ test('levels: the globe and the map trade places, the map centres on the selecte
     });
     expect(ring.x).toBeCloseTo((50 / 1300) * 60, 3);
     expect(Math.abs(ring.z)).toBeLessThan(0.001);
-    // level 0: the globe shows, the map does not
-    expect((await alphas()).earth).toBe(1);
-    expect((await alphas()).region).toBe(0);
-    // level 1: they trade places, and the camera flies to the map's view
-    await set({ 'view.level': 1 });
+    // and the camera flies to the map's view
     await expect.poll(async () => (await alphas()).region, { timeout: 10_000 }).toBe(1);
     expect((await alphas()).earth).toBe(0);
     await expect.poll(() => scene(page, (card) => Math.round(card._scene.debug().keys.distance)), { timeout: 15_000 }).toBe(80);

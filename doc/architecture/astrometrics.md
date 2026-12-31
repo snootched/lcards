@@ -151,6 +151,8 @@ There is no `manualChunks` setting in `vite.config.js`: every chunk boundary is 
 
 ## Lifecycle
 
+**A map that does not show is not built again (2026-12-31).** A map whose centre follows a point (`latlon: { point_key }`: the selected place) is built again when the point moves (`refreshCentres()`), and any object when its config changes (`patch()`). For a `map` that is not on show (`onShow()`: switched off, faded out by its opacity or by its distance range, as the maps of the levels a console is not at) both wait: `centresWait` and `builtLater` are looked at before each frame, and the map is built when it shows. Such a map loads and draws nothing while it is hidden, so nothing is lost. Selecting a place on the weather console built two hidden maps again at once.
+
 ```mermaid
 sequenceDiagram
     participant HA as Home Assistant

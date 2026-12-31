@@ -1248,6 +1248,8 @@ export function createAstroScene(host, config, options = {}) {
 
   /** A look at the maps' centres is coming */
   let centresDue = false;
+  /** A map whose centre moved was left as it is, because it did not show */
+  let centresWait = false;
   /**
    * An object gave its points again (an alert was selected: its middle is a point from the next frame
    * on, after the key that names it): the maps centred on one of them are built again. Not at once:
@@ -1265,8 +1267,13 @@ export function createAstroScene(host, config, options = {}) {
     const w = world;
     // (first the points that stand in for another: a map may be centred on one)
     refreshStandIns();
+    centresWait = false;
     for (const b of [...w.list]) {
       if (!centreMoved(b)) continue;
+      // A map that does not show (of a level the console is not at) loads and draws nothing: it is built
+      // again when it shows (the frame looks, centresWait). Selecting a place built two such maps again
+      // at once, for nobody to see, in the frame the selection had to answer in (2026-12-31).
+      if (!onShow(b)) { centresWait = true; continue; }
       if (w.rebuildObject(b.id, b.config)) {
         objectBuilds++;
         const nb = w.objects.get(b.id);
@@ -1396,6 +1403,7 @@ export function createAstroScene(host, config, options = {}) {
     objectPointIds.clear();
     world = buildScene(cfg, ctx, { cssColor });
     builds++;
+    builtLater.clear();
     // How much each point shows, from the config this build read: a patch that came while a chunk
     // was still loading only wrote the config, so its hidden points would all show (2026-12-28)
     pointAlpha.clear();
@@ -1521,6 +1529,9 @@ export function createAstroScene(host, config, options = {}) {
     }
     else if (usesDates && sceneClock.gliding(performance.now())) moving = true;
     if (live.size && stepLive(performance.now())) moving = true;
+    // (a map whose config or centre changed while it did not show, and that shows now)
+    if (builtLater.size) buildLater();
+    if (centresWait && world.list.some((b) => centreMoved(b) && onShow(b))) refreshCentres();
     // colour changes crossfading in place (recolor.js); under reduced motion they land at once
     if (fades.active) {
       if (reduced) fades.finish();
@@ -2409,22 +2420,53 @@ export function createAstroScene(host, config, options = {}) {
         const g = w.outer.get(b);
         if (g) g.visible = next.visible !== false;
         b.config = { ...next, id };
+        builtLater.delete(id);
       } else if (colorOnly(restOld, restNew) && recolorObject(id, next)) {
         // only colours changed (a colour bound to an entity, a rule): it crossfades in place
         b.config = { ...next, id };
         const g = w.outer.get(b);
         if (g) g.visible = next.visible !== false;
-      } else if (w.rebuildObject(id, next)) {
-        objectBuilds++;
-        const nb = w.objects.get(id);
-        if (nb) sizeObject(nb);
-        // a rebuilt object starts at its config's size: put its live values back
-        for (const e of live.values()) if (e.id === id) applyLive(e);
-        if (id === boxed) showBox();
-        renderer?.compileAsync(w.scene, rig.camera).catch(() => {}).then(() => requestFrame());
+        builtLater.delete(id);
+      } else if (b.config.type === 'map' && !onShow(b)) {
+        // A map that does not show (of a level the console is not at) loads and draws nothing: it is
+        // built again when it shows
+        // (buildLater(), before a frame is drawn). Selecting a place built two such maps again
+        // at once, for nobody to see, in the frame the selection had to answer in.
+        builtLater.set(id, next);
+      } else {
+        buildAgain(id, next);
       }
     }
     requestFrame();
+  }
+
+  /** Whether an object is on show: switched on, not faded out by its opacity, nor by its distance range (a level's map) @param {import('./objects/common.js').BuiltObject} b */
+  const onShow = (b) => shows(b) && (fader.alphas.get(b.id) ?? 1) > 0.02;
+
+  /** Objects whose config changed while they did not show, each with the config to build from @type {Map<string, any>} */
+  const builtLater = new Map();
+
+  /** @param {string} id @param {any} next */
+  function buildAgain(id, next) {
+    const w = world;
+    if (!w || !w.rebuildObject(id, next)) return;
+    objectBuilds++;
+    const nb = w.objects.get(id);
+    if (nb) sizeObject(nb);
+    // a rebuilt object starts at its config's size: put its live values back
+    for (const e of live.values()) if (e.id === id) applyLive(e);
+    if (id === boxed) showBox();
+    renderer?.compileAsync(w.scene, rig.camera).catch(() => {}).then(() => requestFrame());
+  }
+
+  /** Build what waited and shows now (called before a frame is drawn) */
+  function buildLater() {
+    for (const [id, next] of [...builtLater]) {
+      const b = world?.objects.get(id);
+      if (b && !onShow(b)) continue;
+      builtLater.delete(id);
+      if (b) buildAgain(id, next);
+    }
   }
 
   /** @param {number[]} a @param {number[]} b */
@@ -3158,6 +3200,7 @@ export function createAstroScene(host, config, options = {}) {
         clock,
         builds,
         objectBuilds,
+        builtLater: [...builtLater.keys()],
         ready,
         failed,
         keys: { ...rig.keys },

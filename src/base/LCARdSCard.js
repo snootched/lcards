@@ -143,6 +143,9 @@ const INTERACTION_PAINTED = new WeakSet();
  */
 const MATERIALIZED_COLOURS = new WeakMap();
 
+/** For this long after a card came on the page its size is taken frame by frame (its cell may still be opening), ms */
+const ON_PAGE_FOLLOW_MS = 500;
+
 /**
  * First size measurements, one pass per frame for every card that is waiting.
  *
@@ -1492,8 +1495,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (!this._sizeMeasured) this._containerSize = null;
         let firstMeasure = true;
         let firstMeasureQueued = false;
-        /** The last size seen was none: the card was not on the page */
-        let offPage = false;
+        /** The last size seen was none: the card is not on the page (also read by _entityKeyChanged) */
+        this._hasNoBox = false;
+        /** When it came on the page (performance.now()) */
+        let onPageAt = 0;
 
         // Persist callback reference so it can be restored on reconnect
         this._autoSizingCallback = onResize;
@@ -1655,6 +1660,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                         if (!connected) return;
                         firstMeasure = false;
                         if (cr && (cr.width > 0 || cr.height > 0)) {
+                            this._hasNoBox = false;
+                            onPageAt = performance.now();
+                            if (this._entityKeyStale) this._entityKeyChanged();
                             const freshW = Math.round(cr.width);
                             const freshH = Math.round(cr.height);
                             // The size the card already had (kept across a reconnect): nothing to draw
@@ -1674,18 +1682,27 @@ export class LCARdSCard extends LCARdSNativeCard {
                         } else {
                             // Element not yet visible (e.g. hidden tab, loading overlay, a closed
                             // area): the size it gets when it shows is taken at once (offPage).
-                            offPage = true;
+                            this._hasNoBox = true;
                             applySize();
                         }
                     }
                 });
             } else {
                 clearTimeout(_roDebounceTimer);
-                if (width === 0 && height === 0) { offPage = true; return; }
+                if (width === 0 && height === 0) { this._hasNoBox = true; return; }
                 // On the page again, or for the first time: drawn at its size in the frame that shows
                 // it. Only a resize of a card that shows is gathered (a window being dragged).
-                if (offPage || !this._sizeMeasured) {
-                    offPage = false;
+                if (this._hasNoBox || !this._sizeMeasured) {
+                    this._hasNoBox = false;
+                    onPageAt = performance.now();
+                    // (the key that names its entity changed while it was away)
+                    if (this._entityKeyStale) this._entityKeyChanged();
+                    applySize();
+                } else if (performance.now() - onPageAt < ON_PAGE_FOLLOW_MS) {
+                    // Its cell is still opening (a track that glides open with a card nothing holds
+                    // at its size, one that spans several tracks): it follows frame by frame.
+                    // Gathered, it stood at the size of the first frame while its cell grew, and
+                    // was drawn stretched to the cell.
                     applySize();
                 } else {
                     _roDebounceTimer = setTimeout(applySize, 150);
@@ -2406,6 +2423,15 @@ export class LCARdSCard extends LCARdSNativeCard {
      * @protected
      */
     _entityKeyChanged() {
+        // Off the page (in a closed area of a layout, a hidden tab): when it shows (_setupAutoSizing).
+        // Selecting a place made every card on the place's key take its config again at once, 87 of
+        // them on a weather console with its deck closed, in the frame the selection had to answer in.
+        // (One that writes what it shows to a console, `state_key`, is read by others: never later.)
+        if (this._hasNoBox && !this.config?.state_key && this._writtenConfig) {
+            this._entityKeyStale = true;
+            return;
+        }
+        this._entityKeyStale = false;
         if (this._writtenConfig && this._entityFromKey() !== this._resolvedEntity) {
             lcardsLog.debug(`[LCARdSCard] entity_key: ${this._getDisplayId()} follows another entity`, { was: this._resolvedEntity });
             // the outermost setConfig: a subclass's own (migrations, checks) runs too

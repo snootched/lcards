@@ -139,3 +139,57 @@ test('a card is handed each batch once and works through a hass only for its own
         await admin.setState(TRACKER, before.state, before.attributes);
     }
 });
+
+test('selecting a place builds no map that does not show and gives no hidden card its config again; both are on the place when they show', async ({ page }) => {
+    // (2026-12-31: a selection at ORBIT built the area map and the street map again and made 87 hidden cards
+    // take their whole config again, in the frame it had to answer in: 0.9 to 1.0 s on a laptop)
+    await open(page);
+    await page.waitForFunction(() => {
+        let layouts = 0, pending = 0;
+        const walk = (/** @type {any} */ root) => { for (const el of root.querySelectorAll('*')) { if (el.localName === 'lcards-layout-card') { layouts++; if (el._buildPending?.()) pending++; } if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(document);
+        return layouts > 50 && pending === 0;
+    }, null, { timeout: 60_000, polling: 1000 });
+    await page.waitForTimeout(2_000);
+    const set = (/** @type {Record<string, any>} */ values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('weather_world', v, { local: true }), values);
+    const state = () => page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        /** @type {any} */ let globe = null;
+        const cards = { shown: 0, shownOnPlace: 0, hiddenWaiting: 0 };
+        const walk = (/** @type {any} */ root) => { for (const el of root.querySelectorAll('*')) {
+            if (el.localName === 'lcards-astrometrics-card') globe = el;
+            if (el._cardGuid && el._writtenConfig && /weather/.test(String(el._resolvedEntity ?? ''))) {
+                if (el.checkVisibility?.()) { cards.shown++; if (el._resolvedEntity === w.__placeWeather) cards.shownOnPlace++; } else if (el._entityKeyStale) cards.hiddenWaiting++;
+            }
+            if (el.shadowRoot) walk(el.shadowRoot);
+        } };
+        walk(document);
+        const d = globe._scene.debug(), lat = (/** @type {string} */ id) => Math.round((d.objectInfo(id)?.centre?.[0] ?? 0) * 10) / 10;
+        return { objectBuilds: d.objectBuilds, area: lat('weather_world_area'), streets: lat('weather_world_streets'), cards };
+    });
+    // a place other than the one selected now (Vancouver 49.3 N, Ottawa 45.4 N)
+    const now = await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('weather_world', 'place'));
+    const to = now === 'ottawa'
+        ? { place: 'vancouver', 'place.weather': 'weather.engineering_vancouver_forecast', 'place.name': 'VANCOUVER', 'place.point': 'weather_world_place_vancouver', lat: 49.3 }
+        : { place: 'ottawa', 'place.weather': 'weather.engineering_ottawa_forecast', 'place.name': 'OTTAWA', 'place.point': 'weather_world_place_ottawa', lat: 45.4 };
+    const { lat, ...keys } = to;
+    await page.evaluate((entity) => { /** @type {any} */ (window).__placeWeather = entity; }, to['place.weather']);
+    const before = await state();
+    expect(before.area).not.toBe(lat);
+    await set({ 'view.level': 0, 'drawer.place': false, ...keys });
+    await page.waitForTimeout(2_500);
+    const selected = await state();
+    // at ORBIT: nothing built again, the maps where they were, the hidden cards waiting
+    expect(selected.objectBuilds).toBe(before.objectBuilds);
+    expect([selected.area, selected.streets]).toEqual([before.area, before.streets]);
+    expect(selected.cards.hiddenWaiting).toBeGreaterThan(20);
+    // down to AREA: its map is built on the place as it comes into view
+    await set({ 'view.level': 2 });
+    await expect.poll(async () => (await state()).area, { timeout: 10_000 }).toBe(lat);
+    // the deck opens: every card on it shows the place
+    await set({ 'view.level': 0, 'drawer.place': true, 'deck.view': 'forecast' });
+    await page.waitForTimeout(3_000);
+    const deck = await state();
+    expect(deck.cards.shown).toBeGreaterThan(5);
+    expect(deck.cards.shownOnPlace).toBe(deck.cards.shown);
+});

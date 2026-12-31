@@ -41,7 +41,12 @@ const steady = async (page, id) => {
 const keys = (page) => page.evaluate(() => { const s = /** @type {any} */ (window).lcards.core.consoleStateService; return [s.get('wx', 'place'), s.get('wx', 'place.weather'), s.get('wx', 'place.name')]; });
 const panel = async (page) => (await deep(page, 'lcards-button', (c) => (c.config?.id ?? '') + '=' + [...c.shadowRoot.querySelectorAll('text')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('|')))
     .filter((t) => /^wx_(showing|place_status|temperature)=/.test(t));
-const readoutEntities = (page) => deep(page, 'lcards-button', (c) => (c.config?.entity_key ? c._entity?.entity_id ?? null : undefined)).then((all) => [...new Set(all.filter((e) => e !== undefined))]);
+/**
+ * The entities of the cards that follow the place (`entity_key`). `shown`: only of those on show. One in a
+ * closed drawer or a view of the deck that is not up takes a new place when it shows, not at once (2026-12-31)
+ */
+const readoutEntities = (page, shown = false) => deep(page, 'lcards-button', (c) => (c.config?.entity_key ? [c._entity?.entity_id ?? null, c.checkVisibility()] : undefined))
+    .then((all) => [...new Set(all.filter((e) => e !== undefined && (!shown || e[1])).map((e) => e[0]))]);
 const write = (page, values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', v), values);
 /** Click a button once it stands still (the drawers slide open) */
 const press = async (page, id) => {
@@ -90,7 +95,7 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     };
     await tap('wx_place_coast');
     await expect.poll(() => keys(page)).toEqual(['coast', 'weather.coast', 'COAST']);
-    await expect.poll(() => readoutEntities(page)).toEqual(['weather.coast']);
+    // (the place deck is shut: its readouts take the place when it opens, below)
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_showing=')) ?? '').toContain('COAST');
     // the tap was taken: the place's mark (or its pointer at the frame's edge) flashed
     expect((await deep(page, 'lcards-astrometrics-card', (c) => [...c._scene.debug().labelLayer._flashed.keys()]))[0]).toContain('wx_place_coast');
@@ -113,13 +118,15 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await write(page, { 'deck.view': 'charts' });
     const pick = (/** @type {string} */ id) => press(page, `wx_strip_${id}`);
     await expect.poll(async () => (await panel(page)).join(' / ')).toContain('29');
+    // (the readouts that show now are on the place selected while the deck was shut)
+    expect(await readoutEntities(page, true)).toEqual(['weather.coast']);
     // the status line is empty: this place has weather, and the timeline is at now
     expect((await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=');
 
     // a place with no weather entity: selectable, the readouts let go, and the panel says so
     await pick('camp');
     await expect.poll(() => keys(page)).toEqual(['camp', 'none', 'CAMP']);
-    await expect.poll(() => readoutEntities(page)).toEqual([null]);
+    await expect.poll(() => readoutEntities(page, true)).toEqual([null]);
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=NO WEATHER ENTITY FOR THIS PLACE');
     expect((await panel(page)).join(' / ')).not.toContain('29');
 
@@ -132,7 +139,7 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 5 }));
     await expect.poll(status).toBe('wx_place_status=FORECAST');
     await expect.poll(temperature).toContain('34');
-    expect(await readoutEntities(page)).toEqual(['weather.coast']);
+    expect(await readoutEntities(page, true)).toEqual(['weather.coast']);
     // past the hourly forecast's reach: the day's entry (the sample's daily temperatures start at 129)
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 72 }));
     await expect.poll(temperature).toMatch(/13[0-3]/);
