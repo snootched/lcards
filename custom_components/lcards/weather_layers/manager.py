@@ -188,6 +188,9 @@ class WeatherManager:
         self._pending: dict = {}       # (layer, time) -> task of an on-demand fetch
         self._use_written: dict = {}
         self._slots = asyncio.Semaphore(policy.MAX_CONCURRENT)
+        # Held while frames are stored, dropped or cleared: the file work runs in threads that
+        # change the same frame lists, and more than one layer is checked at a time.
+        self._cache_lock = asyncio.Lock()
         self._tasks: set = set()
         self._unsub = None
         self.stats = stats.empty()     # what was fetched, by feed and by host (stats.py)
@@ -1050,8 +1053,8 @@ class WeatherManager:
         folder = self._folder(layer, feed)
         if folder is None:
             return
-        index = self._index(layer, feed)
-        await self.hass.async_add_executor_job(cache.store_frame, folder, index, frame, data)
+        async with self._cache_lock:
+            await self.hass.async_add_executor_job(cache.store_frame, folder, self._index(layer, feed), frame, data)
         mark = _COUNTING.get()
         if mark:
             mark["stored"] += 1
@@ -1062,6 +1065,10 @@ class WeatherManager:
         self.hass.bus.async_fire(EVENT, {"action": "weather_frame", "layer": layer, "time": policy.iso(frame["time"]), "run": policy.iso(frame.get("run"))})
 
     async def _evict(self) -> None:
+        async with self._cache_lock:
+            await self._evict_locked()
+
+    async def _evict_locked(self) -> None:
         now = time.time()
         feeds = []
         for (layer, source), index in self.indexes.items():
@@ -1347,15 +1354,16 @@ class WeatherManager:
 
     async def _clear_feed(self, layer: str, source: str, forget: bool = False) -> None:
         folder = cache.feed_dir(self.root, layer, source)
-        if folder and forget:
-            # (a layer that is gone leaves no folder behind)
-            await self.hass.async_add_executor_job(cache.remove_folder, self.root, layer, source)
-        elif folder:
-            await self.hass.async_add_executor_job(cache.clear, folder)
-        if forget:
-            self.indexes.pop((layer, source), None)
-        else:
-            self.indexes[(layer, source)] = cache.empty_index()
+        async with self._cache_lock:
+            if folder and forget:
+                # (a layer that is gone leaves no folder behind)
+                await self.hass.async_add_executor_job(cache.remove_folder, self.root, layer, source)
+            elif folder:
+                await self.hass.async_add_executor_job(cache.clear, folder)
+            if forget:
+                self.indexes.pop((layer, source), None)
+            else:
+                self.indexes[(layer, source)] = cache.empty_index()
         self._caps.pop((layer, source), None)
 
     def _known_feeds(self) -> set:
@@ -1413,9 +1421,10 @@ class WeatherManager:
             if source is not None and held_source != source:
                 continue
             folder = cache.feed_dir(self.root, lid, held_source)
-            if folder:
-                await self.hass.async_add_executor_job(cache.clear, folder)
-            self.indexes[(lid, held_source)] = cache.empty_index()
+            async with self._cache_lock:
+                if folder:
+                    await self.hass.async_add_executor_job(cache.clear, folder)
+                self.indexes[(lid, held_source)] = cache.empty_index()
             self._caps.pop((lid, held_source), None)
             self._stats_changed()
             self.hass.bus.async_fire(EVENT, {"action": "weather_frame", "layer": lid, "time": None, "run": None})
