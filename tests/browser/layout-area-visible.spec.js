@@ -152,7 +152,7 @@ for (const kind of ['view', 'card']) {
         const end = await measure(page);
         expect(end.columns).toBe('220px 480px 300px');
         // released: the card follows its column again
-        expect(await page.evaluate(() => window.__host.shadowRoot.querySelector('#grid-root #layers').style.width)).toBe('');
+        expect(await page.evaluate(() => window.__host.shadowRoot.querySelector('#grid-root #layers').style.minWidth)).toBe('');
     });
 
     test(`${kind}: under reduced motion the tracks change at once`, async ({ page }) => {
@@ -311,4 +311,114 @@ test('a card in an area that opens is drawn at its size from the first frame it 
     expect(closed.size).toEqual(first.size);
     const again = await watch(true);
     expect(again.wrong, 'frames with a wrong size, second opening').toBe(0);
+});
+
+test('a card whose entity comes from a console key takes a new one when its area shows, not while it is closed', async ({ page }) => {
+    // (2026-12-31: selecting a place made every card on the place's key take its whole config again at once,
+    // 87 of them on a weather console with its deck closed, in the frame the selection had to answer in)
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate(async () => {
+        const w = /** @type {any} */ (window);
+        w.__setState('light.demo', 'on'); w.__setState('switch.demo_switch', 'off');
+        const tile = (/** @type {string} */ id, /** @type {string} */ area) => ({ type: 'custom:lcards-button', preset: 'lozenge', id, console: 'drawers_key', entity: 'light.demo', entity_key: 'room.thing', view_layout: { 'grid-area': area } });
+        w.__drawers = await w.__mountExtra({
+            type: 'custom:lcards-layout-card', console: 'drawers_key',
+            layout: {
+                'glide_changes': false, 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': '100px 200px', 'grid-template-areas': '"map" "deck"', 'grid-gap': '0px', height: '300px',
+                areas: { deck: { visible: { when: { key: 'drawer.deck', state: 'on' } } } },
+            },
+            cards: [tile('on_show', 'map'), tile('in_deck', 'deck')],
+        });
+        await w.__drawers.updateComplete;
+        // how often each takes its config
+        w.__configured = { on_show: 0, in_deck: 0 };
+        for (const card of w.__drawers._cardElements) { const was = card.setConfig.bind(card); card.setConfig = (/** @type {any} */ c) => { w.__configured[c.id]++; return was(c); }; }
+    });
+    await page.waitForTimeout(2500);
+    const cards = () => page.evaluate(() => { const w = /** @type {any} */ (window); const [a, b] = w.__drawers._cardElements; return { shown: a._resolvedEntity, deck: b._resolvedEntity, stale: !!b._entityKeyStale, configured: { ...w.__configured } }; });
+    expect(await cards()).toEqual({ shown: 'light.demo', deck: 'light.demo', stale: false, configured: { on_show: 0, in_deck: 0 } });
+    // the key names another entity: the card that shows follows at once, the one in the closed area waits
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('drawers_key', { 'room.thing': 'switch.demo_switch' }));
+    await expect.poll(async () => (await cards()).shown).toBe('switch.demo_switch');
+    await page.waitForTimeout(300);
+    expect(await cards()).toEqual({ shown: 'switch.demo_switch', deck: 'light.demo', stale: true, configured: { on_show: 1, in_deck: 0 } });
+    // its area opens: it takes the entity the key names now, once
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('drawers_key', { 'drawer.deck': true }));
+    await expect.poll(async () => (await cards()).deck).toBe('switch.demo_switch');
+    expect(await cards()).toMatchObject({ stale: false, configured: { on_show: 1, in_deck: 1 } });
+    expect(await page.evaluate(() => /** @type {any} */ (window).__drawers._cardElements[1]._entity?.state)).toBe('off');
+});
+
+test('a list whose every row closes: its one column closes with them, and the rows open held at their whole size', async ({ page }) => {
+    // (a row alone in its row and its column moves both tracks: the column cannot glide from nothing to 1fr and
+    // jumps half way, so a card that followed its cell had no width until then and was drawn stretched after:
+    // the weather console's list of places, 2026-12-31)
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await mountCase(page, 'button-lozenge'); // loads the bundle
+    await page.evaluate(async () => {
+        // (as a card in Home Assistant's hui-card: no height of its own, it fills its cell less its margin)
+        if (!customElements.get('row-card')) {
+            customElements.define('row-card', class extends HTMLElement {
+                setConfig(c) { this.config = c; }
+                connectedCallback() { this.style.cssText += ';display:block;background:#345;box-sizing:border-box'; }
+            });
+        }
+        document.getElementById('mount').innerHTML = '';
+        document.body.style.margin = '0';
+        const names = ['a', 'b', 'c'];
+        const shown = { visible: { when: { key: 'list.open', state: true, default: false } } };
+        const host = document.createElement('lcards-layout-card');
+        host.setConfig({
+            type: 'custom:lcards-layout-card', console: 'list_test',
+            layout: {
+                height: 'auto', 'grid-gap': '0px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': '50px 50px 50px',
+                'grid-template-areas': names.map((n) => `"${n}"`).join('\n'), areas: Object.fromEntries(names.map((n) => [n, shown]))
+            },
+            cards: names.map((n) => ({ type: 'custom:row-card', view_layout: { 'grid-area': n, margin: '0 0 4px 0' } }))
+        });
+        document.getElementById('mount').style.cssText = 'width:300px;padding:0';
+        document.getElementById('mount').appendChild(host);
+        await host.updateComplete;
+        await new Promise((r) => setTimeout(r, 200));
+        window.__host = host;
+    });
+    const read = () => page.evaluate(() => {
+        const grid = window.__host.shadowRoot.querySelector('#grid-root');
+        const cs = getComputedStyle(grid);
+        return {
+            row: parseFloat(cs.gridTemplateRows), column: parseFloat(cs.gridTemplateColumns),
+            cards: [...grid.querySelectorAll('row-card')].map((el) => { const b = el.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }),
+            held: [...grid.querySelectorAll('row-card')].map((el) => `${el.style.minWidth}|${el.style.minHeight}`)
+        };
+    });
+    const settled = () => page.waitForFunction(() => !window.__host.shadowRoot.querySelector('#grid-root').hasAttribute('data-lcards-areas-moving'), null, { timeout: 3000 });
+    const set = (open) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('list_test', { 'list.open': v }, { local: true }), open);
+
+    expect((await read()).row).toBe(0);
+    await set(true);
+    await page.waitForTimeout(100);
+    const mid = await read();
+    // part way: the rows are still opening and the column has not come yet; every card has its whole size
+    // (its row less its own margin)
+    expect(mid.row).toBeGreaterThan(0);
+    expect(mid.row).toBeLessThan(50);
+    expect(mid.column).toBe(0);
+    expect(mid.cards).toEqual(['300x46', '300x46', '300x46']);
+    await settled();
+    const open = await read();
+    expect(open.row).toBe(50);
+    expect(open.column).toBe(300);
+    expect(open.cards).toEqual(['300x46', '300x46', '300x46']);
+    // released: the cards follow their cells again
+    expect(open.held).toEqual(['|', '|', '|']);
+
+    // closing: held the same way until the rows have closed
+    await set(false);
+    await page.waitForTimeout(200);
+    const closing = await read();
+    expect(closing.row).toBeLessThan(50);
+    expect(closing.cards).toEqual(['300x46', '300x46', '300x46']);
+    await settled();
+    expect((await read()).row).toBe(0);
 });

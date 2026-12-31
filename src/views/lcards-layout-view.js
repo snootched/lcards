@@ -1048,6 +1048,14 @@ export class LCARdSLayoutView extends LitElement {
             ...this._areaVisible.bare(closed, (this._visibilityCards ?? []).map(({ area }) => area))],
             this._editMode);
         this._areaVisible.apply(grid, (this._visibilityCards ?? []).map(({ area, cardEl }) => ({ el: cardEl, area })), closed, { rows, columns, areas: active.areas });
+        // a layout card in an area that opened (a drawer) shows again: its cells come on with its entrance
+        const opened = this._areaVisible.takeOpened();
+        if (opened.length && !this._editMode) {
+            for (const { area, cardEl } of this._visibilityCards ?? []) {
+                if (!area || !opened.includes(area)) continue;
+                /** @type {any} */ (cardEl.localName === 'lcards-layout-card' ? cardEl : cardEl.querySelector?.('lcards-layout-card'))?.shownAgain?.();
+            }
+        }
         grid.style.gridTemplateColumns = columns.join(' ');
         grid.style.gridTemplateRows    = rows.join(' ');
         if (getAreaNames(active.areas).length) grid.style.gridTemplateAreas = active.areas.map(r => `"${r.join(' ')}"`).join(' ');

@@ -61,6 +61,25 @@ test('a wipe: the track that moves, the edge the cards stay on and the open size
     assert.equal(areaWipe('layers', areas, { rows: open.rows, columns: ['1fr'] }, shut([], [0])), null);
 });
 
+test('a wipe of an area alone in its row and its column: along the axis with more tracks, held across too', () => {
+    // a list that drops down: every row closes, so its one column closes with them
+    const list = [['a'], ['b'], ['c']];
+    const open = { rows: ['50px', '50px', '50px'], columns: ['minmax(0, 1fr)'] };
+    const shut = { rows: ['0px', '0px', '0px'], columns: ['0px'] };
+    assert.deepEqual(areaWipe('a', list, shut, open), { axis: 'y', anchor: 'start', opening: true, index: 0, cross: 0 });
+    assert.deepEqual(areaWipe('b', list, shut, open), { axis: 'y', anchor: 'start', opening: true, index: 1, cross: 0 });
+    assert.deepEqual(areaWipe('c', list, open, shut), { axis: 'y', anchor: 'end', opening: false, index: 2, cross: 0 });
+    // a strip of columns closes along x
+    const strip = [['a', 'b', 'c']];
+    const wide = { rows: ['1fr'], columns: ['80px', '80px', '80px'] };
+    const none = { rows: ['0px'], columns: ['0px', '0px', '0px'] };
+    assert.deepEqual(areaWipe('b', strip, none, wide), { axis: 'x', anchor: 'start', opening: true, index: 1, cross: 0 });
+    // one cell: down
+    assert.deepEqual(areaWipe('a', [['a']], { rows: ['0px'], columns: ['0px'] }, { rows: ['1fr'], columns: ['1fr'] }), { axis: 'y', anchor: 'start', opening: true, index: 0, cross: 0 });
+    // a row that opens while its column closes is no wipe
+    assert.equal(areaWipe('a', [['a']], { rows: ['0px'], columns: ['1fr'] }, { rows: ['1fr'], columns: ['0px'] }), null);
+});
+
 test('when with a list: the area is open while every condition holds, and follows each key and entity', () => {
     const both = { areas: { card: { visible: { when: [{ key: 'place', state: 'toronto' }, { key: 'drawer.place', state: false, default: true }, { entity: 'binary_sensor.door', state: 'on' }] } } } };
     const specs = areaVisibleSpecs(both, 'wx');

@@ -95,11 +95,16 @@ export function closedAreas(specs, { keyValue, stateOf } = {}) {
  * that moves, the edge they stay on (the grid's outer edge for a first or last track),
  * and the track's place in its list. The open size itself is measured (any unit: fr,
  * %, clamp(), viewport units).
+ *
+ * An area alone in its row and in its column moves both (a list whose every row closes: its one
+ * column closes with them). It wipes along the axis with more tracks and is held across too
+ * (`cross`, the other track's place): the track across cannot glide from nothing to `1fr`, it
+ * jumps half way, and a card that followed it had no width until then.
  * @param {string} area
  * @param {string[][]} areas - the area matrix
  * @param {{ rows: string[], columns: string[] }} before - the tracks as they were
  * @param {{ rows: string[], columns: string[] }} after - the tracks they glide to
- * @returns {{ axis: 'x' | 'y', anchor: 'start' | 'end', opening: boolean, index: number } | null} null
+ * @returns {{ axis: 'x' | 'y', anchor: 'start' | 'end', opening: boolean, index: number, cross?: number } | null} null
  *   when no single track of the area opens or closes
  */
 export function areaWipe(area, areas, before, after) {
@@ -109,9 +114,16 @@ export function areaWipe(area, areas, before, after) {
         was?.length === now?.length && i < now.length && (was[i] === '0px') !== (now[i] === '0px');
     const x = b.c2 - b.c1 === 1 && moves(before.columns, after.columns, b.c1);
     const y = b.r2 - b.r1 === 1 && moves(before.rows, after.rows, b.r1);
-    if (x === y) return null;
-    const [was, now, i] = x ? [before.columns, after.columns, b.c1] : [before.rows, after.rows, b.r1];
-    return { axis: x ? 'x' : 'y', anchor: i === now.length - 1 && i > 0 ? 'end' : 'start', opening: was[i] === '0px', index: i };
+    if (!x && !y) return null;
+    const both = x && y;
+    // (both, and they must go the same way: an area cannot open along one and close along the other)
+    if (both && (before.columns[b.c1] === '0px') !== (before.rows[b.r1] === '0px')) return null;
+    const alongX = both ? after.columns.length > after.rows.length : x;
+    const [was, now, i] = alongX ? [before.columns, after.columns, b.c1] : [before.rows, after.rows, b.r1];
+    return {
+        axis: alongX ? 'x' : 'y', anchor: i === now.length - 1 && i > 0 ? 'end' : 'start', opening: was[i] === '0px', index: i,
+        ...(both ? { cross: alongX ? b.r1 : b.c1 } : {})
+    };
 }
 
 export class LayoutAreaVisible {
@@ -137,6 +149,8 @@ export class LayoutAreaVisible {
         this._timer = null;
         /** @type {{ rows: string[], columns: string[] } | null} the tracks the grid was last given */
         this._tracks = null;
+        /** @type {Set<string>} the areas that opened and nobody asked about yet (takeOpened()) */
+        this._opened = new Set();
         /** @type {Map<HTMLElement, { styles: Record<string, string>, animation: Animation | null }>} cards held at their open size while a track moves */
         this._held = new Map();
         /** `reset_keys`: the keys `reset_after` returns, of the layout's own console; null: every key the areas follow @type {{ console: string, keys: string[] } | null} */
@@ -274,6 +288,16 @@ export class LayoutAreaVisible {
             .map((s) => { const e = this._hass?.states?.[/** @type {any} */ (s.when).entity]; return e ? `${e.state}|${e.last_updated ?? ''}` : ''; });
     }
 
+    /**
+     * The areas that opened since this was last asked (apply() gathers them), and no more of them.
+     * @returns {string[]}
+     */
+    takeOpened() {
+        const opened = [...this._opened];
+        this._opened.clear();
+        return opened;
+    }
+
     /** @returns {Set<string>} the areas closed now */
     closed() {
         if (!this._specs.length) return new Set();
@@ -301,6 +325,8 @@ export class LayoutAreaVisible {
         const ready = this._specs.every((s) => !s.console || !service || service.isLoaded(s.console));
         const before = this._applied;
         const changed = !!before && (before.size !== closed.size || [...closed].some((a) => !before.has(a)));
+        // (the areas that opened just now: their cells can come on with the layout's entrance, takeOpened())
+        if (before && this._ready && ready) for (const area of before) if (!closed.has(area)) this._opened.add(area);
         // entering or leaving edit mode (nothing followed) changes at once
         const glide = changed && this._glides && this._ready && ready && this._specs.length > 0 && !prefersReducedMotion();
         this._applied = new Set(closed);
@@ -335,8 +361,10 @@ export class LayoutAreaVisible {
         const ms = (parseFloat(getComputedStyle(grid).transitionDuration) || 0) * 1000;
         if (ms > 0) {
             for (const { area, wipe } of wipes) {
-                const size = wipe.opening ? open?.[wipe.axis === 'x' ? 'columns' : 'rows'][wipe.index] : undefined;
-                for (const item of all) if (item.el && item.area === area) this._hold(item.el, wipe, ms, size);
+                const [along, across] = wipe.axis === 'x' ? /** @type {const} */ (['columns', 'rows']) : /** @type {const} */ (['rows', 'columns']);
+                const size = wipe.opening ? open?.[along][wipe.index] : undefined;
+                const cross = wipe.opening && wipe.cross !== undefined ? open?.[across][wipe.cross] : undefined;
+                for (const item of all) if (item.el && item.area === area) this._hold(item.el, wipe, ms, size, cross);
             }
         }
         this._timer = setTimeout(() => {
@@ -354,16 +382,36 @@ export class LayoutAreaVisible {
      * @param {NonNullable<ReturnType<typeof areaWipe>>} wipe
      * @param {number} ms
      * @param {number} [open] - an opening area's size, px (a closing one is measured as it stands)
+     * @param {number} [openAcross] - with `wipe.cross`: its size across, px
      * @private
      */
-    _hold(el, wipe, ms, open) {
+    _hold(el, wipe, ms, open, openAcross) {
         const rect = el.getBoundingClientRect();
-        const size = wipe.opening ? open : wipe.axis === 'x' ? rect.width : rect.height;
-        if (!size || !Number.isFinite(size)) return;
-        const [length, self] = wipe.axis === 'x' ? ['width', 'justify-self'] : ['height', 'align-self'];
-        const styles = { [length]: el.style.getPropertyValue(length), [self]: el.style.getPropertyValue(self) };
-        el.style.setProperty(length, `${size}px`);
-        el.style.setProperty(self, wipe.anchor);
+        const x = wipe.axis === 'x';
+        // (a track's size holds the card's own margins too: a list's rows keep a gap that way)
+        const computed = wipe.opening ? getComputedStyle(el) : null;
+        const room = (/** @type {number | undefined} */ track, /** @type {boolean} */ wide) => track === undefined || !computed ? track
+            : track - (parseFloat(wide ? computed.marginLeft : computed.marginTop) || 0) - (parseFloat(wide ? computed.marginRight : computed.marginBottom) || 0);
+        const size = wipe.opening ? room(open, x) : x ? rect.width : rect.height;
+        if (!size || !Number.isFinite(size) || size <= 0) return;
+        /** @type {Record<string, string>} */
+        const styles = {};
+        // The size, and the same as its least and its most. The size itself is what a card inside
+        // (height: 100% in a hui-card) fills. The other two keep the hold on a card that is its own
+        // grid item (no hui-card round it: the docs demos): it writes its own inline height.
+        const keep = (/** @type {boolean} */ wide, /** @type {number} */ px, /** @type {string} */ edge) => {
+            const length = wide ? 'width' : 'height';
+            for (const [name, value] of [[length, `${px}px`], [`min-${length}`, `${px}px`], [`max-${length}`, `${px}px`], [wide ? 'justify-self' : 'align-self', edge]]) {
+                styles[name] = el.style.getPropertyValue(name);
+                el.style.setProperty(name, value);
+            }
+        };
+        keep(x, size, wipe.anchor);
+        if (wipe.cross !== undefined) {
+            // The track across moves too and cannot be followed: the card keeps its size there as well
+            const across = wipe.opening ? room(openAcross, !x) : x ? rect.height : rect.width;
+            if (across && Number.isFinite(across) && across > 0) keep(!x, across, 'start');
+        }
         // the side the moving edge is on
         const inset = (/** @type {number} */ n) => {
             const sides = [0, 0, 0, 0];

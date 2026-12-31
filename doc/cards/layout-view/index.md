@@ -591,6 +591,7 @@ cards:
 - `order` decides the sequence: `reading` (rows, left to right), `columns` (columns, top to bottom), `outward` (nearest the centre first, or nearest the area named in `from`) or `random`.
 - An area can take its own turn: `layout.areas.<area>.entrance.order` puts it first (lowest number first), and `skip: true` leaves it out, so a frame is simply there while its content comes on. A card's `view_layout.entrance` does the same for that card.
 - `preset` is the effect: `fade`, `slide`, `scale`, `flicker`, `power-fluctuation`, `glitch`, or `crt`, an old picture tube switching on from a bright line. They are the card animation presets of the same names, made to start hidden and end shown.
+- It plays again for an area that [opens](#areas-that-open-and-close): the cards in that area come on with the layout's entrance, and a layout card in it plays its own entrance for its cells. With `glide_changes: false` the area is there at once and only its cells come on.
 - When the device asks for reduced motion, and while you edit the layout, there is no entrance.
 
 ```yaml live

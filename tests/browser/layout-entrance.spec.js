@@ -120,3 +120,59 @@ test('a hidden cell stays hidden even when something inside it sets visibility: 
     expect(seen).toBe(0);
     await expectNoErrors(page);
 });
+
+test('an area that opens: its cards come on with the layout\'s entrance, and a layout card in it plays its own for its cells', async ({ page }) => {
+    // (the user, 2026-12-31: the panes of a deck should come on like a layout does, not glide open)
+    await page.setViewportSize({ width: 900, height: 700 });
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate(async () => {
+        const w = /** @type {any} */ (window);
+        const button = (/** @type {string} */ id, /** @type {string} */ area) => ({ type: 'custom:lcards-button', preset: 'lozenge', id, view_layout: { 'grid-area': area } });
+        w.__outer = await w.__mountExtra({
+            type: 'custom:lcards-layout-card', console: 'entrance_open',
+            layout: {
+                glide_changes: false, 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': '80px 200px', 'grid-template-areas': '"map map" "pane tiles"', 'grid-gap': '0px', height: '280px',
+                areas: { pane: { visible: { when: { key: 'pane.on', state: 'on' } } }, tiles: { visible: { when: { key: 'pane.on', state: 'on' } } } },
+                entrance: { preset: 'fade', step: 0 },
+            },
+            cards: [
+                button('map', 'map'),
+                // a card straight in the area: the outer layout's entrance
+                button('pane', 'pane'),
+                // a layout card in the area: its own entrance, a cell after the other
+                { type: 'custom:lcards-layout-card', view_layout: { 'grid-area': 'tiles' },
+                    layout: { 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'repeat(3, minmax(0, 1fr))', height: '100%', entrance: { preset: 'fade', order: 'reading', step: 150 } },
+                    cards: [button('t1', ''), button('t2', ''), button('t3', '')].map(({ view_layout: _v, ...c }) => c) },
+            ],
+        });
+        await w.__outer.updateComplete;
+    });
+    // (the entrance of the first show is over, and the layout in the closed area has its cards: built in an idle turn)
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__outer._cardElements[2]._cardElements?.length ?? 0), { timeout: 8000 }).toBe(3);
+    await page.waitForTimeout(1200);
+    // open the areas and watch when each cell first shows
+    const first = await page.evaluate(async () => {
+        const w = /** @type {any} */ (window), outer = w.__outer, inner = outer._cardElements[2];
+        const shows = (/** @type {Element} */ el) => { const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05; };
+        w.lcards.core.consoleStateService.set('entrance_open', { 'pane.on': true });
+        /** @type {Record<string, number>} */ const at = {}; const t0 = performance.now(); let hiddenOnce = { pane: false, t3: false };
+        while (performance.now() - t0 < 1500) {
+            await new Promise((r) => requestAnimationFrame(r));
+            const cells = { map: outer._cardElements[0], pane: outer._cardElements[1], t1: inner._cardElements[0], t2: inner._cardElements[1], t3: inner._cardElements[2] };
+            for (const [name, el] of Object.entries(cells)) {
+                if (!el.checkVisibility()) continue;
+                if (!shows(el)) { if (name in hiddenOnce) hiddenOnce[name] = true; continue; }
+                if (!(name in at)) at[name] = Math.round(performance.now() - t0);
+            }
+        }
+        return { at, hiddenOnce };
+    });
+    // every cell is there in the end; the pane's card and the last tile were held back first
+    expect(Object.keys(first.at).sort()).toEqual(['map', 'pane', 't1', 't2', 't3']);
+    expect(first.hiddenOnce).toEqual({ pane: true, t3: true });
+    // the tiles come on in turn, a step apart; the map (an area that did not open) was never held back
+    expect(first.at.t2).toBeGreaterThan(first.at.t1 + 80);
+    expect(first.at.t3).toBeGreaterThan(first.at.t2 + 80);
+    expect(first.at.map).toBeLessThan(60);
+    await expectNoErrors(page);
+});

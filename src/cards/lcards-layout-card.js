@@ -182,6 +182,8 @@ export class LCARdSLayoutCard extends LitElement {
         const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
         const cards = this._cardElements ?? [];
         if (!grid || !cards.length || cards.some((c) => c.parentElement !== grid)) return;
+        // (in a closed area nobody sees it come on: it stays armed for when the area opens, shownAgain())
+        if (this._closedAbove()) return;
         const items = [
             ...[...grid.querySelectorAll(':scope > .area-surface')].map((el) => ({ el: /** @type {HTMLElement} */ (el), area: /** @type {HTMLElement} */ (el).dataset.area ?? null })),
             ...cards.map((el, i) => {
@@ -220,6 +222,46 @@ export class LCARdSLayoutCard extends LitElement {
         this._areaVisible.apply(grid, (this._cardElements ?? []).map((el, i) => ({ el, area: this._config?.cards?.[i]?.view_layout?.['grid-area'] })), closed, { rows, columns, areas: active.areas });
         grid.style.gridTemplateRows = rows.join(' ');
         grid.style.gridTemplateColumns = columns.join(' ');
+        const opened = this._areaVisible.takeOpened();
+        if (opened.length) this._areasOpened(opened);
+    }
+
+    /**
+     * Areas of this layout opened: what is in them comes on as the layout does when it is shown.
+     * With `layout.entrance` their cells play it, and a layout card in one of them is told that it
+     * shows again (shownAgain()), so its own cells come on with its own entrance.
+     * @param {string[]} areas
+     * @private
+     */
+    _areasOpened(areas) {
+        if (this._inPicker || this.preview || this.editing || !this.isConnected) return;
+        const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
+        const cards = this._cardElements ?? [];
+        const inThem = cards.map((el, i) => ({ el, area: this._config?.cards?.[i]?.view_layout?.['grid-area'] ?? null, entrance: this._config?.cards?.[i]?.view_layout?.entrance }))
+            .filter((item) => item.area && areas.includes(item.area) && item.el.parentElement === grid);
+        if (grid && inThem.length && this._config?.layout?.entrance) {
+            this._entrance.arm();
+            this._entrance.run(this._config.layout, [
+                ...[...grid.querySelectorAll(':scope > .area-surface')].map((el) => ({ el: /** @type {HTMLElement} */ (el), area: /** @type {HTMLElement} */ (el).dataset.area ?? null })).filter((item) => item.area && areas.includes(item.area)),
+                ...inThem,
+            ], grid);
+        }
+        for (const { el } of inThem) layoutCardIn(el)?.shownAgain();
+    }
+
+    /**
+     * The area this card sits in opened (the layout above says so): its cells come on again, and so
+     * do those of the layout cards in its own open areas.
+     */
+    shownAgain() {
+        if (this._inPicker || this.preview || this.editing || !this.isConnected) return;
+        this._entrance.arm();
+        this._runEntrance();
+        const closed = this._areaVisible.closed();
+        (this._cardElements ?? []).forEach((el, i) => {
+            const area = this._config?.cards?.[i]?.view_layout?.['grid-area'];
+            if (!area || !closed.has(area)) layoutCardIn(el)?.shownAgain();
+        });
     }
 
     /** Re-render when a `layout.mediaquery` query starts or stops matching. */
@@ -613,6 +655,15 @@ export class LCARdSLayoutCard extends LitElement {
         }
     `];
 }
+/**
+ * The layout card a grid item is or holds (Home Assistant wraps each card in a hui-card), if any.
+ * @param {Element} el
+ * @returns {any}
+ */
+function layoutCardIn(el) {
+    return el.localName === 'lcards-layout-card' ? el : el.querySelector?.('lcards-layout-card') ?? null;
+}
+
 /**
  * Layout cards whose own cards are built later: a layout card in a closed area (a drawer, a view
  * of a deck) shows nothing, and building what is in it at load was most of what a console of
