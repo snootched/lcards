@@ -262,3 +262,53 @@ for (const kind of ['view', 'card']) {
         await expect.poll(open, { timeout: 5000 }).toBe(false);
     });
 }
+
+test('a card in an area that opens is drawn at its size from the first frame it shows, and keeps that size while the area is closed', async ({ page }) => {
+    // (2026-12-31: a card off the page was measured as 0 by 0 and drawn so; each opening showed it at that size
+    // until a resize gathered for 150 ms caught up: squeezed text on every drawer and pane of the weather console)
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate(async () => {
+        const w = /** @type {any} */ (window);
+        w.__drawers = await w.__mountExtra({
+            type: 'custom:lcards-layout-card', console: 'drawers_size',
+            layout: {
+                'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': '100px 200px', 'grid-template-areas': '"map" "deck"', 'grid-gap': '0px', height: '300px',
+                areas: { deck: { visible: { when: { key: 'drawer.deck', state: 'on' } } } },
+            },
+            cards: [
+                { type: 'custom:lcards-button', preset: 'lozenge', view_layout: { 'grid-area': 'map' } },
+                { type: 'custom:lcards-button', preset: 'lozenge', id: 'in_deck', text: { name: { content: 'IN THE DECK', show: true } }, view_layout: { 'grid-area': 'deck' } },
+            ],
+        });
+        await w.__drawers.updateComplete;
+    });
+    // (built in the closed area, in an idle turn or at once: either way it has never been on the page)
+    await page.waitForTimeout(2500);
+    /** Switch the area and watch the card each frame: frames in which it shows at a size that is not its box */
+    const watch = (on) => page.evaluate(async (on) => {
+        const w = /** @type {any} */ (window), card = w.__drawers._cardElements[1];
+        w.lcards.core.consoleStateService.set('drawers_size', { 'drawer.deck': on });
+        // (while the row glides open the card is drawn at its full size and uncovered by the moving edge:
+        // what counts is the size it is drawn for, in every frame it shows, against its box at the end)
+        /** @type {string[]} */ const drawn = []; const t0 = performance.now();
+        while (performance.now() - t0 < 900) {
+            await new Promise((r) => requestAnimationFrame(r));
+            if (!card.checkVisibility()) continue;
+            const s = card._containerSize;
+            drawn.push(s ? `${Math.round(s.width)}x${Math.round(s.height)}` : 'none');
+        }
+        const b = card.getBoundingClientRect(), box = `${Math.round(b.width)}x${Math.round(b.height)}`;
+        // (the first sample is taken before that frame's resize observers ran: what it shows was never painted)
+        return { shown: drawn.length > 0, wrong: on ? drawn.slice(1).filter((d) => d !== box).length : 0, size: card._containerSize ? [card._containerSize.width, card._containerSize.height] : null };
+    }, on);
+    const first = await watch(true);
+    expect(first.shown).toBe(true);
+    expect(first.wrong, 'frames with the card shown at a size that is not its box, first opening').toBe(0);
+    expect(first.size?.[1]).toBe(200);
+    // closed: it keeps its size (no 0 by 0), so the next opening has nothing to catch up with
+    const closed = await watch(false);
+    expect(closed.size).toEqual(first.size);
+    const again = await watch(true);
+    expect(again.wrong, 'frames with a wrong size, second opening').toBe(0);
+});
