@@ -26,7 +26,7 @@ import { sunElevation } from '../core/places/place-sun.js';
 import { daysFromToday } from '../core/services/forecast-entries.js';
 import { hoursFromNowLabel } from './slider-timeline.js';
 import { getSkySchema } from './schemas/sky-schema.js';
-import { figure, readingName, readingValueText } from '../forecast/forecast-model.js';
+import { clockText, figure, readingName, readingValueText } from '../forecast/forecast-model.js';
 import { BRIGHT_MOON, FACTS, HORIZON, darkSky, dayOf, fullAt, hoursOf, lengthText, reachOf, skyDay } from '../sky/sky-model.js';
 
 const HOUR = 3_600_000;
@@ -101,7 +101,11 @@ export class LCARdSSky extends LCARdSCard {
                 .hours { position: relative; flex: none; height: 1.3em; color: var(--sky-color-hours); }
                 .hours > span { position: absolute; }
                 .hours > .zone { right: 0; }
-                .cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--sky-color-cursor); pointer-events: none; }
+                /* a reading nothing is known of by the hour has no strip: one line says so for all of them */
+                .unknown { flex: none; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; color: var(--sky-color-label); }
+                .turns > .down { position: absolute; left: 0; top: var(--ha-space-1); color: var(--sky-color-label); }
+                /* (the line ends over the hours: a time is not struck through) */
+                .cursor { position: absolute; top: 0; bottom: 1.3em; width: 2px; margin-left: -1px; background: var(--sky-color-cursor); pointer-events: none; }
                 .facts { display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--ha-space-1); min-width: 0; min-height: 0; }
                 .fact { min-width: 0; min-height: 0; overflow: hidden; }
                 /* in a card of a set height each fact keeps its three lines: smaller where they would not fit (4.45 em is what they take) */
@@ -111,7 +115,11 @@ export class LCARdSSky extends LCARdSCard {
                 .fact.lit > .name { background: var(--sky-color-selected); color: var(--sky-color-selected-text); }
                 .fact > .value { font-size: 1.6em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
                 .fact > .more { color: var(--sky-color-label); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
-                .message { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; height: 100%; color: var(--sky-color-label); }
+                /* nothing to show: the horizon stays, and two lines say what is wrong */
+                .message { grid-column: 1 / -1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 100%; min-height: 0; overflow: hidden; box-sizing: border-box; padding-bottom: 4em; text-align: center; }
+                .message::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4em; border-bottom: var(--ha-border-width-md) solid color-mix(in srgb, var(--sky-color-label) 40%, transparent); }
+                .message > b { font-weight: inherit; font-size: 1.5em; line-height: 1.2; }
+                .message > span { color: var(--sky-color-label); }
             `
         ];
     }
@@ -195,6 +203,22 @@ export class LCARdSSky extends LCARdSCard {
         if (!this._forecastOff) this._followForecast();
     }
 
+    /** After every drawing: a time of sunrise or sunset the line would strike moves to the line's nearer side @param {any} changed */
+    updated(changed) {
+        super.updated(changed);
+        const root = this.renderRoot, line = root?.querySelector('.cursor')?.getBoundingClientRect(), plot = root?.querySelector('.turns')?.getBoundingClientRect();
+        if (!line || !plot?.width) return;
+        for (const turn of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.turn'))) {
+            turn.style.transform = '';
+            const box = turn.getBoundingClientRect(), gap = 4;
+            if (box.right <= line.left - gap || box.left >= line.right + gap) continue;
+            const toLeft = line.left - gap - box.right, toRight = line.right + gap - box.left;
+            // (the shorter way, unless it leaves the picture)
+            const left = box.left + toLeft >= plot.left && (-toLeft <= toRight || box.right + toRight > plot.right);
+            turn.style.transform = `translateX(${Math.round(left ? toLeft : toRight)}px)`;
+        }
+    }
+
     // ── What it shows ───────────────────────────────────────────────────────
 
     /** The time its line stands at, ms @returns {number} @private */
@@ -205,9 +229,24 @@ export class LCARdSSky extends LCARdSCard {
     /** Where it looks up from: its place, its weather entity's own position, or Home Assistant's @returns {{ latitude: number, longitude: number } | null} @private */
     _position() {
         const place = this._placeShown();
-        // (a place without a position has no sky; it does not get another's)
-        const at = place ? this._places.resolve(place)?.position : [this.hass?.states?.[this.config?.entity]?.attributes, this.hass?.config].find((a) => figure(a?.latitude) !== null && figure(a?.longitude) !== null);
+        // (a place without a position has no sky; it does not get another's, and neither does a place that is not there)
+        const at = place ? this._places.resolve(place)?.position : this._placeMissing() ? null
+            : [this.hass?.states?.[this.config?.entity]?.attributes, this.hass?.config].find((a) => figure(a?.latitude) !== null && figure(a?.longitude) !== null);
         return at ? { latitude: Number(at.latitude), longitude: Number(at.longitude) } : null;
+    }
+
+    /** The place the card names while it is not one of LCARdS Config (or the list is not read yet: an empty id) @returns {string | null} @private */
+    _placeMissing() {
+        if (this._placeShown() || (!this.config?.place && !this.config?.place_key)) return null;
+        return this._places ? this._placeNamed() : '';
+    }
+
+    /** What is wrong, where there is no sky to draw @returns {{ text: string, sub: string }} @private */
+    _trouble() {
+        const missing = this._placeMissing();
+        if (missing === '') return { text: '', sub: '' };
+        if (missing) return { text: 'Place not found', sub: missing };
+        return this._placeShown() ? { text: 'No position', sub: 'This place has no latitude and longitude' } : { text: 'No position', sub: 'Home Assistant has no latitude and longitude' };
     }
 
     /** A reading hour by hour @param {string} attribute @param {number} from - ms @param {number} to - ms @private */
@@ -250,9 +289,7 @@ export class LCARdSSky extends LCARdSCard {
 
     /** A time of the day as Home Assistant writes it @param {number} t - ms @returns {string} @private */
     _clock(t) {
-        const locale = this.hass?.locale, twelve = locale?.time_format === '12' || (locale?.time_format === 'language' && !!new Intl.DateTimeFormat(locale.language, { hour: 'numeric' }).resolvedOptions().hour12);
-        const d = new Date(Math.round(t / 60_000) * 60_000), h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
-        return twelve ? `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}` : `${String(h).padStart(2, '0')}:${m}`;
+        return clockText(t, this.hass?.locale);
     }
 
     /** The zone those times are in, the display's own, as people write it (EST, CET), else as an offset @param {number} t - ms @returns {string} @private */
@@ -264,19 +301,22 @@ export class LCARdSSky extends LCARdSCard {
     /** @protected */
     _renderCard() {
         const look = this._look(), at = this._position(), facts = this._facts();
-        if (!at) return html`<div class="sky" style=${look}><div class="message">No position</div></div>`;
+        if (!at) { const { text, sub } = this._trouble(); return html`<div class="sky alone" style=${look}><div class="message">${text ? html`<b>${text}</b>` : nothing}${sub ? html`<span>${sub}</span>` : nothing}</div></div>`; }
         const time = this._time(), { start, end } = dayOf(time), key = [at.latitude, at.longitude, start].join();
         const day = this._day?.key === key ? this._day.day : skyDay(at.latitude, at.longitude, start, end);
         this._day = { key, day };
-        const x = (/** @type {number} */ t) => ((t - start) / (end - start)) * 100;
+        const x = (/** @type {number} */ t) => ((t - start) / (end - start)) * 100, line = x(time);
+        const turn = (/** @type {number} */ t) => (x(t) > 82 ? `right: ${100 - x(t)}%` : `left: calc(${x(t)}% - 0.7em)`);
+        const strips = this._readings().map((r) => this._strip(r, day)), unknown = strips.filter((s) => s.unknown).map((s) => readingName(s.reading));
         return html`<div class="sky ${facts.length ? '' : 'alone'} ${this.config?.height ? 'sized' : ''}" style=${look}>
             <div class="plot">
                 ${this._renderOver(day, at, time, x)}
-                <div class="turns">${day.sunTurns.map(({ t, up }) => html`<div class="turn" style=${x(t) > 82 ? `right: ${100 - x(t)}%` : `left: calc(${x(t)}% - 0.7em)`}>
-                    <svg viewBox="0 0 24 24" role="img" aria-label=${up ? 'Sunrise' : 'Sunset'}>${svg`<path d=${up ? SUNRISE : SUNSET}></path>`}</svg><span>${this._clock(t)}</span></div>`)}</div>
-                ${this._readings().map((r) => this._renderStrip(r, day))}
+                <div class="turns">${day.sunTurns.map(({ t, up }) => html`<div class="turn" style=${turn(t)}>
+                    <svg viewBox="0 0 24 24" role="img" aria-label=${up ? 'Sunrise' : 'Sunset'}>${svg`<path d=${up ? SUNRISE : SUNSET}></path>`}</svg><span>${this._clock(t)}</span></div>`)}${day.sunTurns.length ? nothing : html`<span class="down">${day.daylight ? 'The sun stays up' : 'The sun stays down'}</span>`}</div>
+                ${strips.map((s) => (s.unknown ? nothing : this._renderStrip(s)))}
+                ${unknown.length ? html`<div class="unknown">No ${unknown.length > 1 ? `${unknown.slice(0, -1).join(', ')} or ${unknown[unknown.length - 1]}` : unknown[0]} by the hour${this._placeShown() ? ' for this place' : this.config?.entity ? ' from this weather' : ''}</div>` : nothing}
                 <div class="hours">${[0, 6, 12, 18].map((h) => { const d = new Date(start), t = d.setHours(h); return html`<span style="left: ${x(t)}%">${h ? this._clock(t) : hoursFromNowLabel((t - Date.now()) / HOUR || 1e-9)}</span>`; })}<span class="zone">${this._zone(time)}</span></div>
-                <div class="cursor" style="left: ${x(time)}%"></div>
+                <div class="cursor" style="left: ${line}%"></div>
             </div>
             ${facts.length ? html`<div class="facts" style="--sky-facts: ${facts.length}">${facts.map((f) => this._renderFact(f, day, at, time))}</div>` : nothing}
         </div>`;
@@ -296,22 +336,30 @@ export class LCARdSSky extends LCARdSCard {
         // a name stands under the top of the sun's way, and over the moon's; both stay inside
         const inside = (/** @type {number} */ t) => Math.min(94, Math.max(6, x(t)));
         /** Whether the line, and with it a disc, stands near a name */
-        const beside = (/** @type {number} */ t) => Math.abs(inside(t) - x(time)) < 6;
+        const beside = (/** @type {number} */ t) => Math.abs(inside(t) - x(time)) < 9;
         const noon = 100 - y(day.noon.altitude), moonTop = 100 - y(day.moonTop.altitude);
+        // near the line NOON stands over the top of the sun's way (the sun's disc is under it there), else under it
+        const noonOver = beside(day.noon.t) || noon <= 25;
+        // (the two names at one hour and near one height: MOON moves aside, to where its way comes from or goes)
+        const together = Math.abs(inside(day.moonTop.t) - inside(day.noon.t)) < 9 && Math.abs(moonTop - noon) < 30;
+        const moonAt = together ? Math.min(94, Math.max(6, inside(day.moonTop.t) + (inside(day.moonTop.t) < 50 ? 11 : -11))) : inside(day.moonTop.t);
         return html`<div class="over">
             <svg class="way" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 ${outside(day.light).map(([a, b]) => box('night', a, b))}${twilight.map(([a, b]) => box('twilight', a, b))}
                 ${svg`<path class="moon-way" d=${line('moon')}></path><path class="sun-way" d=${line('sun')}></path>`}
             </svg>
-            ${day.moonTop.altitude > 3 ? html`<span class="word" style="left: ${inside(day.moonTop.t)}%; bottom: min(calc(${moonTop}% + ${beside(day.moonTop.t) && moon.altitude > HORIZON ? 0.95 : 0.3}em), calc(100% - 1.25em)); color: var(--sky-color-moon)">Moon</span>` : nothing}
-            ${day.noon.altitude > 0 ? html`<span class="word" style="left: ${inside(day.noon.t)}%; ${noon > 25 ? `bottom: calc(${noon}% - ${beside(day.noon.t) ? 2.3 : 1.7}em)` : `bottom: calc(${noon}% + 0.4em)`}; color: var(--sky-color-sun)">Noon</span>` : nothing}
+            ${day.moonTop.altitude > 3 ? html`<span class="word moon-word" style="left: ${moonAt}%; bottom: min(calc(${moonTop}% + ${beside(day.moonTop.t) && !together && moon.altitude > HORIZON ? 0.95 : 0.3}em), calc(100% - 1.25em)); color: var(--sky-color-moon)">Moon</span>` : nothing}
+            ${day.noon.altitude > 0 ? html`<span class="word noon-word" style="left: ${inside(day.noon.t)}%; bottom: ${noonOver ? `min(calc(${noon}% + ${beside(day.noon.t) && sun > HORIZON ? 0.95 : 0.4}em), calc(100% - 1.25em))` : `calc(${noon}% - 1.7em)`}; color: var(--sky-color-sun)">Noon</span>` : nothing}
             ${moon.altitude > HORIZON ? html`<svg class="disc moon" viewBox="-8 -8 16 16" style=${place(moon.altitude)}>${svg`<circle class="back" r="7"></circle><circle r="6.6" style="fill: color-mix(in srgb, var(--sky-color-moon) 28%, transparent)"></circle><path style="fill: var(--sky-color-moon)" d=${moonPhasePath(moon.fraction, moon.waxing, 6.6)}></path>`}</svg>` : nothing}
             ${sun > HORIZON ? html`<svg class="disc sun" viewBox="-8 -8 16 16" style=${place(sun)}>${svg`<circle class="back" r="7.5"></circle><circle r="6.6" style="fill: var(--sky-color-sun)"></circle>`}</svg>` : nothing}
         </div>`;
     }
 
-    /** A reading's hours @param {any} reading @param {ReturnType<typeof skyDay>} day @private */
-    _renderStrip(reading, day) {
+    /**
+     * A reading's hours of the day, and whether nothing is known of them (then it has no strip).
+     * @param {any} reading @param {ReturnType<typeof skyDay>} day @private
+     */
+    _strip(reading, day) {
         const { start, end } = day;
         const uv = reading.attribute === 'uv_index', known = this._hours(reading.attribute, start, end);
         // (a source can hold the day's index through the night: with the sun down there is none)
@@ -319,8 +367,13 @@ export class LCARdSSky extends LCARdSCard {
         // (days ahead there is no forecast by the hour: then the day's own value, and the strip says so)
         const whole = none ? this._dayValue(reading.attribute, start) : null;
         const hours = known.map((h) => (uv && !lit(h) && (!none || whole !== null) ? { ...h, v: 0 } : none ? { ...h, v: whole } : h));
+        return { reading, uv, hours, none, whole, unknown: none && whole === null };
+    }
+
+    /** A strip @param {ReturnType<LCARdSSky['_strip']>} strip @private */
+    _renderStrip({ reading, uv, hours, none, whole }) {
         const full = fullAt(reading.attribute, hours), color = resolveColor(reading.color ?? (uv ? this.config?.style?.colors?.sun ?? COLORS.sun : this.config?.style?.colors?.label ?? COLORS.label));
-        return html`<div class="strip" data-reading=${reading.attribute}>${readingName(reading)}${none ? (whole === null ? ' · not known' : ` · ${readingValueText({ attributes: { [reading.attribute]: whole } }, reading.attribute, (v, digits) => haFormatNumber(this.hass, v, { maximumFractionDigits: digits }))} for the day`) : nothing}
+        return html`<div class="strip" data-reading=${reading.attribute}>${readingName(reading)}${none ? ` · ${readingValueText({ attributes: { [reading.attribute]: whole } }, reading.attribute, (v, digits) => haFormatNumber(this.hass, v, { maximumFractionDigits: digits }))} for the day` : nothing}
             <div class="cells">${hours.map((h) => (h.v === null
         ? html`<span class="cell none"></span>`
         : html`<span class="cell" title="${this._clock(h.t)} ${haFormatNumber(this.hass, h.v, { maximumFractionDigits: 1 })}" style="background: color-mix(in srgb, ${color} ${Math.round(10 + 90 * Math.min(1, full ? Math.max(0, h.v) / full : 0))}%, transparent)"></span>`))}</div></div>`;
@@ -359,7 +412,7 @@ export class LCARdSSky extends LCARdSCard {
         const range = dark.from && dark.to ? `${this._clock(dark.from)} to ${this._clock(dark.to)}` : 'None', bright = (dark.moon ?? 0) >= BRIGHT_MOON;
         if (dark.kind === 'light') return { name: 'Dark and clear', value: range, more: 'It does not get dark' };
         if (dark.kind === 'cloudy') return { name: 'Dark and clear', value: range, more: 'Cloud while it is dark' };
-        if (dark.kind === 'dark') return { name: 'Dark', value: range, more: 'No cloud forecast by the hour' };
+        if (dark.kind === 'dark') return { name: 'Dark', value: range, more: 'Cloud not known' };
         return { name: 'Dark and clear', value: range, more: bright ? 'With a bright moon' : 'Best for stars', lit: true };
     }
 

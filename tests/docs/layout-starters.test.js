@@ -10,10 +10,10 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schemas.js';
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
-import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter, knownPlaces } from '../../src/core/layout-starters/index.js';
+import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter, layoutMadeWith, layoutMark, layoutChangedSince, knownPlaces } from '../../src/core/layout-starters/index.js';
 import { consoleTokenKeys } from '../../src/core/templates/console-tokens.js';
 import { AREA_COLORS } from '../../src/core/astrometrics/names.js';
-import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, consoleRings, feedCovering, readingText, eventLook, layerShort, consoleIdProblem, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, consoleRings, feedCovering, readingText, eventLook, layerShort, consoleIdProblem, consoleViews, consoleDays, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 // an alert's colour by its severity: the map's own (yellow, orange, red), the resting colour without a level
@@ -380,7 +380,7 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     assert.match(paneBlock.layout['grid-template-rows'], /^minmax\(72px, 1fr\)( minmax\(72px, 1fr\))+$/);
     // A pane is clean: its name over the plot in its line's colour with no mark beside it, the scale's range
     // at the other end (in the plot both lay on the lines, 2026-12-28), no axis numbers (the room they had less the tab, so every plot keeps the timeline's edge)
-    assert.deepEqual([chart.style.legend, chart.style.xaxis, chart.style.yaxis], [{ show: true, position: 'top', align: 'left', show_icon: false, font_size: 16 }, { labels: { show: false } }, { labels: { show: false, width: 18 }, show_range: true }]);
+    assert.deepEqual([chart.style.legend, chart.style.xaxis, chart.style.yaxis], [{ show: true, position: 'top', align: 'left', show_icon: false, font_size: 16, text_transform: 'uppercase' }, { labels: { show: false } }, { labels: { show: false, width: 18 }, show_range: true }]);
     // the days: the timeline's own day names carry the selected place's sky, high and low
     assert.deepEqual(cards.find((c) => c.id === 'wx_timeline').style.gauge.scale.labels.forecast, { entity: 'weather.home', entity_key: 'place.weather', color: 'var(--primary-text-color)' });
     assert.equal(cards.find((c) => c.id === 'wx_charts').layout['grid-template-areas'], '"forecast"\n"panes"\n"shown"\n"compare"\n"history"\n"sky"');
@@ -661,7 +661,7 @@ test('the questions in sections: the places open first, and every section says i
     assert.equal(says.map, 'orbit, region, area, local · 1500 km');
     assert.match(says.layers, /^follows LCARdS Config · \d+ on$/);
     assert.equal(says.marks, 'alert areas · 2 event sources · 1 tracker');
-    assert.equal(says.deck, '8 readings');
+    assert.equal(says.deck, '5 views · 8 days ahead · 8 readings');
     assert.equal(says.rest, 'the drawers close after 5 min');
     assert.equal(says.advanced, 'id weather · per device · standard text');
     // other answers, other words
@@ -1824,4 +1824,86 @@ test('the places a starter offers: how many sources, and whose weather a place w
         near: (id) => (id === 'jay' ? { id: 'home', name: 'Home', distance: 3 } : null),
     };
     assert.deepEqual(knownPlaces(service), [{ id: 'home', name: 'Home', weather: 'weather.home', sources: 2 }, { id: 'jay', name: 'Jay', weather: '', sources: 0, near: 'Home' }]);
+});
+
+test('the place deck asks which views, in which order, and how many days ahead', () => {
+    const known = [{ id: 'toronto', name: 'Toronto', weather: 'weather.toronto', sources: 2 }];
+    const context = { catalogue, places: known };
+    const made = (typed = {}) => { const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', places: [{ place: 'toronto' }], ...typed }, context), context); return { out, cards: flat(out.view.cards) }; };
+    assert.deepEqual([consoleViews(undefined), consoleViews('sky, forecast, nonsense, sky'), consoleViews([]), consoleViews(['charts'])], [['forecast', 'charts', 'history', 'compare', 'sky'], ['sky', 'forecast'], ['forecast', 'charts', 'history', 'compare', 'sky'], ['charts']]);
+    assert.deepEqual([undefined, '', 5, '3', 0, 40, 'x'].map(consoleDays), [8, 8, 5, 3, 8, 14, 8]);
+    // as it was: five views, FORECAST first, eight days
+    const all = made();
+    assert.deepEqual(all.cards.filter((c) => /^wx_view_/.test(c.id)).map((c) => c.id), ['forecast', 'charts', 'history', 'compare', 'sky'].map((v) => `wx_view_${v}`));
+    assert.deepEqual([all.out.declaration.keys['deck.view'].default, all.cards.find((c) => c.id === 'wx_days').days], ['forecast', 8]);
+    // two views, SKY first: it is the one a display opens on, in the buttons, the declaration and every area that follows the view
+    const two = made({ views: ['sky', 'forecast'], forecast_days: 5 });
+    assert.deepEqual(two.cards.filter((c) => /^wx_view_/.test(c.id)).map((c) => c.id), ['wx_view_sky', 'wx_view_forecast']);
+    assert.deepEqual([two.out.declaration.keys['deck.view'].default, two.cards.find((c) => c.id === 'wx_days').days], ['sky', 5]);
+    assert.equal(two.cards.find((c) => c.id === 'wx_views').layout['grid-template-columns'], 'repeat(2, minmax(0, 1fr))');
+    const lit = two.cards.find((c) => c.id === 'wx_view_sky').style.border.color.map_range;
+    assert.deepEqual([Object.keys(lit).filter((k) => !['key', 'default'].includes(k)), lit.default === lit.sky], [['sky', 'forecast'], true]);
+    // (no CHARTS among them: a reading's tile opens the first view, not one without a button)
+    assert.equal(two.cards.find((c) => c.id === 'wx_sky_wind').tap_action.values['deck.view'], 'sky');
+    assert.deepEqual(issues({ views: [two.out.view] }), []);
+    // the questions are in the deck's section, which says where the cards' own settings are
+    assert.deepEqual(starter.params.filter((p) => p.group === 'deck').map((p) => [p.key, p.type]), [['views', 'choices'], ['forecast_days', 'number'], ['readings', 'choices']]);
+    assert.match(starter.groups.find((g) => g.id === 'deck').note, /FORECAST and SKY/);
+});
+
+test('a layout remembers the starter it was made with and its answers', () => {
+    const known = [{ id: 'toronto', name: 'Toronto', weather: 'weather.toronto', sources: 2 }];
+    const context = { catalogue, places: known };
+    const answers = layoutStarterParams(starter, { console_id: 'wx', places: [{ place: 'toronto' }], forecast_days: 5 }, context);
+    const built = starter.build(answers, context);
+    for (const target of /** @type {const} */ (['card', 'view'])) {
+        const config = applyLayoutStarter({ type: `custom:lcards-layout-${target}`, title: 'Weather', starter: { id: 'old' } }, built, target, { id: starter.id, version: starter.version, answers });
+        assert.deepEqual([config.starter.id, config.starter.version, config.starter.answers.forecast_days, config.title], ['weather_console', 1, 5, 'Weather']);
+        // (a copy: a later answer does not change what the layout holds)
+        assert.notEqual(config.starter.answers, answers);
+        assert.deepEqual(issues(target === 'view' ? { views: [config] } : config), [], `${target}: the checker knows the key`);
+        // opened again: the starter, and the answers as they were given
+        const made = layoutMadeWith(JSON.parse(JSON.stringify(config)));
+        assert.deepEqual([made?.starter.id, made?.answers], ['weather_console', JSON.parse(JSON.stringify(answers))]);
+    }
+    // a layout no starter made, or one whose starter is gone, has nothing to show again
+    assert.deepEqual([layoutMadeWith({ cards: [] }), layoutMadeWith({ starter: { id: 'gone', answers: {} } }), layoutMadeWith(null)], [null, null, null]);
+    assert.deepEqual(layoutMadeWith({ starter: { id: 'weather_console' } })?.answers, {});
+    // a card built without the starter's name keeps no `starter`
+    assert.equal('starter' in applyLayoutStarter({ starter: { id: 'weather_console' } }, built, 'card'), false);
+});
+
+test('a layout a starter made says whether it was changed since (starter.built)', () => {
+    const context = { catalogue, places: [{ id: 'toronto', name: 'Toronto', weather: 'weather.toronto', sources: 2 }] };
+    const answers = layoutStarterParams(starter, { console_id: 'wx', places: [{ place: 'toronto' }] }, context);
+    const built = starter.build(answers, context);
+    for (const target of /** @type {const} */ (['card', 'view'])) {
+        const config = applyLayoutStarter({ type: `custom:lcards-layout-${target}`, title: 'Weather' }, built, target, { id: starter.id, version: starter.version, answers });
+        // one short mark, and the checker knows it
+        assert.match(config.starter.built, /^[a-z0-9]{1,16}$/);
+        assert.deepEqual(issues(target === 'view' ? { views: [config] } : config), []);
+        // as built, and as a dashboard gives it back: saved and read again, its keys in another order
+        const saved = JSON.parse(JSON.stringify(config));
+        const turned = (/** @type {any} */ v) => (Array.isArray(v) ? v.map(turned) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, turned(x)])) : v);
+        assert.deepEqual([layoutChangedSince(config), layoutChangedSince(saved), layoutChangedSince(turned(saved))], [false, false, false], target);
+        // what the starter does not write is not in the mark: the title, the path, the answers themselves
+        assert.equal(layoutChangedSince({ ...saved, title: 'Other', path: 'wx', starter: { ...saved.starter, answers: {} } }), false);
+        // a card changed, a card added, a card taken out, the grid changed, the cards in another order: each is a change
+        const firstChanged = { ...saved, cards: [{ ...saved.cards[0], id: 'mine' }, ...saved.cards.slice(1)] };
+        const changes = [firstChanged, { ...saved, cards: [...saved.cards, { type: 'custom:lcards-button' }] }, { ...saved, cards: saved.cards.slice(1) },
+            { ...saved, layout: { ...saved.layout, 'grid-gap': '31px' } }, { ...saved, cards: [...saved.cards].reverse() }];
+        assert.deepEqual(changes.map(layoutChangedSince), changes.map(() => true), target);
+        // a change deep in a card of a card
+        const deep = JSON.parse(JSON.stringify(saved)), inner = flat(deep.cards).find((c) => c.type === 'custom:lcards-button' && c.text);
+        inner.text = { ...inner.text, mine: { content: 'X' } };
+        assert.equal(layoutChangedSince(deep), true);
+        // built again from the same answers: the same mark; from another answer: another
+        const again = applyLayoutStarter(deep, built, target, { id: starter.id, version: starter.version, answers });
+        assert.deepEqual([again.starter.built, layoutChangedSince(again)], [config.starter.built, false]);
+        const other = layoutStarterParams(starter, { console_id: 'wx', places: [{ place: 'toronto' }], forecast_days: 5 }, context);
+        assert.notEqual(applyLayoutStarter(deep, starter.build(other, context), target, { id: starter.id, answers: other }).starter.built, config.starter.built);
+    }
+    // without a mark nothing can be said: a layout no starter made, one made before the mark, a mark that is no text
+    assert.deepEqual([layoutChangedSince(null), layoutChangedSince({ cards: [] }), layoutChangedSince({ starter: { id: 'weather_console', answers: {} }, cards: [] }), layoutChangedSince({ starter: { built: 7 } })], [null, null, null, null]);
+    assert.equal(layoutMark({ cards: [], layout: {} }), layoutMark({ layout: {}, cards: [], title: 'x' }));
 });

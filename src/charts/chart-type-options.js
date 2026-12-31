@@ -159,6 +159,7 @@ export const OPTION_CHART_TYPES = {
     'style.legend.show_icon': LEGEND,
     'style.legend.align': LEGEND,
     'style.legend.font_size': LEGEND,
+    'style.legend.text_transform': LEGEND,
     'style.data_labels.show': DATA_LABELS,
     'style.data_labels.offset_y': CART,
     // at the end of each line or area series, also a line series on a column or

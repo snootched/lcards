@@ -5,7 +5,8 @@
  * temperature by one a hour from the entity's own; daily entries are stamped at noon.
  * The days are 100 degrees over the entity's temperature, so a test can tell them from the
  * hours; an entity made for a picture gives its own in the attribute `sample_days`
- * ([condition, high, low] a day). Browser-safe (no node imports).
+ * ([condition, high, low] a day), and with `sample_skip_today` its days begin tomorrow.
+ * Browser-safe (no node imports).
  */
 
 /**
@@ -31,8 +32,10 @@ export function sampleForecast(entity, type, now = Date.now()) {
     const step = type === 'daily' ? 24 * H : 12 * H;
     const noon = new Date(now);
     noon.setHours(12, 0, 0, 0);
-    return Array.from({ length: type === 'daily' ? 7 : 14 }, (_, i) => {
-        const own = entity?.attributes?.sample_days?.[i % (entity.attributes.sample_days.length || 1)];
+    // (`sample_skip_today`: the days begin tomorrow, as some services' do in the evening)
+    const first = type === 'daily' && entity?.attributes?.sample_skip_today ? 1 : 0;
+    return Array.from({ length: type === 'daily' ? 7 : 14 }, (_, n) => {
+        const i = n + first, own = entity?.attributes?.sample_days?.[i % (entity.attributes.sample_days.length || 1)];
         return {
             datetime: new Date(noon.getTime() + i * step).toISOString(),
             condition: own?.[0] ?? 'rainy',

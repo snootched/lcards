@@ -12,7 +12,7 @@
  * @module editor/dialogs/layout-studio/starters-tab
  */
 import { html, nothing } from 'lit';
-import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterParams, applyLayoutStarter, knownPlaces } from '../../../core/layout-starters/index.js';
+import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterParams, applyLayoutStarter, layoutMadeWith, knownPlaces } from '../../../core/layout-starters/index.js';
 import { bundleUrl } from '../../../utils/bundle-url.js';
 import { configToYaml } from '../../utils/yaml-utils.js';
 import { renderInfoGuide } from '../../components/shared/info-guide.js';
@@ -46,9 +46,10 @@ const starterContext = (studio) => ({ hass: studio.hass, catalogue: studio._cata
  * @returns {{ config: Record<string, any>, built: any }}
  */
 export function buildStarter(studio, starter) {
-    const context = starterContext(studio);
-    const built = starter.build(layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, context), context);
-    return { built, config: applyLayoutStarter(studio.config, built, studio.target) };
+    const context = starterContext(studio), answers = layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, context);
+    const built = starter.build(answers, context);
+    // (the answers stay in the layout, as `starter`: the Studio shows them when the layout is opened again)
+    return { built, config: applyLayoutStarter(studio.config, built, studio.target, { id: starter.id, version: starter.version, answers }) };
 }
 
 /** The answers typed so far, as one text to compare @param {any} studio @param {{ id: string }} starter @returns {string} */
@@ -332,6 +333,8 @@ function renderDetail(studio, starter) {
     const enabled = enabledLayers(studio._catalogue);
     const asksLayers = starter.params.some((/** @type {any} */ p) => p.type === 'layers');
     const what = studio.target === 'view' ? 'view' : 'card';
+    // (the layout was made with this starter: its answers are the ones shown)
+    const made = layoutMadeWith(studio.config)?.starter.id === starter.id;
     return html`
         <div class="starter-detail" data-starter-detail=${starter.id}>
             <div class="tab-header">
@@ -345,6 +348,7 @@ function renderDetail(studio, starter) {
             <h3 class="starter-detail-title"><ha-icon icon=${starter.icon}></ha-icon>${starter.title}</h3>
             <p class="starter-description">${starter.description}</p>
             <p class="hint starter-adds">Replaces the grid and the cards of this ${what}.</p>
+            ${made ? html`<lcards-message type="info" data-starter-made message="This layout was made with this starter. Your answers are filled in below."></lcards-message>` : nothing}
             ${asksLayers && enabled && !enabled.length ? html`
                 <lcards-message type="info" message="No weather layer is enabled yet, so the console is built without layers. An administrator enables them in LCARdS Config, on the Weather tab."></lcards-message>
                 <div class="starter-actions starter-link"><ha-button appearance="plain" href="/lcards-config?tab=weather" target="_blank">
@@ -365,6 +369,7 @@ function renderDetail(studio, starter) {
                                     studio.requestUpdate();
                                 }}>
                                 <div class="starter-fields">${starter.params.filter((/** @type {any} */ p) => p.group === g.id).map((/** @type {any} */ p) => renderField(studio, starter, p, values))}</div>
+                                ${g.note ? html`<p class="hint" data-group-note=${g.id}>${g.note}</p>` : nothing}
                             </lcards-form-section>`;
                         })
                         : html`<div class="starter-fields">${starter.params.map((/** @type {any} */ p) => renderField(studio, starter, p, values))}</div>`}
@@ -396,7 +401,7 @@ function renderDetail(studio, starter) {
                     </ha-button>
                     <ha-button data-action="use" ?disabled=${!!problem} @click=${() => studio._useStarter(starter)}>
                         <ha-icon icon="mdi:swap-horizontal" slot="start"></ha-icon>
-                        ${stale ? 'Use it again' : 'Use this starter'}
+                        ${stale || made ? 'Use again' : 'Use this starter'}
                     </ha-button>`}
             </div>
             </div>

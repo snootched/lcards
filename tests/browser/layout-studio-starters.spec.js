@@ -64,13 +64,14 @@ test('a console id that is not one is refused, and never becomes another console
     expect((await seen(page)).console).toBe('walk_c');
 });
 
-test('an answer changed after Use: the Studio says the layout has the old one, and Use it again brings it in', async ({ page }) => {
+test('an answer changed after Use: the Studio says the layout has the old one, and Use again brings it in', async ({ page }) => {
     await open(page);
     await answer(page, 'console_id', 'walk_c');
     await action(page, 'use');
-    expect(await seen(page)).toMatchObject({ stale: false, use: 'Use this starter' });
+    // (the layout is this starter's now: the button says so)
+    expect(await seen(page)).toMatchObject({ stale: false, use: 'Use again' });
     await answer(page, 'text_size', 'large');
-    expect(await seen(page)).toMatchObject({ stale: true, use: 'Use it again' });
+    expect(await seen(page)).toMatchObject({ stale: true, use: 'Use again' });
     // back to what it was: nothing to bring in
     await answer(page, 'text_size', 'standard');
     await answer(page, 'console_id', 'walk_d');
@@ -155,4 +156,71 @@ test('LCARdS Config > Storage lists the consoles and deletes one, after a questi
     await question.locator('ha-button:has-text("Delete")').click();
     await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__sent)).toEqual([{ type: 'lcards/console/declare', console: 'walk_a', scope: null }]);
     await expect.poll(async () => (await rows()).length).toBe(2);
+});
+
+test('a layout a starter made opens again with its answers, and Use again says what it replaces', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    // (a place with weather, so the console has its deck and FORECAST)
+    await page.evaluate(() => window.__setState('weather.home', { state: 'sunny', attributes: { friendly_name: 'Home', temperature: 20, supported_features: 3 } }));
+    await open(page);
+    expect(await page.evaluate(() => !!/** @type {any} */ (window).__studio.shadowRoot.querySelector('[data-starter-made]'))).toBe(false);
+    await answer(page, 'console_id', 'walk_c');
+    await answer(page, 'text_size', 'large');
+    await answer(page, 'forecast_days', 5);
+    await answer(page, 'views', ['sky', 'forecast']);
+    await page.evaluate(async () => { const studio = /** @type {any} */ (window).__studio; studio._starterAnswers = { weather_console: { ...studio._starterAnswers.weather_console, places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] } }; await studio.updateComplete; });
+    await action(page, 'use');
+    // the layout holds the starter and every answer, typed or not
+    const kept = await page.evaluate(() => /** @type {any} */ (window).__studio.config.starter);
+    expect([kept.id, kept.version, kept.answers.console_id, kept.answers.text_size, kept.answers.forecast_days, kept.answers.views, typeof kept.answers.rest]).toEqual(['weather_console', 1, 'walk_c', 'large', 5, ['sky', 'forecast'], 'string']);
+    expect(kept.built).toMatch(/^[a-z0-9]{1,16}$/);
+    // saved, then opened again in a new Studio
+    const reopen = (/** @type {boolean} */ byHand) => page.evaluate(async ([tag, change]) => {
+        const first = /** @type {any} */ (window).__studio, config = JSON.parse(JSON.stringify(first.config));
+        const all = (/** @type {any[]} */ cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? all(c.cards) : [])]);
+        if (change) {
+            all(config.cards).find((c) => c.id === 'walk_c_days').days = 3;
+            config.cards.push({ type: 'custom:lcards-button', entity: 'light.desk' });
+        }
+        first.remove();
+        const studio = /** @type {any} */ (document.createElement(/** @type {string} */ (tag)));
+        studio.hass = window.__hass;
+        studio.config = config;
+        document.body.appendChild(studio);
+        await studio.updateComplete;
+        studio._activeTab = 'starters';
+        studio._openStarter = 'weather_console';
+        await studio.updateComplete;
+        /** @type {any} */ (window).__studio = studio;
+    }, [STUDIO, byHand]);
+    const question = page.locator('ha-dialog:has-text("again from your answers")').last();
+    // as the starter built it: Use again says nothing of yours is in it (the mark in starter.built)
+    await reopen(false);
+    await action(page, 'use');
+    await expect(question).toContainText('Nothing in it was changed by hand since the starter built it.');
+    await expect(question).not.toContainText('replaced with it');
+    await question.locator('ha-button:has-text("Cancel")').click();
+    // (the harness has no real dialog to close itself)
+    await page.evaluate(() => document.querySelectorAll('body > ha-dialog').forEach((d) => d.remove()));
+    // with FORECAST's days changed by hand and a card added
+    await reopen(true);
+    const again = await page.evaluate(() => {
+        const studio = /** @type {any} */ (window).__studio, root = studio.shadowRoot, value = (/** @type {string} */ k) => root.querySelector(`[data-param="${k}"]`)?.value;
+        return { made: root.querySelector('[data-starter-made]')?.message ?? null, text: value('text_size'), days: value('forecast_days'), views: value('views'), id: value('console_id'), changed: studio._changed };
+    });
+    expect(again).toEqual({ made: 'This layout was made with this starter. Your answers are filled in below.', text: 'large', days: 5, views: ['sky', 'forecast'], id: 'walk_c', changed: false });
+    expect(await seen(page)).toMatchObject({ stale: false, use: 'Use again' });
+    // Use again: the question says it was changed, and what goes with it
+    await action(page, 'use');
+    await expect(question).toContainText('It was changed by hand since the starter built it: those changes, and cards you added yourself, are replaced with it.');
+    await question.locator('ha-button:has-text("Replace")').click();
+    await page.evaluate(() => document.querySelectorAll('body > ha-dialog').forEach((d) => d.remove()));
+    await expect.poll(() => page.evaluate(() => { const all = (/** @type {any[]} */ cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? all(c.cards) : [])]); const cards = all(/** @type {any} */ (window).__studio.config.cards); return [cards.find((c) => c.id === 'walk_c_days').days, cards.some((c) => c.entity === 'light.desk')]; })).toEqual([5, false]);
+    // built again: the same mark as the first time, for the same answers
+    expect(await page.evaluate(() => /** @type {any} */ (window).__studio.config.starter.built)).toBe(kept.built);
+    // a layout made before the mark: the question as it was, which cannot tell
+    await page.evaluate(async () => { const studio = /** @type {any} */ (window).__studio, { built: _built, ...starter } = studio.config.starter; studio._workingConfig = { ...studio.config, starter }; await studio.updateComplete; });
+    await action(page, 'use');
+    await expect(question).toContainText('Changes made to its cards by hand since, and cards you added yourself, are replaced with it.');
+    await question.locator('ha-button:has-text("Cancel")').click();
 });

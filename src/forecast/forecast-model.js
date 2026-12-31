@@ -6,8 +6,72 @@
  */
 import { PLACE_READINGS, UNIT_ATTRIBUTES } from '../core/places/readings.js';
 
-/** How many days the card shows, and how many lines a day has at most, unless it is told */
-export const DAYS_DEFAULT = 7, LINES_DEFAULT = 4;
+/** The most days the card shows while it is not told how many: as far as the forecast reaches, and no further than this */
+export const DAYS_MOST = 10;
+/** The blocks a card with nothing to show keeps, while it is not told how many days */
+export const DAYS_EMPTY = 7;
+
+/**
+ * How many of the days are kept by a card that is not told how many: up to the last one the forecast reaches.
+ * @param {any[]} states - the days' weather states (null: a day with no forecast) @returns {number}
+ */
+export function daysReached(states) {
+    let n = states.length;
+    while (n && !states[n - 1]) n--;
+    return n;
+}
+
+/**
+ * The days with today filled in where the forecast has no entry left for it (in the evening, with some services):
+ * the weather as it is at this moment, marked `now`. Not where there is no forecast at all, nor from a weather that
+ * says nothing now.
+ * @param {any[]} states - the days' weather states, today first (null: a day with no forecast)
+ * @param {any} now - the weather entity's state object, or a place's weather, at this moment
+ * @returns {any[]}
+ */
+export function withNow(states, now) {
+    if (!now || states[0] || !states.some(Boolean) || ['unavailable', 'unknown'].includes(now.state)) return states;
+    return [{ now: true, entity: now, state: now.state, attributes: now.attributes ?? {} }, ...states.slice(1)];
+}
+
+/**
+ * How many lines a day's column has room for, worked out from the column as it is drawn: with every line asked for,
+ * and with the one line under the days that names what is left out (it takes room of its own).
+ * @param {object} of
+ * @param {number} of.content - the height of what the column holds now, px
+ * @param {number} of.room - the height the column has when no line stands under the days, px
+ * @param {number} of.spare - what the bar has over its smallest height, px (it gives its room first)
+ * @param {number} of.drawn - the lines in the column now @param {number} of.line - a line's height, px
+ * @param {number} of.more - the height of the line under the days, px
+ * @returns {{ all: number, some: number }}
+ */
+export function linesRoom({ content, room, spare, drawn, line, more }) {
+    if (!(line > 0)) return { all: 0, some: 0 };
+    const base = content - spare - drawn * line;
+    const fit = (/** @type {number} */ taken) => Math.max(0, Math.floor((room - taken - base + 0.5) / line));
+    return { all: fit(0), some: fit(more) };
+}
+
+/**
+ * How many of the lines asked for are drawn, and whether a line names the rest: all of them where they fit, else as
+ * many as fit over that line. With room for none there is no such line either: it would name everything.
+ * @param {number} asked @param {{ all: number, some: number } | null} room - null before the column is measured
+ * @returns {{ count: number, more: boolean }}
+ */
+export function linesShown(asked, room) {
+    if (!room || asked <= room.all) return { count: asked, more: false };
+    return { count: Math.min(asked, room.some), more: room.some > 0 };
+}
+
+/**
+ * A time of the day as Home Assistant writes it for this user.
+ * @param {number} t - ms @param {any} [locale] - hass.locale @returns {string} `14:20`, `2:20 PM`
+ */
+export function clockText(t, locale) {
+    const twelve = locale?.time_format === '12' || (locale?.time_format === 'language' && !!new Intl.DateTimeFormat(locale.language, { hour: 'numeric' }).resolvedOptions().hour12);
+    const d = new Date(Math.round(t / 60_000) * 60_000), h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+    return twelve ? `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}` : `${String(h).padStart(2, '0')}:${m}`;
+}
 
 /** The short name of a reading, before its value @type {Record<string, string>} */
 const NAMES = {

@@ -108,6 +108,22 @@ export function seriesColor(ctx, colors, index) {
 }
 
 /**
+ * A name in the case a `text_transform` asks for. A chart draws its text on a canvas, where CSS has no say.
+ * @param {string} text
+ * @param {string | undefined} transform - none, uppercase, lowercase or capitalize
+ * @param {string} [locale] - the language whose letters are meant
+ * @returns {string}
+ */
+export function textCase(text, transform, locale) {
+  const name = String(text ?? '');
+  const to = (/** @type {string} */ s, /** @type {'toLocaleUpperCase' | 'toLocaleLowerCase'} */ how) => { try { return s[how](locale); } catch { return s[how](); } };
+  if (transform === 'uppercase') return to(name, 'toLocaleUpperCase');
+  if (transform === 'lowercase') return to(name, 'toLocaleLowerCase');
+  if (transform === 'capitalize') return name.replace(/(^|[\s([{"'-])(\p{L})/gu, (_all, before, letter) => before + to(letter, 'toLocaleUpperCase'));
+  return name;
+}
+
+/**
  * The legend (style.legend, style.colors.legend).
  * @param {BuildContext} ctx
  * @param {string[]} names - the entries, in order
@@ -134,6 +150,10 @@ export function legendOption(ctx, names, defaultShow) {
     // (style.legend.show_icon: false leaves the names alone, each in its own colour: a pane's title)
     ...(style.legend?.show_icon === false ? { icon: 'none', itemWidth: 0, itemHeight: 10, itemGap: 14 } : { icon: 'roundRect', itemWidth: 14, itemHeight: 10 }),
     textStyle: { color: textColor, fontFamily, fontSize: Number(style.legend?.font_size ?? fontSize + 2) },
+    // (style.legend.text_transform: the names as drawn; a series keeps its own name, which the tooltip and the legend's taps go by)
+    ...(['uppercase', 'lowercase', 'capitalize'].includes(style.legend?.text_transform)
+      ? { formatter: (/** @type {string} */ name) => textCase(name, style.legend.text_transform, ctx.hass?.locale?.language) }
+      : {}),
     pageTextStyle: { color: textColor },
     pageIconColor: textColor,
     data: names.map((name, i) => (itemColors?.length

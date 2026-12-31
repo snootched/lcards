@@ -111,6 +111,7 @@ views:
 - A starter is an empty LCARS frame or a whole console, such as the weather console. Each has a picture, a few settings and the YAML it builds; **Try in the preview** shows it without changing anything.
 - A starter replaces the view's grid and its cards and asks first when the view already has cards. The view's title, path, theme and other settings stay.
 - The result is ordinary cards, yours to edit afterwards on the dashboard or in the Studio. **Save** in the Studio writes the view; **Cancel** changes nothing.
+- The view keeps the starter's id, your answers and a mark of what was built in its `starter` key, so the Studio shows the answers when you open the view again and can say whether the view was changed by hand since. See [Starters](/cards/layout-card/#starters).
 - The Studio is the same one the [Layout Card](/cards/layout-card/#starters) uses; that page lists the starters.
 
 ## Layout properties

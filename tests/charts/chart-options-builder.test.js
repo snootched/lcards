@@ -213,6 +213,25 @@ test('names with no mark at the top are a title: one line over the plot, at the 
     assert.deepEqual([title.lcardsNotes.above, marks.lcardsNotes.above], [true, false]);
 });
 
+test('style.legend.text_transform: the legend writes the names in that case, the series keep their own', () => {
+    const at = (legend, config = {}) => buildChartOptions({ config: { chart_type: 'line', ...config }, style: { legend: { show: true, ...legend } }, series: [{ name: 'Wind speed (north-east)' }, { name: 'été' }], points: [[{ t: 1, v: 1 }], [{ t: 1, v: 2 }]] });
+    const shown = (opts) => opts.legend.data.map((d) => (opts.legend.formatter ?? ((n) => n))(d.name ?? d));
+    assert.deepEqual(shown(at({ text_transform: 'uppercase' })), ['WIND SPEED (NORTH-EAST)', 'ÉTÉ']);
+    assert.deepEqual(shown(at({ text_transform: 'lowercase' })), ['wind speed (north-east)', 'été']);
+    assert.deepEqual(shown(at({ text_transform: 'capitalize' })), ['Wind Speed (North-East)', 'Été']);
+    // none, unset and a word that is no case: the names as they are, with no formatter at all
+    for (const legend of [{}, { text_transform: 'none' }, { text_transform: 'shout' }]) assert.equal(at(legend).legend.formatter, undefined);
+    // the series are named as before: the tooltip and a tap on the legend go by the name
+    const upper = at({ text_transform: 'uppercase' });
+    assert.deepEqual(upper.series.filter((s) => s.name).map((s) => s.name).slice(0, 2), ['Wind speed (north-east)', 'été']);
+    assert.deepEqual(upper.legend.data.map((d) => d.name ?? d), ['Wind speed (north-east)', 'été']);
+    // names with no mark (a pane's title) too
+    assert.deepEqual(shown(at({ text_transform: 'uppercase', show_icon: false, position: 'top' })), ['WIND SPEED (NORTH-EAST)', 'ÉTÉ']);
+    // the legend of gauge rings carries the value after the name
+    const gauge = buildChartOptions({ config: { chart_type: 'radialBar' }, style: { legend: { show: true, text_transform: 'uppercase' } }, series: [{ name: 'Attic' }, { name: 'Office' }], points: [[{ t: 1, v: 40 }], [{ t: 1, v: 60 }]] });
+    assert.match(gauge.legend.formatter('Attic'), /^ATTIC: /);
+});
+
 test('a legend inside the plot: in its top left corner, and the plot keeps the room', () => {
     const series = [{ name: 'A' }, { name: 'B' }];
     const points = [[{ t: 1, v: 1 }], [{ t: 1, v: 2 }]];

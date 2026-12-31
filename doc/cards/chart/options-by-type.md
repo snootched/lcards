@@ -490,6 +490,7 @@ Shared options:
 | `style.legend.show_icon` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
 | `style.legend.align` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
 | `style.legend.font_size` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
+| `style.legend.text_transform` | every chart type except `treemap`, `rangeBar`, `calendar`, `sankey`, chord (`sankey`), `barRace`, `sunburst`, `surface`, `scatter3D` | [style.legend](./labels#style-legend) |
 | `style.data_labels.show` | `line`, `area`, `column`, `bar`, `scatter`, `heatmap`, `pie`, `donut`, `polarArea`, `treemap`, `rangeArea`, `boxPlot`, `candlestick`, `sankey`, chord (`sankey`), `sunburst` | [style.data_labels](./labels#style-data-labels) |
 | `style.data_labels.offset_y` | `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `boxPlot`, `candlestick` | [style.data_labels](./labels#style-data-labels) |
 | `style.data_labels.end` | `line`, `area`, `column`, `scatter` | [style.data_labels](./labels#style-data-labels) |

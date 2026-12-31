@@ -371,16 +371,16 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     // each place has a reticle on the globe, on the regional map, on the area's map and on the street map
     // (corner brackets on the globe and the two wider maps, a dot on the street map)
     // (the other points have no mark of their own: a place's card, and the points the camera looks at)
-    // (on the globe a place has a twin with its name, shown while the places' cards are off)
-    expect(globe.points.filter((p) => /_named$/.test(p.id)).length).toBeGreaterThanOrEqual(2);
-    const marks = globe.points.filter((p) => p.marker?.shape && !/_named$/.test(p.id));
+    // (a place's name is on its own point, there while PLACE NAMES is on or its card is off: no twin of the point)
+    expect(globe.points.filter((p) => /_named$/.test(p.id))).toHaveLength(0);
+    const marks = globe.points.filter((p) => p.marker?.shape);
     expect(marks.map((p) => p.marker.shape)).toEqual(['corners', 'corners', 'corners', 'dot', 'corners', 'corners', 'corners', 'dot']);
     const onGlobe = marks.filter((p) => String(p.object).endsWith('_earth'));
     expect(onGlobe).toHaveLength(2);
     expect(onGlobe[0].latlon).toEqual({ entity: 'zone.home' });
     expect(onGlobe[1].latlon).toEqual([45.3, -79.9]);
-    // (a name on the map starts with its plate's bar)
-    expect(onGlobe[1].label).toBe('COTTAGE');
+    // (its name is a script: there while PLACE NAMES is on, or while it is selected and has no card)
+    expect(onGlobe[1].label).toMatch(/^\[\[\[.*names\.on.*return "COTTAGE"; \]\]\]$/s);
     // (a tap on a place lets go of the selected alert's point, so the map goes to the place: this Home Assistant has an area feed over home)
     expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id, 'alert.point': null } });
     expect(onGlobe[0].tap_action.values.place).toBeTruthy();
@@ -465,5 +465,22 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
     // and the view draws it: the button is the plain Studio one now
     await expect(page.locator('lcards-layout-view lcards-astrometrics-card')).toHaveCount(1, { timeout: 20_000 });
     await expect(page.locator('lcards-layout-view ha-button[data-action="studio"] >> visible=true').first()).toContainText('Studio');
+    // the view remembers its starter, the answers and a mark of what was built (starter.built)
+    expect([saved.starter.id, saved.starter.answers.console_id]).toEqual(['weather_console', CONSOLE]);
+    expect(saved.starter.built).toMatch(/^[a-z0-9]{1,16}$/);
+    // opened again from what Home Assistant stored: the answers are filled in, and Use again can say that
+    // nothing was changed by hand since (the mark still fits the stored view)
+    await page.locator('lcards-layout-view ha-button[data-action="studio"] >> visible=true').first().click();
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="starters"]`);
+    await clickOn(page, `${STUDIO} button[data-starter="weather_console"]`);
+    await expect(studio.locator('[data-starter-made]')).toHaveCount(1);
+    await expect(studio.locator('ha-button[data-action="use"]')).toContainText('Use again');
+    await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
+    const again = page.locator('ha-dialog:has-text("again from your answers")');
+    await expect(again).toContainText('Nothing in it was changed by hand since the starter built it.');
+    await again.locator('ha-button:has-text("Cancel")').click();
+    await page.waitForTimeout(600);
+    await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
+    await expect(studio).toHaveCount(0);
     expect(errors).toEqual([]);
 });

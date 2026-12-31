@@ -3,7 +3,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crossings, darkSky, dayOf, fullAt, hoursOf, lengthText, reachOf, skyDay, stretches } from '../../src/sky/sky-model.js';
+import { crossings, darkSky, dayOf, fullAt, highest, hoursOf, lengthText, reachOf, skyDay, stretches } from '../../src/sky/sky-model.js';
 
 const H = 3_600_000, near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} for ${b}`);
 const TORONTO = [43.65, -79.38], TROMSO = [69.65, 18.96];
@@ -17,6 +17,9 @@ test('a winter day in Toronto: sunrise, sunset, noon, the daylight and how it gr
     near(rise.t, Date.UTC(2026, 11, 30, 12, 51), 3 * 60_000, 'sunrise');
     near(set.t, Date.UTC(2026, 11, 30, 21, 50), 3 * 60_000, 'sunset');
     near(day.noon.altitude, 23.2, 0.5, 'highest');
+    // the sun at its highest to the minute, halfway between sunrise and sunset (not on a ten minute step of the way)
+    near(day.noon.t, (rise.t + set.t) / 2, 90_000, 'noon');
+    assert.equal(highest((t) => -((t - 1_234_567) ** 2), 0, 3_000_000) - 1_234_567 < 30_000, true);
     near(day.daylight, set.t - rise.t, 60_000, 'daylight');
     assert.ok(day.change > 0 && day.change < 2 * 60_000);
     // twilight reaches past both

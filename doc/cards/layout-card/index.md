@@ -124,6 +124,7 @@ The layout card takes the same options as the Layout View:
 |--------|---------|-------|
 | `layout.height` | `100%` | Fills the area it's placed in. Set a fixed height (e.g. `320px`, `40vh`) when it stands alone, e.g. in a masonry view. |
 | `cards` | - | The child cards. Each places itself with `view_layout`. |
+| `starter` | - | Written by a [starter](#starters): its `id`, the `version` of its questions, your `answers` and `built`, a short mark of what it built. The dashboard does not read it; without it the Studio begins with the starter's own defaults. |
 
 ## Scrolling inside the card
 
@@ -268,6 +269,7 @@ On a [Layout View](../layout-view/) the same grid is edited right on the dashboa
 - Each starter has a picture, a few settings, and the YAML it builds. **Try in the preview** shows it without changing anything; **Keep** or **Use this starter** puts it into the layout.
 - The result is ordinary cards. They are yours to edit afterwards in the Studio's other tabs, and nothing refers back to the starter.
 - A starter replaces the card's grid and its cards, and asks first when the card already has cards. Nothing is saved until you save the Studio and the card.
+- The layout remembers the starter it was made with and your answers (its `starter` key). Open the Studio on it again and the starter shows those answers; change one and choose **Use again** to build the layout anew. That replaces what you changed in its cards by hand and the cards you added, so the Studio asks first, and says whether anything was changed by hand since the starter built the layout (it tells by the mark in `starter.built`).
 - A console starter also sets up its console with the integration when you save: where control values are kept (per device, per user or shared) and each control's starting value. That needs an administrator; for anyone else the console still works, kept per device.
 
 | Starter | Builds |

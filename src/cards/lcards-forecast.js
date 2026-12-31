@@ -3,8 +3,10 @@
  *
  * The days ahead, a column each: the day's name on a block, the sky, the high and the low, a bar
  * from low to high on one scale for every day, the chance and the amount of rain, and a line for
- * each of the readings it is given. The forecast is a weather entity's daily one, or a place's
- * of LCARdS Config (put together from every source it links).
+ * each of the readings it is given (as many as the height has room for; the rest are named in one
+ * line under the days). The forecast is a weather entity's daily one, or a place's of LCARdS Config
+ * (put together from every source it links). Where the forecast has no entry left for today, the
+ * first column is NOW: what the entity, or the place, says at this moment.
  *
  * With `control.key` a tap on a day writes the hours from now to it to a console key, and the day
  * the key stands on is lit: the card is then a second way to move a timeline.
@@ -18,15 +20,15 @@ import { LCARdSCard } from '../base/LCARdSCard.js';
 import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
-import { haFormatNumber } from '../utils/ha-entity-display.js';
+import { haFormatNumber, haFormatState } from '../utils/ha-entity-display.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { resolveWhen, resolveWhenAll, whenItems } from '../core/bindings/dynamic-values.js';
 import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
-import { daysFromToday, entryOfDay, momentOfDay } from '../core/services/forecast-entries.js';
+import { daysFromToday, entryOfDay, forecastTypes, momentOfDay } from '../core/services/forecast-entries.js';
 import { hoursFromNowLabel } from './slider-timeline.js';
 import { skyIconPath } from '../core/places/sky-icons.js';
 import { getForecastSchema } from './schemas/forecast-schema.js';
-import { DAYS_DEFAULT, LINES_DEFAULT, barOf, figure, rainOf, readingName, readingValueText, scaleOf } from '../forecast/forecast-model.js';
+import { DAYS_EMPTY, DAYS_MOST, barOf, clockText, daysReached, figure, linesRoom, linesShown, rainOf, readingName, readingValueText, scaleOf, withNow } from '../forecast/forecast-model.js';
 
 /** The card's colours while the config names none: the theme's own roles @type {Record<string, string>} */
 const COLORS = {
@@ -57,11 +59,10 @@ export class LCARdSForecast extends LCARdSCard {
             uixThemeOptOut,
             css`
                 :host { display: block; }
-                .days {
-                    display: grid;
-                    grid-auto-flow: column;
-                    grid-auto-columns: minmax(0, 1fr);
-                    gap: var(--forecast-gap);
+                .forecast {
+                    position: relative;
+                    display: flex;
+                    flex-direction: column;
                     width: 100%;
                     height: 100%;
                     min-height: 0;
@@ -69,7 +70,25 @@ export class LCARdSForecast extends LCARdSCard {
                     font-size: var(--forecast-text);
                     line-height: 1.25;
                     color: var(--forecast-color-text);
+                    text-transform: uppercase;
                 }
+                .days {
+                    flex: 1;
+                    display: grid;
+                    grid-auto-flow: column;
+                    grid-auto-columns: minmax(0, 1fr);
+                    gap: var(--forecast-gap);
+                    min-height: 0;
+                }
+                /* nothing to show: the blocks stay, unlit and without names, and two lines say what is wrong */
+                .days.blank { flex: none; }
+                .day-block { min-width: 0; overflow: hidden; }
+                .blank .name, .day.empty .name { background: color-mix(in srgb, var(--forecast-color-day) 45%, transparent); color: var(--forecast-color-label); }
+                .state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 0; overflow: hidden; text-align: center; }
+                .state > b { font-weight: inherit; font-size: 1.5em; line-height: 1.2; }
+                .state > span { color: var(--forecast-color-label); }
+                /* the readings that have no line for want of room */
+                .left-out { flex: none; height: 1.4em; line-height: 1.4; padding: 0 var(--ha-space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--forecast-color-label); }
                 .day {
                     display: flex;
                     flex-direction: column;
@@ -78,7 +97,6 @@ export class LCARdSForecast extends LCARdSCard {
                     overflow: hidden;
                     container-type: inline-size;
                     white-space: nowrap;
-                    text-transform: uppercase;
                     outline: none;
                 }
                 .day[role='button'] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -92,7 +110,6 @@ export class LCARdSForecast extends LCARdSCard {
                     background: var(--forecast-color-day);
                     color: var(--forecast-color-day-text);
                 }
-                .selected .name { background: var(--forecast-color-selected); color: var(--forecast-color-selected-text); }
                 .body {
                     flex: 1;
                     display: flex;
@@ -104,6 +121,7 @@ export class LCARdSForecast extends LCARdSCard {
                     border-bottom: var(--ha-border-width-lg) solid transparent;
                 }
                 .day:first-child .body { border-left-color: transparent; }
+                .day.selected .name { background: var(--forecast-color-selected); color: var(--forecast-color-selected-text); }
                 .selected .body { border-bottom-color: var(--forecast-color-selected); }
                 .top { flex: none; display: flex; align-items: center; justify-content: space-between; }
                 .high { font-size: var(--forecast-high); line-height: 1.15; }
@@ -124,10 +142,13 @@ export class LCARdSForecast extends LCARdSCard {
                 .rain.wet { color: var(--forecast-color-rain); }
                 .chance { flex: none; height: 4px; margin-bottom: var(--ha-space-1); background: color-mix(in srgb, var(--forecast-color-label) 25%, transparent); }
                 .chance > span { display: block; height: 100%; background: var(--forecast-color-rain); }
-                .line { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--ha-space-1); line-height: 1.35; }
-                /* (a value that does not fit beside its name goes under it) */
-                .line > :last-child { margin-left: auto; }
-                .line .label { overflow: hidden; text-overflow: ellipsis; }
+                .line { flex: none; display: flex; justify-content: space-between; column-gap: var(--ha-space-1); line-height: 1.35; }
+                .line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+                .line > :last-child { flex: none; margin-left: auto; }
+                /* in a day too narrow for both, a value stands under its name: every day's lines are then two rows high */
+                @container (max-width: 6.75em) {
+                    .line { flex-direction: column; line-height: 1.275; }
+                }
                 /* a narrow day: a smaller head, and the chance of rain without its amount */
                 @container (max-width: 5.6em) {
                     .high { font-size: calc(var(--forecast-high) * 0.72); }
@@ -136,7 +157,6 @@ export class LCARdSForecast extends LCARdSCard {
                     .more { display: none; }
                 }
                 .none { flex: none; color: var(--forecast-color-label); white-space: normal; line-height: 1.2; }
-                .message { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--forecast-color-label); text-transform: uppercase; }
             `
         ];
     }
@@ -148,8 +168,17 @@ export class LCARdSForecast extends LCARdSCard {
         /** @type {(() => void)[]} */
         this._dayActionsOff = [];
         this._dayActionsKey = '';
+        /** @type {HTMLElement | null} the first day the taps were set up on */
+        this._dayFirst = null;
         /** @type {ReturnType<typeof setTimeout> | undefined} the redraw at midnight */
         this._midnight = undefined;
+        /** @type {{ all: number, some: number } | null} how many lines a day has room for (null: not measured yet) */
+        this._room = null;
+        /** How many lines are asked for, and whether the line under the days is drawn, in the last drawing */
+        this._asked = 0;
+        this._leftOutDrawn = false;
+        /** @type {ResizeObserver | null} */
+        this._sizeWatch = null;
     }
 
     static getStubConfig(/** @type {any} */ hass = undefined) {
@@ -199,14 +228,21 @@ export class LCARdSForecast extends LCARdSCard {
         await super._onConnected();
         this._followKeys();
         this._followMidnight();
+        // (how many lines fit changes with the card's size)
+        this._sizeWatch?.disconnect();
+        this._sizeWatch = new ResizeObserver(() => this._fitLines());
+        this._sizeWatch.observe(this);
     }
 
     _onDisconnected() {
         this._keysOff?.();
         this._keysOff = null;
         clearTimeout(this._midnight);
+        this._sizeWatch?.disconnect();
+        this._sizeWatch = null;
         this._dayActionsOff.splice(0).forEach((off) => off());
         this._dayActionsKey = '';
+        this._dayFirst = null;
         super._onDisconnected();
     }
 
@@ -249,22 +285,62 @@ export class LCARdSForecast extends LCARdSCard {
         return (Array.isArray(list) ? list : []).filter((r) => r && typeof r === 'object' && typeof r.attribute === 'string');
     }
 
-    /** @returns {number} @private */
-    _dayCount() {
+    /** How many days the card is told to show, or null: then as many as the forecast reaches @returns {number | null} @private */
+    _daysTold() {
         const n = Number(this.config?.days);
-        return Number.isInteger(n) && n > 0 ? Math.min(n, 14) : DAYS_DEFAULT;
+        return Number.isInteger(n) && n > 0 ? Math.min(n, 14) : null;
     }
 
-    /** Each day's weather as a state, or null for a day the forecast does not reach @returns {any[]} @private */
+    /**
+     * Each day's weather as a state, or null for a day the forecast does not reach. A card told how many days keeps
+     * that many; else the days end with the last one the forecast has. Where the forecast has no entry left for
+     * today (in the evening, with some services), today is the entity, or the place, as it is now (`now: true`).
+     * @returns {any[]} @private
+     */
     _states() {
-        const place = this._placeShown(), count = this._dayCount(), out = [];
+        const place = this._placeShown(), told = this._daysTold(), count = told ?? DAYS_MOST, out = [];
         const entity = this.hass?.states?.[this.config?.entity], list = place ? null : window.lcards?.core?.forecastService?.get(this.config?.entity, 'daily');
         for (let day = 0; day < count; day++) {
             if (place) { const at = this._places.dayAt(place, day); out.push(at && at.kind !== 'none' ? at.state : null); continue; }
             const entry = entity ? entryOfDay(list, day) : null;
             out.push(entry ? { state: entry.condition, attributes: { ...Object.fromEntries(Object.entries(entity.attributes ?? {}).filter(([k]) => k.endsWith('_unit'))), ...entry } } : null);
         }
-        return out;
+        // (today with no entry: what the entity, or the place, says at this moment)
+        const days = withNow(out, place ? this._places.weatherAt(place)?.state : entity);
+        return told ? days : days.slice(0, daysReached(days));
+    }
+
+    /**
+     * What is wrong, where the card has no day to show: no weather named, a place or an entity that is not there, an
+     * entity that is not available, a weather without a daily forecast; or that it is still being read (no text).
+     * @param {any[]} states @returns {{ text: string, sub: string } | null} null while there are days to show @private
+     */
+    _trouble(states) {
+        const config = this.config ?? {}, written = this._writtenConfig ?? config, place = this._placeShown(), service = window.lcards?.core?.forecastService;
+        const reading = { text: '', sub: 'Reading the forecast' };
+        if (place) {
+            if (states.some(Boolean)) return null;
+            const sources = (this._places.resolve(place)?.sources ?? []).map((/** @type {any} */ s) => s.weather).filter(Boolean);
+            if (!sources.length) return { text: 'No weather', sub: 'This place has no weather source' };
+            if (sources.some((/** @type {string} */ id) => forecastTypes(this.hass?.states?.[id]).includes('daily') && !service?.isLoaded(id, 'daily'))) return reading;
+            return { text: 'No daily forecast', sub: 'For this place' };
+        }
+        const named = config.place || config.place_key;
+        // (the list of places is not read yet)
+        if (named && !this._places) return reading;
+        const id = config.entity, wanted = named ? this._placeNamed() : null;
+        if (!id && wanted) return { text: 'Place not found', sub: String(wanted) };
+        if (!id) return { text: 'No weather', sub: written.place_key || written.entity_key ? 'Nothing is selected' : 'Choose a weather entity or a place' };
+        const entity = this.hass?.states?.[id];
+        if (!entity) return this.hass ? { text: String(id), sub: 'Not found in Home Assistant' } : reading;
+        if (['unavailable', 'unknown'].includes(entity.state)) {
+            const since = Date.parse(entity.last_changed);
+            return { text: `${entity.attributes?.friendly_name ?? id} · not available`, sub: Number.isFinite(since) ? `Since ${clockText(since, this.hass?.locale)}` : '' };
+        }
+        if (states.some(Boolean)) return null;
+        const kinds = forecastTypes(entity);
+        if (kinds.includes('daily') && !service?.isLoaded(id, 'daily')) return reading;
+        return { text: 'No daily forecast', sub: kinds.includes('daily') ? 'This weather has none now' : kinds.length ? 'This weather gives hours only' : 'This weather has no forecast' };
     }
 
     /** Whether a line's `visible` holds (none: yes) @param {any} reading @returns {boolean} @private */
@@ -279,11 +355,32 @@ export class LCARdSForecast extends LCARdSCard {
         }) !== false;
     }
 
-    /** The lines of every day: what is asked for and shown, and has a value on any day, the first few @param {any[]} states @returns {any[]} @private */
+    /** The lines asked for: the readings that are shown and have a value on any day, no more than `max_readings` @param {any[]} states @returns {any[]} @private */
     _lines(states) {
         const most = Number(this.config?.max_readings);
-        return this._readings().filter((r) => this._lineShown(r) && states.some((s) => { const v = s?.attributes?.[r.attribute]; return v !== null && v !== undefined && v !== ''; }))
-            .slice(0, Number.isInteger(most) && most >= 0 ? most : LINES_DEFAULT);
+        // (today as the entity has it now has every reading: only a forecast's day says what a line is worth)
+        const lines = this._readings().filter((r) => this._lineShown(r) && states.some((s) => { const v = s?.now ? null : s?.attributes?.[r.attribute]; return v !== null && v !== undefined && v !== ''; }));
+        return Number.isInteger(most) && most >= 0 ? lines.slice(0, most) : lines;
+    }
+
+    /**
+     * How many lines a day's column has room for, read from the column as it stands; a change draws the card again.
+     * (The bar gives its room first: it is counted at its smallest height.)
+     * @private
+     */
+    _fitLines() {
+        const root = this.renderRoot, body = /** @type {HTMLElement | null} */ (root?.querySelector('.day .rain')?.parentElement ?? root?.querySelector('.day .range')?.parentElement ?? null);
+        if (!body || !this._asked || !body.clientHeight) return;
+        const range = /** @type {HTMLElement} */ (body.querySelector('.range')), lines = body.querySelectorAll('.line');
+        const text = parseFloat(getComputedStyle(body).fontSize) || TEXT, wide = /** @type {HTMLElement} */ (body.parentElement).clientWidth > text * 6.75;
+        const room = linesRoom({
+            content: body.scrollHeight, room: body.clientHeight + (this._leftOutDrawn ? text * 1.4 : 0), spare: range.offsetHeight - (parseFloat(getComputedStyle(range).minHeight) || 0),
+            drawn: lines.length, line: lines.length ? lines[0].getBoundingClientRect().height : text * (wide ? 1.35 : 2.55), more: text * 1.4
+        });
+        if (this._room && room.all === this._room.all && room.some === this._room.some) return;
+        const before = linesShown(this._asked, this._room), after = linesShown(this._asked, room);
+        this._room = room;
+        if (before.count !== after.count || before.more !== after.more) this.requestUpdate();
     }
 
     /** The day the card's key stands on (0 today), or null without a key @returns {number | null} @private */
@@ -306,10 +403,22 @@ export class LCARdSForecast extends LCARdSCard {
     _onUpdated(/** @type {any} */ changed) {
         super._onUpdated(changed);
         if (!this._forecastOff) this._followForecast();
+    }
+
+    /**
+     * After every drawing, also one a forecast or a console key asked for (the base's `_onUpdated` runs for a new
+     * config or hass only): how many lines fit, and the taps of the days that are there now.
+     * @param {any} changed
+     */
+    updated(changed) {
+        super.updated(changed);
+        this._fitLines();
         const days = /** @type {HTMLElement[]} */ ([...(this.renderRoot?.querySelectorAll('.day') ?? [])]);
         const key = JSON.stringify([days.length, days.map((_, n) => this._dayActions(n)), this.config?.entity]);
-        if (key === this._dayActionsKey || !this.hass) return;
+        // (the days are drawn anew after a message stood in their place: the taps go to the new ones)
+        if ((key === this._dayActionsKey && days[0] === this._dayFirst) || !this.hass) return;
         this._dayActionsKey = key;
+        this._dayFirst = days[0] ?? null;
         this._dayActionsOff.splice(0).forEach((off) => off());
         this._dayActionsOff = /** @type {(() => void)[]} */ (days.map((el, n) => this.setupActions(el, this._dayActions(n))));
     }
@@ -338,34 +447,48 @@ export class LCARdSForecast extends LCARdSCard {
     /** @protected */
     _renderCard() {
         const look = this._look();
-        const states = this._states();
-        if (!this._placeShown() && !this.config?.entity) return html`<div class="days" style=${look}><div class="message">No weather entity</div></div>`;
+        const states = this._states(), trouble = this._trouble(states);
+        if (trouble) {
+            this._asked = 0;
+            this._leftOutDrawn = false;
+            return html`<div class="forecast" style=${look}>
+                <div class="days blank">${Array.from({ length: this._daysTold() ?? DAYS_EMPTY }, () => html`<div class="day-block"><div class="name">&nbsp;</div></div>`)}</div>
+                <div class="state">${trouble.text ? html`<b>${trouble.text}</b>` : nothing}${trouble.sub ? html`<span>${trouble.sub}</span>` : nothing}</div>
+            </div>`;
+        }
         const write = (/** @type {number} */ v, /** @type {number} */ digits) => haFormatNumber(this.hass, (digits ? v : Math.round(v)) || 0, { minimumFractionDigits: 0, maximumFractionDigits: digits });
-        const scale = scaleOf(states), lines = this._lines(states), selected = this._selectedDay(), now = Date.now();
+        const scale = scaleOf(states), asked = this._lines(states), selected = this._selectedDay(), now = Date.now();
+        const { count, more } = linesShown(asked.length, this._room), lines = asked.slice(0, count), left = more ? asked.slice(count) : [];
+        this._asked = asked.length;
+        this._leftOutDrawn = left.length > 0;
         const taps = this._dayActions(0).tap_action?.action !== 'none';
-        return html`<div class="days" style=${look}>
-            ${states.map((state, day) => this._renderDay({ state, day, scale, lines, write, taps, lit: day === selected, name: day ? hoursFromNowLabel((momentOfDay(day, 12, now) - now) / 3_600_000, now) : 'TODAY' }))}
+        return html`<div class="forecast" style=${look}>
+            <div class="days">
+                ${states.map((state, day) => this._renderDay({ state, day, scale, lines, write, taps, lit: day === selected, name: state?.now ? 'NOW' : day ? hoursFromNowLabel((momentOfDay(day, 12, now) - now) / 3_600_000, now) : 'TODAY' }))}
+            </div>
+            ${left.length ? html`<div class="left-out">${left.length} more: ${left.map((r) => readingName(r)).join(', ')}</div>` : nothing}
         </div>`;
     }
 
     /** @param {{ state: any, day: number, scale: ReturnType<typeof scaleOf>, lines: any[], write: (value: number, digits: number) => string, taps: boolean, lit: boolean, name: string }} of @private */
     _renderDay({ state, day, scale, lines, write, taps, lit, name }) {
         const attrs = state?.attributes ?? {}, degrees = (/** @type {any} */ v) => (figure(v) === null ? '' : `${write(Number(v), 0)}°`);
-        const high = degrees(attrs.temperature), low = degrees(attrs.templow), bar = barOf(state, scale), rain = rainOf(state, write), sky = skyIconPath(state?.state);
+        // (now: the entity's own state, which has no low, no bar and no chance of rain; its sky is said in a word)
+        const now = state?.now === true, high = degrees(attrs.temperature), low = now ? '' : degrees(attrs.templow), bar = now ? null : barOf(state, scale), rain = rainOf(state, write), sky = skyIconPath(state?.state);
         // (the gradient is as high as the whole scale and moved up by where the bar starts)
         const paint = bar && bar.height > 0 ? `background-size: 100% ${10000 / bar.height}%; background-position: 0 ${bar.height < 100 ? (bar.top / (100 - bar.height)) * 100 : 0}%${scale?.freezing != null ? `; --forecast-middle: ${scale.freezing}%` : ''}` : '';
-        return html`<div class="day ${lit ? 'selected' : ''}" data-day=${day} role=${taps ? 'button' : nothing} tabindex=${taps ? 0 : nothing} aria-pressed=${taps && this.config?.control?.key ? String(lit) : nothing} @keydown=${taps ? this._onDayKey : nothing}>
+        return html`<div class="day ${lit ? 'selected' : ''} ${state ? '' : 'empty'}" data-day=${day} role=${taps ? 'button' : nothing} tabindex=${taps ? 0 : nothing} aria-pressed=${taps && this.config?.control?.key ? String(lit) : nothing} @keydown=${taps ? this._onDayKey : nothing}>
             <div class="name">${name}</div>
             <div class="body">
                 ${state ? html`
                     <div class="top"><span class="high">${high || low}</span>${sky ? html`<svg class="sky" viewBox="0 0 24 24" aria-label=${state.state}>${svg`<path d=${sky}></path>`}</svg>` : nothing}</div>
-                    <div class="low">${high && low ? `Low ${low}` : low ? 'Low' : html`&nbsp;`}</div>
+                    <div class="low">${now ? haFormatState(this.hass, state.entity) : high && low ? `Low ${low}` : low ? 'Low' : html`&nbsp;`}</div>
                     <div class="range">
                         ${scale?.freezing !== null && scale?.freezing !== undefined ? html`<div class="freezing" style="top: ${scale.freezing}%"></div>` : nothing}
                         ${bar ? html`<div class="bar" style="top: ${bar.top}%; height: ${bar.height}%; ${paint}"></div>` : nothing}
                     </div>
-                    <div class="rain ${rain.wet ? 'wet' : ''}">${rain.text}${rain.more ? html`<span class="more">${rain.text ? ' · ' : ''}${rain.more}</span>` : nothing}</div>
-                    <div class="chance"><span style="width: ${rain.share}%"></span></div>
+                    ${now ? nothing : html`<div class="rain ${rain.wet ? 'wet' : ''}">${rain.text}${rain.more ? html`<span class="more">${rain.text ? ' · ' : ''}${rain.more}</span>` : nothing}</div>
+                    <div class="chance"><span style="width: ${rain.share}%"></span></div>`}
                     ${lines.map((r) => html`<div class="line"><span class="label">${readingName(r)}</span><span>${readingValueText(state, r.attribute, write) || '-'}</span></div>`)}
                 ` : html`<div class="none">No forecast</div>`}
             </div>

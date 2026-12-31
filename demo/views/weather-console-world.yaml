@@ -39283,6 +39283,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39352,6 +39353,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39421,6 +39423,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39490,6 +39493,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39559,6 +39563,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39628,6 +39633,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39697,6 +39703,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39766,6 +39773,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -39926,6 +39934,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -40116,6 +40125,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -40302,6 +40312,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -40386,6 +40397,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -40588,6 +40600,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -40675,6 +40688,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -40758,6 +40772,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -40997,6 +41012,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -41186,6 +41202,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -41388,6 +41405,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -41574,6 +41592,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -41672,6 +41691,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -41884,6 +41904,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -41995,6 +42016,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -42234,6 +42256,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -42420,6 +42443,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -42504,6 +42528,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -42662,6 +42687,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -42745,6 +42771,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -42998,6 +43025,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -43203,6 +43231,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -43306,6 +43335,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -43407,6 +43437,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -43592,6 +43623,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -43778,6 +43810,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -43862,6 +43895,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -44020,6 +44054,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -44103,6 +44138,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 state_bands:
                   - place_key: place
                     place: vancouver
@@ -49084,3 +49120,49 @@ cards:
               border:
                 color: var(--primary-text-color)
                 width: 2
+starter:
+  id: weather_console
+  version: 1
+  answers:
+    console_id: weather_world
+    scope: device
+    rest_level: orbit
+    rest_place: ''
+    rest: drawers
+    rest_after: 5
+    text_size: standard
+    text_scale: 1
+    zoom: area
+    region_width: '1500'
+    detail: medium
+    longitude: -100
+    latitude: 40
+    zones: ''
+    rings: 1, 3
+    ring_unit: km
+    places:
+      - place: vancouver
+      - place: ottawa
+      - place: toronto_islands
+      - place: tromso
+      - place: hamburg
+      - place: hamburg_mitte
+      - place: oklahoma_city
+      - place: wellington
+      - place: suva
+    layer_set: enabled
+    layers: []
+    alerts: enabled
+    lightning: blitzortung, usgs_earthquakes_feed, gdacs
+    trackers: device_tracker.lcards_demo_shuttle, device_tracker.lcards_demo_away_team, device_tracker.lcards_demo_runabout
+    views:
+      - forecast
+      - charts
+      - history
+      - compare
+      - sky
+    forecast_days: 8
+    readings: >-
+      temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
+      snow_rate
+  built: rw4axw

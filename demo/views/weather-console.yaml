@@ -22734,6 +22734,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.shown.temperature
                 sources:
@@ -22892,6 +22893,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.temperature
                 sources:
@@ -22965,6 +22967,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.feels_like
                 sources:
@@ -23038,6 +23041,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.dew_point
                 sources:
@@ -23165,6 +23169,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: column
                 yaxis:
                   - id: precipitation_chance
@@ -23232,6 +23237,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: column
                 count_key: deck.data.precipitation
                 sources:
@@ -23295,6 +23301,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.shown.wind
                 sources:
@@ -23449,6 +23456,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.wind
                 sources:
@@ -23546,6 +23554,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.gusts
                 sources:
@@ -23673,6 +23682,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.shown.humidity
                 sources:
@@ -23803,6 +23813,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.humidity
                 sources:
@@ -23876,6 +23887,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.cloud
                 sources:
@@ -24003,6 +24015,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 count_key: deck.data.pressure
                 sources:
@@ -24076,6 +24089,7 @@ cards:
                     align: left
                     show_icon: false
                     font_size: 16
+                    text_transform: uppercase
                 chart_type: line
                 yaxis:
                   - id: uv

@@ -3402,6 +3402,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.legend.show_icon', { label: 'Mark beside each name', helper: 'Off: the names alone, each in its series\' colour, as a title' })}
                 ${this._field('style.legend.font_size', { label: 'Font size', helper: 'Default: the chart\'s font size plus 2' })}
+                ${this._field('style.legend.text_transform', { label: 'Text transform', helper: 'The case the names are written in; a series keeps its own name in the tooltip' })}
             </lcards-form-section>
             ` : ''}
 

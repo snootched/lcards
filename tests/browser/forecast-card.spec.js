@@ -16,6 +16,12 @@ const days = (page) => page.evaluate(async () => {
         lines: [...d.querySelectorAll('.line')].map((l) => l.innerText.replace(/\s+/g, ' ').trim()), none: d.querySelector('.none')?.textContent ?? '', lit: d.classList.contains('selected'),
     }));
 });
+const state = (page) => page.evaluate(async () => {
+    const c = /** @type {any} */ (window).__card;
+    await c.updateComplete;
+    const r = c.shadowRoot, text = (/** @type {any} */ el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+    return { text: text(r.querySelector('.state > b')), sub: text(r.querySelector('.state > span')), blocks: r.querySelectorAll('.day-block').length, days: r.querySelectorAll('.day').length, leftOut: text(r.querySelector('.left-out')) };
+});
 const reconfigure = (page, config) => page.evaluate((c) => window.__reconfigure(c), config);
 const keys = (page, values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('bridge', v), values);
 const key = (page, name) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('bridge', k), name);
@@ -79,5 +85,55 @@ test('without a key a tap opens the entity, or runs tap_action', async ({ page }
     await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__opened)).toEqual(['weather.home']);
     await reconfigure(page, CARD({ tap_action: { action: 'none' } }));
     await expect.poll(() => page.locator('lcards-forecast .day[role=button]').count()).toBe(0);
+    await expectNoErrors(page);
+});
+
+test('where the forecast has no entry left for today, the first column is NOW: the entity as it is', async ({ page }) => {
+    await page.evaluate((w) => window.__setState('weather.evening', { ...w, attributes: { ...w.attributes, sample_skip_today: true, humidity: 87, wind_speed: 9 } }), WEATHER);
+    await reconfigure(page, CARD({ entity: 'weather.evening' }));
+    await expect.poll(async () => (await days(page)).map((d) => d.name)[0]).toBe('NOW');
+    const all = await days(page);
+    // NOW and the seven days the forecast has: none that only says NO FORECAST
+    expect([all.length, all.every((d) => d.none === '')]).toEqual([8, true]);
+    expect({ high: all[0].high, low: all[0].low.toUpperCase(), lines: all[0].lines }).toEqual({ high: '20°', low: 'WINDY', lines: ['WIND 9 KM/H', 'HUMIDITY 87%'] });
+    // no bar and no rain for now; the days keep theirs
+    expect(await page.evaluate(() => { const d = [.../** @type {any} */ (window).__card.shadowRoot.querySelectorAll('.day')]; return [d[0].querySelectorAll('.bar, .rain').length, d[1].querySelectorAll('.bar, .rain').length]; })).toEqual([0, 2]);
+    await expectNoErrors(page);
+});
+
+test('as many lines as the height has room for, and one line names the rest', async ({ page }) => {
+    const readings = [{ attribute: 'wind_speed' }, { attribute: 'humidity' }, { attribute: 'temperature', name: 'High' }, { attribute: 'templow', name: 'Night' }];
+    await reconfigure(page, CARD({ height: 420, readings }));
+    await expect.poll(async () => (await days(page))[0]?.lines.length).toBe(4);
+    expect((await state(page)).leftOut).toBe('');
+    await reconfigure(page, CARD({ height: 262, readings }));
+    await expect.poll(async () => (await state(page)).leftOut).toMatch(/^\d more: /i);
+    const kept = (await days(page))[0].lines.length, said = (await state(page)).leftOut;
+    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeLessThan(4);
+    expect(said.toUpperCase()).toBe(`${4 - kept} MORE: ${['WIND', 'HUMIDITY', 'HIGH', 'NIGHT'].slice(kept).join(', ')}`);
+    // nothing is cut: every line that is drawn ends inside its day
+    expect(await page.evaluate(() => { const r = /** @type {any} */ (window).__card.shadowRoot, d = r.querySelector('.day'); const floor = d.getBoundingClientRect().bottom; return [...d.querySelectorAll('.line')].every((l) => l.getBoundingClientRect().bottom <= floor + 0.5); })).toBe(true);
+    // too low for a line: none, and no word about them either
+    await reconfigure(page, CARD({ height: 200, readings }));
+    await expect.poll(async () => (await days(page))[0]?.lines.length).toBe(0);
+    expect((await state(page)).leftOut).toBe('');
+    // a cap of one's own still holds
+    await reconfigure(page, CARD({ height: 420, readings, max_readings: 2 }));
+    await expect.poll(async () => (await days(page))[0]?.lines.length).toBe(2);
+    expect((await state(page)).leftOut).toBe('');
+    await expectNoErrors(page);
+});
+
+test('nothing to show: the blocks stay and two lines say what is wrong', async ({ page }) => {
+    await reconfigure(page, { type: 'custom:lcards-forecast', height: 200 });
+    await expect.poll(async () => (await state(page)).text).toBe('No weather');
+    expect(await state(page)).toMatchObject({ sub: 'Choose a weather entity or a place', blocks: 7, days: 0 });
+    await reconfigure(page, CARD({ entity: 'weather.not_there', days: 5 }));
+    await expect.poll(async () => await state(page)).toMatchObject({ text: 'weather.not_there', sub: 'Not found in Home Assistant', blocks: 5, days: 0 });
+    await page.evaluate((w) => window.__setState('weather.home', { ...w, state: 'unavailable' }), WEATHER);
+    await reconfigure(page, CARD());
+    await expect.poll(async () => (await state(page)).text).toBe('Home · not available');
+    expect((await state(page)).sub).toMatch(/^Since \d/);
     await expectNoErrors(page);
 });

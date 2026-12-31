@@ -1385,6 +1385,25 @@ opacityTo: {
                                         }
                                     }
                                 }
+                            }),
+                            text_transform: scoped({ key: 'show', equals: true }, {
+                                type: 'string',
+                                enum: ['none', 'uppercase', 'lowercase', 'capitalize'],
+                                default: 'none',
+                                description: 'The case the legend writes its names in: none (as they are), uppercase, lowercase or capitalize. Only the legend: a series keeps its own name in the tooltip. For names that come from an entity, which a series\'s name would otherwise have to repeat in capitals.',
+                                'x-ui-hints': {
+                                    label: 'Text transform',
+                                    selector: {
+                                        select: {
+                                            options: [
+                                                { value: 'none', label: 'None' },
+                                                { value: 'uppercase', label: 'Uppercase' },
+                                                { value: 'lowercase', label: 'Lowercase' },
+                                                { value: 'capitalize', label: 'Capitalize' }
+                                            ]
+                                        }
+                                    }
+                                }
                             })
                         }
                     },

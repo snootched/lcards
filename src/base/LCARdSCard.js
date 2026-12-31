@@ -2148,7 +2148,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._places = service ?? null;
     }
 
-    /** @returns {string | null} @private */
+    /** The id of the place the card names (`place`, or what `place_key` holds), in the list of LCARdS Config or not @returns {string | null} @protected */
     _placeNamed() {
         const config = this.config;
         if (!/** @type {any} */ (this.constructor).PLACE || (!config?.place && !config?.place_key)) return null;

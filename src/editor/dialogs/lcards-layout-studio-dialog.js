@@ -54,7 +54,7 @@ import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import { starterGalleryStyles } from './starter-gallery-styles.js';
 import { renderStartersTab, buildStarter, answersText } from './layout-studio/starters-tab.js';
-import { LAYOUT_STARTERS } from '../../core/layout-starters/index.js';
+import { LAYOUT_STARTERS, layoutMadeWith, layoutChangedSince } from '../../core/layout-starters/index.js';
 
 const ALIGN_V_OPTIONS = [
     { value: 'stretch', label: 'Stretch (default)' },
@@ -129,6 +129,11 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._workingConfig = JSON.parse(JSON.stringify(value ?? {}));
         // a layout with no cards yet starts from the starters
         this._activeTab = (this._workingConfig.cards ?? []).length ? 'layout' : 'starters';
+        // a layout a starter made has the answers it was made with (`starter`): they are the ones the starter shows
+        const made = layoutMadeWith(this._workingConfig);
+        this._starterAnswers = made ? { [made.starter.id]: { ...made.answers } } : {};
+        this._usedAnswers = made ? { id: made.starter.id, answers: answersText(this, made.starter) } : null;
+        this._answersAtOpen = JSON.stringify(this._starterAnswers);
     }
     get config() { return this._workingConfig; }
 
@@ -154,6 +159,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._starterAnswers = {};
         /** @type {{ starter: string, type: 'error' | 'success', text: string } | null} */
         this._starterMessage = null;
+        /** The answers as they were when the Studio opened (a layout a starter made brings its own) */
+        this._answersAtOpen = '{}';
         /** The starter in the layout and what was answered when it was put there @type {{ id: string, answers: string } | null} */
         this._usedAnswers = null;
         /** @type {{ id: string, config: Record<string, any> } | null} the starter in the preview, not yet kept */
@@ -342,9 +349,19 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         const starter = /** @type {any} */ (LAYOUT_STARTERS.find((s) => s.id === ref.id));
         if (!starter) return;
         if (!asked && (this.config?.cards ?? []).length) {
+            // (a layout this starter made is built again from the answers; what was changed in it by hand goes either way.
+            // The mark the starter left says whether anything was: null without one, a layout made before the mark)
+            const again = layoutMadeWith(this.config)?.starter.id === starter.id, changed = again ? layoutChangedSince(this.config) : null;
+            const what = this.target === 'view' ? 'view' : 'card';
             const ok = await showConfirmDialog({
                 title: 'Replace this layout?',
-                message: `The starter replaces the grid and the cards of this ${this.target === 'view' ? 'view' : 'card'} with its own. Cancel in the Studio brings them back.`,
+                message: !again
+                    ? `The starter replaces the grid and the cards of this ${what} with its own. Cancel in the Studio brings them back.`
+                    : `The starter builds this ${what} again from your answers. ${changed === false
+                        ? 'Nothing in it was changed by hand since the starter built it.'
+                        : changed
+                            ? 'It was changed by hand since the starter built it: those changes, and cards you added yourself, are replaced with it.'
+                            : 'Changes made to its cards by hand since, and cards you added yourself, are replaced with it.'}\n\nCancel in the Studio brings back what is there now.`,
                 confirmText: 'Replace',
                 startEl: this
             });
@@ -1156,7 +1173,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
 
     /** Whether closing without Save would lose something: a changed layout, or answers typed for a starter */
     get _changed() {
-        return !this._handled && (!!this._trying || Object.values(this._starterAnswers).some((a) => Object.keys(a).length)
+        return !this._handled && (!!this._trying || (JSON.stringify(this._starterAnswers) !== this._answersAtOpen && Object.values(this._starterAnswers).some((a) => Object.keys(a).length))
             || JSON.stringify(this._workingConfig) !== JSON.stringify(this._initialConfig));
     }
 

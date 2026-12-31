@@ -13,7 +13,7 @@ const seen = (page) => page.evaluate(async () => {
     const r = c.shadowRoot, text = (/** @type {any} */ el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
     return {
         strips: [...r.querySelectorAll('.strip')].map((s) => [s.dataset.reading, s.querySelectorAll('.cell').length]), facts: [...r.querySelectorAll('.fact')].map((f) => f.dataset.fact),
-        turns: r.querySelectorAll('.turn').length, line: parseFloat(r.querySelector('.cursor')?.style.left), day: text(r.querySelector('.hours span')), zone: text(r.querySelector('.hours .zone')), noon: text(r.querySelector('[data-fact=noon] .value')), message: text(r.querySelector('.message')),
+        turns: r.querySelectorAll('.turn').length, unknown: text(r.querySelector('.unknown')), sub: text(r.querySelector('.message > span')), line: parseFloat(r.querySelector('.cursor')?.style.left), day: text(r.querySelector('.hours span')), zone: text(r.querySelector('.hours .zone')), noon: text(r.querySelector('[data-fact=noon] .value')), message: text(r.querySelector('.message > b')),
         sun: getComputedStyle(r.querySelector('.sun-way') ?? r.host).stroke
     };
 });
@@ -26,9 +26,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a day: sunrise and sunset, two strips of 24 hours, four blocks, the line at now', async ({ page }) => {
-    await expect.poll(async () => (await seen(page)).strips.map((s) => s[0])).toEqual(['cloud_coverage', 'uv_index']);
+    // (the sample forecast has a humidity by the hour, and no cloud or UV index)
+    await reconfigure(page, CARD({ readings: [{ attribute: 'humidity' }, { attribute: 'wind_speed' }] }));
+    await expect.poll(async () => (await seen(page)).strips.map((s) => s[0])).toEqual(['humidity', 'wind_speed']);
     const now = await seen(page);
-    expect([now.facts, now.turns, now.strips[0][1] >= 23]).toEqual([['daylight', 'noon', 'moon', 'dark'], 2, true]);
+    expect([now.facts, now.turns, now.strips[0][1] >= 23, now.unknown]).toEqual([['daylight', 'noon', 'moon', 'dark'], 2, true, '']);
     const at = await page.evaluate(() => { const d = new Date(); return ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100; });
     expect(Math.abs(now.line - at)).toBeLessThan(5);
     expect(now.noon).toMatch(/^\d+°$/);
@@ -66,4 +68,38 @@ test('a colour that follows a console key reaches the sky card and the forecast 
     await expect.poll(day).toBe('rgb(0, 255, 0)');
     await set(true);
     await expect.poll(day).toBe('rgb(255, 0, 0)');
+});
+
+test('a reading with no hour known has no strip: one line says so, and the dark hours say the cloud is not known', async ({ page }) => {
+    // the card's own strips: the cloud and the UV index, which the sample forecast does not have
+    await expect.poll(async () => (await seen(page)).unknown.toUpperCase()).toBe('NO CLOUD OR UV BY THE HOUR FROM THIS WEATHER');
+    const now = await seen(page);
+    expect([now.strips, now.facts.length]).toEqual([[], 4]);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__card.shadowRoot.querySelector('[data-fact=dark] .more').textContent.trim())).toMatch(/^(Cloud not known|It does not get dark)$/);
+    // one of two is known: its strip stays, the line names the other
+    await reconfigure(page, CARD({ readings: [{ attribute: 'humidity' }, { attribute: 'uv_index' }] }));
+    await expect.poll(async () => { const s = await seen(page); return [s.strips.map((x) => x[0]), s.unknown.toUpperCase()]; }).toEqual([['humidity'], 'NO UV BY THE HOUR FROM THIS WEATHER']);
+    await expectNoErrors(page);
+});
+
+test('no sky to draw: the card says what is wrong, and never shows another place\'s sky', async ({ page }) => {
+    // a place that is not one of LCARdS Config: not the sky over Home Assistant
+    await reconfigure(page, CARD({ place: 'not_a_place' }));
+    await expect.poll(async () => { const s = await seen(page); return [s.message, s.sub, s.turns]; }).toEqual(['Place not found', 'not_a_place', 0]);
+    await expectNoErrors(page);
+});
+
+test('the times of sunrise and sunset stand clear of the line, and the line ends over the hours', async ({ page }) => {
+    // the line at every hour of the day: no time under it
+    for (const offset of [-9, -6, -3, 0, 3, 6, 9, 12]) {
+        await reconfigure(page, CARD({ cursor: { offset } }));
+        await expect.poll(async () => (await seen(page)).turns).toBeGreaterThan(0);
+        const clear = await page.evaluate(() => {
+            const r = /** @type {any} */ (window).__card.shadowRoot, line = r.querySelector('.cursor').getBoundingClientRect(), hours = r.querySelector('.hours').getBoundingClientRect();
+            const struck = [...r.querySelectorAll('.turn span')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < line.right && b.right > line.left; }).length;
+            return { struck, overHours: line.bottom <= hours.top + 1 };
+        });
+        expect(clear, `at ${offset} h`).toEqual({ struck: 0, overHours: true });
+    }
+    await expectNoErrors(page);
 });

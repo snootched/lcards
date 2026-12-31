@@ -14,7 +14,7 @@ import {
     cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema
 } from './common-schemas.js';
 import { PLACE_READINGS } from '../../core/places/readings.js';
-import { DAYS_DEFAULT, LINES_DEFAULT } from '../../forecast/forecast-model.js';
+import { DAYS_MOST } from '../../forecast/forecast-model.js';
 
 /** @param {string} label @param {string} description */
 const color = (label, description) => ({ ...simpleColorSchema, description, 'x-ui-hints': { ...simpleColorSchema['x-ui-hints'], label, helper: '' } });
@@ -31,13 +31,13 @@ export function getForecastSchema() {
             place_key: placeKeySchema,
             state_key: placeStateKeySchema,
             days: {
-                type: 'integer', minimum: 1, maximum: 14, default: DAYS_DEFAULT,
-                description: 'How many days, today first. A day the forecast does not reach says so.',
-                'x-ui-hints': { label: 'Days', helper: 'How many days, today first', selector: { number: { min: 1, max: 14, step: 1, mode: 'box' } } }
+                type: 'integer', minimum: 1, maximum: 14,
+                description: `How many days, today first: the card keeps that many columns, and a day the forecast does not reach says so. Without it: the days the forecast has, ${DAYS_MOST} at most.`,
+                'x-ui-hints': { label: 'Days', helper: `Empty: the days the forecast has, ${DAYS_MOST} at most. With a number the card keeps that many columns`, selector: { number: { min: 1, max: 14, step: 1, mode: 'box' } } }
             },
             readings: {
                 type: 'array',
-                description: 'The readings each day has a line for, under the sky, the temperatures and the rain, in this order. One that no day of the forecast has takes no line.',
+                description: 'The readings each day has a line for, under the sky, the temperatures and the rain, in this order. One that no day of the forecast has takes no line. Where the height has no room for all of them, the first ones are drawn and one line under the days names the rest.',
                 items: {
                     type: 'object',
                     properties: {
@@ -55,9 +55,9 @@ export function getForecastSchema() {
                 examples: [[{ attribute: 'wind_speed' }, { attribute: 'humidity', name: 'Damp' }]]
             },
             max_readings: {
-                type: 'integer', minimum: 0, maximum: 12, default: LINES_DEFAULT,
-                description: 'The most lines a day has: of the readings that are shown, the first ones.',
-                'x-ui-hints': { label: 'Most lines', helper: 'Of the readings that are shown, the first ones', selector: { number: { min: 0, max: 12, step: 1, mode: 'box' } } }
+                type: 'integer', minimum: 0, maximum: 12,
+                description: 'The most lines a day has: of the readings that are shown, the first ones. Without it: as many as the height has room for.',
+                'x-ui-hints': { label: 'Most lines', helper: 'Empty: as many as the height has room for', selector: { number: { min: 0, max: 12, step: 1, mode: 'box' } } }
             },
             control: {
                 type: 'object',

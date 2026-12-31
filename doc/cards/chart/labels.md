@@ -53,6 +53,7 @@ style:
 **`style.legend` shows the series names and colours, and sets where they go.** It is on when a chart has more than one series, and always on pie, donut, polar area and theme river charts, where it names the slices and bands. On a calendar it is the colour scale under the days.
 
 - A gauge chart's legend also shows each gauge's value.
+- `text_transform: uppercase` writes the names in capitals, for a series named by its entity.
 - Timelines, treemaps, sankey and chord charts, bar races, sunbursts, 3D surfaces and 3D scatters draw no legend: their boxes, bars and points carry their own names.
 
 ```yaml live
@@ -78,6 +79,7 @@ style:
 | `style.legend.align` | string | `center` | Where a legend at the top or bottom sits: `left`, `center` or `right` |
 | `style.legend.show_icon` | boolean | `true` | Show the coloured mark beside each name. `false` leaves the names alone, each in its colour (`style.colors.legend.items`): with `position: inside`, a title in the plot's corner; with `position: top`, a title in one line over the plot |
 | `style.legend.font_size` | number | font size + 2 | Legend font size, px (8 to 24) |
+| `style.legend.text_transform` | string | `none` | The case the legend writes its names in: `none`, `uppercase`, `lowercase` or `capitalize`. Only the legend: a series keeps its own name in the tooltip |
 
 The legend's text colours are [`style.colors.legend`](./styling#colours).
 

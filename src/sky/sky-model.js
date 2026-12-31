@@ -48,6 +48,19 @@ export function crossings(height, level, from, to) {
     return out;
 }
 
+/**
+ * When something that rises and then falls between two times is at its highest, to half a minute.
+ * @param {(t: number) => number} height @param {number} from - ms @param {number} to - ms @returns {number} ms
+ */
+export function highest(height, from, to) {
+    let low = from, high = to;
+    while (high - low > 30_000) {
+        const a = low + (high - low) / 3, b = high - (high - low) / 3;
+        if (height(a) < height(b)) low = a; else high = b;
+    }
+    return Math.round((low + high) / 2);
+}
+
 /** The stretches of a time in which something stands over a height @param {(t: number) => number} height @param {number} level @param {number} from @param {number} to @returns {[number, number][]} */
 export function stretches(height, level, from, to) {
     /** @type {[number, number][]} */
@@ -79,7 +92,9 @@ export function skyDay(latitude, longitude, start, end) {
     const way = [];
     for (let t = start; t < end; t += STEP) way.push({ t, sun: sun(t), moon: moon(t) });
     way.push({ t: end, sun: sun(end), moon: moon(end) });
-    const top = way.reduce((a, b) => (b.sun > a.sun ? b : a)), moonTop = way.reduce((a, b) => (b.moon > a.moon ? b : a));
+    const step = way.reduce((a, b) => (b.sun > a.sun ? b : a)), moonTop = way.reduce((a, b) => (b.moon > a.moon ? b : a));
+    // (the way has a point every ten minutes: the sun's highest is looked for between the two beside the highest of them)
+    const at = highest(sun, Math.max(start, step.t - STEP), Math.min(end, step.t + STEP)), top = { t: at, sun: sun(at) };
     const length = daylight(latitude, longitude, start, end), before = new Date(start);
     before.setDate(before.getDate() - 1);
     const yesterday = daylight(latitude, longitude, before.getTime(), start);

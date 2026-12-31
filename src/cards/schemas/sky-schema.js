@@ -46,7 +46,7 @@ export function getSkySchema() {
             },
             readings: {
                 type: 'array',
-                description: 'The strips under the horizon: a reading\'s 24 hours, fuller the higher it is. Default the cloud and the UV index; an empty list has none. An hour nothing is known of is an empty frame.',
+                description: 'The strips under the horizon: a reading\'s 24 hours, fuller the higher it is. Default the cloud and the UV index; an empty list has none. An hour nothing is known of is an empty frame; a reading with no hour known has no strip, and one line under the picture says so.',
                 items: {
                     type: 'object',
                     properties: {

@@ -11,6 +11,7 @@ description: "Sky card: a day of the sky over a place, with the way of the sun a
 - The sun and the moon are worked out from the position alone, so they need no integration.
 - Night is shaded, twilight a little lighter. The moon is drawn in its phase.
 - The times are those of the clock you read the card with, also for a place in another time zone.
+- A `place` that is not in the list of LCARdS Config, or one with no position, has no sky: the card says PLACE NOT FOUND or NO POSITION and never draws the sky of somewhere else.
 
 The examples need a weather entity, which this site does not have, so they are YAML only.
 
@@ -39,7 +40,7 @@ place: tromso
 
 - The hours to come are from the hourly forecast. The hours gone by are what was recorded, which only a [place](../../configuration/weather-sources#places) has.
 - Days ahead, where a place's forecast has no hours, the strip shows the day's own value and says so.
-- An hour nothing is known of is an empty frame.
+- An hour nothing is known of is an empty frame. A reading with no hour known at all has no strip: one line under the picture says so (`NO CLOUD OR UV BY THE HOUR FOR THIS PLACE`), and the picture takes the room.
 - With the sun down the UV index is 0, whatever the source says.
 - Percentages are full at 100, the UV index at 6 or the day's highest, and other readings at the day's highest.
 

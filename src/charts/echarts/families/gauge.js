@@ -49,12 +49,15 @@ export function buildGauge(ctx) {
     ? `${Math.round(v)}%`
     : formatValue(hass, v, { decimals: series[index]?.float_precision ?? style.yaxis?.decimals ?? 1, unit: series[index]?.unit }));
 
+  const names = legendOption(ctx, series.map((s) => s.name), true);
+  // (the name in the legend's own case, style.legend.text_transform)
+  const shown = /** @type {(name: string) => string} */ (names.formatter ?? ((name) => name));
   const legend = {
-    ...legendOption(ctx, series.map((s) => s.name), true),
+    ...names,
     // a gauge ring has no label of its own: the legend carries the value
     formatter: (/** @type {string} */ name) => {
       const index = series.findIndex((s) => s.name === name);
-      return index < 0 ? name : `${name}: ${format(values[index], index)}`;
+      return index < 0 ? shown(name) : `${shown(name)}: ${format(values[index], index)}`;
     }
   };
   const box = plotBox(ctx, legend);

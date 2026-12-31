@@ -65,8 +65,28 @@ const ALERT_BAR = 6;
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 /** The ways the Place deck shows the selected place, in the order of their buttons: the first is the one a display opens on */
 const VIEWS = ['forecast', 'charts', 'history', 'compare', 'sky'];
+/** The views' names, as the Starter's question offers them */
+const VIEW_LABELS = /** @type {Record<string, string>} */ ({ forecast: 'Forecast: the days ahead', charts: 'Charts: readings on the timeline\'s hours', history: 'History: a reading over the week behind', compare: 'Compare: a reading at every place', sky: 'Sky: the sun, the moon and the night' });
 /** How many days FORECAST has a column for: as far as a weather service's daily forecast goes */
 const FORECAST_DAYS = 8;
+
+/**
+ * The views of the Place deck asked for, in their order: names of VIEWS from a list or a comma list
+ * (unknown names are left out). None: all of them, a deck has a view.
+ * @param {any} typed
+ * @returns {string[]}
+ */
+export function consoleViews(typed) {
+  const list = Array.isArray(typed) ? typed : String(typed ?? '').split(/[,\s]+/);
+  const names = [...new Set(list.map((n) => String(n).trim().toLowerCase()).filter((n) => VIEWS.includes(n)))];
+  return names.length ? names : [...VIEWS];
+}
+
+/** How many days FORECAST shows: the number asked for, 1 to 14 @param {any} typed @returns {number} */
+export function consoleDays(typed) {
+  const n = Math.round(Number(typed));
+  return typed !== '' && typed !== null && typed !== undefined && Number.isFinite(n) && n >= 1 ? Math.min(14, n) : FORECAST_DAYS;
+}
 /** The readings FORECAST always shows, whatever is switched on: the high and the low, and the rain */
 const IN_FORECAST = new Set(['temperature', 'precipitation_chance', 'precipitation']);
 /** The bar at the left of what shows data (a reading, a place, an instrument), lit while it is chosen, px */
@@ -564,7 +584,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display, unless `extras.place` names another
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alertPoint?: boolean, feeds?: string[], events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, names?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], views?: boolean, own?: boolean, compared?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers (all start closed)
+ * @param {{ alertPoint?: boolean, feeds?: string[], events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, names?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], views?: string[] | null, own?: boolean, compared?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -636,7 +656,7 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   // (its attribute, its name, and how it moves: a landscape or a skyline). A display opens on the days
   if (extras.views) {
     const first = extras.readings?.[0] ?? 'temperature';
-    keys['deck.view'] = { type: 'string', default: VIEWS[0], saved: false };
+    keys['deck.view'] = { type: 'string', default: extras.views[0] ?? VIEWS[0], saved: false };
     for (const [key, value] of Object.entries(readingShown(first))) keys[key] = { type: 'string', default: value, saved: false };
   }
   // (which of a place's own entities have a pane in the deck: by their number at the place)
@@ -754,6 +774,8 @@ export default {
   summary: 'A globe and maps with live weather layers, your places with their forecast, alerts and a timeline',
   description: 'A whole weather console as one layout of ordinary cards, for a tablet or a larger screen: the Earth with real day and night and your weather layers as the main viewer, with a mark and a card for each of your places. The rail at the left opens drawers that make room for themselves: the layers, the marks on the map, the selected place and the alerts in force. The place opens on its days ahead, with charts, the past week, every place side by side and the sky one tap away. The rail\'s levels go from orbit down to a regional map, an area map and a street map with the place\'s own instruments, and a timeline moves everything in time. The cards are yours to edit afterwards. Set up your places and switch the layers on in LCARdS Config > Weather first.',
   icon: 'mdi:weather-partly-cloudy',
+  // (of its questions: kept with the answers in the layout's `starter`)
+  version: 1,
   // The questions come in groups (the Studio draws a section for each, in this order)
   // The questions in sections. One is open at a time, and a closed one says what was answered (`summary`), so the
   // whole console is read in a few lines. The places are open first: every other answer starts at what the
@@ -778,7 +800,7 @@ export default {
         return [feed === 'enabled' ? 'alerts follow LCARdS Config' : feed ? 'alert areas' : 'no alert areas', `${sources} event ${sources === 1 ? 'source' : 'sources'}`, `${trackers} ${trackers === 1 ? 'tracker' : 'trackers'}`].join(' · ');
       }
     },
-    { id: 'deck', title: 'The place deck', icon: 'mdi:chart-line', summary: (/** @type {Record<string, any>} */ v) => { const n = consoleReadings(v.readings).length; return `${n} ${n === 1 ? 'reading' : 'readings'}`; } },
+    { id: 'deck', title: 'The place deck', icon: 'mdi:chart-line', note: 'FORECAST and SKY have more settings of their own (the lines of a day, the facts, the strips, the colours): edit their cards in the layout once the console is there. Using the starter again builds them anew.', summary: (/** @type {Record<string, any>} */ v) => { const n = consoleReadings(v.readings).length, views = consoleViews(v.views); return `${views.length} ${views.length === 1 ? 'view' : 'views'} · ${consoleDays(v.forecast_days)} days ahead · ${n} ${n === 1 ? 'reading' : 'readings'}`; } },
     {
       id: 'rest', title: 'When it is left alone', icon: 'mdi:timer-outline',
       summary: (/** @type {Record<string, any>} */ v) => (v.rest === 'none' ? 'nothing returns' : `${v.rest === 'view' ? 'the drawers and the map return' : 'the drawers close'} after ${Number(v.rest_after) > 0 ? Number(v.rest_after) : 5} min`)
@@ -811,6 +833,8 @@ export default {
     { key: 'alerts', group: 'marks', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the maps, with an ALERTS button and one list of them all. Follow LCARdS Config: every area feed that is switched on in LCARdS Config > Weather, each with its own switch in the MARKS drawer. Or one feed' },
     { key: 'lightning', group: 'marks', label: 'Lightning and other events', type: 'sources', default: '', helper: 'A mark for every geo_location entity of these sources, each source in its own colour with its own switch: blitzortung (lightning), usgs_earthquakes_feed and others. Tick the sources your Home Assistant has now, or type their names, comma separated (a source that has no event at the moment is not listed). Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'trackers', group: 'marks', label: 'People and devices', type: 'entities', domain: ['person', 'device_tracker'], default: '', helper: 'People and device trackers to mark on the maps. Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them' },
+    { key: 'views', group: 'deck', label: 'Views', type: 'choices', choices: VIEWS.map((value) => ({ value, label: VIEW_LABELS[value] })), default: [...VIEWS], helper: 'The ways the place deck shows the selected place, each with a button, in this order. The first is the one a display opens on' },
+    { key: 'forecast_days', group: 'deck', label: 'Days ahead', type: 'number', default: FORECAST_DAYS, helper: 'How many days FORECAST has a column for, 1 to 14. The columns stay that many from place to place; a day a place\'s forecast does not reach says so' },
     { key: 'readings', group: 'deck', label: 'Readings', type: 'choices', choices: Object.entries(READINGS).map(([value, r]) => ({ value, label: r.label })), default: READINGS_DEFAULT, helper: 'The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. A reading the place\'s weather entity does not report stays empty' }
   ],
   /**
@@ -856,6 +880,8 @@ export default {
     const wrongId = consoleIdProblem(params.console_id);
     if (wrongId) throw new Error(wrongId);
     const id = String(params.console_id ?? '').trim() || 'weather';
+    // The deck's views, the first of them the one a display opens on, and the view a tap on a reading's tile opens
+    const views = consoleViews(params.views), chartsView = views.includes('charts') ? 'charts' : views[0];
     // Which layers: every layer the catalogue has, each with a row only while the integration has it switched
     // on (the globe says which: `layer.<id>.enabled`), or the chosen ones. Without a catalogue, the chosen ones.
     const follows = params.layer_set !== 'chosen' && !!context.catalogue?.layers && Object.keys(context.catalogue.layers).length > 0;
@@ -946,7 +972,7 @@ export default {
     const namesOn = hasNames ? `${keyText('names.on')} === 'true'` : null;
     /** (JavaScript) the rail's PLACE CARDS switch is on */
     const CARDS_ON = `${keyText('cards.on')} !== 'false'`;
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alertPoint: feed, feeds: feeds.map((f) => f.id), events: sources, layersOn: layers.length > 0, trackers: trackers.length > 0, cards: places.length > 0, names: hasNames, marks: hasMarks, placeList: places.length > 1, level: rest, place: resting ?? undefined, drawers: [...drawers, ...(layers.length ? ['times'] : [])], span: true, readings: places.some((p) => p.weather) ? consoleReadings(params.readings) : [], views: places.some((p) => p.weather || p.central) && consoleReadings(params.readings).length > 0, own: places.some((p) => p.central) && consoleReadings(params.readings).length > 0, compared: places.some((p) => p.central) ? consoleReadings(params.readings).filter((name) => /** @type {any} */ (READINGS[name]).type !== 'blocks') : [], point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alertPoint: feed, feeds: feeds.map((f) => f.id), events: sources, layersOn: layers.length > 0, trackers: trackers.length > 0, cards: places.length > 0, names: hasNames, marks: hasMarks, placeList: places.length > 1, level: rest, place: resting ?? undefined, drawers: [...drawers, ...(layers.length ? ['times'] : [])], span: true, readings: places.some((p) => p.weather) ? consoleReadings(params.readings) : [], views: places.some((p) => p.weather || p.central) && consoleReadings(params.readings).length > 0 ? views : null, own: places.some((p) => p.central) && consoleReadings(params.readings).length > 0, compared: places.some((p) => p.central) ? consoleReadings(params.readings).filter((name) => /** @type {any} */ (READINGS[name]).type !== 'blocks') : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -2111,7 +2137,7 @@ export default {
     // over the plot in its line's colour (no mark beside it), the scale's range at the other end, and
     // no axis numbers: a tab's width at the pane's left comes out of the room the axis numbers had, so every
     // plot still starts where the timeline's hours start.
-    const paneStyle = { typography: { font_size: T.fine }, colors: { grid: 'alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)' }, yaxis: { labels: { show: false, width: CHART_AXIS - PANE_TAB - 4 }, show_range: true }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'top', align: 'left', show_icon: false, font_size: T.fine } };
+    const paneStyle = { typography: { font_size: T.fine }, colors: { grid: 'alpha(var(--lcars-card-top-color, var(--lcards-gray-dark)), 0.4)' }, yaxis: { labels: { show: false, width: CHART_AXIS - PANE_TAB - 4 }, show_range: true }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'top', align: 'left', show_icon: false, font_size: T.fine, text_transform: 'uppercase' } };
     /** A reading's lines: what was recorded and what is forecast, as one name (`group`: the group whose joined pane they are in) */
     const readingSources = (/** @type {keyof typeof READINGS} */ name, /** @type {string} */ colour, /** @type {Record<string, any>} */ more = {}, group = '') => {
       const r = /** @type {any} */ (READINGS[name]);
@@ -2268,15 +2294,15 @@ export default {
       },
       cards: paneCards
     };
-    const inView = (/** @type {string} */ view, yes = true) => ({ key: 'deck.view', [yes ? 'state' : 'not_state']: view, default: (view === VIEWS[0]) === yes });
+    const inView = (/** @type {string} */ view, yes = true) => ({ key: 'deck.view', [yes ? 'state' : 'not_state']: view, default: (view === views[0]) === yes });
     /** While a view of one reading at a time is open (HISTORY, COMPARE) */
     const oneReading = [inView('forecast', false), inView('charts', false), inView('sky', false)];
     // The ways to look at the place, at the end of the row of places
     const viewTabs = {
       type: 'custom:lcards-layout-card', id: `${id}_views`, console: id, view_layout: { 'grid-area': 'views' },
-      layout: { 'grid-gap': '4px', 'grid-template-columns': `repeat(${VIEWS.length}, minmax(0, 1fr))`, 'grid-template-rows': 'minmax(0, 1fr)' },
-      cards: VIEWS.map((view) => {
-        const lit = (/** @type {string} */ on, /** @type {string} */ off) => ({ map_range: { key: 'deck.view', ...Object.fromEntries(VIEWS.map((v) => [v, v === view ? on : off])), default: view === VIEWS[0] ? on : off } });
+      layout: { 'grid-gap': '4px', 'grid-template-columns': `repeat(${views.length}, minmax(0, 1fr))`, 'grid-template-rows': 'minmax(0, 1fr)' },
+      cards: views.map((view) => {
+        const lit = (/** @type {string} */ on, /** @type {string} */ off) => ({ map_range: { key: 'deck.view', ...Object.fromEntries(views.map((v) => [v, v === view ? on : off])), default: view === views[0] ? on : off } });
         return {
           // (as the span and the level: dark blocks, the chosen one outlined)
           type: 'custom:lcards-button', id: `${id}_view_${view}`, console: id, preset: 'outline', min_height: 0,
@@ -2388,7 +2414,7 @@ export default {
       return {
         ...tile, id: `${id}_${view}_${name}`,
         text: { ...tile.text, label: { ...tile.text.label, color: lit ? ON : OFF } }, style: onPage(lit ? ON : DARK),
-        tap_action: { action: 'set-state', values: { [`deck.${name}`]: true, 'deck.view': 'charts' } }
+        tap_action: { action: 'set-state', values: { [`deck.${name}`]: true, 'deck.view': chartsView } }
       };
     };
     // the tiles of FORECAST: the same switches as CHARTS has, each a line under every day. What every day shows
@@ -2412,7 +2438,7 @@ export default {
     // FORECAST: a column for each day, over the timeline's own hours. A tap on a day moves the timeline there
     const daysAhead = {
       type: 'custom:lcards-forecast', id: `${id}_days`, console: id, ...own, height: '100%', view_layout: { 'grid-area': 'forecast', margin: `0 16px 0 ${CHART_AXIS + 8}px` },
-      days: FORECAST_DAYS,
+      days: consoleDays(params.forecast_days),
       readings: picked.filter((name) => !IN_FORECAST.has(name)).map((name) => { const r = /** @type {any} */ (READINGS[name]); return { attribute: r.attribute, name: r.label, visible: { when: { key: `deck.${name}`, state: true, default: r.on === true } } }; }),
       control: { key: 'time.offset_h', ...(spans.includes('10d') ? { values: { 'time.span': '10d' } } : {}) },
       style: { font_size: T.fine, gap: 6, colors: { day: DARK, selected: ON, rain: ON, low: ON } },
@@ -2463,7 +2489,7 @@ export default {
       cards: [
         !picked.length ? { ...strip, view_layout: { ...strip.view_layout, 'grid-area': 'top' } } : {
           type: 'custom:lcards-layout-card', id: `${id}_deck_top`, view_layout: { 'grid-area': 'top' },
-          layout: { 'grid-gap': '8px', 'grid-template-columns': `minmax(0, 1fr) clamp(${VIEWS.length * 58}px, ${VIEWS.length * 6}%, ${VIEWS.length * 96}px)`, 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"strip views"' },
+          layout: { 'grid-gap': '8px', 'grid-template-columns': `minmax(0, 1fr) clamp(${views.length * 58}px, ${views.length * 6}%, ${views.length * 96}px)`, 'grid-template-rows': 'minmax(0, 1fr)', 'grid-template-areas': '"strip views"' },
           cards: [strip, viewTabs]
         },
         ...(picked.length ? [readingViews, charts] : [readingBlock])
@@ -2846,7 +2872,7 @@ export default {
         text: { name: { show: false }, label: { content, show: true, position: 'bottom-left', font_size: T.fine, color: OFF, padding: { left: 0, bottom: 3 }, fit: ONE_LINE } }
       });
       /** Shows the deck's hours with one more chart on, a reading's or an own entity's @param {string} name */
-      const chartOn = (name) => ({ action: 'set-state', values: { [`deck.${name}`]: true, 'deck.focus': name, 'drawer.place': true, 'deck.view': 'charts', ...shutForDeck } });
+      const chartOn = (name) => ({ action: 'set-state', values: { [`deck.${name}`]: true, 'deck.focus': name, 'drawer.place': true, 'deck.view': chartsView, ...shutForDeck } });
       /** While a chart's pane is on the screen: its key on, the deck open, on its hours @param {any} on */
       const paneShows = (on) => [on, { key: 'drawer.place', state: true, default: false }, inView('charts')];
       /** The lit tile over another, while its pane shows @param {string} area @param {any} on @param {any} card */

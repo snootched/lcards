@@ -10,7 +10,8 @@ description: "Forecast card: the days ahead of a weather entity or a place, a co
 
 - The bar in the middle of a day runs from its low to its high. All days share one scale, so you can see at a glance which day is warmer. A thin line marks freezing when it is on the scale.
 - The rain says DRY, or its chance and its amount, whichever the forecast gives. A day whose sky is rain or snow and that has neither says RAIN or SNOW.
-- A day the forecast does not reach says so.
+- Where the forecast has no entry left for today (some services drop it in the evening), the first column is NOW: the weather as it is at this moment, with its sky in a word.
+- With nothing to show, the day blocks stay unlit and two lines say what is wrong: no weather chosen, an entity that is not there or not available, a place that is not in the list, or a weather with no daily forecast.
 
 The examples need a weather entity, which this site does not have, so they are YAML only.
 
@@ -34,6 +35,9 @@ readings:
 
 **`days` sets how many days there are, today first.** Most weather services forecast six to eight days.
 
+- Without `days` the card shows the days the forecast has, 10 at most.
+- With a number the card keeps that many columns, so they stand still when the weather changes to another place's. A day the forecast does not reach says NO FORECAST.
+
 ```yaml
 type: custom:lcards-forecast
 entity: weather.home
@@ -42,7 +46,7 @@ days: 5
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `days` | number | `7` | How many days, 1 to 14 |
+| `days` | number | what the forecast has, 10 at most | How many days, 1 to 14. A day the forecast does not reach says so |
 
 ---
 
@@ -51,6 +55,7 @@ days: 5
 **`readings` adds lines under every day: wind, humidity, pressure and whatever else the forecast has.** The sky, the temperatures and the rain are always there.
 
 - Which readings a daily forecast has depends on the weather service. One that no day has takes no line.
+- A day gets as many lines as the card's height has room for; the bar between the high and the low gives its room first. The readings that do not fit are named in one line under the days (`2 MORE: FROM, HUMIDITY`).
 - With `visible` a line can follow an entity or a [console key](../../core/console-state), so a switch elsewhere on the dashboard adds it and takes it away.
 
 ```yaml
@@ -76,7 +81,7 @@ readings:
 | `readings[].attribute` | string | required | The forecast's name for the reading: `wind_speed`, `wind_gust_speed`, `wind_bearing`, `humidity`, `pressure`, `cloud_coverage`, `dew_point`, `uv_index` and so on |
 | `readings[].name` | string | a short name | The word before the value |
 | `readings[].visible` | boolean / object | `true` | `false` leaves the line out; `when` shows it while a condition holds |
-| `max_readings` | number | `4` | The most lines a day has: the first ones of those that are shown |
+| `max_readings` | number | as many as fit | The most lines a day has: the first ones of those that are shown |
 
 ---
 
@@ -151,7 +156,7 @@ place: toronto
 | `entity` | string | - | A weather entity with a daily forecast |
 | `place`, `place_key` | string | - | A place in its stead, by its id or from a console key: see [The Weather at a Place](../../core/weather-forecasts#the-weather-at-a-place) |
 | `entity_key` | string | - | The console key the entity comes from: see [Console State](../../core/console-state) |
-| `days` | number | `7` | See [Days](#days) |
+| `days` | number | what the forecast has | See [Days](#days) |
 | `readings`, `max_readings` | | | See [Readings](#readings) |
 | `control` | object | - | See [Follow a Timeline](#follow-a-timeline) |
 | `tap_action`, `hold_action`, `double_tap_action` | object | a tap opens the entity | [Actions](../../core/actions) on a day |
