@@ -23,6 +23,9 @@
  *                tmp/demo/<board>/<path>.png and print LCARdS page errors.
  *                Needs a current `npm run build`.
  * --dry-run      validate and assemble only; no Home Assistant needed.
+ * --states       only the helpers and the demo's own states (the geo_location entities and the device
+ *                trackers): `npm run demo:states`. A Home Assistant restart drops those states, and the
+ *                demo consoles then warn "Entity ... not found" for every card on a tracker.
  *
  * Needs the dev Home Assistant (HA_URL, default http://localhost:8123) with a
  * long-lived token in $HA_TOKEN or .ha-token. Views use only lcards_test_*
@@ -84,6 +87,12 @@ await ensureTestPower(client);
 await ensureDemoGeo(client);
 // the device trackers of the weather console view (state-only too)
 await ensureDemoTrackers(client);
+// (after a Home Assistant restart: the states again, and nothing else)
+if (process.argv.includes('--states')) {
+    console.log('The demo helpers and states are there again (geo_location entities, device trackers). The boards were not pushed.');
+    client.close();
+    process.exit(0);
+}
 // the consoles the views use (demo/consoles/*.yaml: a scope and every key with its default), declared
 // as the Layout Studio declares a starter's console when it is saved
 const consolesDir = fileURLToPath(new URL('../demo/consoles/', import.meta.url));
