@@ -822,16 +822,20 @@ class WeatherManager:
         source = self.catalogue["sources"].get(feed["source"], {})
         return source.get("auth"), self.settings["keys"].get(feed["source"])
 
+    def _limit(self, name: str) -> int:
+        """A daily limit to one host: the integration's own, unless a development catalogue names another."""
+        return policy.limits({}, self.base.get("limits"))[name]
+
     def _spend(self, url: str, now: float) -> bool:
         host = policy.host_of(url)
-        allowed, kept = policy.budget_allows(self._budget.get(host, []), now)
+        allowed, kept = policy.budget_allows(self._budget.get(host, []), now, per_day=self._limit("requests_per_day"))
         self._budget[host] = kept
         return allowed
 
     def _spend_alert(self, url: str, now: float) -> bool:
         """An area feed's check: ahead of the pictures, under a ceiling of its own."""
         host = policy.host_of(url)
-        allowed, checks, sent = policy.alert_allows(self._alert_checks.get(host, []), self._budget.get(host, []), now)
+        allowed, checks, sent = policy.alert_allows(self._alert_checks.get(host, []), self._budget.get(host, []), now, self._limit("alert_checks_per_day"))
         self._alert_checks[host], self._budget[host] = checks, sent
         return allowed
 
@@ -1385,7 +1389,7 @@ class WeatherManager:
             self._left_over = (now, await self.hass.async_add_executor_job(cache.left_over, self.root, self._known_feeds()))
         left = self._left_over[1]
         return {
-            "contract": policy.CONTRACT, "now": policy.iso(now), "limits": policy.limits(self.settings),
+            "contract": policy.CONTRACT, "now": policy.iso(now), "limits": policy.limits(self.settings, self.base.get("limits")),
             **stats.public(stats.roll(self.stats, now), now), "cache": held, "left_over": left,
             "host_sources": dict(self._host_sources),
         }

@@ -756,13 +756,20 @@ def frames_needed(feed: dict, entry: dict | None, ahead: int | None = None) -> i
     return min(MAX_TIMES, count)
 
 
-def limits(settings: dict) -> dict:
+def dev_limits(raw) -> dict:
+    """The daily limits a development catalogue names, those that are whole numbers from 1 to 20000."""
+    raw = raw if isinstance(raw, dict) else {}
+    return {k: raw[k] for k in ("requests_per_day", "alert_checks_per_day") if type(raw.get(k)) is int and 1 <= raw[k] <= 20000}
+
+
+def limits(settings: dict, dev: dict | None = None) -> dict:
     """The limits the integration holds itself to, for the page to show beside what was used."""
     return {
         "requests_per_day": BUDGET_PER_DAY, "requests_per_minute": BUDGET_PER_MINUTE, "alert_checks_per_day": ALERTS_PER_DAY,
         "at_once": MAX_CONCURRENT, "user_frames_per_hour": USER_FRAMES_PER_HOUR, "user_requests_per_hour": USER_REQUESTS_PER_HOUR,
         "user_min_refresh": USER_MIN_REFRESH, "tiles_per_frame": MAX_TILES, "picture_bytes": MAX_BYTES,
         "cache_max_mb": settings.get("cache_max_mb", DEFAULT_CACHE_MB),
+        **(dev or {}),
     }
 
 

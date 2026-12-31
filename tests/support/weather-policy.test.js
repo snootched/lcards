@@ -481,6 +481,16 @@ out = [picture, ok, len(sent), beside, len(checks), refused, policy.alert_allows
     assert.deepEqual(out, [false, true, 2001, [true, false], 600, 400, true]);
 });
 
+test('a development catalogue may raise the daily limits, and only it: the shipped one names none', { skip }, () => {
+    const out = py(`
+shipped = policy.limits({})
+dev = policy.dev_limits({"alert_checks_per_day": 3000, "requests_per_day": "9000", "cache_max_mb": 5, "other": 1})
+out = [dev, policy.dev_limits(None), policy.dev_limits({"requests_per_day": 0, "alert_checks_per_day": True}),
+       [shipped["requests_per_day"], shipped["alert_checks_per_day"]], policy.limits({}, dev)["alert_checks_per_day"], policy.limits({}, dev)["requests_per_day"]]`);
+    assert.deepEqual(out, [{ alert_checks_per_day: 3000 }, {}, {}, [2000, 600], 3000, 2000]);
+    assert.equal(catalogueDoc.limits, undefined);
+});
+
 test('what a feed holds when full: its history by its step, a forecast\'s time ahead too; and the limits, as the page shows them', { skip }, () => {
     const out = py(`${CAT}
 def need(lid, entry=None):
