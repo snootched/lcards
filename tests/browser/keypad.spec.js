@@ -378,6 +378,11 @@ test('editor: sending to an action, and the label position, leave nothing behind
     expect(await lastChange(page)).toBeNull();
     await ed('_setSubmitAction', { action: 'perform-action', perform_action: 'script.check_code', data: { door: 'front' }, target: {} });
     expect((await lastChange(page)).submit_action).toEqual({ perform_action: 'script.check_code', data: { door: 'front' } });
+    // Delete in Home Assistant's action menu (2027.1) names no action: it goes, the choice stays
+    await ed('_setSubmitAction', { action: 'perform-action' });
+    expect(await lastChange(page)).not.toHaveProperty('submit_action');
+    expect(await page.evaluate(() => /** @type {any} */ (window).__editor._sendMode)).toBe('action');
+    await ed('_setSubmitAction', { action: 'perform-action', perform_action: 'script.check_code' });
     await ed('_setConfigValue', 'entry_key', 'pin');
     // back to the entity: the action and its data key go
     await ed('_pickSendMode', 'entity');

@@ -384,10 +384,20 @@ export class LCARdSKeypadEditor extends LCARdSSelectMenuEditor {
         this._replaceConfig(rest);
     }
 
-    /** @param {Record<string, any> | undefined} action - the action selector's value */
+    /**
+     * @param {Record<string, any> | undefined} action - the action selector's value; without an
+     *   action named (Delete in Home Assistant's action menu, or its default choice) it is taken out
+     */
     _setSubmitAction(action) {
         const { perform_action, data, target } = action ?? {};
-        if (!perform_action) return;
+        if (!perform_action) {
+            // the choice stays on "An action", so another one can be picked
+            this._sendMode = 'action';
+            if (!this.config?.submit_action) return;
+            const { submit_action: _action, ...rest } = this.config;
+            this._replaceConfig(rest);
+            return;
+        }
         /** @type {Record<string, any>} */
         const next = { perform_action };
         if (data && Object.keys(data).length) next.data = data;
