@@ -13,6 +13,10 @@
  * Values a colour does not drive (positions, the time a shader runs at) are
  * left alone.
  *
+ * What an object adds after its build (a map's tiles) is not in the fresh
+ * one: a node with `userData.later` is left out of the comparison with all
+ * it holds, and the object lists the materials it draws with in `materials`.
+ *
  * When the fresh build does not line up with the live object (a different tree, a
  * colour that changes more than a value, such as `transparent` hiding a
  * part), `colorSlots` returns null and the caller builds the object again
@@ -72,7 +76,12 @@ class SlotSet {
 function nodes(root) {
   /** @type {any[]} */
   const out = [];
-  root.traverse((/** @type {any} */ o) => out.push(o));
+  const visit = (/** @type {any} */ o) => {
+    if (o.userData?.later) return;
+    out.push(o);
+    for (const child of o.children) visit(child);
+  };
+  visit(root);
   return out;
 }
 

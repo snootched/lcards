@@ -134,6 +134,30 @@ test('zooming in brings finer tiles, and zooming out the coarse ones back', asyn
     await expectNoErrors(page);
 });
 
+// Weather console, 2026-12-30: red alert threw the map away and drew it again, seconds of black
+test('an alert mode fades the map to its colours: the tiles stay, nothing is built or fetched again', async ({ page }) => {
+    await mountCase(page, 'astro-map');
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const look = () => scene(page, (card) => {
+        const d = card._scene.debug(), map = d.world.objects.get('region');
+        window.__map ??= map;
+        const lines = [];
+        map.node.traverse((o) => { if (o.isLineSegments) lines.push(o); });
+        return { same: window.__map === map, builds: d.objectBuilds, all: d.builds, colours: [...new Set(lines.map((l) => l.material.color.getHexString()))].sort(), lines: lines.length, held: map.mapInfo().held };
+    });
+    const green = await look();
+    expect(green.lines).toBeGreaterThan(0);
+    const mode = (m) => page.evaluate((m) => window.lcards.core.themeManager.setAlertMode(m), m);
+    await mode('red_alert');
+    await expect.poll(async () => (await look()).colours, { timeout: 5000 }).not.toEqual(green.colours);
+    const red = await look();
+    expect({ ...red, colours: null }).toEqual({ ...green, colours: null });
+    await mode('green_alert');
+    await expect.poll(async () => (await look()).colours, { timeout: 5000 }).toEqual(green.colours);
+    expect((await look()).same).toBe(true);
+    await expectNoErrors(page);
+});
+
 test('a map with an edge stays on its plane; an endless one follows the camera', async ({ page }) => {
     await mountCase(page, 'astro-map');
     await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);

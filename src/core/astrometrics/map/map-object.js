@@ -259,6 +259,8 @@ export function buildMap(cfg, ctx) {
         const at = tileOnPlane(frame, tile);
         const group = new Group();
         group.visible = visible;
+        // (it comes after the build: a colour change compares the shared materials instead, recolor.js)
+        group.userData.later = true;
         const entry = { tile, group, places: /** @type {any[]} */ ([]), pieces: 0, triangles: 0 };
         const onPlane = (/** @type {ArrayLike<number>} */ flat) => { const o = new Array(flat.length); for (let i = 0; i < flat.length; i += 2) { const [x, zz] = at(flat[i], flat[i + 1]); o[i] = x; o[i + 1] = zz; } return o; };
         for (const [key] of LINES) {
@@ -636,7 +638,10 @@ export function buildMap(cfg, ctx) {
     const ringColor = ctx.color(undefined, COLORS.names);
     const ringMaterial = new LineBasicMaterial({ color: new Color().setRGB(ringColor[0], ringColor[1], ringColor[2], SRGBColorSpace), transparent: true, opacity: 0.8 * opacity, depthWrite: false });
     const rings = new Group();
+    rings.userData.later = true;
     node.add(rings);
+    // what the tiles and the rings are drawn with: an alert mode or a theme fades these, and the map stays
+    out.materials = [...Object.values(lineMaterials), fillMaterial, ringMaterial].filter((m) => !!m);
     let ringsShown = '';
     const unitsPerKm = width / spanKm;
     const drawRings = () => {

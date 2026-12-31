@@ -119,7 +119,7 @@ export const DEFAULT_COLORS = {
  *   (names.js LIVE_TYPE_KEYS; a joined path such as radius.0): true when it took it; null puts the built value back
  * @property {[any, string, number[]][]} [colorInputs] - every colour the build asked for: [value, fallback, what it resolved to] (scene-builder.js; a theme change that leaves them all the same leaves the object alone)
  * @property {import('../recolor.js').ColorBase} [colorBase] - what it looked like as built (recolor.js): a colour change fades from the difference with a fresh build
- * @property {import('three').Material[]} [materials] - materials kept off the node tree (a pass of its own, such as a volume nebula's gas): colour changes (recolor.js) reach them too
+ * @property {import('three').Material[]} [materials] - materials kept off the node tree (a pass of its own, such as a volume nebula's gas), or shared by what comes after the build (a map's tiles): colour changes (recolor.js) reach them too
  * @property {(renderer: import('three').WebGLRenderer, scene: import('three').Scene, camera: import('three').PerspectiveCamera | import('three').OrthographicCamera, w: number, h: number, frame: number) => void} [prerender] - before each render, while
  *   it shows: draw what it needs first (a volume nebula's solid depth); w and h in drawing buffer px
  * @property {(view: { camera: import('three').Camera, height: number, dpr: number }) => void} [lod] - before each render: change its level of detail for this view (height in CSS px)
