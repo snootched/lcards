@@ -6,6 +6,10 @@ description: "Sky card: a day of the sky over a place, with the way of the sun a
 
 `custom:lcards-sky`
 
+::: info Internal card
+The [Weather Console](./) builds this card and sets it up for you. It is not in the card picker: to use it on its own, add it to a dashboard in YAML.
+:::
+
 **A day of the sky over a place, midnight to midnight: the way of the sun and the moon over one horizon, and the cloud and the UV index of every hour under them.** Beside the picture stand the daylight, the sun at its highest, the moon, and the hours that are dark and clear.
 
 - The sun and the moon are worked out from the position alone, so they need no integration.

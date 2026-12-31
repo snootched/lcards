@@ -13,7 +13,7 @@
  *
  * What a day says is worked out in src/forecast/forecast-model.js (pure).
  *
- * @see doc/cards/forecast/
+ * @see doc/cards/weather-console/forecast.md
  */
 import { html, css, svg, nothing } from 'lit';
 import { LCARdSCard } from '../base/LCARdSCard.js';

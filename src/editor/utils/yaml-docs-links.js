@@ -248,19 +248,19 @@ const DETAILED = {
     rules: '/cards/select-menu/styles#rules-engine'
   },
   forecast: {
-    '': '/cards/forecast/#card-options',
-    days: '/cards/forecast/#days',
-    readings: '/cards/forecast/#readings',
-    max_readings: '/cards/forecast/#readings',
-    control: '/cards/forecast/#follow-a-timeline',
-    style: '/cards/forecast/#look'
+    '': '/cards/weather-console/forecast#card-options',
+    days: '/cards/weather-console/forecast#days',
+    readings: '/cards/weather-console/forecast#readings',
+    max_readings: '/cards/weather-console/forecast#readings',
+    control: '/cards/weather-console/forecast#follow-a-timeline',
+    style: '/cards/weather-console/forecast#look'
   },
   sky: {
-    '': '/cards/sky/#card-options',
-    cursor: '/cards/sky/#follow-a-timeline',
-    readings: '/cards/sky/#strips',
-    facts: '/cards/sky/#blocks',
-    style: '/cards/sky/#look'
+    '': '/cards/weather-console/sky#card-options',
+    cursor: '/cards/weather-console/sky#follow-a-timeline',
+    readings: '/cards/weather-console/sky#strips',
+    facts: '/cards/weather-console/sky#blocks',
+    style: '/cards/weather-console/sky#look'
   },
   datasource: {
     '': '/core/datasources/'
@@ -318,8 +318,8 @@ const CARD_PAGES = {
   msd: '/cards/msd/',
   'select-menu': '/cards/select-menu/',
   keypad: '/cards/keypad/',
-  forecast: '/cards/forecast/',
-  sky: '/cards/sky/',
+  forecast: '/cards/weather-console/forecast',
+  sky: '/cards/weather-console/sky',
   'alert-overlay': '/cards/alert-overlay/',
   'layout-card': '/cards/layout-card/',
   astrometrics: '/cards/astrometrics/'
@@ -419,8 +419,8 @@ const EDITOR_TABS = {
     Grid: '/cards/keypad/#look',
     Style: '/cards/keypad/#look',
   },
-  forecast: { Config: '/cards/forecast/#card-options' },
-  sky: { Config: '/cards/sky/#card-options' },
+  forecast: { Config: '/cards/weather-console/forecast#card-options' },
+  sky: { Config: '/cards/weather-console/sky#card-options' },
   'alert-overlay': { Configuration: '/cards/alert-overlay/#alert-studio' },
   chart: { Configuration: '/cards/chart/' },
   'data-grid': { Configuration: '/cards/data-grid/' },

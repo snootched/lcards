@@ -137,7 +137,9 @@ export function mountWidth(config) {
  * @returns {{ marginBottom?: string, marginLeft?: string, marginRight?: string }}
  */
 export function mountRoom(config) {
-  if (config.type !== 'custom:lcards-slider' || config.drag_badge?.enabled !== true) return {}
+  // (a layout of cards: the room the sliders in it need; the badge of one in a layout stood 15 px under its panel)
+  if (Array.isArray(config?.cards)) return Object.assign({}, ...config.cards.map(mountRoom))
+  if (config?.type !== 'custom:lcards-slider' || config.drag_badge?.enabled !== true) return {}
   if (config.component === 'ring' || /ring/.test(String(config.preset ?? ''))) return {}
   const vertical = config.style?.track?.orientation === 'vertical' || /vertical/.test(String(config.preset ?? ''))
   if (!vertical) return { marginBottom: '32px' }

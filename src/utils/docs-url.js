@@ -85,8 +85,8 @@ export const DOCS = Object.freeze({
   astrometricsStudio: '/cards/astrometrics/start#the-studio',
   selectMenu: '/cards/select-menu/',
   keypad: '/cards/keypad/',
-  forecast: '/cards/forecast/',
-  sky: '/cards/sky/',
+  forecast: '/cards/weather-console/forecast',
+  sky: '/cards/weather-console/sky',
   alertOverlay: '/cards/alert-overlay/',
   layoutCard: '/cards/layout-card/',
   // The New Dashboard picker entry for the lcars-shell strategy.

@@ -63,27 +63,18 @@ description: "Every LCARdS card at a glance (button, elbow, slider, chart, data 
 
 [Select Menu Documentation](select-menu/)
 
-=== Forecast
+=== Weather Console
 
-#### **`lcards-forecast`**
-**The days ahead side by side, from a weather entity or a place: sky, high and low, rain, and the readings you pick.**
+#### **A layout starter, not one card**
+**A whole weather screen for a tablet or a larger display: the Earth with live weather layers, your places with their forecast, the alerts in force and a timeline.**
 
-- All days share one temperature scale, so the bars show which day is warmer.
-- Lines for wind, humidity, pressure and more, which a switch can add and take away.
-- Follows a timeline: the day it stands on is lit, and a tap on a day moves it there.
+![Weather Console](/img/cards/weather-console.webp)
 
-[Forecast Documentation](forecast/)
+- A starter in the Layout Studio builds it from a few answers, as ordinary cards you can edit afterwards.
+- Drawers for the layers, the marks on the map, the selected place and the alerts open beside the map.
+- Its place deck uses two internal cards, `lcards-forecast` (the days ahead) and `lcards-sky` (a day of the sun and the moon). They are not in the card picker; their pages are in this section.
 
-=== Sky
-
-#### **`lcards-sky`**
-**A day of the sky over a place, midnight to midnight: the way of the sun and the moon over one horizon, with the cloud and the UV index of every hour under them.**
-
-- Sunrise, sunset, twilight, and the moon in its phase.
-- Beside it the daylight, the sun at its highest, the moon, and the hours that are dark and clear.
-- Follows a timeline: the line stands at its hour, and the picture is of its day.
-
-[Sky Documentation](sky/)
+[Weather Console Documentation](weather-console/)
 
 === Keypad
 

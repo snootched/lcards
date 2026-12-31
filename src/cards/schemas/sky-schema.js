@@ -3,7 +3,7 @@
  *
  * Read by lcards-sky.js; what it says is worked out in src/sky/sky-model.js.
  *
- * @see doc/cards/sky/
+ * @see doc/cards/weather-console/sky.md
  */
 
 import { withDynamicValues } from './dynamic-values-schema.js';

@@ -15,8 +15,9 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const FORMATTED = [
   'doc/core/console-state.md',
   'doc/cards/keypad/index.md',
-  'doc/cards/forecast/index.md',
-  'doc/cards/sky/index.md',
+  'doc/cards/weather-console/forecast.md',
+  'doc/cards/weather-console/sky.md',
+  'doc/cards/weather-console/index.md',
   'doc/cards/layout-view/index.md',
   'doc/configuration/fonts.md',
   'doc/configuration/weather-sources.md',

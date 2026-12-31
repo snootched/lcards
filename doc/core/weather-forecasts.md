@@ -17,7 +17,7 @@ description: A card on a weather entity can show the forecast for a time in plac
 | [The Weather at a Place](#the-weather-at-a-place) | `place` and `place_key`: one answer from several weather services, now, recorded and forecast |
 | [What a Place Has](#what-a-place-has) | `state_key`: rows and cards that are there only for a place that has the reading or the entity |
 | [Following a Timeline](#following-a-timeline) | The offset from a console key |
-| [Forecast card](../cards/forecast/) | The days ahead side by side, a card of its own |
+| [Forecast card](../cards/weather-console/forecast) | The days ahead side by side, a card of its own |
 | [A Forecast on a Chart](#a-forecast-on-a-chart) | A chart source that plots a forecast |
 
 ## A Card at a Time

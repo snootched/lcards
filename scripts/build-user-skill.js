@@ -110,7 +110,9 @@ function docsPageFor(group, tag) {
   const tries = group === 'strategies'
     ? [['lcars-shell', 'lcars-shell-picard'].includes(tag) ? 'getting-started/dashboard-strategies.md' : 'getting-started/section-strategies.md']
     : [tag.replace(/^lcards-/, '').replace(/-card$/, ''), tag.replace(/^lcards-/, ''), `${tag.replace(/^lcards-/, '').replace(/-card$/, '')}-card`]
-        .map((name) => `cards/${name}/index.md`);
+        .map((name) => `cards/${name}/index.md`)
+        // (a card of the weather console has its page in that section, not a folder of its own)
+        .concat([`cards/weather-console/${tag.replace(/^lcards-/, '')}.md`]);
   const hit = tries.find((t) => existsSync(join(ROOT, 'doc', t)));
   if (!hit) throw new Error(`build-user-skill: no docs page for ${tag} (tried ${tries.join(', ')})`);
   return `docs/${hit}`;

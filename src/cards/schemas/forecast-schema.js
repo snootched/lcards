@@ -3,7 +3,7 @@
  *
  * Read by lcards-forecast.js; what a day shows is worked out in src/forecast/forecast-model.js.
  *
- * @see doc/cards/forecast/
+ * @see doc/cards/weather-console/forecast.md
  */
 
 import { withDynamicValues, whenSettingSchema } from './dynamic-values-schema.js';
