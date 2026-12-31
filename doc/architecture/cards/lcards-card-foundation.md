@@ -112,7 +112,10 @@ What keeps it that way:
 |---|---|---|
 | `_onConfigSet(config)` | `setConfig()`, after the clone and validation | Applies `height`, `width`, `min_height`, `min_width`, `max_height`, `max_width`, `overflow`, `overflow_x`, `overflow_y` and `z_index` to the host style (a bare number is px); keeps the layout-card margin correction (`_parentMarginV`) when no height is set |
 | `_validateConfig(config)` | `setConfig()` | Throws when `type` is missing. A throw from `setConfig()`'s body is caught and shown as the red "LCARdS Error" box (`_errorState`) instead of breaking the dashboard |
-| `_onHassChanged(newHass, oldHass)` | The `hass` setter, when a new HASS object arrives | No-op |
+| `_onHassChanged(newHass, oldHass)` | The `hass` setter, when a new HASS object brings the card something (see [HASS flow](#hass-flow)) | No-op |
+| `_followedChanged(oldHass, newHass)` | The `hass` setter, for every new HASS object | True when the state object of `config.entity` or of a `_trackedEntities` entry differs. `LCARdSCard` adds subscribed entities and the entities of the places it reads; the button adds its segments' entities. Override with `super` first when a card reads another named entity in `_onHassChanged()` or `_handleHassUpdate()` |
+| `_followedIds()` | `_followEntities()` | The same entities as a list, for the SDK subscription. Keep it in step with `_followedChanged()` |
+| `_needsEveryHass()` | The `hass` setter | `false`. Return `true` for a card that reads states it cannot name on every HASS, or hands each HASS to cards of its own |
 | `_onConnected()` / `_onDisconnected()` | `connectedCallback()` / `disconnectedCallback()` (after `_cleanup()`) | No-op |
 | `_onFirstUpdated(changedProps)` | `firstUpdated()`, after `_mountResolved = true` | No-op |
 | `_onUpdated(changedProps)` | `updated()`, when `config` or `hass` changed | No-op |
@@ -131,7 +134,7 @@ Other members: `getCardGuid()`, `isPreviewMode()`, `isMountResolved()`, `getMoun
 | Hook | When | Notes |
 |---|---|---|
 | `_handleFirstUpdate(changedProps)` | Once, from `_onFirstUpdated()` after `_initialized = true` | Register for rules, set up actions, `_setupAutoSizing()`. Runs **once per element**: a reconnect does not call it again |
-| `_handleHassUpdate(newHass, oldHass)` | Every new HASS object, at the end of `_onHassChanged()` | Called even when nothing the card uses changed; check the entities you care about |
+| `_handleHassUpdate(newHass, oldHass)` | At the end of `_onHassChanged()` | Not called for a HASS that brings the card nothing (see [HASS flow](#hass-flow)). It is still called for changes of any followed entity and of anything beside the states, so check the entities you care about |
 | `_onConfigUpdated()` | After `_processConfigAsync()` has replaced `this.config` with the merged config | Re-resolve styles and caches from the merged config |
 | `_onRulePatchesChanged()` | After `_applyRulePatches()` changed or cleared this card's patches. **No arguments** | `this.config` already carries the patches (or is restored) |
 | `_processCustomTemplates()` | From `_processTemplates()`, after the icon is processed | Evaluate the card's own template fields. May return `true` / `false` (whether any result changed; button, elbow, slider) so a hass-driven pass can skip a redundant render; anything else always re-renders |
@@ -173,7 +176,11 @@ Subclasses that need the merged config before they continue await `this._configP
 
 ```mermaid
 flowchart TD
-    HA["Home Assistant sets card.hass"] --> Setter["LCARdSNativeCard hass setter<br/>(new object only)"]
+    HA["Home Assistant sets card.hass"] --> Early{"brings the card something?<br/>_needsEveryHass(), anything beside the states,<br/>_followedChanged()"}
+    Early -- no --> Keep["keep the object<br/>helperManager.ingestHass(hass)"]
+    Early -- yes --> Setter["LCARdSNativeCard hass setter"]
+    SDK["frontend SDK: a followed entity changed"] --> Ahead["_onFollowedStates():<br/>no hass with it a moment later:<br/>take the root hass"]
+    Ahead --> Early
     Setter --> HM["helperManager.ingestHass(hass)<br/>(not for a synthetic hass)"]
     Setter --> Should["_shouldUpdateOnHassChange()<br/>first hass, config.entity or a _trackedEntities state changed?"]
     Setter --> OnHass["LCARdSCard._onHassChanged()"]
@@ -187,10 +194,13 @@ flowchart TD
     Should -- yes --> RU["requestUpdate()"]
 ```
 
-- **Re-render gate.** The setter always calls `_onHassChanged()`, but calls `requestUpdate()` only when `_shouldUpdateOnHassChange()` says so: on the first HASS, or when the state object of `config.entity` or of any `_trackedEntities` entry changed (Home Assistant replaces a state object when it changes, so `!==` is enough). An unrelated entity change costs no render.
+- **A HASS that brings the card nothing is only kept (2026-12-31).** Home Assistant hands every card a HASS for each batch of state changes anywhere in the house. The setter compares the new object with the one it has: when nothing beside `states` differs (`hassDiffersBesideStates()`, `src/utils/hass-snapshot.js`), no followed entity's state object differs (`_followedChanged()`) and the card does not ask for every HASS (`_needsEveryHass()`), it keeps the object, tells the helper manager and returns. Nothing below runs. On a console of 644 cards the cards worked through 18 of 5,796 hand-overs in 30 seconds; before, each one ran `_onHassChanged()` and `_handleHassUpdate()`. A card that takes every HASS today: the slider with a template in a range or marker, the elbow with theme sizes or a card inside it, a button with a reactive background effect, the select menu and keypad, the astrometrics card. The MSD card has its own setter.
+- **Entities are also followed through Home Assistant's frontend SDK.** `_followEntities()` keeps one `EntityStatesSubscription` (`@home-assistant/frontend-sdk`) on `_followedIds()`, connected while the card is. Home Assistant calls it when one of those entities changes, before the HASS with the change is handed over (2027.1). Where a HASS with it has arrived a moment later, nothing more happens. Where none has (a card in the alert overlay's portal has no `hui-card`; a later Home Assistant may stop handing one per batch), `_onFollowedStates()` takes the root HASS (`hassWithFixedStates()`), which then goes through the setter like any other. Outside Home Assistant (the docs, the test harness) nothing answers the subscription and the callback never brings states. The SDK version is pinned exactly in `package.json`: before 1.0 a minor version may break its API.
+- **A container hands its HASS down with `handHassDown()`** (`src/utils/hass-snapshot.js`; the layout card, the astrometrics card's point cards): since Home Assistant 2027.1 each `hui-card` takes a batch of state changes from Home Assistant itself, so a `hui-card` is not handed a HASS that differs from the one it has only in its states. Before, every nested card took each batch once per level of nesting.
+- **Re-render gate.** For a HASS that does bring something the setter calls `_onHassChanged()`, and calls `requestUpdate()` only when `_shouldUpdateOnHassChange()` says so: on the first HASS, or when the state object of `config.entity` or of any `_trackedEntities` entry changed (Home Assistant replaces a state object when it changes, so `!==` is enough). An unrelated entity change costs no render.
 - **Forwarding to the core** is gated the same way, and an entity the card holds a `subscribeToEntity()` subscription to counts as well (`_subscribedEntityCounts`), so its callback fires even when nothing else tracks it. One forwarded HASS updates every service, and `CoreSystemsManager.updateHass()` diffs every watched entity (read or subscribed; it never enumerates `hass.states`), so changes to entities no card forwarded for are still delivered. The distribution order, the microtask deduplication and the global HASS feed for pages without cards are documented in [HASS distribution](../subsystems/index.md#hass-distribution) and [Systems Manager: HASS Update Flow](../subsystems/systems-manager.md#hass-update-flow).
 - **Light colour variable.** `_updateLightColorVariable()` runs on every HASS the card sees (any entity), but writes `--lcards-light-color-<guid>` / `--lcards-light-alpha-<guid>` (on the card's own host element, not the document root) and calls `_onLightColorChanged()` only when the light's colour and brightness differ from what the card holds (`_lightVarsKey`, `'off'` or `'colour|alpha'`; `src/base/LCARdSCard.js:3991-4077`). The button's hook re-resolves its style; colours keyed by `state_attribute` / `ranges_attribute` follow attribute-only changes of the card's own entity through `_handleHassUpdate()` instead, once per update, unless `_styleFollowsAttributes()` returns `false` (the slider, which resolves its own style; `src/cards/lcards-button.js:343`, `src/cards/lcards-slider.js:592`).
-- **Synthetic HASS.** A parent card may hand a child a rewritten HASS copy for that child only (the select menu does for its option buttons). `isSyntheticHass()` (`src/utils/synthetic-hass.js`) marks it; such a copy never reaches the core or the helper manager.
+- **Synthetic HASS.** A parent card may hand a child a rewritten HASS copy for that child only. `isSyntheticHass()` (`src/utils/synthetic-hass.js`) marks it; such a copy never reaches the core or the helper manager. Nothing marks one today (`markSyntheticHass()` has no caller).
 - **Ordering.** `_onHassChanged()` is `async`: on the first HASS it awaits `setupHassMonitoring()` before it forwards and calls `_handleHassUpdate()`.
 
 ### `_trackedEntities`

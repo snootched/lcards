@@ -86,7 +86,12 @@ export class LCARdSHelperManager extends BaseService {
   updateHass(hass) {
     // Every card passes each new hass on (LCARdSNativeCard), so the same object
     // arrives once per card: only the first one has anything new. 2026-11-17
-    if (hass && hass === this.hass && this._autoSwitchInitialized) return;
+    // Since Home Assistant 2027.1 each card has a copy of its own, so the object differs
+    // while the states are the same record: nothing new then either. 2026-12-31
+    if (hass && this._autoSwitchInitialized && (hass === this.hass || (this.hass && hass.states === this.hass.states))) {
+      this.hass = hass;
+      return;
+    }
     this.hass = hass;
 
     // Only setup auto-switch once when HASS is available

@@ -42,3 +42,72 @@ export function hassWithFixedStates(hass) {
         states: { value: hass.states, enumerable: true, writable: true, configurable: true }
     });
 }
+
+/** @type {any} the page's <home-assistant>, once found */
+let rootEl = null;
+
+/**
+ * Whether Home Assistant's own wrappers (`hui-card`) hand entity states to the cards
+ * they hold: since 2027.1 (frontend #57067) each one follows the states itself, so a
+ * container that hands its `hass` down as well makes every card in it take each batch
+ * of state changes twice. Told by the root `hass`, whose `states` is a getter there.
+ * False outside Home Assistant (the docs, the test harness).
+ * @param {any} [root] - the root `hass`, for tests; default: the page's
+ * @returns {boolean}
+ */
+export function wrappersFollowStates(root) {
+    if (root === undefined) {
+        rootEl ??= typeof document !== 'undefined' ? document.querySelector('home-assistant') : null;
+        root = rootEl?.hass;
+    }
+    return !!root && !!Object.getOwnPropertyDescriptor(root, 'states')?.get;
+}
+
+/** @type {[any, any, boolean] | null} the last two compared (a container hands one hass to many cards) */
+let compared = null;
+
+/**
+ * Whether two `hass` objects differ in anything beside their entity states.
+ * @param {any} a
+ * @param {any} b
+ * @returns {boolean}
+ */
+export function hassDiffersBesideStates(a, b) {
+    if (a === b) return false;
+    if (!a || !b) return true;
+    if (compared && compared[0] === a && compared[1] === b) return compared[2];
+    const keys = Object.keys(a);
+    let differs = keys.length !== Object.keys(b).length;
+    for (let i = 0; !differs && i < keys.length; i++) {
+        const key = keys[i];
+        if (key !== 'states' && a[key] !== b[key]) differs = true;
+    }
+    compared = [a, b, differs];
+    return differs;
+}
+
+/** @type {WeakMap<object, any>} the hass each wrapper was last handed */
+const handed = new WeakMap();
+
+/**
+ * Hand a container's `hass` to an element it holds. A `hui-card` that follows the
+ * states itself (wrappersFollowStates) is not handed a `hass` that differs from the
+ * one it has only in its states: it takes that batch from Home Assistant, and a
+ * second hand-over made every nested card work through each batch once per level of
+ * nesting (measured 2026-12-31: 57,820 hand-overs in 30 s on a console of 644 cards,
+ * 39,788 of them these).
+ * @param {any} el
+ * @param {any} hass
+ * @param {any} [root] - the root `hass`, for tests
+ * @returns {boolean} whether it was handed over
+ */
+export function handHassDown(el, hass, root) {
+    if (!el || !hass) return false;
+    if (el.localName === 'hui-card') {
+        const last = handed.get(el);
+        if (last && wrappersFollowStates(root) && !hassDiffersBesideStates(last, hass)) return false;
+        handed.set(el, hass);
+    }
+    el.hass = hass;
+    return true;
+}

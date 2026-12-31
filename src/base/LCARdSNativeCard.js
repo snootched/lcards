@@ -11,6 +11,8 @@ import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { watchFonts } from '../utils/font-watch.js';
+import { EntityStatesSubscription } from '@home-assistant/frontend-sdk';
+import { hassDiffersBesideStates, hassWithFixedStates } from '../utils/hass-snapshot.js';
 
 /**
  * Normalise a config height/width value to a valid CSS length string.
@@ -151,6 +153,10 @@ export class LCARdSNativeCard extends LitElement {
         this._errorState = null;
         /** @type {string[]} */
         this._trackedEntities = [];
+        /** Its entities, followed through Home Assistant's frontend SDK (_followEntities) @type {EntityStatesSubscription | null} */
+        this._statesFollowed = null;
+        /** A change of them arrived that no hass has brought yet (_onFollowedStates) */
+        this._statesAhead = false;
 
         lcardsLog.debug(`[LCARdSNativeCard] Created card with GUID: ${this._cardGuid}`);
     }
@@ -210,6 +216,15 @@ export class LCARdSNativeCard extends LitElement {
         });
 
         if (hass && oldHass !== hass) {
+            // Home Assistant hands every card a hass for each batch of state changes anywhere in the house.
+            // One that brings nothing of this card's (none of its entities, and nothing beside the states) is
+            // kept and nothing else: the card's work per hass was most of what a large dashboard did while
+            // standing still (measured 2026-12-31, 644 cards). The helper manager still hears of each batch.
+            if (oldHass && !this._needsEveryHass() && !hassDiffersBesideStates(oldHass, hass) && !this._followedChanged(oldHass, hass)) {
+                if (!isSyntheticHass(hass)) window.lcards?.core?.helperManager?.ingestHass(hass);
+                return;
+            }
+            this._statesAhead = false;
             lcardsLog.debug(`[LCARdSNativeCard] HASS object changed for ${this._cardGuid} - calling _onHassChanged`);
 
             // Propagate HASS to HelperManager (ensures auto-switch works on any page with cards);
@@ -225,6 +240,7 @@ export class LCARdSNativeCard extends LitElement {
 
             // Always call _onHassChanged (for monitoring, core updates, etc.)
             this._onHassChanged(hass, oldHass);
+            this._followEntities();
 
             // Only trigger re-render if relevant entities changed
             if (shouldUpdate) {
@@ -241,6 +257,88 @@ export class LCARdSNativeCard extends LitElement {
 
     get hass() {
         return this._hass;
+    }
+
+    /**
+     * Whether a hass brings a change of an entity this card follows: its entity and its tracked
+     * entities. Subclasses add theirs (LCARdSCard: subscribed entities and places; the button: its
+     * segments' entities). Only identity is compared: Home Assistant keeps a state object until it changes.
+     * @param {any} oldHass
+     * @param {any} newHass
+     * @returns {boolean}
+     * @protected
+     */
+    _followedChanged(oldHass, newHass) {
+        const a = oldHass.states, b = newHass.states;
+        if (a === b) return false;
+        if (!a || !b) return true;
+        const entity = this.config?.entity;
+        if (entity && a[entity] !== b[entity]) return true;
+        const tracked = this._trackedEntities;
+        if (tracked) for (let i = 0; i < tracked.length; i++) if (a[tracked[i]] !== b[tracked[i]]) return true;
+        return false;
+    }
+
+    /**
+     * Every entity _followedChanged looks at, for the SDK subscription.
+     * @returns {string[]}
+     * @protected
+     */
+    _followedIds() {
+        const entity = this.config?.entity;
+        return [...(typeof entity === 'string' && entity ? [entity] : []), ...(this._trackedEntities ?? [])];
+    }
+
+    /**
+     * A card that reads states it cannot name on every hass (a template that runs per hass, cards of
+     * its own it hands the hass to) takes every one, as all cards did before.
+     * @returns {boolean}
+     * @protected
+     */
+    _needsEveryHass() {
+        return false;
+    }
+
+    /**
+     * Follow this card's entities through Home Assistant's frontend SDK, so a change reaches it whether
+     * or not something hands it a hass (a card in the alert overlay's portal has no hui-card; a later
+     * Home Assistant may stop handing one per batch). Called on connect and after each hass it works
+     * through; the SDK does nothing when the ids are the ones it has. Outside Home Assistant (the
+     * docs, tests) nothing answers and the callback never brings states.
+     * @protected
+     */
+    _followEntities() {
+        if (!this.isConnected) return;
+        const ids = [...new Set(this._followedIds())].sort();
+        this._statesFollowed ??= new EntityStatesSubscription(this, (states) => this._onFollowedStates(states));
+        this._statesFollowed.setEntityIds(ids);
+        this._statesFollowed.connect();
+    }
+
+    /**
+     * The SDK says a followed entity changed. Where a hui-card holds the card, the hass with that change
+     * arrives in the same turn (2027.1) and is worked through as ever. Where none has arrived a moment
+     * later, the card takes the root's.
+     * @param {Record<string, any> | null | undefined} states - the followed entities that exist; null: not loaded, or not in Home Assistant
+     * @private
+     */
+    _onFollowedStates(states) {
+        if (!states || this._statesAhead) return;
+        const have = this._hass?.states;
+        if (!have) return;
+        let ahead = false;
+        for (const id in states) if (states[id] !== have[id]) { ahead = true; break; }
+        if (!ahead) return;
+        this._statesAhead = true;
+        // (a few turns: an older frontend hands the hass down through its own updates)
+        setTimeout(() => {
+            if (!this._statesAhead || !this.isConnected) return;
+            this._statesAhead = false;
+            const root = /** @type {any} */ (document.querySelector('home-assistant'))?.hass;
+            const now = root?.states;
+            if (!now || !Object.keys(states).some((id) => now[id] !== this._hass?.states?.[id])) return;
+            this.hass = hassWithFixedStates(root);
+        }, 0);
     }
 
     /**
@@ -295,6 +393,7 @@ export class LCARdSNativeCard extends LitElement {
 
         // Notify subclasses
         this._onConnected();
+        this._followEntities();
     }
 
     disconnectedCallback() {
@@ -304,6 +403,8 @@ export class LCARdSNativeCard extends LitElement {
 
         // Cleanup
         this._cleanup();
+        this._statesFollowed?.disconnect();
+        this._statesAhead = false;
 
         // Notify subclasses
         this._onDisconnected();

@@ -124,6 +124,7 @@
     "@codemirror/state": "^6.5.2",
     "@codemirror/view": "^6.39.4",
     "@fsegurai/codemirror-theme-vscode-dark": "^6.2.3",
+    "@home-assistant/frontend-sdk": "0.1.0-beta.1",
     "@mapbox/vector-tile": "^3.0.0",
     "@mdi/js": "^7.4.47",
     "@replit/codemirror-indentation-markers": "^6.5.3",

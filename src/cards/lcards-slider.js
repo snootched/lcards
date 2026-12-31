@@ -641,6 +641,18 @@ export class LCARdSSlider extends LCARdSButton {
         this._invalidateMemoization();
     }
 
+    /**
+     * A marker or a band whose value is a template is worked out on every hass (_resolveMarkerValues).
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _needsEveryHass() {
+        if (super._needsEveryHass()) return true;
+        const ranges = this._sliderStyle?.ranges ?? this.config?.style?.ranges;
+        return Array.isArray(ranges) && ranges.some((/** @type {any} */ r) => r && ['value', 'min', 'max'].some((k) => typeof r[k] === 'string' || (r[k] && typeof r[k] === 'object')));
+    }
+
     _handleHassUpdate(newHass, oldHass) {
         // Call parent to handle state-based color resolution
         super._handleHassUpdate(newHass, oldHass);

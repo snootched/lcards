@@ -52,6 +52,7 @@ import { registerAstrometricsCard, unregisterAstrometricsCard } from './astromet
 import { cameraButtonLayout, timeMode, BUTTONS_IDLE_MS, TIME_STOPS, timeStop, PAD_AREAS, dpadPaths, padTokenStyle } from './astrometrics-buttons.js';
 import { DATE_STOPS, dateStop, formatSceneDate, LIVE_RATE } from '../core/astrometrics/clock.js';
 import { createHuiCardWrapper, createCardElement, applyHassToCard, applyCardConfig } from '../utils/ha-card-factory.js';
+import { handHassDown } from '../utils/hass-snapshot.js';
 
 /** Keys a rules engine patch carries besides the patch itself */
 const PATCH_META = new Set(['id', 'ruleId', 'ruleCondition']);
@@ -2156,7 +2157,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * @param {any} hass
      */
     _setPointCardHass(el, hass) {
-        if (el.tagName === 'HUI-CARD') /** @type {any} */ (el).hass = hass;
+        if (el.tagName === 'HUI-CARD') handHassDown(el, hass);
         else if (el.firstElementChild) applyHassToCard(el.firstElementChild, hass, 'astrometrics-point');
     }
 
@@ -2170,6 +2171,16 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     /** @protected */
     _onRulePatchesChanged() {
         this._syncConfig();
+    }
+
+    /**
+     * The scene takes every hass: the cards on its points, the sky from the sun's entity.
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _needsEveryHass() {
+        return true;
     }
 
     /**

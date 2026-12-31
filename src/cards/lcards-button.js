@@ -7081,6 +7081,39 @@ export class LCARdSButton extends LCARdSCard {
     }
 
     /**
+     * Also its segments' entities (_onHassChanged below).
+     * @param {any} oldHass
+     * @param {any} newHass
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _followedChanged(oldHass, newHass) {
+        if (super._followedChanged(oldHass, newHass)) return true;
+        const segments = this._segmentEntityStates;
+        if (!segments?.size) return false;
+        const a = oldHass.states, b = newHass.states;
+        for (const id of segments.keys()) if (a[id] !== b[id]) return true;
+        return false;
+    }
+
+    /** @returns {string[]} @protected @override */
+    _followedIds() {
+        return [...super._followedIds(), ...(this._segmentEntityStates?.keys() ?? [])];
+    }
+
+    /**
+     * A background effect with a template or a map_range is worked out on every hass, from
+     * whatever entity it reads.
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _needsEveryHass() {
+        return super._needsEveryHass() || (this._backgroundRenderer?._reactiveEffects?.length ?? 0) > 0;
+    }
+
+    /**
      * Handle HASS changes
      * Monitors entity state changes for segments and updates their styles
      * @override

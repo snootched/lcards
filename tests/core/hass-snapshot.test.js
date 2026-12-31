@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rootHassChanged, hassWithFixedStates } from '../../src/utils/hass-snapshot.js';
+import { rootHassChanged, hassWithFixedStates, wrappersFollowStates, hassDiffersBesideStates, handHassDown } from '../../src/utils/hass-snapshot.js';
 
 const st = (state) => ({ state, attributes: {} });
 
@@ -47,4 +47,51 @@ test('2027.1: the root object stays, its states record is replaced; the copy hol
     // something else than states changed: Home Assistant replaces the root
     const root2 = Object.defineProperties({}, Object.getOwnPropertyDescriptors(root));
     assert.equal(rootHassChanged(root2, last), true);
+});
+
+/** A root hass as Home Assistant 2027.1 has it: `states` is a getter over the store's record */
+const liveRoot = (record) => {
+    const root = { config: { version: '2027.1.0' }, themes: { darkMode: true }, callService() {} };
+    Object.defineProperty(root, 'states', { get: () => record.now, enumerable: true, configurable: true });
+    return root;
+};
+
+test('a hass that differs only in its states does not differ beside them', () => {
+    const a = { states: { 'light.a': st('on') }, themes: {}, user: { id: 'u' } };
+    assert.equal(hassDiffersBesideStates(a, a), false);
+    assert.equal(hassDiffersBesideStates(a, { ...a, states: { 'light.a': st('off') } }), false);
+    assert.equal(hassDiffersBesideStates(a, { ...a, themes: {} }), true, 'another themes object');
+    assert.equal(hassDiffersBesideStates(a, { ...a, editMode: true }), true, 'a key more');
+    assert.equal(hassDiffersBesideStates(a, null), true);
+});
+
+test('2027.1: a hui-card is handed a hass once, then only when something beside the states changed', () => {
+    const record = { now: { 'light.a': st('on') } };
+    const root = liveRoot(record);
+    assert.equal(wrappersFollowStates(root), true);
+    const sets = [];
+    const wrapper = { localName: 'hui-card', set hass(h) { sets.push(h); } };
+    const first = hassWithFixedStates(root);
+    assert.equal(handHassDown(wrapper, first, root), true, 'the first is handed over');
+    record.now = { 'light.a': st('off') };
+    assert.equal(handHassDown(wrapper, hassWithFixedStates(root), root), false, 'a batch of state changes is the wrapper\'s own to take');
+    const themed = { ...hassWithFixedStates(root), themes: { darkMode: false } };
+    assert.equal(handHassDown(wrapper, themed, root), true, 'a theme change is handed over');
+    assert.equal(handHassDown(wrapper, { ...themed, states: {} }, root), false, 'and compared with from then on');
+    assert.deepEqual(sets, [first, themed]);
+});
+
+test('up to 2026.12, and for anything that is no hui-card: every hass is handed over', () => {
+    const old = { states: { 'light.a': st('on') }, themes: {} };
+    assert.equal(wrappersFollowStates(old), false);
+    const sets = [];
+    const wrapper = { localName: 'hui-card', set hass(h) { sets.push(h); } };
+    handHassDown(wrapper, old, old);
+    assert.equal(handHassDown(wrapper, { ...old, states: {} }, old), true, 'the wrapper has no states of its own there');
+    // a card built without a wrapper (the docs, the test harness) has nobody else to hear from
+    const record = { now: {} }, root = liveRoot(record), card = { localName: 'lcards-button', set hass(h) { sets.push(h); } };
+    handHassDown(card, hassWithFixedStates(root), root);
+    assert.equal(handHassDown(card, hassWithFixedStates(root), root), true);
+    assert.equal(sets.length, 4);
+    assert.equal(handHassDown(null, old), false);
 });

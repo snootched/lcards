@@ -248,6 +248,16 @@ export class LCARdSSelectMenu extends LCARdSCard {
         }
     }
 
+    /**
+     * Its option buttons are cards of its own: each hass is handed to them.
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _needsEveryHass() {
+        return true;
+    }
+
     _handleHassUpdate(newHass, oldHass) {
         super._handleHassUpdate?.(newHass, oldHass);
         this._forwardHassToOptions(newHass);

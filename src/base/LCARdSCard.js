@@ -3475,8 +3475,41 @@ export class LCARdSCard extends LCARdSNativeCard {
         }
 
         this._trackedEntities = Array.from(trackedEntities);
+        this._followEntities();
 
         lcardsLog.trace(`[LCARdSCard] Tracking ${this._trackedEntities.length} entities for ${this._cardGuid}:`, this._trackedEntities);
+    }
+
+    /**
+     * Also the entities it subscribed to (subscribeToEntity) and those of the places it reads: a
+     * change of one is handed on to the core (_onHassChanged).
+     * @param {any} oldHass
+     * @param {any} newHass
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _followedChanged(oldHass, newHass) {
+        if (super._followedChanged(oldHass, newHass)) return true;
+        const a = oldHass.states, b = newHass.states;
+        if (a === b) return false;
+        const subscribed = this._subscribedEntityCounts;
+        if (subscribed?.size) for (const id of subscribed.keys()) if (a[id] !== b[id]) return true;
+        const places = this._placesRead();
+        for (let i = 0; i < places.length; i++) {
+            const ids = this._places?.entitiesOf(places[i]) ?? [];
+            for (let n = 0; n < ids.length; n++) if (a[ids[n]] !== b[ids[n]]) return true;
+        }
+        return false;
+    }
+
+    /** @returns {string[]} @protected @override */
+    _followedIds() {
+        return [
+            ...super._followedIds(),
+            ...(this._subscribedEntityCounts?.keys() ?? []),
+            ...this._placesRead().flatMap((id) => this._places?.entitiesOf(id) ?? [])
+        ];
     }
 
     /**

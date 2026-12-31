@@ -826,6 +826,18 @@ export class LCARdSElbow extends LCARdSButton {
         return false;
     }
 
+    /**
+     * The theme's size helpers are read on every hass, and the card it holds is handed each one.
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _needsEveryHass() {
+        if (super._needsEveryHass() || this._symbiontElement) return true;
+        const bindings = this._elbowConfig ? themeBindings(this._elbowConfig) : null;
+        return !!bindings && Object.values(bindings).some(Boolean);
+    }
+
     _handleHassUpdate(newHass, oldHass) {
         super._handleHassUpdate?.(newHass, oldHass);
 

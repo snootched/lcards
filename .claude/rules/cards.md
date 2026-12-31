@@ -75,11 +75,22 @@ _subscribeExtraEntities() {
   })];
 }
 
-// 2. Called on every HASS update
+// 2. Called for a HASS that brings the card something: a change of an entity it
+// follows, or of anything beside the states. NOT for every batch of state changes
+// in the house (the base keeps such a HASS and returns, since 2026-12-31).
 _handleHassUpdate(newHass, oldHass) {
   super._handleHassUpdate(newHass, oldHass);
   // React to specific entity changes here if needed
 }
+
+// 2b. An entity read here that is not config.entity, a tracked or a subscribed
+// entity must be named, or its change never arrives:
+_followedChanged(oldHass, newHass) {
+  return super._followedChanged(oldHass, newHass) || oldHass.states[this._other] !== newHass.states[this._other];
+}
+_followedIds() { return [...super._followedIds(), this._other]; }   // the same ids, for the SDK subscription
+// A card that cannot name what it reads (a template run per HASS, cards of its own
+// it hands the HASS to) returns true from _needsEveryHass() and gets every one.
 
 // 3. Called every render — return Lit template
 _renderCard() {

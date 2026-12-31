@@ -126,6 +126,14 @@
       "packages": ["custom-card-helpers"]
     },
     {
+      "id": "ha-frontend-sdk",
+      "name": "Home Assistant frontend SDK",
+      "url": "https://github.com/home-assistant/frontend/tree/dev/packages/frontend-sdk",
+      "purpose": "Entity state subscriptions: how a card follows its entities in Home Assistant",
+      "load": "main",
+      "packages": ["@home-assistant/frontend-sdk"]
+    },
+    {
       "id": "vector-tile",
       "name": "vector-tile and pbf",
       "url": "https://github.com/mapbox/vector-tile-js",
