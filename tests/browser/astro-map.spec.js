@@ -492,7 +492,7 @@ test('pictures over the map: a layer is drawn on it, its opacity follows a key, 
 
 test('a picture of a box lies on its box: radar of North America covers the west of 50 west and nothing east of it', async ({ page }) => {
     await mountCase(page, 'astro-map-radar', { weather: '1' });
-    const layers = (id) => page.evaluate((o) => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world?.objects.get(o)?.layers?.debug() ?? null, id);
+    const layers = (id) => page.evaluate((o) => /** @type {any} */ (document.querySelector('#mount > *'))._scene?.debug().world?.objects.get(o)?.layers?.debug() ?? null, id);
     await expect.poll(async () => (await layers('region'))?.layers.radar.state, { timeout: 30_000 }).toBe('ok');
     // a flat red frame, so the picture's edge is the only edge on the canvas
     const next = new Date().toISOString().replace(/\.\d+Z$/, 'Z');

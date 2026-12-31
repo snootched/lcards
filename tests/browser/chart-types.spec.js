@@ -539,7 +539,9 @@ test.describe('on a touch screen', () => {
         // a dot answers only inside its own square (6 px): a finger beside it still finds it.
         // The sample values follow the clock: at 01:50 UTC the first spot found is outside the
         // box round every dot, which claygl tested before asking the dots (CI, 2026-12-22)
-        test('a tap beside a 3D scatter dot shows its values', async ({ page }) => {
+        // (and after a resize: echarts-gl draws its dots by turns with two meshes, and only the
+        // first one had the wider square)
+        for (const resized of [false, true]) test(`a tap beside a 3D scatter dot shows its values${resized ? ', after a resize too' : ''}`, async ({ page }) => {
             await page.clock.install({ time: new Date('2026-12-22T01:50:00Z') });
             await page.setViewportSize({ width: 1000, height: 700 });
             const card = await mountCase(page, 'chart-line', { width: '800', height: '500' });
@@ -547,6 +549,10 @@ test.describe('on a touch screen', () => {
             await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'scatter3D', graph_span: '3h', sources }), three.map((t) => ({ ...t, group_by: { duration: '30min' } })));
             await chartReady(card);
             await page.waitForTimeout(1500);
+            if (resized) {
+                await card.evaluate((el) => /** @type {any} */ (el)._chart.resize());
+                await page.waitForTimeout(500);
+            }
             // a dot's place on the screen, from echarts-gl's own projection of it
             const dot = await card.evaluate((el) => {
                 const chart = /** @type {any} */ (el)._chart.chart;

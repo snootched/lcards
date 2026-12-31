@@ -465,6 +465,7 @@ const cameraSchema = {
         limits: limitsSchema('Where drag and zoom stop: [min, max] pairs. A tilt range of one value (e.g. [90, 90]) locks the tilt, and a one-finger drag then pans (a map). A view can have its own (views.<name>.limits).'),
         auto_rotate: number('Turn the camera round its target, degrees per second (negative: the other way). 0 is off. Pauses while dragging; off under reduced motion.', { default: 0 }),
         fly_duration: number('How long a fly-to takes, ms. Under reduced motion the camera jumps.', { minimum: 0, default: 1600 }),
+        reset_after: { type: 'number', minimum: 1, description: 'Seconds after the last touch on the card before the camera goes back to its view (with a guided tour, the view the tour is at). Left out: it stays where it was left.', examples: [300] },
         ease: { type: 'string', default: 'inOutCubic', description: 'Easing of a fly-to (an anime.js easing name, such as inOutCubic, outQuad, linear).' },
         warp: {
             description: 'Every fly-to streaks the stars and dust (warp); a view\'s own warp wins. Or { when: { entity } }: fly-tos streak while the entity is on (on, true, or a number above 0), such as an input_boolean, or while a comparison in when holds. The older { entity, attribute } form still works. Off under reduced motion.',
@@ -2144,7 +2145,8 @@ export const astrometricsSchema = {
                             enum: ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'],
                             default: 'bottom-right',
                             description: 'Where the legend sits on the card.'
-                        }
+                        },
+                        height: { type: 'number', minimum: 20, description: 'How high the source\'s picture of the scale is, px. Left out: as high as the picture is, up to 120.', examples: [240] }
                     }
                 }
             ]

@@ -29,7 +29,7 @@ export const GALLERY_PREFIX = 'gallery/';
  */
 export const BOARDS = {
     dev: { urlPath: 'lcards-demo', title: 'LCARdS Demo (dev)', label: 'Main', icon: 'mdi:flask', dev: true, otherTopics: true },
-    dev2: { urlPath: 'lcards-demo-2', title: 'LCARdS Demo (dev): graphics', label: 'Graphics', icon: 'mdi:flask-outline', dev: true, topics: ['astrometrics', 'msd', 'backgrounds'] },
+    dev2: { urlPath: 'lcards-demo-2', title: 'LCARdS Demo (dev): graphics', label: 'Graphics', icon: 'mdi:flask-outline', dev: true, topics: ['astrometrics', 'msd', 'backgrounds', 'consoles-earlier'] },
     // (a console is a view of its own of half a megabyte and more)
     dev3: { urlPath: 'lcards-demo-3', title: 'LCARdS Demo (dev): consoles', label: 'Consoles', icon: 'mdi:view-dashboard-variant', dev: true, topics: ['consoles'] },
     public: { urlPath: 'lcards-demo-public', title: 'LCARdS Demo', label: 'Public', icon: 'mdi:rocket-launch', dev: false },

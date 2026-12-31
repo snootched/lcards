@@ -44,6 +44,8 @@ test('tiles: the filter and the search (name, id or provider; every word)', () =
     assert.deepEqual(ids({ search: 'canada' }), ['radar', 'air'], 'by provider');
     assert.deepEqual(ids({ search: 'canada radar' }), ['radar'], 'every word');
     assert.deepEqual(ids({ search: 'user_' }), ['user_box'], 'by id');
+    assert.deepEqual(ids({ search: 'ECCC' }), ['radar', 'air'], 'by the short name a console shows');
+    assert.deepEqual(ids({ search: 'rain' }), ['radar'], 'by what people call it');
     assert.deepEqual(ids({ search: 'temp', filter: 'overlay' }), []);
     // the counts are of the filter alone, so a chip does not change as you type
     assert.equal(layerTiles(catalogue, status, { search: 'temp' }).counts.overlay, 4);

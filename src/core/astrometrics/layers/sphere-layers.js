@@ -22,7 +22,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { parseLayerLiveKey } from '../names.js';
 import { layerMaterial, blankTexture } from './layer-material.js';
 import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, detailWidth, boxUv, WHOLE_BOX, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
-import { pickFrame, renewal, aheadWant, isStale, tagLine, tagStatus, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER, RENEW_AFTER } from './frames.js';
+import { pickFrame, renewal, nearerHour, aheadWant, isStale, tagLine, tagStatus, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER, RENEW_AFTER } from './frames.js';
 
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
 export const layerBudget = new TextureBudget();
@@ -107,6 +107,7 @@ async function loadPicture(url, width) {
  * @property {string | null} readying - the frame being made ready ahead of a moving date @property {string | null} askedAhead @property {number} askedAheadAt
  * @property {Map<string, number>} resting - frames that did not come, and until when each is left alone (performance.now())
  * @property {string | null} renewed - the last frame asked for again because of a newer model run @property {number} renewedAt
+ * @property {string | null} nearer - the forecast hour asked for last, between the frame shown and the date @property {number} nearerAt
  */
 
 /**
@@ -175,7 +176,7 @@ export function sphereLayers(cfg, ctx, o) {
   /** @type {LayerState[]} */
   const layers = defs.map((def) => ({
     def, opacity: null, visible: null, elapsed: 0, textures: def.layer ? [null, null] : def.frames.map(() => null), load: 0, wanted: false, width: 0, timer: undefined,
-    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, renewed: null, renewedAt: 0, resting: new Map(), unwatch: null, timer: undefined, retry: undefined } : null
+    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, renewed: null, renewedAt: 0, nearer: null, nearerAt: 0, resting: new Map(), unwatch: null, timer: undefined, retry: undefined } : null
   }));
   const weather = /** @type {any} */ (ctx).weather ?? null;
   /** Where each picture of a box lies on the body (a picture of the globe has no entry) @type {WeakMap<object, readonly number[]>} */
@@ -368,6 +369,21 @@ export function sphereLayers(cfg, ctx, o) {
   }
 
   /**
+   * The frame shown is a forecast hour with a nearer one between it and the date: ask the integration
+   * for that hour. It shows once the list has it; until then the picture shown stands.
+   * @param {LayerState} l @param {any} info @param {string} key - the frame shown @param {number} want @param {number} at
+   */
+  function nearer(l, info, key, want, at) {
+    const f = /** @type {FeedState} */ (l.feed);
+    if (Math.abs(f.rate) > MOVING_RATE) return;
+    const hour = nearerHour(weather.frames(l.def.layer), info.time, want, key);
+    if (!hour || (f.nearer === hour && at - f.nearerAt < RENEW_AFTER)) return;
+    f.nearer = hour;
+    f.nearerAt = at;
+    weather.requestFrame(l.def.layer, hour);
+  }
+
+  /**
    * Load a frame and fade to it.
    * @param {LayerState} l @param {string} ask - a time, or `latest`
    * @param {boolean} [again] - the frame shown, from a newer run or received again: until it is here nothing changes
@@ -467,6 +483,7 @@ export function sphereLayers(cfg, ctx, o) {
       const stale = isStale(info.time, key, typeof want === 'number' ? want : Date.now());
       if (stale !== f.stale) { f.stale = stale; tagsChanged(); }
       renew(l, key, at);
+      if (typeof want === 'number') nearer(l, info, key, want, at);
       return;
     }
     if (f.loading === target || resting(f, target)) return;
@@ -684,7 +701,8 @@ export function sphereLayers(cfg, ctx, o) {
         const held = isHeld(l);
         const meta = key && (f.state === 'ok' || f.state === 'loading' || held) ? f.meta.get(key) : undefined;
         const want = l.def.time === 'clock' ? (ctx.date?.() ?? Date.now()) : l.def.time === 'latest' ? Date.now() : l.def.time;
-        const stale = f.state === 'ok' && !!meta && isStale(info?.time, meta.dataTime, want);
+        // (a forecast's hours come one by one while the date runs: the one shown is not late for that)
+        const stale = f.state === 'ok' && !!meta && !(info?.time?.mode === 'forecast' && Math.abs(f.rate) > MOVING_RATE) && isStale(info?.time, meta.dataTime, want);
         // the integration's last fetch of the layer failed: the picture on show is the last good one
         const failing = f.state === 'ok' && weather?.frames(l.def.layer)?.failing === true;
         /** @type {import('./frames.js').LayerTag} */

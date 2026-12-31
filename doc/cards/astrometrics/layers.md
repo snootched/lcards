@@ -201,8 +201,8 @@ objects:
 - **Many layers:** with more lines than `max`, the last line counts the rest (`+ 2 MORE`); the panel still lists every source.
 - **One line:** `mode: sources` shows each source's credit once on one line, with a mark at its end. The panel a tap opens lists each layer with the time of its data and its state, then whose it is. The mark is an "i"; it becomes an exclamation mark when a layer has no data, is out of date or failed to update.
 - **In the panel** each source lists its layers first, then its name, its full credit and its links.
-- **On another card:** `state_key: layer` writes what each tag says to the card's `console`: `layer.<layer id>.state` (`ok`, `loading`, `held`, `nodata`, `stale`, `failing`, `noservice`, `off`) and `layer.<layer id>.status` (the tag's words, such as `23 DEC 14:30 · HELD`). A button beside the map can show `{console:layer.clouds.status}`. The keys belong to the display they were written on, and a layer that stops showing loses its keys. For every catalogue layer of the scene, shown or not, `layer.<layer id>.enabled` says whether the layer is switched on in LCARdS Config > Weather: a row of controls can follow it, so it is there only for a layer that has pictures.
-- **Only what is late:** with `state_key: layer`, `layer.late.count` is the number of layers and alert feeds that are out of date or failed to update. The first six are listed as `layer.late.<n>.name`, `.state` (`stale` or `failing`) and `.status` (`30 DEC 03:00 · STALE`), from 1. A card can then stay empty until something is wrong.
+- **On another card:** `state_key: layer` writes what each tag says to the card's `console`: `layer.<layer id>.state` (`ok`, `loading`, `held`, `nodata`, `stale`, `failing`, `noservice`, `off`) and `layer.<layer id>.status` (the tag's words, such as `23 DEC 14:30 · HELD`). A button beside the map can show `{console:layer.clouds.status}`. The keys belong to the display they were written on, and a layer that stops showing loses its keys. `layer.<layer id>.source` is the id of the source a layer that shows is using now. For every catalogue layer of the scene, shown or not, `layer.<layer id>.enabled` says whether the layer is switched on in LCARdS Config > Weather: a row of controls can follow it, so it is there only for a layer that has pictures.
+- **Only what is late:** with `state_key: layer`, `layer.late.count` is the number of layers and alert feeds that are out of date, failed to update or have no picture for the time shown. The first six are listed as `layer.late.<n>.name`, `.state` (`stale`, `failing`, or `held` and `nodata` for a layer with no picture for the time) and `.status` (`30 DEC 03:00 · STALE`), from 1. A card can then stay empty until something is wrong.
 - **Text sizes:** `font_size` for the tags and `credits.font_size` for the panel, for a card read from across a room.
 - **A map's credit** ("© OpenStreetMap contributors") is always the first line, so it shows however short the list is.
 - **Pictures of your own** (`src`, `frames`) show no tag.
@@ -223,7 +223,7 @@ objects:
 
 **A weather layer that covers the planet with colour (a field, such as air temperature) shows its legend over the scene: its name, its unit and its provider's colour scale.** Without it the colours would mean nothing.
 
-- It shows while the field layer is visible and goes when the layer is hidden. With several fields visible it is the topmost one's.
+- It shows while the field layer is visible and goes when the layer is hidden. With several fields visible it is the topmost one's that has a picture for the time shown.
 - The colour scale is the provider's own picture, fetched once by the integration with the layer. A field without one shows its name and unit only.
 - Overlays (clouds, rain, radar) have no legend.
 
@@ -255,8 +255,9 @@ objects:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `legend` | boolean / object | `true` | `false` hides the legend; an object places it |
+| `legend` | boolean / object | `true` | `false` hides the legend; an object places and sizes it |
 | `legend.position` | string | `bottom-right` | `top-left`, `top-center`, `top-right`, `center-left`, `center`, `center-right`, `bottom-left`, `bottom-center`, `bottom-right` |
+| `legend.height` | number | - | How tall the provider's picture is drawn, px. Without it: its own size, at most 120 |
 
 ## Showing and Hiding
 

@@ -16,6 +16,7 @@ import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 import { formatDate, formatValue, timeLabelFormat, createLabelFormatter, createTooltipTemplate } from '../../chart-format.js';
 import { tooltipTimeFormatter, useAmPm } from '../../chart-time-labels.js';
 import { hoursFromNowText } from '../../../core/templates/console-tokens.js';
+import { forecastEnds } from '../forecast-ends.js';
 
 /** px reserved for y-axis labels on charts in a sync_group, so their plots line up. */
 export const SYNC_GROUP_LABEL_WIDTH = 60;
@@ -748,10 +749,12 @@ export function buildCartesian(ctx) {
   const endRoom = endLabelTexts.length
     ? Math.round(Math.min(Number(ctx.size?.[0] || 600) * 0.4, Math.max(...endLabelTexts.map(([t, size]) => t.length * size * 0.55)) + (livePoint ? LIVE_LABEL_DISTANCE : 6) + 6))
     : 0;
+  // (the number over the highest value stands above the plot where the scale ends at that value: it was cut at the card's edge)
+  const aboveMost = showLabels && !horizontal && !numbered ? Math.max(0, Math.round(Number(style.data_labels?.font_size ?? text.fontSize) * 1.2 + 5 - 12 - labelOffset)) : 0;
   const grid = {
     left: labelsLeft ? Number(style.yaxis?.labels?.width ?? SYNC_GROUP_LABEL_WIDTH) + 8 : 8,
     right: 16 + endRoom + (sideCount.right > 1 ? (sideCount.right - 1) * (SYNC_GROUP_LABEL_WIDTH + 4) : 0),
-    top: 12 + (room.top ?? 0),
+    top: 12 + aboveMost + (room.top ?? 0),
     // a fixed grid (sync_group) leaves the x labels' room itself
     bottom: 8 + (room.bottom ?? 0) + (arrowsShown && (labelsLeft || style.xaxis?.labels?.show === false) ? ARROW_ROOM : 0) + (labelsLeft && (style.xaxis?.labels?.show ?? true) ? text.fontSize + 12 : 0),
     ...(labelsLeft
@@ -770,7 +773,7 @@ export function buildCartesian(ctx) {
   const notes = showRange || config.cursor ? {
     color: yColor, fontFamily: text.fontFamily, fontSize: text.fontSize, above: titled,
     ...(showRange && { range: (/** @type {number} */ low, /** @type {number} */ high) => `${formatValue(hass, low, { decimals: rangeDecimals })} TO ${formatValue(hass, high, { decimals: rangeDecimals, unit: rangeUnit })}` }),
-    ...(config.cursor && { noData: (/** @type {number} */ last) => `NO DATA PAST ${hoursFromNowText(1, last - 3600000, !!ctx.wallClock)}` })
+    ...(config.cursor && { noData: (/** @type {number} */ last) => `NO DATA PAST ${hoursFromNowText(1, last - 3600000, !!ctx.wallClock)}`, ...forecastEnds(ctx) })
   } : null;
 
   // names with no mark beside them (style.legend.show_icon: false) take their series' own colour, unless the

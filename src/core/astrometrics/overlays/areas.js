@@ -21,12 +21,42 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 /** Severity colours: none, then 1 to 3 (yellow, orange and red in the Canadian scheme; minor to extreme elsewhere) */
 const DEFAULT_COLORS = AREA_COLORS;
+/** A scene date this long before now is the past, where no alert is known; a clock a little behind is not */
+const PAST_MS = 5 * 60000;
 /** The most areas that get a name (a label each) */
 const MAX_NAMES = 200;
 /** How far an outline stands off a sphere, in radii */
 const LIFT = 0.006;
 /** A sphere's outline is cut into pieces no longer than this, degrees, so it follows the surface */
 const MAX_STEP = 2;
+
+/**
+ * When an area ends (ms), NaN when its source does not say. One an entity speaks for (`open`) has no end of
+ * its own and is in force as the entity says now: it holds to the end of today, not at every hour of a timeline.
+ * @param {any} area @param {number} [now]
+ */
+export function areaEnd(area, now = Date.now()) {
+  if (area.until) return Date.parse(area.until);
+  return area.open ? new Date(now).setHours(24, 0, 0, 0) : NaN;
+}
+
+/** An alert's name, to tell whether two feeds speak of the same one */
+const plain = (/** @type {any} */ text) => String(text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * The areas of a list without those an entity repeats: an alert with no outline (`at`) that an area
+ * of the same name holds is the same alert, told by an integration and by its country's feed.
+ * @param {any[]} areas @returns {any[]}
+ */
+export function foldAreas(areas) {
+  const drawn = areas.filter((a) => a.shape?.length);
+  if (!drawn.length || drawn.length === areas.length) return areas;
+  return areas.filter((a) => {
+    if (a.shape?.length || !Array.isArray(a.at)) return true;
+    const names = [a.title, a.short].map(plain).filter(Boolean);
+    return !drawn.some((b) => [b.title, b.short].map(plain).some((name) => name && names.includes(name)) && areaHolds(b, a.at[0], a.at[1]));
+  });
+}
 
 /**
  * Which areas of a feed show: by kind (one without a kind always passes), by severity,
@@ -37,7 +67,7 @@ export function chooseAreas(areas, { kinds, minSeverity, at }) {
   return areas.filter((a) => {
     if (a.kind && !kinds.includes(a.kind)) return false;
     if ((a.severity ?? 0) < minSeverity) return false;
-    const from = a.from ? Date.parse(a.from) : NaN, until = a.until ? Date.parse(a.until) : NaN;
+    const from = a.from ? Date.parse(a.from) : NaN, until = areaEnd(a);
     return !(at < from) && !(at >= until);
   }).sort((a, b) => (a.severity ?? 0) - (b.severity ?? 0) || (a.id < b.id ? -1 : 1));
 }
@@ -53,8 +83,7 @@ export function areaSpan(areas, { kinds, minSeverity, at }) {
   let before = -Infinity, after = Infinity;
   for (const a of areas) {
     if ((a.kind && !kinds.includes(a.kind)) || (a.severity ?? 0) < minSeverity) continue;
-    for (const when of [a.from, a.until]) {
-      const t = when ? Date.parse(when) : NaN;
+    for (const t of [a.from ? Date.parse(a.from) : NaN, areaEnd(a)]) {
       if (t <= at) before = Math.max(before, t);
       else if (t > at) after = Math.min(after, t);
     }
@@ -125,7 +154,7 @@ export function mergeAreas(lists) {
   /** @type {Map<string, any>} */
   const all = new Map();
   for (const list of lists) for (const a of list) if (!all.has(`${a.feed}|${a.id}`)) all.set(`${a.feed}|${a.id}`, a);
-  return [...all.values()].sort((a, b) => (a.severity ?? 0) - (b.severity ?? 0) || (a.id < b.id ? -1 : 1));
+  return foldAreas([...all.values()]).sort((a, b) => (a.severity ?? 0) - (b.severity ?? 0) || (a.id < b.id ? -1 : 1));
 }
 
 /**
@@ -215,7 +244,7 @@ export function areasReport(inForce, place, known = inForce, places = null, list
     // (and when the one named above ends: at a time a timeline was moved to it can be another one)
     ends: (first ?? timed)?.until ?? null,
     // (each of them with its hours, the most severe first)
-    list: ever.slice(0, PLACE_LIST_MAX).map((a) => ({ title: String(a.short ?? a.title ?? ''), severity: Number(a.severity ?? 0), from: a.from ?? null, until: a.until ?? null })) } };
+    list: ever.slice(0, PLACE_LIST_MAX).map((a) => ({ title: String(a.short ?? a.title ?? ''), severity: Number(a.severity ?? 0), from: a.from ?? null, until: a.until ?? (a.open ? new Date(areaEnd(a)).toISOString() : null) })) } };
 }
 
 /**
@@ -328,7 +357,7 @@ export function buildAreas(cfg, ctx) {
   const areasOf = (/** @type {string} */ of) => {
     const set = feedNow(of);
     let held = marked.get(of);
-    if (!held || held.of !== set.areas) marked.set(of, held = { of: set.areas, areas: (set.areas ?? []).map((/** @type {any} */ a) => ({ ...a, feed: of, source: set.credit?.entity ? `${set.credit.name} (entity)` : set.credit?.acronym ?? set.credit?.credit_short ?? set.name ?? '' })) });
+    if (!held || held.of !== set.areas) marked.set(of, held = { of: set.areas, areas: (set.areas ?? []).map((/** @type {any} */ a) => ({ ...a, feed: of, ...(set.credit?.entity && !a.until ? { open: true } : {}), source: set.credit?.entity ? `${set.credit.name} (entity)` : set.credit?.acronym ?? set.credit?.credit_short ?? set.name ?? '' })) });
     return held.areas;
   };
   const allAreas = () => [...watched.keys()].flatMap(areasOf);
@@ -396,7 +425,12 @@ export function buildAreas(cfg, ctx) {
     const peers = group().map((o) => o.areasNow());
     const place = Array.isArray(at) ? /** @type {[number, number]} */ (at) : null;
     const all = mergeAreas(peers.map((x) => x.inForce));
-    const report = { ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(peers, onlyNow()), order), feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: x.inForce.length, enabled: x.enabled }])) };
+    // (alerts are not recorded: before now nothing says what was in force, and a count of those that had begun would read as one)
+    const past = choiceNow().at < Date.now() - PAST_MS;
+    // (a feed that never answered has no count, and with none known the whole is not 0)
+    const count = past || (!all.length && peers.some((x) => x.unread)) ? null : all.length;
+    const ofFeed = (/** @type {any} */ x) => (past || (x.unread && !x.inForce.length) ? null : all.filter((a) => x.of.includes(a.feed)).length);
+    const report = { past, waiting: Object.values(Object.assign({}, ...peers.map((x) => x.waiting))).reduce((/** @type {number} */ sum, /** @type {any} */ n) => sum + n, 0), ...areasReport(all, place, mergeAreas(peers.map((x) => x.known)), /** @type {any} */ (each), listed(peers, onlyNow()), order), count, feeds: Object.fromEntries(peers.map((x) => [x.feed, { count: ofFeed(x), enabled: x.enabled }])) };
     // (its hours are written as hours from now: told again as they pass, when the feed is received again)
     const told = JSON.stringify([report, Math.floor(Date.now() / 360000)]);
     if (told !== reported) { reported = told; ctx.areasReport?.(cfg, report); }
@@ -410,7 +444,9 @@ export function buildAreas(cfg, ctx) {
     if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog[among() ? 'debug' : 'warn'](`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather > Alert feeds)' : 'not a feed the integration has'}`);
     status = set.status;
     const choice = choiceNow();
-    const inForce = chooseAreas(allAreas(), choice);
+    // (an entity's alert that a feed of the group draws is not drawn a second time)
+    const mine = chooseAreas(allAreas(), choice), told = mine.some((a) => !a.shape?.length) ? new Set(mergeAreas([mine, ...group().filter((o) => o !== out).map((o) => o.areasNow().inForce)])) : null;
+    const inForce = told ? mine.filter((a) => told.has(a)) : mine;
     shown = h ? inForce : [];
     tell();
     span = areaSpan(allAreas(), choice);
@@ -571,9 +607,12 @@ export function buildAreas(cfg, ctx) {
   /** @type {any} */ (out).areasNow = () => {
     const areas = allAreas(), known = chooseAreas(areas, { kinds, minSeverity, at: NaN });
     // (every feed: it is switched on while one of them is; not known until the list was read)
-    if (every) return { feed, inForce: chooseAreas(areas, choiceNow()), known, enabled: ctx.weather?.onAreaFeeds?.() ? watched.size > 0 : null };
+    // (`of`: the feeds it draws; `unread`: one of them fails and was never received; `waiting`: how many alerts of each have no outline yet; the globe and the maps draw the same feeds)
+    const sets = [...watched.keys()].map((f) => feedNow(f));
+    const more = { of: [...watched.keys()], unread: sets.some((s) => s.status === 'error' && !s.fetched), waiting: Object.fromEntries([...watched.keys()].map((f, n) => [f, Number(sets[n].waiting) || 0])) };
+    if (every) return { feed, ...more, inForce: chooseAreas(areas, choiceNow()), known, enabled: ctx.weather?.onAreaFeeds?.() ? watched.size > 0 : null };
     const set = feedNow();
-    return { feed, inForce: chooseAreas(areas, choiceNow()), known, enabled: set.status === 'loading' || (set.status === 'error' && !set.fetched) ? null : set.status !== 'disabled' && set.status !== 'unknown' };
+    return { feed, ...more, inForce: chooseAreas(areas, choiceNow()), known, enabled: set.status === 'loading' || (set.status === 'error' && !set.fetched) ? null : set.status !== 'disabled' && set.status !== 'unknown' };
   };
   /** The group's areas in force, those over the place it watches first, then the most severe first: the order a list shows them and a step (`<select_key>.index`) goes through them; `everyFeed`: whatever feed the list is kept to */
   /** @type {any} */ (out).areasList = (/** @type {boolean} */ everyFeed = false) => {

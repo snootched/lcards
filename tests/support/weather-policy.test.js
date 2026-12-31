@@ -555,9 +555,13 @@ f = data["frames"]; noon = data["noon"]
 pick = lambda t, gap: (policy.choose_frame(f, t, gap) or {}).get("time")
 rain = ${feedOf('precipitation')}
 now = policy.parse_time("2026-12-24T22:00:00Z")
+policy._offsets = lambda _caps: [h * 3600 for h in range(48)]
+caps = {"times": [noon], "runs": [noon]}
 out = {"exact": pick(noon + 1800, 3600), "between": pick(noon + 2000, 3600), "empty": pick(noon + 5400, 3600), "late": pick(noon + 9000, 3600),
        "before": pick(noon - 60, 3600), "newest": pick(None, 3600), "none": policy.choose_frame([], None, None),
        "nearest": policy.nearest_frame(f, noon - 999)["time"],
+       "nearer": [policy.iso(policy.nearer_hour(${feedOf('air_temperature')}, caps, [{"time": noon}] + extra, {"time": noon}, noon + ahead, now)) for ahead, extra in [(9200, []), (3000, []), (9200, [{"time": noon + 7200, "empty": True}])]],
+       "nearer_past": policy.nearer_hour(rain, None, f, f[0], noon + 9000, now),
        "gaps": [policy.max_gap_of(rain), policy.max_gap_of(${feedOf('clouds')}), policy.max_gap_of(${feedOf('air_temperature')})],
        "snap": [policy.iso(policy.snap(rain, None, policy.parse_time(t), now)) for t in ["2026-12-24T13:10:00Z", "2026-12-24T21:00:00Z", "2026-12-20T00:00:00Z"]],
        "public": policy.public_frame(policy.frame_record(noon, None, "observed", noon + 60, 1234, "png")),
@@ -570,6 +574,8 @@ out = {"exact": pick(noon + 1800, 3600), "between": pick(noon + 2000, 3600), "em
     assert.equal(out.newest, noon + 3600);
     assert.equal(out.none, null);
     assert.equal(out.nearest, noon);
+    // a forecast has every hour: with one two hours old in the cache the nearer one is fetched as well (once: an empty one counts), a radar's or a satellite's is not
+    assert.deepEqual([out.nearer, out.nearer_past], [[new Date((noon + 7200) * 1000).toISOString().replace('.000', ''), null, null], null]);
     assert.deepEqual(out.gaps, [3600, null, 10800], 'a newest-only source has no gap limit');
     // 13:10 snaps to 13:00; 21:00 is newer than the source has (14:00, eight hours behind); four days back is past its reach
     assert.deepEqual(out.snap, ['2026-12-24T13:00:00Z', null, null]);

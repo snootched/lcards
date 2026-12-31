@@ -13,7 +13,7 @@ const seen = (page) => page.evaluate(async () => {
     const r = c.shadowRoot, text = (/** @type {any} */ el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
     return {
         strips: [...r.querySelectorAll('.strip')].map((s) => [s.dataset.reading, s.querySelectorAll('.cell').length]), facts: [...r.querySelectorAll('.fact')].map((f) => f.dataset.fact),
-        turns: r.querySelectorAll('.turn').length, line: parseFloat(r.querySelector('.cursor')?.style.left), day: text(r.querySelector('.hours span')), noon: text(r.querySelector('[data-fact=noon] .value')), message: text(r.querySelector('.message')),
+        turns: r.querySelectorAll('.turn').length, line: parseFloat(r.querySelector('.cursor')?.style.left), day: text(r.querySelector('.hours span')), zone: text(r.querySelector('.hours .zone')), noon: text(r.querySelector('[data-fact=noon] .value')), message: text(r.querySelector('.message')),
         sun: getComputedStyle(r.querySelector('.sun-way') ?? r.host).stroke
     };
 });
@@ -32,6 +32,8 @@ test('a day: sunrise and sunset, two strips of 24 hours, four blocks, the line a
     const at = await page.evaluate(() => { const d = new Date(); return ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100; });
     expect(Math.abs(now.line - at)).toBeLessThan(5);
     expect(now.noon).toMatch(/^\d+°$/);
+    // (the hours are the display's: which zone that is stands at their end)
+    expect(now.zone).toMatch(/^([A-Z]{2,5}|GMT[+-]\d+(:\d\d)?)$/);
     await reconfigure(page, CARD({ facts: ['moon'], readings: [{ attribute: 'humidity', name: 'Damp' }] }));
     await expect.poll(async () => { const s = await seen(page); return [s.facts, s.strips.map((x) => x[0])]; }).toEqual([['moon'], ['humidity']]);
     await reconfigure(page, CARD({ facts: [], readings: [] }));

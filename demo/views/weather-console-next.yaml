@@ -20,7 +20,7 @@ layout:
   height: calc(100dvh - var(--header-height, 56px))
   padding: 8px
   grid-gap: 8px
-  grid-template-columns: clamp(110px, 10.25%, 140px) clamp(190px, 19%, 300px) clamp(190px, 19%, 300px) clamp(150px, 15%, 220px) minmax(0, 1fr) clamp(260px, 26%, 420px)
+  grid-template-columns: clamp(110px, 10.25%, 140px) clamp(190px, 19%, 300px) clamp(190px, 19%, 300px) clamp(170px, 15%, 220px) minmax(0, 1fr) clamp(260px, 26%, 420px)
   grid-template-rows: 56px 48px minmax(0, 1fr) clamp(240px, 44%, 450px) clamp(122px, 14.4%, 134px)
   grid-template-areas: |-
     "rail header header header header header"
@@ -62,8 +62,8 @@ layout:
     band:
       visible:
         when:
-          - key: alert.place.count
-            above: 0
+          - key: alert.place.title
+            not_state: ''
             default: false
           - key: drawer.place
             state: false
@@ -77,7 +77,7 @@ cards:
       grid-area: header
     layout:
       grid-gap: 6px 0px
-      grid-template-columns: 67px minmax(0, 1fr) 258px 133px 156px 125px 138px 83px 211px 28px
+      grid-template-columns: 67px minmax(0, 1fr) 258px 133px 156px 125px 138px 83px 253px 28px
       grid-template-rows: 19px 3px minmax(0, 1fr)
       grid-template-areas: |-
         "cap bar showing level_0 level_1 level_2 level_3 when_now when_moved end"
@@ -170,9 +170,9 @@ cards:
         layout:
           glide_changes: false
           grid-gap: 0px
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 96px
           grid-template-rows: minmax(0, 1fr)
-          grid-template-areas: '"late_1 late_2 late_3"'
+          grid-template-areas: '"late_1 late_2 late_3 late_more"'
           areas:
             late_1:
               visible:
@@ -192,6 +192,12 @@ cards:
                   key: layer.late.3.name
                   not_state: ''
                   default: false
+            late_more:
+              visible:
+                when:
+                  key: layer.late.count
+                  above: 3
+                  default: false
         cards:
           - type: custom:lcards-button
             id: weather_places_late_1
@@ -206,9 +212,13 @@ cards:
               label:
                 content: >-
                   [[[ const at = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.1.status') ?? '' /*
-                  {console:layer.late.1.status} */).split(' · ')[0], since = at.startsWith('RECEIVED '); return
-                  String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.1.name') ?? '' /* {console:layer.late.1.name}
-                  */).split(',')[0].toUpperCase() + ': ' + (since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\d/.test(at) ? 'LAST PICTURE ' + at : at); ]]]
+                  {console:layer.late.1.status} */).split(' · ')[0], since = at.startsWith('RECEIVED '), none = ['held',
+                  'nodata'].includes(String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.1.state') ?? '' /*
+                  {console:layer.late.1.state} */)); return ((name) => /^weather alerts, /i.test(name) ? name.slice(16) + ' alerts' : since ? name :
+                  name.split(',').slice(0, Math.max(1, name.split(',').length -
+                  1)).join(','))(String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.1.name') ?? '' /* {console:layer.late.1.name}
+                  */)).toUpperCase() + ': ' + (none ? 'NO PICTURE FOR THIS TIME' : since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\d/.test(at) ? 'LAST PICTURE '
+                  + at : at); ]]]
                 show: true
                 position: center-left
                 font_size: 16
@@ -236,9 +246,13 @@ cards:
               label:
                 content: >-
                   [[[ const at = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.2.status') ?? '' /*
-                  {console:layer.late.2.status} */).split(' · ')[0], since = at.startsWith('RECEIVED '); return
-                  String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.2.name') ?? '' /* {console:layer.late.2.name}
-                  */).split(',')[0].toUpperCase() + ': ' + (since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\d/.test(at) ? 'LAST PICTURE ' + at : at); ]]]
+                  {console:layer.late.2.status} */).split(' · ')[0], since = at.startsWith('RECEIVED '), none = ['held',
+                  'nodata'].includes(String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.2.state') ?? '' /*
+                  {console:layer.late.2.state} */)); return ((name) => /^weather alerts, /i.test(name) ? name.slice(16) + ' alerts' : since ? name :
+                  name.split(',').slice(0, Math.max(1, name.split(',').length -
+                  1)).join(','))(String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.2.name') ?? '' /* {console:layer.late.2.name}
+                  */)).toUpperCase() + ': ' + (none ? 'NO PICTURE FOR THIS TIME' : since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\d/.test(at) ? 'LAST PICTURE '
+                  + at : at); ]]]
                 show: true
                 position: center-left
                 font_size: 16
@@ -266,9 +280,13 @@ cards:
               label:
                 content: >-
                   [[[ const at = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.3.status') ?? '' /*
-                  {console:layer.late.3.status} */).split(' · ')[0], since = at.startsWith('RECEIVED '); return
-                  String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.3.name') ?? '' /* {console:layer.late.3.name}
-                  */).split(',')[0].toUpperCase() + ': ' + (since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\d/.test(at) ? 'LAST PICTURE ' + at : at); ]]]
+                  {console:layer.late.3.status} */).split(' · ')[0], since = at.startsWith('RECEIVED '), none = ['held',
+                  'nodata'].includes(String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.3.state') ?? '' /*
+                  {console:layer.late.3.state} */)); return ((name) => /^weather alerts, /i.test(name) ? name.slice(16) + ' alerts' : since ? name :
+                  name.split(',').slice(0, Math.max(1, name.split(',').length -
+                  1)).join(','))(String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.3.name') ?? '' /* {console:layer.late.3.name}
+                  */)).toUpperCase() + ': ' + (none ? 'NO PICTURE FOR THIS TIME' : since ? 'NOT RECEIVED SINCE ' + at.slice(9) : /\d/.test(at) ? 'LAST PICTURE '
+                  + at : at); ]]]
                 show: true
                 position: center-left
                 font_size: 16
@@ -279,6 +297,34 @@ cards:
                 padding:
                   left: 5
                   right: 12
+                fit:
+                  max_lines: 1
+            tap_action:
+              action: none
+          - type: custom:lcards-button
+            id: weather_places_late_more
+            console: weather_places
+            preset: text-only
+            min_height: 0
+            view_layout:
+              grid-area: late_more
+            text:
+              name:
+                show: false
+              label:
+                content: >-
+                  [[[ return '+' + (Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.late.count') ?? '' /*
+                  {console:layer.late.count} */)) - 3) + ' MORE'; ]]]
+                show: true
+                position: center-left
+                font_size: 16
+                color: var(--primary-background-color, black)
+                background: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
+                background_padding: 5
+                background_radius: 0
+                padding:
+                  left: 5
+                  right: 5
                 fit:
                   max_lines: 1
             tap_action:
@@ -461,6 +507,18 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: base(var(--lcars-orange, var(--lcards-orange-medium)))
+            padding:
+              right: 42
+          zone:
+            content: >-
+              [[[ const at = new Date(Date.now() + (Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'time.offset_h') ?? '' /*
+              {console:time.offset_h} */)) || 0) * 3600000); const names = ['en-US', 'en-GB', 'en-AU'].map((l) => new Intl.DateTimeFormat(l, { timeZoneName:
+              'short' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? ''); return names.find((n) => /^[A-Z]{2,5}$/.test(n)) ?? names[0];
+              ]]]
+            show: true
+            position: center-right
+            font_size: 16
             color: base(var(--lcars-orange, var(--lcards-orange-medium)))
         style:
           card:
@@ -1520,7 +1578,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.air_temperature.source') ?? '' /*
+              {console:layer.air_temperature.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -1551,6 +1613,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_air_temperature
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_air_temperature
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.air_temperature.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_air_temperature
         console: weather_places
         preset: filled
@@ -1566,7 +1649,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.air_temperature.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.air_temperature.status}'
             show: true
@@ -1576,13 +1664,18 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.air_temperature.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
             -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
             d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
@@ -1594,7 +1687,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.air_temperature.on
@@ -1611,7 +1704,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.air_temperature.source') ?? '' /*
+              {console:layer.air_temperature.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -1697,7 +1794,11 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.sea_temperature.source') ?? '' /*
+              {console:layer.sea_temperature.source} */) || "nasa_gibs"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -1728,6 +1829,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_sea_temperature
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_sea_temperature
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.sea_temperature.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_sea_temperature
         console: weather_places
         preset: filled
@@ -1743,7 +1865,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.sea_temperature.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.sea_temperature.status}'
             show: true
@@ -1753,18 +1880,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.sea_temperature.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.sea_temperature.on
@@ -1781,7 +1913,11 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.sea_temperature.source') ?? '' /*
+              {console:layer.sea_temperature.source} */) || "nasa_gibs"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -1867,7 +2003,11 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.true_colour.source') ?? '' /*
+              {console:layer.true_colour.source} */) || "nasa_gibs"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -1898,6 +2038,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_true_colour
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_true_colour
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.true_colour.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_true_colour
         console: weather_places
         preset: filled
@@ -1913,7 +2074,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.true_colour.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.true_colour.status}'
             show: true
@@ -1923,18 +2089,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.true_colour.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.true_colour.on
@@ -1951,7 +2122,11 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.true_colour.source') ?? '' /*
+              {console:layer.true_colour.source} */) || "nasa_gibs"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -2037,7 +2212,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.pressure.source') ?? '' /*
+              {console:layer.pressure.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -2068,6 +2247,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_pressure
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_pressure
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.pressure.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_pressure
         console: weather_places
         preset: filled
@@ -2083,7 +2283,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.pressure.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.pressure.status}'
             show: true
@@ -2093,13 +2298,18 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.pressure.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
             -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
             d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
@@ -2111,7 +2321,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.pressure.on
@@ -2128,7 +2338,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.pressure.source') ?? '' /*
+              {console:layer.pressure.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -2214,7 +2428,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.wave_height.source') ?? '' /*
+              {console:layer.wave_height.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -2245,6 +2463,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_wave_height
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_wave_height
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.wave_height.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_wave_height
         console: weather_places
         preset: filled
@@ -2260,7 +2499,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.wave_height.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.wave_height.status}'
             show: true
@@ -2270,13 +2514,18 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.wave_height.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
             -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
             d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
@@ -2288,7 +2537,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.wave_height.on
@@ -2305,7 +2554,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.wave_height.source') ?? '' /*
+              {console:layer.wave_height.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -2391,7 +2644,11 @@ cards:
           name:
             show: false
           label:
-            content: EUMETSAT
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.clouds.source') ?? '' /* {console:layer.clouds.source}
+              */) || "live_cloud_maps"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -2422,6 +2679,27 @@ cards:
           toggle: true
           default: true
       - type: custom:lcards-button
+        id: weather_places_layer_lit_clouds
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_clouds
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.clouds.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_clouds
         console: weather_places
         preset: filled
@@ -2437,7 +2715,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.clouds.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.clouds.status}'
             show: true
@@ -2447,18 +2730,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.clouds.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.clouds.on
@@ -2475,7 +2763,11 @@ cards:
           name:
             show: false
           label:
-            content: EUMETSAT
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.clouds.source') ?? '' /* {console:layer.clouds.source}
+              */) || "live_cloud_maps"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -2561,7 +2853,11 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.precipitation.source') ?? '' /*
+              {console:layer.precipitation.source} */) || "nasa_gibs"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -2592,6 +2888,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_precipitation
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_precipitation
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.precipitation.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_precipitation
         console: weather_places
         preset: filled
@@ -2607,7 +2924,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.precipitation.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.precipitation.status}'
             show: true
@@ -2617,18 +2939,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.precipitation.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.precipitation.on
@@ -2645,7 +2972,11 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.precipitation.source') ?? '' /*
+              {console:layer.precipitation.source} */) || "nasa_gibs"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -2731,7 +3062,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.radar_north_america.source') ?? '' /*
+              {console:layer.radar_north_america.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -2762,6 +3097,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_radar_north_america
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_radar_north_america
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.radar_north_america.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_radar_north_america
         console: weather_places
         preset: filled
@@ -2777,7 +3133,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.radar_north_america.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.radar_north_america.status}'
             show: true
@@ -2787,18 +3148,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.radar_north_america.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.radar_north_america.on
@@ -2815,7 +3181,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.radar_north_america.source') ?? '' /*
+              {console:layer.radar_north_america.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -2901,7 +3271,10 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.wind.source') ?? '' /* {console:layer.wind.source} */)
+              || "eccc"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -2932,6 +3305,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_wind
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_wind
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.wind.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_wind
         console: weather_places
         preset: filled
@@ -2947,7 +3341,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.wind.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.wind.status}'
             show: true
@@ -2957,13 +3356,18 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.wind.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
             -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
             d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
@@ -2975,7 +3379,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.wind.on
@@ -2992,7 +3396,10 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.wind.source') ?? '' /* {console:layer.wind.source} */)
+              || "eccc"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -3078,7 +3485,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.air_quality.source') ?? '' /*
+              {console:layer.air_quality.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -3109,6 +3520,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_air_quality
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_air_quality
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.air_quality.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_air_quality
         console: weather_places
         preset: filled
@@ -3124,7 +3556,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.air_quality.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.air_quality.status}'
             show: true
@@ -3134,13 +3571,18 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.air_quality.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
             -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
             d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
@@ -3152,7 +3594,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.air_quality.on
@@ -3169,7 +3611,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.air_quality.source') ?? '' /*
+              {console:layer.air_quality.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -3229,7 +3675,7 @@ cards:
           name:
             show: false
           label:
-            content: RADAR
+            content: RADAR, SNOW
             show: true
             position: center-left
             font_size: 20
@@ -3255,7 +3701,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.radar_snow_north_america.source') ?? '' /*
+              {console:layer.radar_snow_north_america.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -3286,6 +3736,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_radar_snow_north_america
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_radar_snow_north_america
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.radar_snow_north_america.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_radar_snow_north_america
         console: weather_places
         preset: filled
@@ -3296,12 +3767,17 @@ cards:
           name:
             show: false
           label:
-            content: RADAR
+            content: RADAR, SNOW
             show: true
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.radar_snow_north_america.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.radar_snow_north_america.status}'
             show: true
@@ -3311,18 +3787,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.radar_snow_north_america.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.radar_snow_north_america.on
@@ -3339,7 +3820,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.radar_snow_north_america.source') ?? '' /*
+              {console:layer.radar_snow_north_america.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -3425,7 +3910,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.lightning_canada.source') ?? '' /*
+              {console:layer.lightning_canada.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -3456,6 +3945,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_lightning_canada
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_lightning_canada
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.lightning_canada.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_lightning_canada
         console: weather_places
         preset: filled
@@ -3471,7 +3981,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.lightning_canada.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.lightning_canada.status}'
             show: true
@@ -3481,18 +3996,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.lightning_canada.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.lightning_canada.on
@@ -3509,7 +4029,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.lightning_canada.source') ?? '' /*
+              {console:layer.lightning_canada.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -3595,7 +4119,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.cloud_forecast.source') ?? '' /*
+              {console:layer.cloud_forecast.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -3626,6 +4154,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_cloud_forecast
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_cloud_forecast
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.cloud_forecast.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_cloud_forecast
         console: weather_places
         preset: filled
@@ -3641,7 +4190,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.cloud_forecast.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.cloud_forecast.status}'
             show: true
@@ -3651,13 +4205,18 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.cloud_forecast.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
             -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
             d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
@@ -3669,7 +4228,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.cloud_forecast.on
@@ -3686,7 +4245,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.cloud_forecast.source') ?? '' /*
+              {console:layer.cloud_forecast.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -3772,7 +4335,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.precipitation_forecast.source') ?? '' /*
+              {console:layer.precipitation_forecast.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -3803,6 +4370,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_precipitation_forecast
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_precipitation_forecast
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.precipitation_forecast.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_precipitation_forecast
         console: weather_places
         preset: filled
@@ -3818,7 +4406,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.precipitation_forecast.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.precipitation_forecast.status}'
             show: true
@@ -3828,13 +4421,18 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.precipitation_forecast.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><path d="M51 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M55 66l2
             -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M59 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path
             d="M63 66l2 -8h1.6l-2 8z" style="fill:var(--primary-background-color)"/><path d="M67 66l2 -8h1.6l-2 8z"
@@ -3846,7 +4444,7 @@ cards:
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.precipitation_forecast.on
@@ -3863,7 +4461,11 @@ cards:
           name:
             show: false
           label:
-            content: ECCC
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.precipitation_forecast.source') ?? '' /*
+              {console:layer.precipitation_forecast.source} */) || "eccc"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -3949,7 +4551,10 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.fires.source') ?? '' /* {console:layer.fires.source} */)
+              || "nasa_gibs"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -3980,6 +4585,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_fires
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_fires
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.fires.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_fires
         console: weather_places
         preset: filled
@@ -3995,7 +4621,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.fires.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.fires.status}'
             show: true
@@ -4005,18 +4636,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.fires.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.fires.on
@@ -4033,7 +4669,10 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.fires.source') ?? '' /* {console:layer.fires.source} */)
+              || "nasa_gibs"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -4119,7 +4758,10 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.sea_ice.source') ?? '' /* {console:layer.sea_ice.source}
+              */) || "nasa_gibs"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -4150,6 +4792,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_sea_ice
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_sea_ice
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.sea_ice.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_sea_ice
         console: weather_places
         preset: filled
@@ -4165,7 +4828,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.sea_ice.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.sea_ice.status}'
             show: true
@@ -4175,18 +4843,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.sea_ice.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.sea_ice.on
@@ -4203,7 +4876,10 @@ cards:
           name:
             show: false
           label:
-            content: NASA
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.sea_ice.source') ?? '' /* {console:layer.sea_ice.source}
+              */) || "nasa_gibs"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -4289,7 +4965,10 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.snow.source') ?? '' /* {console:layer.snow.source} */)
+              || "cloudy_marble"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -4320,6 +4999,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_snow
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_snow
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.snow.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_snow
         console: weather_places
         preset: filled
@@ -4335,7 +5035,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.snow.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.snow.status}'
             show: true
@@ -4345,18 +5050,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.snow.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.snow.on
@@ -4373,7 +5083,10 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.snow.source') ?? '' /* {console:layer.snow.source} */)
+              || "cloudy_marble"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -4459,7 +5172,11 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.water_vapour.source') ?? '' /*
+              {console:layer.water_vapour.source} */) || "cloudy_marble"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -4490,6 +5207,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_water_vapour
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_water_vapour
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.water_vapour.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_water_vapour
         console: weather_places
         preset: filled
@@ -4505,7 +5243,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.water_vapour.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.water_vapour.status}'
             show: true
@@ -4515,18 +5258,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.water_vapour.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.water_vapour.on
@@ -4543,7 +5291,11 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.water_vapour.source') ?? '' /*
+              {console:layer.water_vapour.source} */) || "cloudy_marble"; return
+              ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ?? s.replace(/_/g, '
+              ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -4629,7 +5381,10 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.smoke.source') ?? '' /* {console:layer.smoke.source} */)
+              || "cloudy_marble"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -4660,6 +5415,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_smoke
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_smoke
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.smoke.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_smoke
         console: weather_places
         preset: filled
@@ -4675,7 +5451,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.smoke.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.smoke.status}'
             show: true
@@ -4685,18 +5466,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.smoke.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.smoke.on
@@ -4713,7 +5499,10 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.smoke.source') ?? '' /* {console:layer.smoke.source} */)
+              || "cloudy_marble"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -4799,7 +5588,10 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.dust.source') ?? '' /* {console:layer.dust.source} */)
+              || "cloudy_marble"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--lcars-card-top-text, var(--primary-text-color))
@@ -4830,6 +5622,27 @@ cards:
           toggle: true
           default: false
       - type: custom:lcards-button
+        id: weather_places_layer_lit_dust
+        console: weather_places
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: B_dust
+        text:
+          name:
+            show: false
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: layer.dust.state
+                  held: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  nodata: color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-medium-light)) 55%, var(--primary-background-color, black))
+                  default: theme:colors.card.buttonOn
+        tap_action:
+          action: none
+      - type: custom:lcards-button
         id: weather_places_layer_on_dust
         console: weather_places
         preset: filled
@@ -4845,7 +5658,12 @@ cards:
             position: top-left
             font_size: 20
             fit: true
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.dust.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
           status:
             content: '{console:layer.dust.status}'
             show: true
@@ -4855,18 +5673,23 @@ cards:
               bottom: 20
             fit:
               min_font_size: 11
-            color: var(--lcars-ui-tertiary-text, black)
+            color:
+              map_range:
+                key: layer.dust.state
+                held: var(--primary-text-color)
+                nodata: var(--primary-text-color)
+                default: var(--lcars-ui-tertiary-text, black)
         svg:
           viewBox: 0 0 100 72
           preserveAspectRatio: none
           content: >-
-            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect width="100" height="72" style="fill:theme:colors.card.buttonOn"/><rect x="4" y="58"
-            width="92" height="8" style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
+            <svg viewBox="0 0 100 72" preserveAspectRatio="none"><rect x="4" y="58" width="92" height="8"
+            style="fill:var(--primary-background-color);opacity:0.25"/><rect x="4" y="58" width="46" height="8"
             style="fill:var(--primary-background-color)"/><rect x="49.5" y="55" width="1.2" height="14" style="fill:var(--primary-text-color)"/></svg>
         style:
           card:
             color:
-              background: theme:colors.card.buttonOn
+              background: transparent
         tap_action:
           action: set-state
           key: layer.dust.on
@@ -4883,7 +5706,10 @@ cards:
           name:
             show: false
           label:
-            content: MARBLE
+            content: >-
+              [[[ const s = String(window.lcards?.core?.consoleStateService?.get(config.console, 'layer.dust.source') ?? '' /* {console:layer.dust.source} */)
+              || "cloudy_marble"; return ({"nasa_gibs":"NASA","eccc":"ECCC","live_cloud_maps":"EUMETSAT","cloudy_marble":"MARBLE","alerts_canada":"ECCC"})[s] ??
+              s.replace(/_/g, ' ').toUpperCase(); ]]]
             position: center
             font_size: 16
             color: var(--primary-text-color)
@@ -5076,7 +5902,9 @@ cards:
           name:
             show: false
           label:
-            content: CANADA · {console:alert.feeds.alerts_canada.count}
+            content: >-
+              [[[ return "CANADA · " + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_canada.count') ?? '' /*
+              {console:alert.feeds.alerts_canada.count} */) || '-'); ]]]
             show: true
             position: center-left
             font_size: 20
@@ -5096,6 +5924,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: alerts.alerts_canada.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_canada.on
@@ -5148,7 +5985,9 @@ cards:
           name:
             show: false
           label:
-            content: GERMANY · {console:alert.feeds.alerts_germany.count}
+            content: >-
+              [[[ return "GERMANY · " + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_germany.count') ?? '' /*
+              {console:alert.feeds.alerts_germany.count} */) || '-'); ]]]
             show: true
             position: center-left
             font_size: 20
@@ -5168,6 +6007,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: alerts.alerts_germany.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_germany.on
@@ -5220,7 +6068,9 @@ cards:
           name:
             show: false
           label:
-            content: NORWAY · {console:alert.feeds.alerts_norway.count}
+            content: >-
+              [[[ return "NORWAY · " + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_norway.count') ?? '' /*
+              {console:alert.feeds.alerts_norway.count} */) || '-'); ]]]
             show: true
             position: center-left
             font_size: 20
@@ -5240,6 +6090,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: alerts.alerts_norway.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_norway.on
@@ -5292,7 +6151,9 @@ cards:
           name:
             show: false
           label:
-            content: UNITED STATES · {console:alert.feeds.alerts_united_states.count}
+            content: >-
+              [[[ return "UNITED STATES · " + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_united_states.count') ??
+              '' /* {console:alert.feeds.alerts_united_states.count} */) || '-'); ]]]
             show: true
             position: center-left
             font_size: 20
@@ -5312,6 +6173,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: alerts.alerts_united_states.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_united_states.on
@@ -5364,7 +6234,9 @@ cards:
           name:
             show: false
           label:
-            content: OTHER FEEDS · {console:alert.feeds.enabled.count}
+            content: >-
+              [[[ return "OTHER FEEDS · " + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.enabled.count') ?? '' /*
+              {console:alert.feeds.enabled.count} */) || '-'); ]]]
             show: true
             position: center-left
             font_size: 20
@@ -5384,6 +6256,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: alerts.enabled.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: alerts.enabled.on
@@ -5482,6 +6363,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: events.lcards_demo_lightning.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: events.lcards_demo_lightning.on
@@ -5580,6 +6470,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: events.blitzortung.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: events.blitzortung.on
@@ -5652,6 +6551,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: trackers.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: trackers.on
@@ -5688,6 +6596,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: places.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: places.on
@@ -5724,6 +6641,15 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
+          border:
+            width: 2
+            color:
+              map_range:
+                key: cards.on
+                active: var(--primary-text-color)
+                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                default: var(--primary-text-color)
+            radius: 0
         tap_action:
           action: set-state
           key: cards.on
@@ -6030,8 +6956,10 @@ cards:
                   return Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) % 8] :
                   String(b); ]]]
                 show: true
-                position: center
+                position: center-left
                 font_size: 20
+                padding:
+                  left: 79
                 color: base(var(--lcars-orange, var(--lcards-orange-medium)))
               gusts:
                 content: >-
@@ -6153,8 +7081,10 @@ cards:
                       ''; return Number.isFinite(Number(b)) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((Number(b) % 360) + 360) % 360) / 45) %
                       8] : String(b); ]]]
                     show: true
-                    position: center
+                    position: center-left
                     font_size: 20
+                    padding:
+                      left: 79
                     color: base(var(--lcars-orange, var(--lcards-orange-medium)))
                   gusts:
                     content: >-
@@ -7952,9 +8882,10 @@ cards:
         fit: true
       more:
         content: >-
-          [[[ const until = String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.place.until') ?? '' /* {console:alert.place.until} */);
-          return '{console:alert.place.count} OVER ' + (entity && String(entity.entity_id).startsWith('weather.place_') ?
-          String(entity.attributes.friendly_name).toUpperCase() : '{console:place.name}') + (until ? ' · UNTIL ' + until : '') + ' ▸'; ]]]
+          [[[ const n = String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.place.count') ?? '' /* {console:alert.place.count} */),
+          until = String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.place.until') ?? '' /* {console:alert.place.until} */); return (n
+          ? n + ' OVER ' : '') + (entity && String(entity.entity_id).startsWith('weather.place_') ? String(entity.attributes.friendly_name).toUpperCase() :
+          '{console:place.name}') + (until ? ' · UNTIL ' + until : '') + ' ▸'; ]]]
         show: true
         position: center-right
         font_size: 16
@@ -7968,7 +8899,7 @@ cards:
               between:1.5:2.5: base(var(--lcars-orange, var(--lcards-orange-medium)))
               between:0.5:1.5: base(var(--lcars-yellow, var(--lcards-yellow-medium)))
               below:0.5: theme:colors.ui.secondary
-              default: theme:colors.ui.secondary
+              default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
     tap_action:
       action: set-state
       values:
@@ -7991,6 +8922,7 @@ cards:
           smooth: 250
     camera:
       pan: ground
+      reset_after: 300
       view:
         key: view.level
         default: 0
@@ -8062,6 +8994,9 @@ cards:
     backdrop:
       stars:
         count: 1000
+    legend:
+      position: center-right
+      height: 240
     source_tags:
       mode: sources
       font_size: 16
@@ -17854,7 +18789,7 @@ cards:
               color: var(--lcars-ui-primary, var(--lcards-gray))
               opacity: 0.6
               label:
-                text: RADAR
+                text: RADAR, SNOW
       - type: custom:lcards-slider
         id: weather_places_lane_lightning_canada
         console: weather_places
@@ -18412,8 +19347,8 @@ cards:
       grid-gap: 4px
       grid-template-columns: repeat(12, minmax(0, 1fr))
       grid-template-rows: >-
-        48px minmax(52px, 1fr) minmax(52px, 1fr) 6px minmax(52px, 1fr) 6px minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px,
-        1fr) 6px 58px minmax(0, 4fr) 6px minmax(52px, 1fr) 34px
+        48px minmax(48px, 1fr) minmax(48px, 1fr) 6px minmax(48px, 1fr) 6px minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px, 1fr) minmax(48px,
+        1fr) 6px 58px minmax(0, 4fr) 6px minmax(48px, 1fr) clamp(12px, 16% - 102px, 34px)
       grid-template-areas: |-
         "cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t cap_t"
         "c_layers c_layers c_layers c_layers c_layers d_layers d_layers d_layers d_layers d_layers d_layers d_layers"
@@ -18540,31 +19475,26 @@ cards:
           - type: custom:lcards-button
             id: weather_places_drawer_layers_close
             console: weather_places
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: s_open
             text:
+              name:
+                show: false
               label:
                 content: LAYERS
                 show: true
                 position: bottom-right
                 font_size: 20
-                color:
-                  map_range:
-                    key: drawer.layers
-                    active: var(--lcars-ui-tertiary-text, black)
-                    inactive: var(--lcars-ui-secondary-text, black)
-                    default: var(--lcars-ui-secondary-text, black)
+                color: theme:colors.card.buttonOn
             style:
               card:
                 color:
-                  background:
-                    map_range:
-                      key: drawer.layers
-                      active: theme:colors.card.buttonOn
-                      inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                      default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  background: var(--primary-background-color, black)
+              border:
+                color: theme:colors.card.buttonOn
+                radius: 0
             tap_action:
               action: set-state
               key: drawer.layers
@@ -18669,31 +19599,26 @@ cards:
           - type: custom:lcards-button
             id: weather_places_drawer_marks_close
             console: weather_places
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: s_open
             text:
+              name:
+                show: false
               label:
                 content: MARKS
                 show: true
                 position: bottom-right
                 font_size: 20
-                color:
-                  map_range:
-                    key: drawer.marks
-                    active: var(--lcars-ui-tertiary-text, black)
-                    inactive: var(--lcars-ui-secondary-text, black)
-                    default: var(--lcars-ui-secondary-text, black)
+                color: theme:colors.card.buttonOn
             style:
               card:
                 color:
-                  background:
-                    map_range:
-                      key: drawer.marks
-                      active: theme:colors.card.buttonOn
-                      inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                      default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  background: var(--primary-background-color, black)
+              border:
+                color: theme:colors.card.buttonOn
+                radius: 0
             tap_action:
               action: set-state
               key: drawer.marks
@@ -18789,31 +19714,26 @@ cards:
           - type: custom:lcards-button
             id: weather_places_drawer_place_close
             console: weather_places
-            preset: filled
+            preset: outline
             min_height: 0
             view_layout:
               grid-area: s_open
             text:
+              name:
+                show: false
               label:
                 content: PLACES
                 show: true
                 position: bottom-right
                 font_size: 20
-                color:
-                  map_range:
-                    key: drawer.place
-                    active: var(--lcars-ui-tertiary-text, black)
-                    inactive: var(--lcars-ui-secondary-text, black)
-                    default: var(--lcars-ui-secondary-text, black)
+                color: theme:colors.card.buttonOn
             style:
               card:
                 color:
-                  background:
-                    map_range:
-                      key: drawer.place
-                      active: theme:colors.card.buttonOn
-                      inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                      default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  background: var(--primary-background-color, black)
+              border:
+                color: theme:colors.card.buttonOn
+                radius: 0
             tap_action:
               action: set-state
               key: drawer.place
@@ -18827,7 +19747,7 @@ cards:
           grid-area: c_alert
         text:
           label:
-            content: '{console:alert.count}'
+            content: '[[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, ''alert.count'') ?? '''' /* {console:alert.count} */) || ''-''); ]]]'
             show: true
             x_percent: 50
             y_percent: 53.9
@@ -18927,15 +19847,11 @@ cards:
                   map_range:
                     key: alert.count
                     non_zero: base(colors.status.error)
-                    default: var(--primary-background-color, black)
+                    default: theme:colors.card.buttonOn
             style:
               card:
                 color:
-                  background:
-                    map_range:
-                      key: alert.count
-                      non_zero: var(--primary-background-color, black)
-                      default: theme:colors.card.buttonOn
+                  background: var(--primary-background-color, black)
               border:
                 color:
                   map_range:
@@ -19281,8 +20197,9 @@ cards:
                   max_lines: 1
                   min_font_size: 16
               count:
-                content: '{console:alert.feeds.alerts_canada.count}'
-                show: true
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_canada.count') ?? '' /*
+                  {console:alert.feeds.alerts_canada.count} */) || '-'); ]]]
                 position: center-right
                 font_size: 16
                 color:
@@ -19292,6 +20209,45 @@ cards:
                     default: var(--primary-text-color)
                 padding:
                   right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_canada.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: true
+                      default: true
+              count_hidden:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_canada.count') ?? '' /*
+                  {console:alert.feeds.alerts_canada.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_canada.on
+                      state: false
+                      default: false
+              count_unmarked:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_canada.count') ?? '' /*
+                  {console:alert.feeds.alerts_canada.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_canada.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: false
+                      default: false
             style:
               card:
                 color:
@@ -19341,8 +20297,9 @@ cards:
                   max_lines: 1
                   min_font_size: 16
               count:
-                content: '{console:alert.feeds.alerts_germany.count}'
-                show: true
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_germany.count') ?? '' /*
+                  {console:alert.feeds.alerts_germany.count} */) || '-'); ]]]
                 position: center-right
                 font_size: 16
                 color:
@@ -19352,6 +20309,45 @@ cards:
                     default: var(--primary-text-color)
                 padding:
                   right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_germany.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: true
+                      default: true
+              count_hidden:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_germany.count') ?? '' /*
+                  {console:alert.feeds.alerts_germany.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_germany.on
+                      state: false
+                      default: false
+              count_unmarked:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_germany.count') ?? '' /*
+                  {console:alert.feeds.alerts_germany.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_germany.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: false
+                      default: false
             style:
               card:
                 color:
@@ -19401,8 +20397,9 @@ cards:
                   max_lines: 1
                   min_font_size: 16
               count:
-                content: '{console:alert.feeds.alerts_norway.count}'
-                show: true
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_norway.count') ?? '' /*
+                  {console:alert.feeds.alerts_norway.count} */) || '-'); ]]]
                 position: center-right
                 font_size: 16
                 color:
@@ -19412,6 +20409,45 @@ cards:
                     default: var(--primary-text-color)
                 padding:
                   right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_norway.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: true
+                      default: true
+              count_hidden:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_norway.count') ?? '' /*
+                  {console:alert.feeds.alerts_norway.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_norway.on
+                      state: false
+                      default: false
+              count_unmarked:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_norway.count') ?? '' /*
+                  {console:alert.feeds.alerts_norway.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_norway.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: false
+                      default: false
             style:
               card:
                 color:
@@ -19461,8 +20497,9 @@ cards:
                   max_lines: 1
                   min_font_size: 16
               count:
-                content: '{console:alert.feeds.alerts_united_states.count}'
-                show: true
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_united_states.count') ?? '' /*
+                  {console:alert.feeds.alerts_united_states.count} */) || '-'); ]]]
                 position: center-right
                 font_size: 16
                 color:
@@ -19472,6 +20509,45 @@ cards:
                     default: var(--primary-text-color)
                 padding:
                   right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_united_states.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: true
+                      default: true
+              count_hidden:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_united_states.count') ?? '' /*
+                  {console:alert.feeds.alerts_united_states.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_united_states.on
+                      state: false
+                      default: false
+              count_unmarked:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.alerts_united_states.count') ?? '' /*
+                  {console:alert.feeds.alerts_united_states.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.alerts_united_states.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: false
+                      default: false
             style:
               card:
                 color:
@@ -19521,8 +20597,9 @@ cards:
                   max_lines: 1
                   min_font_size: 16
               count:
-                content: '{console:alert.feeds.enabled.count}'
-                show: true
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.enabled.count') ?? '' /*
+                  {console:alert.feeds.enabled.count} */) || '-'); ]]]
                 position: center-right
                 font_size: 16
                 color:
@@ -19532,6 +20609,45 @@ cards:
                     default: var(--primary-text-color)
                 padding:
                   right: 8
+                show:
+                  when:
+                    - key: alerts.enabled.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: true
+                      default: true
+              count_hidden:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.enabled.count') ?? '' /*
+                  {console:alert.feeds.enabled.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.enabled.on
+                      state: false
+                      default: false
+              count_unmarked:
+                content: >-
+                  [[[ return (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.feeds.enabled.count') ?? '' /*
+                  {console:alert.feeds.enabled.count} */) || '-'); ]]]
+                position: center-right
+                font_size: 16
+                color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                padding:
+                  right: 8
+                show:
+                  when:
+                    - key: alerts.enabled.on
+                      state: true
+                      default: true
+                    - key: marks.on
+                      state: false
+                      default: false
             style:
               card:
                 color:
@@ -21216,6 +22332,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
@@ -21302,6 +22420,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['apparent_temperature'] : undefined; if (a ===
@@ -21388,6 +22508,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['dew_point'] : undefined; if (a === undefined ||
@@ -21473,6 +22595,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation_probability'] : undefined; if (a
@@ -21558,6 +22682,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation'] : undefined; if (a === undefined
@@ -21644,6 +22770,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_speed'] : undefined; if (a === undefined ||
@@ -21738,6 +22866,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_gust_speed'] : undefined; if (a ===
@@ -21824,6 +22954,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['humidity'] : undefined; if (a === undefined || a
@@ -21909,6 +23041,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a ===
@@ -21994,6 +23128,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['pressure'] : undefined; if (a === undefined || a
@@ -22087,6 +23223,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['visibility'] : undefined; if (a === undefined ||
@@ -22172,6 +23310,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['uv_index'] : undefined; if (a === undefined || a
@@ -22256,6 +23396,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['air_quality'] : undefined; if (a === undefined
@@ -22340,6 +23482,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['rain_rate'] : undefined; if (a === undefined ||
@@ -22426,6 +23570,8 @@ cards:
                         above:0: theme:colors.card.buttonOn
                         zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['snow_rate'] : undefined; if (a === undefined ||
@@ -24635,6 +25781,8 @@ cards:
                     padding:
                       left: 13
                     color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
@@ -24743,6 +25891,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['apparent_temperature'] : undefined; if (a
@@ -24824,6 +25974,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['apparent_temperature'] : undefined; if (a
@@ -24932,6 +26084,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['dew_point'] : undefined; if (a === undefined
@@ -25013,6 +26167,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['dew_point'] : undefined; if (a === undefined
@@ -25089,6 +26245,8 @@ cards:
                     padding:
                       left: 13
                     color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation_probability'] : undefined; if (a
@@ -25164,6 +26322,8 @@ cards:
                     padding:
                       left: 13
                     color: theme:colors.card.buttonOn
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation'] : undefined; if (a === undefined
@@ -25272,6 +26432,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: theme:colors.card.buttonOn
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_speed'] : undefined; if (a ===
@@ -25362,6 +26524,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_speed'] : undefined; if (a ===
@@ -25479,6 +26643,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_gust_speed'] : undefined; if (a ===
@@ -25560,6 +26726,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_gust_speed'] : undefined; if (a ===
@@ -25668,6 +26836,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['humidity'] : undefined; if (a === undefined
@@ -25748,6 +26918,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['humidity'] : undefined; if (a === undefined
@@ -25855,6 +27027,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a ===
@@ -25935,6 +27109,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a ===
@@ -26042,6 +27218,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['pressure'] : undefined; if (a === undefined
@@ -26131,6 +27309,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['pressure'] : undefined; if (a === undefined
@@ -26247,6 +27427,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['visibility'] : undefined; if (a ===
@@ -26328,6 +27510,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['visibility'] : undefined; if (a ===
@@ -26436,6 +27620,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['uv_index'] : undefined; if (a === undefined
@@ -26515,6 +27701,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['uv_index'] : undefined; if (a === undefined
@@ -26621,6 +27809,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['air_quality'] : undefined; if (a ===
@@ -26700,6 +27890,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['air_quality'] : undefined; if (a ===
@@ -26806,6 +27998,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['rain_rate'] : undefined; if (a === undefined
@@ -26887,6 +28081,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['rain_rate'] : undefined; if (a === undefined
@@ -26995,6 +28191,8 @@ cards:
                             above:0: theme:colors.card.buttonOn
                             zero: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                             default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['snow_rate'] : undefined; if (a === undefined
@@ -27076,6 +28274,8 @@ cards:
                         padding:
                           left: 13
                         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                        fit:
+                          max_lines: 1
                       value:
                         content: >-
                           [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['snow_rate'] : undefined; if (a === undefined
@@ -27247,6 +28447,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
@@ -27361,6 +28563,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['apparent_temperature'] : undefined; if (a ===
@@ -27475,6 +28679,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['dew_point'] : undefined; if (a === undefined ||
@@ -27588,6 +28794,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation_probability'] : undefined; if (a
@@ -27701,6 +28909,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation'] : undefined; if (a === undefined
@@ -27815,6 +29025,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_speed'] : undefined; if (a === undefined ||
@@ -27937,6 +29149,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_gust_speed'] : undefined; if (a ===
@@ -28051,6 +29265,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['humidity'] : undefined; if (a === undefined || a
@@ -28164,6 +29380,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a ===
@@ -28277,6 +29495,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['pressure'] : undefined; if (a === undefined || a
@@ -28398,6 +29618,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['visibility'] : undefined; if (a === undefined ||
@@ -28511,6 +29733,8 @@ cards:
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['uv_index'] : undefined; if (a === undefined || a
@@ -28623,6 +29847,8 @@ cards:
                         uv_index: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['air_quality'] : undefined; if (a === undefined
@@ -28735,6 +29961,8 @@ cards:
                         uv_index: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         snow_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['rain_rate'] : undefined; if (a === undefined ||
@@ -28849,6 +30077,8 @@ cards:
                         uv_index: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         air_quality: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                         rain_rate: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['snow_rate'] : undefined; if (a === undefined ||
@@ -29022,6 +30252,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['temperature'] : undefined; if (a === undefined
@@ -29098,6 +30330,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['apparent_temperature'] : undefined; if (a ===
@@ -29174,6 +30408,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['dew_point'] : undefined; if (a === undefined ||
@@ -29249,6 +30485,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation_probability'] : undefined; if (a
@@ -29324,6 +30562,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['precipitation'] : undefined; if (a === undefined
@@ -29400,6 +30640,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_speed'] : undefined; if (a === undefined ||
@@ -29484,6 +30726,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['wind_gust_speed'] : undefined; if (a ===
@@ -29560,6 +30804,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['humidity'] : undefined; if (a === undefined || a
@@ -29635,6 +30881,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['cloud_coverage'] : undefined; if (a ===
@@ -29710,6 +30958,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['pressure'] : undefined; if (a === undefined || a
@@ -29793,6 +31043,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['visibility'] : undefined; if (a === undefined ||
@@ -29868,6 +31120,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['uv_index'] : undefined; if (a === undefined || a
@@ -29942,6 +31196,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['air_quality'] : undefined; if (a === undefined
@@ -30016,6 +31272,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['rain_rate'] : undefined; if (a === undefined ||
@@ -30092,6 +31350,8 @@ cards:
                     padding:
                       left: 13
                     color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                    fit:
+                      max_lines: 1
                   value:
                     content: >-
                       [[[ const at = entity && entity.attributes ? entity.attributes : null; const a = at ? at['snow_rate'] : undefined; if (a === undefined ||
@@ -30323,7 +31583,7 @@ cards:
                 minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr)
                 minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr)
                 minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr)
-                minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr)
+                minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr) minmax(72px, 1fr)
               grid-template-areas: |-
                 ". own_1"
                 ". own_2"
@@ -30387,7 +31647,80 @@ cards:
                 "t_rain_rate j_rain_rate"
                 "b_rain_rate p_rain_rate"
                 "b_rain_rate p_snow_rate"
+                ". none"
               areas:
+                none:
+                  visible:
+                    when:
+                      - key: deck.temperature
+                        state: false
+                        default: false
+                      - key: deck.feels_like
+                        state: false
+                        default: true
+                      - key: deck.dew_point
+                        state: false
+                        default: true
+                      - key: deck.precipitation_chance
+                        state: false
+                        default: false
+                      - key: deck.precipitation
+                        state: false
+                        default: true
+                      - key: deck.wind
+                        state: false
+                        default: false
+                      - key: deck.gusts
+                        state: false
+                        default: true
+                      - key: deck.humidity
+                        state: false
+                        default: true
+                      - key: deck.cloud
+                        state: false
+                        default: true
+                      - key: deck.pressure
+                        state: false
+                        default: true
+                      - key: deck.visibility
+                        state: false
+                        default: true
+                      - key: deck.uv
+                        state: false
+                        default: true
+                      - key: deck.air_quality
+                        state: false
+                        default: true
+                      - key: deck.rain_rate
+                        state: false
+                        default: true
+                      - key: deck.snow_rate
+                        state: false
+                        default: true
+                      - key: deck.own.1
+                        state: false
+                        default: true
+                      - key: deck.own.2
+                        state: false
+                        default: true
+                      - key: deck.own.3
+                        state: false
+                        default: true
+                      - key: deck.own.4
+                        state: false
+                        default: true
+                      - key: deck.own.5
+                        state: false
+                        default: true
+                      - key: deck.own.6
+                        state: false
+                        default: true
+                      - key: deck.own.7
+                        state: false
+                        default: true
+                      - key: deck.own.8
+                        state: false
+                        default: true
                 p_snow_rate:
                   visible:
                     when:
@@ -36623,6 +37956,24 @@ cards:
                       action: set-state
                       key: deck.split.rain_rate
                       value: false
+              - type: custom:lcards-button
+                id: weather_places_panes_none
+                console: weather_places
+                preset: text-only
+                min_height: 0
+                view_layout:
+                  grid-area: none
+                tap_action:
+                  action: none
+                text:
+                  name:
+                    show: false
+                  label:
+                    content: PICK A READING
+                    show: true
+                    position: center
+                    font_size: 20
+                    color: var(--primary-text-color)
           - type: custom:lcards-button
             id: weather_places_shown
             console: weather_places
@@ -36827,11 +38178,12 @@ cards:
                 layout:
                   grid-gap: 0px
                   grid-template-columns: minmax(0, 1fr)
-                  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+                  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
                   grid-template-areas: |-
                     "landscape"
                     "skyline"
                     "unrecorded"
+                    "short"
                   areas:
                     landscape:
                       visible:
@@ -36841,6 +38193,9 @@ cards:
                             default: false
                           - key: deck.data.days
                             above: 0.5
+                            default: true
+                          - key: deck.data.days.from_h
+                            below: -48
                             default: true
                           - key: deck.reading.form
                             state: landscape
@@ -36854,6 +38209,9 @@ cards:
                           - key: deck.data.days
                             above: 0.5
                             default: true
+                          - key: deck.data.days.from_h
+                            below: -48
+                            default: true
                           - key: deck.reading.form
                             state: skyline
                             default: false
@@ -36863,6 +38221,15 @@ cards:
                           key: deck.data.days
                           below: 0.5
                           default: false
+                    short:
+                      visible:
+                        when:
+                          - key: deck.data.days
+                            above: 0.5
+                            default: true
+                          - key: deck.data.days.from_h
+                            at_least: -48
+                            default: false
                 cards:
                   - type: custom:lcards-chart
                     id: weather_places_chart_history_landscape
@@ -36898,6 +38265,7 @@ cards:
                         group_by:
                           func: avg
                           duration: 1h
+                          fill: 'null'
                   - type: custom:lcards-chart
                     id: weather_places_chart_history_skyline
                     console: weather_places
@@ -36932,6 +38300,7 @@ cards:
                         group_by:
                           func: avg
                           duration: 1h
+                          fill: 'null'
                   - type: custom:lcards-button
                     id: weather_places_unrecorded
                     console: weather_places
@@ -36946,6 +38315,29 @@ cards:
                         show: false
                       label:
                         content: NOT RECORDED FOR THIS PLACE
+                        show: true
+                        position: top-left
+                        font_size: 16
+                        color: var(--primary-text-color)
+                        padding:
+                          top: 12
+                  - type: custom:lcards-button
+                    id: weather_places_short
+                    console: weather_places
+                    preset: text-only
+                    min_height: 0
+                    view_layout:
+                      grid-area: short
+                    tap_action:
+                      action: none
+                    text:
+                      name:
+                        show: false
+                      label:
+                        content: >-
+                          [[[ const d = new Date(Date.now() + Number(String(window.lcards?.core?.consoleStateService?.get(config.console,
+                          'deck.data.days.from_h') ?? '' /* {console:deck.data.days.from_h} */)) * 3600000); return 'RECORD BEGAN ' + ['SUN', 'MON', 'TUE',
+                          'WED', 'THU', 'FRI', 'SAT'][d.getDay()] + ' ' + d.getDate() + ': A WEEK NEEDS THREE DAYS'; ]]]
                         show: true
                         position: top-left
                         font_size: 16
@@ -37360,7 +38752,13 @@ cards:
               name:
                 show: false
               label:
-                content: '{console:alert.count} IN FORCE · {console:alert.place.count} OVER THE PLACE'
+                content: >-
+                  [[[ const waiting = Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.waiting') ?? '' /*
+                  {console:alert.waiting} */)) || 0; return (Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'time.offset_h') ?? ''
+                  /* {console:time.offset_h} */)) < -0.1) ? 'NOT RECORDED · THESE HAD BEGUN' :
+                  (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.count') ?? '' /* {console:alert.count} */) || '-') + ' IN FORCE ·
+                  ' + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.place.count') ?? '' /* {console:alert.place.count} */) ||
+                  '-') + ' OVER THE PLACE' + (waiting > 0 ? ' · ' + waiting + ' NOT PLACED YET' : ''); ]]]
                 position: bottom-left
                 font_size: 16
                 color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
@@ -37373,7 +38771,13 @@ cards:
                       state: ''
                       default: true
               on_map:
-                content: '{console:alert.list.total} ON THE MAP · {console:alert.count} IN FORCE'
+                content: >-
+                  [[[ const waiting = Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.waiting') ?? '' /*
+                  {console:alert.waiting} */)) || 0; return (Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'time.offset_h') ?? ''
+                  /* {console:time.offset_h} */)) < -0.1) ? 'NOT RECORDED · THESE HAD BEGUN' :
+                  (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.list.total') ?? '' /* {console:alert.list.total} */) || '-') + '
+                  ON THE MAP · ' + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.count') ?? '' /* {console:alert.count} */) ||
+                  '-') + ' IN FORCE' + (waiting > 0 ? ' · ' + waiting + ' NOT PLACED YET' : ''); ]]]
                 position: bottom-left
                 font_size: 16
                 color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
@@ -37386,7 +38790,13 @@ cards:
                       state: ''
                       default: true
               of_feed:
-                content: '{console:alert.list.total} OF {console:alert.count} IN FORCE'
+                content: >-
+                  [[[ const waiting = Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.waiting') ?? '' /*
+                  {console:alert.waiting} */)) || 0; return (Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'time.offset_h') ?? ''
+                  /* {console:time.offset_h} */)) < -0.1) ? 'NOT RECORDED · THESE HAD BEGUN' :
+                  (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.list.total') ?? '' /* {console:alert.list.total} */) || '-') + '
+                  OF ' + (String(window.lcards?.core?.consoleStateService?.get(config.console, 'alert.count') ?? '' /* {console:alert.count} */) || '-') + ' IN
+                  FORCE' + (waiting > 0 ? ' · ' + waiting + ' NOT PLACED YET' : ''); ]]]
                 position: bottom-left
                 font_size: 16
                 color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))

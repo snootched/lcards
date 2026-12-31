@@ -319,6 +319,7 @@ objects:
 
 - A fly-to over a long zoom moves evenly in log distance, so each factor of ten takes the same time ([Scale](./scale#one-scene-in-real-units)).
 - `camera.warp` streaks the stars and dust on every fly-to; a view's own `warp` wins. The card's `warp` key is different: it holds the scene at warp ([Effects: going to warp](./effects#going-to-warp)).
+- `reset_after` brings the camera back to its view once nobody has touched the card for that many seconds: for a display on a wall, where the next person should not find the globe as the last one left it. On a card whose `camera.view` follows a console key, writing the key the value it has (a tap on the button that is lit) flies the camera back as well.
 - `auto_rotate` pauses while you drag. Under reduced motion it stops, and a fly-to jumps instead of flying, without streaks.
 
 ```yaml live
@@ -362,6 +363,7 @@ objects:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `camera.fly_duration` | number | `1600` | How long a fly-to takes, ms |
+| `camera.reset_after` | number | - | Seconds after the last touch on the card before the camera goes back to its view (with a guided tour, the view the tour is at). Left out: it stays where it was left |
 | `camera.ease` | string | `inOutCubic` | The fly-to's easing: an anime.js easing name such as `inOutCubic`, `outQuad` or `linear` |
 | `camera.warp` | boolean / object | `false` | Every fly-to streaks the stars and dust. Or [`when`](/core/follow-an-entity#on-and-off): fly-tos streak while it holds (`entity` alone: while the entity is on). The older `entity` and `attribute` without `when` still work |
 | `camera.auto_rotate` | number | `0` | Turn round the target, degrees per second; negative turns the other way. `0` is off |

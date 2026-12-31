@@ -117,3 +117,16 @@ test('the selected card stays in view when what selected it takes room from the 
     await page.waitForTimeout(300);
     expect((await state(page)).top).toBe(0);
 });
+
+test('a narrow column (a rail): the mark is a strip over its last row, one at a time while it is low', async ({ page }) => {
+    const rows = { scroll: true, 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': Array(5).fill('minmax(32px, 1fr)').join(' '), 'grid-gap': '0px' };
+    await mount(page, rows, Array.from({ length: 5 }, () => ({ type: 'custom:cell-card' })), 110, 90);
+    // (two rows are whole over it, what is under it counts as past it)
+    await expect.poll(() => state(page)).toEqual({ left: 0, top: 0, marks: ['3 more ▾'] });
+    const strip = () => page.evaluate(() => { const m = window.__host.shadowRoot.querySelector('.scroll-mark:not([hidden])'), a = m.getBoundingClientRect(), b = document.getElementById('mount').getBoundingClientRect(); return [a.width, Math.round(b.bottom - a.bottom)]; });
+    expect(await strip()).toEqual([110, 0]);
+    await page.locator('.scroll-mark.down').click();
+    await expect.poll(async () => (await state(page)).top).toBeGreaterThan(0);
+    await page.evaluate(() => { const g = window.__host.shadowRoot.querySelector('#grid-root'); g.scrollTop = g.scrollHeight; });
+    await expect.poll(async () => (await state(page)).marks).toEqual([expect.stringMatching(/▴/)]);
+});

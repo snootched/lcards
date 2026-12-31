@@ -114,7 +114,7 @@ const SCENE_GROUPS = [
 const CAMERA_GROUPS = [
   { id: 'controls', header: 'Controls', icon: 'mdi:gesture-swipe', hint: 'How dragging, the wheel, pinching and double-taps move the camera.', keys: ['controls', 'drag', 'pan', 'zoom_to', 'wheel', 'double_tap', 'zoom_step'] },
   { id: 'buttons', header: 'On-card buttons', icon: 'mdi:gesture-tap-button', hint: 'Pan, zoom, reset and time buttons on the card.', keys: ['buttons'] },
-  { id: 'flying', header: 'Flying', icon: 'mdi:airplane', hint: 'How the camera flies to a view, point or object.', keys: ['fly_duration', 'ease', 'follow', 'warp'] },
+  { id: 'flying', header: 'Flying', icon: 'mdi:airplane', hint: 'How the camera flies to a view, point or object.', keys: ['fly_duration', 'reset_after', 'ease', 'follow', 'warp'] },
   { id: 'turning', header: 'Turning', icon: 'mdi:rotate-3d-variant', hint: 'Turn round the target on its own.', keys: ['auto_rotate'] },
   { id: 'limits', header: 'Limits', icon: 'mdi:arrow-expand-all', hint: 'How far the camera may tilt, zoom and wander.', keys: ['limits'] }
 ];

@@ -268,7 +268,7 @@ export class ChartHost {
 
   /**
    * Write the chart's own notes into its plot: the scale's range in the top right corner (over the plot when the names stand there)
-   * (style.yaxis.show_range), and, while the cursor stands past the data, where the data ends.
+   * (style.yaxis.show_range), and, while the cursor stands past the data, where the data ends; else, where a forecast ends before the chart does, when.
    * Written again only when a text or the plot's place changed.
    * @private
    */
@@ -278,9 +278,9 @@ export class ChartHost {
     const rect = notes ? this.plotRect() : null;
     /** @type {Array<Record<string, any>>} */
     const elements = [];
-    const text = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ y, /** @type {string} */ vertical, x = /** @type {any} */ (rect).x + /** @type {any} */ (rect).width - 4) => ({
+    const text = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ y, /** @type {string} */ vertical, x = /** @type {any} */ (rect).x + /** @type {any} */ (rect).width - 4, align = 'right') => ({
       id, type: 'text', silent: true, z: 6, x, y,
-      style: { text: words, fill: notes.color, font: `${notes.fontSize}px ${notes.fontFamily}`, textAlign: 'right', textVerticalAlign: vertical }
+      style: { text: words, fill: notes.color, font: `${notes.fontSize}px ${notes.fontFamily}`, textAlign: align, textVerticalAlign: vertical }
     });
     if (notes && rect) {
       if (notes.range) {
@@ -294,14 +294,25 @@ export class ChartHost {
         const at = this.chart.convertToPixel({ xAxisIndex: 0 }, this._cursorTime);
         const right = rect.x + rect.width - 4;
         elements.push(text(NOTE_NO_DATA, notes.noData(data.max), rect.y + rect.height - 3, 'bottom', Number.isFinite(at) ? Math.min(right, Math.round(at) - 8) : right));
+      } else if (notes.ends && (notes.last ?? data?.max)) {
+        // (the forecast ends well before the chart does: said in the empty room after it, where the words fit)
+        const last = notes.last ?? /** @type {any} */ (data).max;
+        const words = last > Date.now() ? notes.ends(last) : '';
+        const at = Math.round(this.chart.convertToPixel({ xAxisIndex: 0 }, last)) + 12;
+        if (words && Number.isFinite(at) && rect.x + rect.width - at > words.length * notes.fontSize * 0.5) elements.push(text(NOTE_NO_DATA, words, rect.y + rect.height - 3, 'bottom', at, 'left'));
       }
     }
     const key = JSON.stringify(elements.map((e) => [e.id, e.style.text, e.x, e.y, e.style.fill, e.style.font]));
-    if (key === (this._notesKey ?? '[]')) return;
+    const was = this._notesKey ?? '[]';
+    if (key === was) return;
     this._notesKey = key;
-    // (the two notes by id: one that has nothing to say is taken away)
-    const all = [NOTE_RANGE, NOTE_NO_DATA].map((id) => elements.find((e) => e.id === id) ?? { id, $action: 'remove' });
+    // (the two notes by id: one that has nothing to say any more is taken away; ECharts throws on one that was never there)
+    const drawn = JSON.parse(was || '[]').map((/** @type {any[]} */ e) => e[0]).filter((/** @type {string} */ id) => !elements.some((e) => e.id === id));
+    const all = [...elements, ...drawn.map((/** @type {string} */ id) => ({ id, $action: 'remove' }))];
+    // (nothing drawn and nothing to say: no redraw for it)
+    if (!all.length) return;
     this._withRemote(() => { try { this.chart.setOption({ graphic: all }); } catch (error) { lcardsLog.debug('[ChartHost] notes', error); } });
+    this._widenPointHits();
   }
 
   /**
@@ -353,6 +364,7 @@ export class ChartHost {
   resize() {
     if (this.disposed) return;
     this.chart.resize();
+    this._widenPointHits();
     this._writeNotes();
   }
 
@@ -530,6 +542,7 @@ export class ChartHost {
    * @private A 3D scatter's dot answers a pointer only inside its own square
    * (6 px by default), too small for a finger. A pointer that misses every dot
    * tries again with each dot's square POINT_HIT_SCALE times as wide.
+   * After every redraw: echarts-gl draws its dots by turns with two meshes.
    */
   _widenPointHits() {
     let views = [];

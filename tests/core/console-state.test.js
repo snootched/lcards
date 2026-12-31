@@ -233,7 +233,7 @@ test('an unsubscribed listener hears nothing more', async () => {
 test('play: the key steps on a timer to the end of its range; a write from anything else stops it', async () => {
     const { service, settle, sets } = make({ capable: false });
     await settle();
-    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
     try {
         /** @type {string[]} */
         const heard = [];
@@ -288,7 +288,7 @@ test('play: the key steps on a timer to the end of its range; a write from anyth
 test('play: <key>.rate sets its speed and <key>.loop starts it over at the end, both read while it plays', async () => {
     const { service, settle } = make({ capable: false });
     await settle();
-    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
     try {
         const options = { step: 1, interval: 250, min: 0, max: 3, start: 0 };
         // two units a second: a step every half second, whatever the action's interval says
@@ -336,12 +336,38 @@ test('play: <key>.rate sets its speed and <key>.loop starts it over at the end, 
     }
 });
 
+test('play: a page that takes longer to show a step than the step lasts skips steps, so the rate stays true', async () => {
+    const { service, settle } = make({ capable: false });
+    await settle();
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+    try {
+        const started = Date.now();
+        // twelve hours a second, on a page that is busy for 300 ms after each step
+        service.set('weather', { 'time.offset_h.rate': 12 });
+        let shown = 0, busy = 300;
+        service.subscribe('weather', ['time.offset_h'], () => { shown += 1; mock.timers.setTime(Date.now() + busy); });
+        service.play('weather', 'time.offset_h', { step: 1, interval: 250, min: 0, max: 500, start: 0 }, true);
+        while (Date.now() - started < 5000) mock.timers.tick(10);
+        const seconds = (Date.now() - started) / 1000, at = service.get('weather', 'time.offset_h');
+        assert.ok(Math.abs(at - seconds * 12) < 7, `${at} hours in ${seconds} s`);
+        assert.ok(shown < 20, `${shown} steps shown`);
+        // a page that slept for a minute goes on from where it was, it does not leap a minute ahead
+        busy = 0;
+        mock.timers.setTime(Date.now() + 60_000);
+        mock.timers.tick(100);
+        const woke = service.get('weather', 'time.offset_h');
+        assert.ok(woke - at <= 12 * 2 + 14, `${woke - at} hours at once`);
+    } finally {
+        mock.timers.reset();
+    }
+});
+
 test('play: the playing flag is never saved', async () => {
     const { service, feeds, settle, sets } = make();
     service.subscribe('weather', null, () => {});
     await settle();
     feeds.get('weather')?.({ type: 'snapshot', console: 'weather', scope: 'device', declaration: DECLARATION, values: {} });
-    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
     try {
         service.play('weather', 'layer.clouds.opacity', { step: 0.1, interval: 100, max: 1 }, true);
         mock.timers.tick(100);
@@ -395,4 +421,22 @@ test('a local write stays on the page: never sent, never replaced from elsewhere
     } finally {
         mock.timers.reset();
     }
+});
+
+test('a control that writes a key the value it has: nothing changed, and who asked for it hears of the tap', async () => {
+    const { service } = make();
+    /** @type {string[][]} */ const changed = [], same = [];
+    service.subscribe('weather', ['view.level'], (keys) => changed.push(keys));
+    const stop = service.onSame('weather', ['view.level', 'place.point'], (keys) => same.push(keys));
+    service.set('weather', { 'view.level': 1, 'place.point': 'a' });
+    assert.deepEqual([changed, same], [[['view.level']], []]);
+    service.set('weather', { 'view.level': 1, other: 2 });
+    assert.deepEqual([changed.length, same], [1, [['view.level']]]);
+    // (what a card writes on its page is no tap, nor is a key that stays without a value)
+    service.set('weather', { 'view.level': 1 }, { local: true });
+    service.set('weather', { 'tracker.point': null, 'place.point': 'b' });
+    assert.equal(same.length, 1);
+    stop();
+    service.set('weather', { 'view.level': 1 });
+    assert.equal(same.length, 1);
 });

@@ -37,6 +37,8 @@ lcards/console/subscribe  →  snapshot (declaration, scope, values), then each 
 | `get(console, key)` | The value now, from memory |
 | `set(console, values)` | Updates memory and notifies at once, then saves after `SAVE_DELAY` (500 ms) of quiet. `null` removes a key. Returns `false` for a bad console id or key |
 | `subscribe(console, keys, callback)` | Calls back with the keys that changed (`keys: null` for all). Returns an unsubscribe function. Opens the console |
+| `onSame(console, keys, callback)` | Calls back when a control writes one of the keys the value it has already, which `subscribe` says nothing about: a tap on the button that is lit. The Astrometrics card brings its camera back to the view that button stands for |
+| `atDefault(console, key)` | Whether a key has the value it returns to: its declared default, or none where nothing is declared |
 | `scopeOf(console)` | `device`, `user` or `shared` |
 | `isLoaded(console)` | True once the first message arrived, or there is no integration to ask |
 | `flush()` | Saves every waiting write now |

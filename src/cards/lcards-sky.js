@@ -100,12 +100,16 @@ export class LCARdSSky extends LCARdSCard {
                 .cell.none { border: var(--ha-border-width-sm) solid color-mix(in srgb, var(--sky-color-label) 22%, transparent); }
                 .hours { position: relative; flex: none; height: 1.3em; color: var(--sky-color-hours); }
                 .hours > span { position: absolute; }
+                .hours > .zone { right: 0; }
                 .cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--sky-color-cursor); pointer-events: none; }
                 .facts { display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--ha-space-1); min-width: 0; min-height: 0; }
                 .fact { min-width: 0; min-height: 0; overflow: hidden; }
+                /* in a card of a set height each fact keeps its three lines: smaller where they would not fit (4.45 em is what they take) */
+                .sized > .facts { container-type: size; }
+                .sized .fact { font-size: min(1em, calc((100cqh - (var(--sky-facts) - 1) * var(--ha-space-1)) / var(--sky-facts) / 4.45)); }
                 .fact > .name { padding: 0 var(--ha-space-2); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; background: var(--sky-color-fact); color: var(--sky-color-fact-text); }
                 .fact.lit > .name { background: var(--sky-color-selected); color: var(--sky-color-selected-text); }
-                .fact > .value { font-size: calc(var(--sky-text) * 1.6); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+                .fact > .value { font-size: 1.6em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
                 .fact > .more { color: var(--sky-color-label); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
                 .message { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; height: 100%; color: var(--sky-color-label); }
             `
@@ -251,6 +255,12 @@ export class LCARdSSky extends LCARdSCard {
         return twelve ? `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}` : `${String(h).padStart(2, '0')}:${m}`;
     }
 
+    /** The zone those times are in, the display's own, as people write it (EST, CET), else as an offset @param {number} t - ms @returns {string} @private */
+    _zone(t) {
+        const names = ['en-US', 'en-GB', 'en-AU'].map((l) => new Intl.DateTimeFormat(l, { timeZoneName: 'short' }).formatToParts(new Date(t)).find((p) => p.type === 'timeZoneName')?.value ?? '');
+        return names.find((n) => /^[A-Z]{2,5}$/.test(n)) ?? names[0];
+    }
+
     /** @protected */
     _renderCard() {
         const look = this._look(), at = this._position(), facts = this._facts();
@@ -259,16 +269,16 @@ export class LCARdSSky extends LCARdSCard {
         const day = this._day?.key === key ? this._day.day : skyDay(at.latitude, at.longitude, start, end);
         this._day = { key, day };
         const x = (/** @type {number} */ t) => ((t - start) / (end - start)) * 100;
-        return html`<div class="sky ${facts.length ? '' : 'alone'}" style=${look}>
+        return html`<div class="sky ${facts.length ? '' : 'alone'} ${this.config?.height ? 'sized' : ''}" style=${look}>
             <div class="plot">
                 ${this._renderOver(day, at, time, x)}
                 <div class="turns">${day.sunTurns.map(({ t, up }) => html`<div class="turn" style=${x(t) > 82 ? `right: ${100 - x(t)}%` : `left: calc(${x(t)}% - 0.7em)`}>
                     <svg viewBox="0 0 24 24" role="img" aria-label=${up ? 'Sunrise' : 'Sunset'}>${svg`<path d=${up ? SUNRISE : SUNSET}></path>`}</svg><span>${this._clock(t)}</span></div>`)}</div>
                 ${this._readings().map((r) => this._renderStrip(r, day))}
-                <div class="hours">${[0, 6, 12, 18].map((h) => { const d = new Date(start), t = d.setHours(h); return html`<span style="left: ${x(t)}%">${h ? this._clock(t) : hoursFromNowLabel((t - Date.now()) / HOUR || 1e-9)}</span>`; })}</div>
+                <div class="hours">${[0, 6, 12, 18].map((h) => { const d = new Date(start), t = d.setHours(h); return html`<span style="left: ${x(t)}%">${h ? this._clock(t) : hoursFromNowLabel((t - Date.now()) / HOUR || 1e-9)}</span>`; })}<span class="zone">${this._zone(time)}</span></div>
                 <div class="cursor" style="left: ${x(time)}%"></div>
             </div>
-            ${facts.length ? html`<div class="facts">${facts.map((f) => this._renderFact(f, day, at, time))}</div>` : nothing}
+            ${facts.length ? html`<div class="facts" style="--sky-facts: ${facts.length}">${facts.map((f) => this._renderFact(f, day, at, time))}</div>` : nothing}
         </div>`;
     }
 
@@ -293,7 +303,7 @@ export class LCARdSSky extends LCARdSCard {
                 ${outside(day.light).map(([a, b]) => box('night', a, b))}${twilight.map(([a, b]) => box('twilight', a, b))}
                 ${svg`<path class="moon-way" d=${line('moon')}></path><path class="sun-way" d=${line('sun')}></path>`}
             </svg>
-            ${day.moonTop.altitude > 3 ? html`<span class="word" style="left: ${inside(day.moonTop.t)}%; bottom: calc(${moonTop}% + ${beside(day.moonTop.t) && moon.altitude > HORIZON ? 0.95 : 0.3}em); color: var(--sky-color-moon)">Moon</span>` : nothing}
+            ${day.moonTop.altitude > 3 ? html`<span class="word" style="left: ${inside(day.moonTop.t)}%; bottom: min(calc(${moonTop}% + ${beside(day.moonTop.t) && moon.altitude > HORIZON ? 0.95 : 0.3}em), calc(100% - 1.25em)); color: var(--sky-color-moon)">Moon</span>` : nothing}
             ${day.noon.altitude > 0 ? html`<span class="word" style="left: ${inside(day.noon.t)}%; ${noon > 25 ? `bottom: calc(${noon}% - ${beside(day.noon.t) ? 2.3 : 1.7}em)` : `bottom: calc(${noon}% + 0.4em)`}; color: var(--sky-color-sun)">Noon</span>` : nothing}
             ${moon.altitude > HORIZON ? html`<svg class="disc moon" viewBox="-8 -8 16 16" style=${place(moon.altitude)}>${svg`<circle class="back" r="7"></circle><circle r="6.6" style="fill: color-mix(in srgb, var(--sky-color-moon) 28%, transparent)"></circle><path style="fill: var(--sky-color-moon)" d=${moonPhasePath(moon.fraction, moon.waxing, 6.6)}></path>`}</svg>` : nothing}
             ${sun > HORIZON ? html`<svg class="disc sun" viewBox="-8 -8 16 16" style=${place(sun)}>${svg`<circle class="back" r="7.5"></circle><circle r="6.6" style="fill: var(--sky-color-sun)"></circle>`}</svg>` : nothing}

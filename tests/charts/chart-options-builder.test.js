@@ -191,6 +191,14 @@ test('every chart type builds with sources that have no numbers, or none at all'
 });
 
 // ApexCharts' offsetY moved labels down; it upgrades to offset_y, which must too (ECharts' offset y is down)
+test('the number over the highest value has room above the plot', () => {
+    const top = (data_labels, chart_type = 'column') => buildChartOptions({ config: { chart_type }, style: { data_labels }, series, points }).grid.top;
+    assert.equal(top({ show: false }), 12);
+    assert.ok(top({ show: true, font_size: 20 }) >= 20 + 5, `${top({ show: true, font_size: 20 })}`);
+    // (a bar's numbers stand beside it)
+    assert.equal(top({ show: true, font_size: 20 }, 'bar'), 12);
+});
+
 test('a positive data_labels.offset_y moves the labels down', () => {
     const opts = buildChartOptions({ config: { chart_type: 'line' }, style: { data_labels: { show: true, offset_y: 6 } }, series, points });
     assert.deepEqual(opts.series[0].label.offset, [0, 6]);

@@ -125,3 +125,23 @@ test('places from zones, a second service, a source for one reading and for its 
     expect((await stored()).places[0].order[0]).toBe(second);
     expect(errors).toEqual([]);
 });
+
+test('a latitude that cannot be leaves the place where it was, not at the first digits typed', async ({ page }) => {
+    await page.goto('/lcards-config?tab=weather');
+    const view = page.locator('lcards-places-view');
+    const islands = view.locator('[data-zone="zone.toronto_islands"]');
+    await expect(islands).toBeVisible({ timeout: 30_000 });
+    for (const box of await view.locator('.tick input').all()) await box.setChecked(false);
+    await islands.locator('input').check();
+    await view.locator('[data-action="make-places"]').click();
+    await view.locator('[data-action="move"]').click();
+    const latitude = () => view.evaluate((/** @type {any} */ v) => v._service.resolve('toronto_islands')?.position?.latitude);
+    const was = await latitude();
+    const field = view.locator('[data-form="position"] .pair input').first();
+    await field.fill('');
+    await field.pressSequentially('12', { delay: 80 });
+    await expect.poll(latitude).toBe(12);
+    await page.keyboard.type('3');
+    await expect.poll(latitude).toBe(was);
+    expect(await stored()).toBeNull();
+});

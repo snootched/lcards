@@ -20,7 +20,10 @@ topics:
         views: [gallery/classic-console, gallery/classic-data, gallery/classic-bracket, gallery/classic-list, gallery/classic-wings]
   - id: consoles
     title: Consoles
-    views: [weather-console, weather-console-places, weather-console-next, weather-console-world, layout-drawers]
+    views: [weather-console, weather-console-places, weather-console-world, layout-drawers]
+  - id: consoles-earlier
+    title: Consoles, earlier looks
+    views: [weather-console-next]
   - id: buttons
     title: Buttons and elbows
     groups:

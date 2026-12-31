@@ -162,6 +162,24 @@ export function renewal(list, key, shownRun, now = Date.now(), shownFetched = nu
 }
 
 /**
+ * The forecast hour nearer to a time than the frame shown, when the cache lacks it and the source
+ * offers it. A forecast has a picture for every step; the pick takes one up to `max_gap` old so that
+ * something shows at once, and that one stands until the nearer hour has arrived.
+ * @param {{ frames?: any[], offered?: { from?: string | null, to?: string | null } } | null} list
+ * @param {any} time - the feed's `time` @param {number} want - ms @param {string} key - the shown frame's time
+ * @returns {string | null} the hour to ask the integration for
+ */
+export function nearerHour(list, time, want, key) {
+  const step = (isoDuration(time?.step) ?? 0) * 1000;
+  if (time?.mode !== 'forecast' || !(step > 0) || !(want - Date.parse(key) >= step)) return null;
+  const from = Date.parse(list?.offered?.from ?? ''), to = Date.parse(list?.offered?.to ?? '');
+  const at = Math.min(Math.floor(want / step) * step, to);
+  if (!(at >= from) || !(at > Date.parse(key))) return null;
+  // (an hour that came back empty is in the list as well: it is not asked for again)
+  return (list?.frames ?? []).some((f) => Date.parse(f?.time ?? '') === at) ? null : isoTime(at);
+}
+
+/**
  * Whether a frame reads as stale at a time: older than twice the layer's step plus its delay.
  * @param {any} time - the feed's `time`
  * @param {string | null | undefined} dataTime @param {number} at - ms

@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickFrame, renewal, isoDuration, layerTime, isStale, tagLine, tagStatus, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
+import { pickFrame, renewal, nearerHour, isoDuration, layerTime, isStale, tagLine, tagStatus, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
 import { normalizeLayers } from '../../src/core/astrometrics/layers/layer-list.js';
 import { layerIds, catalogueLayers, catalogueLayerId } from '../../src/core/astrometrics/names.js';
 import { SphereGeometry } from 'three';
@@ -500,4 +500,19 @@ test('a frame that fails is asked for once, and again after its rest: not on eve
     await run(10_000);
     assert.equal(asked.length, 2, 'and again after half a minute');
     built.dispose();
+});
+
+test('a forecast hour nearer to the date than the picture shown is the one to ask for, where the source has it', () => {
+    const time = { mode: 'forecast', step: 'PT1H', max_gap: 'PT3H' };
+    const offered = { from: '2026-12-30T00:00:00Z', to: '2027-01-08T00:00:00Z' };
+    const shown = '2026-12-31T04:00:00Z', want = T('2026-12-31T06:33:00Z');
+    // the pick shows what there is, up to max_gap old, and the hour between is the one to fetch
+    assert.equal(pickFrame(list([shown], offered), time, want).key, shown);
+    assert.equal(nearerHour(list([shown], offered), time, want, shown), '2026-12-31T06:00:00Z');
+    // not when it is the hour already, when the hour is cached (or came back empty), past what is offered, or for pictures of the past
+    assert.equal(nearerHour(list([shown], offered), time, T('2026-12-31T04:59:00Z'), shown), null);
+    assert.equal(nearerHour({ frames: [{ time: shown }, { time: '2026-12-31T06:00:00Z', empty: true }], offered }, time, want, shown), null);
+    assert.equal(nearerHour(list([shown], { from: offered.from, to: shown }), time, want, shown), null);
+    assert.equal(nearerHour(list([shown], {}), time, want, shown), null);
+    assert.equal(nearerHour(list([shown], offered), { ...time, mode: 'dated' }, want, shown), null);
 });

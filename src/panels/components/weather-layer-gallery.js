@@ -85,8 +85,23 @@ export function layerTiles(catalogue, status, choice = {}) {
         || (f === 'used' ? t.on && t.status?.word === 'In use' : f === 'idle' ? t.on && t.status?.word === 'Not in use'
             : f === 'forecast' ? t.forecast : f === 'own' ? t.own : t.kind === f);
     const counts = Object.fromEntries(LAYER_FILTERS.map(([f]) => [f, all.filter((t) => inFilter(t, f)).length]));
-    const shown = all.filter((t) => inFilter(t, filter) && words.every((w) => `${t.name} ${t.id} ${t.provider}`.toLowerCase().includes(w)));
+    const shown = all.filter((t) => inFilter(t, filter) && words.every((w) => searchText(t, catalogue).includes(w)));
     return { on: shown.filter((t) => t.on), off: shown.filter((t) => !t.on), counts, total: all.length, enabled: all.filter((t) => t.on).length };
+}
+
+/** What people call a layer that its name does not say, by a word of its id */
+const ALSO = { precipitation: 'rain snow', radar: 'rain snow precipitation', air: 'heat cold', wind: 'gust breeze', snow: 'winter', lightning: 'thunder storm' };
+
+/**
+ * What the search looks through: the layer's name and id, every source's id and names (a console names them by the
+ * short one), and what people call it.
+ * @param {LayerTile} tile @param {any} catalogue
+ */
+function searchText(tile, catalogue) {
+    const l = tile.layer, sources = [...new Set([l.source, ...(l.sources ?? []).map((/** @type {any} */ s) => s.source)].filter(Boolean))];
+    const names = sources.flatMap((id) => { const s = catalogue?.sources?.[id] ?? {}; return [id, s.name, s.credit_short]; });
+    const also = Object.entries(ALSO).filter(([word]) => tile.id.split('_').includes(word)).map(([, more]) => more);
+    return [tile.name, tile.id, tile.provider, ...names, ...also].filter(Boolean).join(' ').toLowerCase();
 }
 
 /**

@@ -24,6 +24,8 @@ const SLACK = 4;
 const MOVING_MS = 1500;
 /** The room a mark takes of the view, px: a block over the side edges, a tab at the top and foot */
 export const MARK_ROOM = Object.freeze({ x: 34, y: 24 });
+/** A list narrower than this has its up and down marks across its whole width, from this height on; both at once from the last, px */
+const STRIP = Object.freeze({ width: 160, height: 52, both: 140 });
 
 export const layoutScrollStyles = css`
     #grid-root[data-lcards-scroll] {
@@ -67,6 +69,8 @@ export const layoutScrollStyles = css`
     }
     .scroll-mark.up { top: 0; left: 50%; transform: translateX(-50%); }
     .scroll-mark.down { bottom: 0; right: 0; }
+    /* a narrow list (a rail): over the whole of its last row, or the tab stood on a row's number and left its name */
+    .scroll-mark.strip { left: 0; right: 0; transform: none; padding: 0; }
 `;
 
 /**
@@ -338,14 +342,18 @@ export class LayoutScroll {
         const counts = {};
         for (const axis of /** @type {const} */ (['x', 'y'])) {
             const { cells, pos, size } = this._measure(axis);
-            // (a tab at the foot covers a corner, a block at the side the whole of what is under it)
-            const { before, after } = scrollMarks(cells, pos, size, axis === 'x' ? MARK_ROOM.x : 0);
+            // (a tab at the foot covers a corner, a block at the side and a strip the whole of what is under it)
+            const { before, after } = scrollMarks(cells, pos, size, axis === 'x' ? MARK_ROOM.x : grid.clientWidth < STRIP.width && size >= STRIP.height ? MARK_ROOM.y : 0);
             Object.assign(counts, axis === 'x' ? { left: before, right: after } : { up: before, down: after });
         }
         for (const { name, axis, way } of MARKS) {
             const mark = this._marks.get(name);
             const n = counts[name];
             if (!mark) continue;
+            // (a narrow list low enough for few rows has one mark at a time: the way on, then the way back)
+            const strip = axis === 'y' && grid.clientWidth < STRIP.width && grid.clientHeight >= STRIP.height;
+            if (axis === 'y') mark.classList.toggle('strip', strip);
+            if (strip && name === 'up' && counts.down !== null && grid.clientHeight < STRIP.both) { mark.hidden = true; continue; }
             mark.hidden = n === null;
             if (n === null) continue;
             const text = axis === 'x' ? (way < 0 ? [ARROW[name], n || ''] : [n || '', ARROW[name]]) : [n || '', 'more', ARROW[name]];

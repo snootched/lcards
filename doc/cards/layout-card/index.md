@@ -237,6 +237,7 @@ cards:
 - **A cell cut by the edge** counts as past it.
 - **When a selected card moves the grid:** when its condition starts to hold, when the page opens, and when the card is shown again (in a drawer that opens). Scrolling by hand after that is left alone.
 - **Reduced motion:** the grid moves at once.
+- **In a narrow column** (under 160 px, such as a rail) the mark at the foot goes across the whole width, so it never covers half a row.
 - **While you edit the areas** in the Layout Studio nothing scrolls and there are no marks.
 - **The layout view** does not take `scroll`: a view already scrolls. Put a layout card in one of its areas.
 :::

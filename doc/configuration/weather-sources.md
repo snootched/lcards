@@ -57,7 +57,7 @@ An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=usage
 
 **Every weather layer is a tile with its picture, its provider and a switch that enables it.** The layers that are on stand first, under **On**; the rest are under **Available**. Pick a tile to see what the layer is, where it comes from and what it costs.
 
-- **Finding a layer:** type in **Search layers** (a name, an id or a provider), or pick a filter: In use, Not in use, Fields, Overlays, Forecast, or Your own.
+- **Finding a layer:** type in **Search layers** (a name, a provider, or a word such as rain), or pick a filter: In use, Not in use, Fields, Overlays, Forecast, or Your own. A filter shows only while a layer fits it.
 - **A tile's word** says how an enabled layer runs: **In use** (a display shows it, so it is fetched on schedule), **Not in use** (it is on, but no display shows it, so nothing is fetched), or **Fetch failed**. A layer that cannot run says why: **Needs a key** or **Paused**.
 - **The picture** is the newest one your server holds for the layer, over a night map of the Earth. A layer that holds none yet shows a drawing of what such a layer looks like, marked **Sample**: it is not weather data.
 - **The detail** of the picked layer has a larger picture (with the colour scale of a field), its source, when it was last and will next be fetched, what it covers, how many pictures the cache holds and how many it holds when its history is full, and the requests of the last 24 hours.

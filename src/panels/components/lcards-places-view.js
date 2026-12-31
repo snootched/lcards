@@ -64,6 +64,8 @@ export class LCARdSPlacesView extends LitElement {
         this._ready = false;
         /** The picked place's id; '' for the first */
         this._picked = '';
+        /** The place whose position is being typed, with the position it had before @type {{ id: string, position: any } | null} */
+        this._typing = null;
         /** The kind of link being added ('' for none), and whether the place's position is being changed */
         this._adding = '';
         this._moving = false;
@@ -374,7 +376,11 @@ export class LCARdSPlacesView extends LitElement {
             const value = e.detail.value === undefined || e.detail.value === '' ? NaN : Number(e.detail.value);
             const now = this._service.resolve(place.id)?.position;
             const next = { latitude: typed?.latitude ?? now?.latitude ?? 0, longitude: typed?.longitude ?? now?.longitude ?? 0, [key]: value };
-            if (Number.isFinite(value) && Math.abs(next.latitude) <= 90 && Math.abs(next.longitude) <= 180) this._store({ ...place, position: next });
+            // (what the place had before the typing: "12" on the way to "123" is a valid latitude, and a value
+            // that is refused must not leave it behind)
+            if (this._typing?.id !== place.id) this._typing = { id: place.id, position: place.position };
+            const fits = Number.isFinite(value) && Math.abs(next.latitude) <= 90 && Math.abs(next.longitude) <= 180;
+            this._store({ ...place, position: fits ? next : this._typing.position });
         };
         const shown = typed ?? this._service.resolve(place.id)?.position;
         return html`<div class="box form" data-form="position">
@@ -387,7 +393,7 @@ export class LCARdSPlacesView extends LitElement {
                     // (a zone the place follows is on its map as well)
                     this._store(id ? { ...(id.startsWith('zone.') ? withLink(place, 'zone', id) : place), position: { entity: id } } : { ...place, position: null });
                 }}></ha-selector>
-            <div class="pair">
+            <div class="pair" @focusout=${() => { this._typing = null; }}>
                 <ha-selector .hass=${this.hass} .label=${'Or type a latitude'} .required=${false} .selector=${{ number: { min: -90, max: 90, step: 'any', mode: 'box' } }} .value=${shown?.latitude} @value-changed=${(/** @type {any} */ e) => { e.stopPropagation(); point('latitude', e); }}></ha-selector>
                 <ha-selector .hass=${this.hass} .label=${'and a longitude'} .required=${false} .selector=${{ number: { min: -180, max: 180, step: 'any', mode: 'box' } }} .value=${shown?.longitude} @value-changed=${(/** @type {any} */ e) => { e.stopPropagation(); point('longitude', e); }}></ha-selector>
             </div>
@@ -547,7 +553,8 @@ export class LCARdSPlacesView extends LitElement {
         td.words { white-space: normal; }
         td .hint { color: var(--secondary-text-color); }
         .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ha-space-2); }
-        .bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-2); padding: var(--ha-space-2) 0; background: var(--primary-background-color); border-top: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); }
+        /* (the page's own margin under it is covered as well: the list's rows showed through there) */
+        .bar { position: sticky; bottom: 0; box-shadow: 0 var(--ha-space-2) 0 var(--primary-background-color); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-2); padding: var(--ha-space-2) 0; background: var(--primary-background-color); border-top: var(--ha-border-width-sm) solid var(--chip-background-color, var(--divider-color)); }
         .unsaved { color: var(--warning-color); font-size: var(--ha-font-size-s); }
         table + .link { margin-top: var(--ha-space-2); }
         @container places (max-width: 760px) { .page { grid-template-columns: minmax(0, 1fr); } }

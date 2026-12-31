@@ -13,6 +13,7 @@ import { formatValue, createLabelFormatter } from '../../chart-format.js';
 import { tooltipTimeFormatter, useAmPm } from '../../chart-time-labels.js';
 import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 import { timeAxisLevels, SYNC_GROUP_LABEL_WIDTH } from './cartesian.js';
+import { forecastEnds } from '../forecast-ends.js';
 
 /**
  * The usual gap between a series' times: the width of its cells.
@@ -84,7 +85,8 @@ export function buildHeatmap(ctx) {
     const min = values.length ? Math.min(...values) : 0;
     const range = (values.length ? Math.max(...values) : 0) - min;
     rowRanges[index] = values.length
-      ? `${formatValue(hass, min, { decimals: s.float_precision ?? decimals })}–${formatValue(hass, min + range, { decimals: s.float_precision ?? decimals, unit: s.unit })}`
+      // (a dash between two numbers reads as a minus beside one below zero, and rows on one scale mix both)
+      ? `${formatValue(hass, min, { decimals: s.float_precision ?? decimals })}${every || min < 0 ? ' TO ' : '–'}${formatValue(hass, min + range, { decimals: s.float_precision ?? decimals, unit: s.unit })}`
       : '';
     /** 0 (lowest in the row) to 1 (highest); a row that never changes is drawn full */
     const from = low ?? min, over = high !== null ? high - from : range;
@@ -121,8 +123,12 @@ export function buildHeatmap(ctx) {
   const legend = legendOption(ctx, series.map((s) => s.name), false);
   const room = legendRoom(ctx, legend);
   const amPm = useAmPm(hass);
+  // (said once, after the row that reaches farthest)
+  const { ends } = forecastEnds(ctx);
+  const last = seriesItems.reduce((most, items) => items.reduce((m, item) => Math.max(m, item.end), most), -Infinity);
   return {
     ...anim.option,
+    ...(ends && Number.isFinite(last) ? { lcardsNotes: { color: color(style.colors?.axis?.y, text.axisColor), fontFamily: text.fontFamily, fontSize: text.fontSize, ends, last } } : {}),
     backgroundColor: color(style.colors?.background, 'transparent'),
     textStyle: { fontFamily: text.fontFamily, fontSize: text.fontSize, color: text.foreground },
     useUTC: ctx.wallClock,

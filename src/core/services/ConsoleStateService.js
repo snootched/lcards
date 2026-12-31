@@ -36,6 +36,10 @@ import { playStep } from '../bindings/console-action.js';
 export const SAVE_DELAY = 500;
 /** Waits before a failed save, or a failed subscription after a restart, is tried again, ms */
 export const RETRY_DELAYS = [1000, 2000, 5000, 10000, 30000];
+/** The least time between two steps of a play, ms: the page draws in it */
+const PLAY_PAUSE = 50;
+/** The most a play that fell behind makes up in one step, ms */
+const PLAY_LATE_MOST = 2000;
 /** Refusals that another try would not change */
 const FINAL_CODES = new Set(['invalid_format', 'unauthorized', 'not_allowed', 'invalid', 'too_many']);
 const CONSOLE_ID = /^[a-z0-9_-]{1,32}$/;
@@ -54,7 +58,7 @@ export const isConsoleKey = (key) => typeof key === 'string' && KEY.test(key);
  * @property {Map<string, any>} values - what this page holds: stored values and its own writes
  * @property {Record<string, any>} pending - written here, not yet saved
  * @property {any} timer
- * @property {Set<{ keys: Set<string> | null, callback: (changed: string[]) => void }>} listeners
+ * @property {Set<{ keys: Set<string> | null, callback: (changed: string[]) => void, same?: boolean }>} listeners
  * @property {Set<string>} local - keys this page keeps to itself (once local, a key stays so for the life of the page)
  * @property {boolean} opened - a subscription was asked for
  * @property {boolean} loaded - its first message arrived (or there is no integration)
@@ -113,6 +117,15 @@ export class ConsoleStateService extends BaseService {
     }
 
     /**
+     * Whether a key has the value it returns to: its declared default, or none where nothing is declared.
+     * @param {string} console @param {string} key @returns {boolean}
+     */
+    atDefault(console, key) {
+        const own = this._consoles.get(console)?.keys[key]?.default, value = this.get(console, key);
+        return value === undefined || value === null || value === own;
+    }
+
+    /**
      * The value now: this page's value, else the declared default, else undefined.
      * @param {string} console
      * @param {string} key
@@ -159,7 +172,7 @@ export class ConsoleStateService extends BaseService {
         if (!entries.length || !entries.every(([k]) => isConsoleKey(k))) return false;
         const rec = this._record(console);
         this._open(console);
-        const changed = [];
+        const changed = [], same = [];
         for (const [key, raw] of entries) {
             // a touch: anything else that writes a key being played stops the play
             if (!this._playing && this._players.has(`${console}|${key}`)) this.stop(console, key);
@@ -171,8 +184,10 @@ export class ConsoleStateService extends BaseService {
             // (a key's `.playing` flag is this page's own: never saved)
             if (rec.keys[key]?.saved !== false && !rec.local.has(key) && !(this._playing && key.endsWith('.playing'))) rec.pending[key] = value;
             if (this.get(console, key) !== before) changed.push(key);
+            else if (value !== null && !options.local && !this._playing) same.push(key);
         }
         if (changed.length) this._notify(rec, changed);
+        if (same.length) this._notify(rec, same, true);
         if (Object.keys(rec.pending).length) {
             clearTimeout(rec.timer);
             rec.timer = setTimeout(() => this._save(console), SAVE_DELAY);
@@ -210,21 +225,27 @@ export class ConsoleStateService extends BaseService {
         // `<key>.loop`, true to start over at the end of the range in place of stopping there.
         const wait = () => {
             const rate = Number(this.get(console, `${key}.rate`));
-            return Number.isFinite(rate) && rate > 0 ? Math.max(50, (1000 * Math.abs(options.step)) / rate) : options.interval;
+            return Number.isFinite(rate) && rate > 0 ? Math.max(1, (1000 * Math.abs(options.step)) / rate) : options.interval;
         };
+        // The steps follow the clock: a page that takes longer to show a step than the step lasts skips
+        // the ones it missed, so a rate is the rate it says. A page that slept does not catch up.
+        let due = Date.now() + wait();
         const next = () => {
             this._players.set(id, setTimeout(() => {
-                const step = playStep(this.get(console, key), options);
+                const each = wait(), late = Math.min(Math.max(0, Date.now() - due), PLAY_LATE_MOST);
+                const steps = 1 + Math.floor(late / each);
+                due = Math.max(due + steps * each, Date.now() - PLAY_LATE_MOST);
+                const step = playStep(this.get(console, key), { ...options, step: options.step * steps });
                 own({ [key]: step.value });
                 if (step.done) {
                     const other = options.step > 0 ? options.min : options.max;
                     if (this.get(console, `${key}.loop`) !== true || other === undefined) { this.stop(console, key); return; }
                     // (the end shows for one step, then the play starts over from the other end)
-                    this._players.set(id, setTimeout(() => { own({ [key]: other }); next(); }, wait()));
+                    this._players.set(id, setTimeout(() => { own({ [key]: other }); due = Date.now() + wait(); next(); }, each));
                     return;
                 }
                 next();
-            }, wait()));
+            }, Math.max(PLAY_PAUSE, due - Date.now())));
         };
         next();
         return true;
@@ -271,12 +292,30 @@ export class ConsoleStateService extends BaseService {
     }
 
     /**
+     * Hear when a control writes a key the value it has already (a tap on the button that is lit):
+     * nothing changes, so `subscribe` says nothing. A card for which that tap means "go back to it" uses this.
+     * @param {string} console
+     * @param {string[]} keys
+     * @param {(keys: string[]) => void} callback
+     * @returns {() => void} stop
+     */
+    onSame(console, keys, callback) {
+        if (!isConsoleId(console)) return () => {};
+        const rec = this._record(console);
+        const listener = { keys: new Set(keys), callback, same: true };
+        rec.listeners.add(listener);
+        return () => { rec.listeners.delete(listener); };
+    }
+
+    /**
      * @param {ConsoleRecord} rec
      * @param {string[]} changed
+     * @param {boolean} [same] - the keys were written the value they had: for the listeners of `onSame`
      * @private
      */
-    _notify(rec, changed) {
+    _notify(rec, changed, same = false) {
         for (const listener of [...rec.listeners]) {
+            if (!!listener.same !== same) continue;
             const mine = listener.keys ? changed.filter((k) => /** @type {Set<string>} */ (listener.keys).has(k)) : changed;
             if (!mine.length) continue;
             try { listener.callback(mine); }

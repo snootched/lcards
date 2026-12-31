@@ -821,6 +821,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._onEntityChange = this._onEntityChange.bind(this);
         /** @type {string[]} the console keys the settings read, as followSource() ids (_updateTrackedEntities) */
         this._consoleSources = [];
+        /** @type {string[]} console keys that say where the camera looks */
+        this._cameraSources = [];
+        /** @type {any} camera.reset_after: until the camera goes back to its view */
+        this._homeTimer = undefined;
+        this._homeQueued = false;
         /** @type {Function[]} the entity subscriptions' unsubscribe functions (_subscribeEntities) */
         this._entityUnsubs = [];
         /** @type {string | null} the entities they follow, joined */
@@ -1555,6 +1560,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (this._tour?.entity) (this._runtime?.consoleSource(this._tour.entity) ? consoleSources : tracked).add(this._tour.entity);
         // a map whose centre follows the point a console key names
         this._centreSources = [];
+        /** the keys the camera goes by: the guided tour's, and the ones that name the point it looks at */
+        this._cameraSources = this._tour?.entity && this._runtime?.consoleSource(this._tour.entity) ? [this._tour.entity] : [];
         const cardConsole = typeof this.config?.console === 'string' ? this.config.console : null;
         for (const o of this._flatConfig()?.objects ?? []) {
             // (and an areas object that reports on the place a key names)
@@ -1566,6 +1573,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         for (const p of this._flatConfig()?.points ?? []) {
             const source = typeof p?.latlon?.point_key === 'string' ? this._runtime?.followSource({ key: p.latlon.point_key, console: p.latlon.console }, cardConsole) : null;
             if (source && !this._centreSources.includes(source)) { consoleSources.add(source); this._centreSources.push(source); }
+            if (source && this._tour && !this._cameraSources.includes(source)) this._cameraSources.push(source);
         }
         // an areas object that selects follows `<select_key>.index`: another card steps through the areas
         this._areaSources = [];
@@ -1646,7 +1654,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const ids = [...new Set(this._trackedEntities ?? [])].filter((id) => typeof id === 'string' && id);
         const sources = this._consoleSources ?? [];
         const places = this._pointPlaces ?? [];
-        const key = [...ids, ...sources, ...places.map(placeEntity), this._places ? 'places' : ''].join('|');
+        const key = [...ids, ...sources, ...places.map(placeEntity), this._places ? 'places' : '', 'camera', ...this._cameraSources].join('|');
         if (key === this._subscribedKey) return;
         this._entityUnsubs.forEach((off) => off());
         this._subscribedKey = key;
@@ -1656,6 +1664,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         for (const id of sources) {
             const source = this._runtime?.consoleSource(id);
             if (consoles && source) this._entityUnsubs.push(consoles.subscribe(source.console, [source.key], () => this._onEntityChange(id)));
+        }
+        // a tap on the level or the place that is lit already: the camera goes back to it (the key does not change)
+        for (const id of this._cameraSources) {
+            const source = this._runtime?.consoleSource(id);
+            if (consoles && source) this._entityUnsubs.push(consoles.onSame(source.console, [source.key], () => this._cameraHome()));
         }
         if (this._places && placesOf(this._flatConfig()?.points).length) this._entityUnsubs.push(this._places.onChange(() => this._placesChanged()));
         for (const id of places) {
@@ -1953,9 +1966,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * On this page only, as a tapped area is.
      * Named places (`places`) each get `<key>.places.<name>.count` and `.severity`.
      * Areas objects with the same key are one report, whatever feed each draws: `<key>.feeds.<feed>.count` and `.enabled`
-     * say how much of it is each feed's, and `<key>.list.<n>.source` whose a row is. `<key>.place.list.<n>.title`, `.severity`,
+     * say how much of it is each feed's (no count while a feed never answered, nor at a scene time before now: alerts are not
+     * recorded), `<key>.waiting` how many alerts have no outline yet, and `<key>.list.<n>.source` whose a row is. `<key>.place.list.<n>.title`, `.severity`,
      * `.from_h` and `.until_h` are every alert the feeds have over the place, at any time.
-     * @param {{ config: any, count: number, listed?: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, level?: string, source?: string, first?: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, ends?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
+     * @param {{ config: any, past?: boolean, waiting?: number, count: number | null, listed?: number, list?: { id: string, title: string, area: string, until: string | null, severity: number, over: boolean, level?: string, source?: string, first?: boolean }[], place: { count: number, title: string, severity: number, id: string, from?: string | null, until?: string | null, ends?: string | null, list?: { title: string, severity: number, from: string | null, until: string | null }[] } | null, places?: Record<string, { count: number, severity: number }>, feeds?: Record<string, { count: number, enabled: boolean | null }> }} report
      */
     _onAreasReport(report) {
         const consoleId = this._areaConsole(report.config);
@@ -2011,9 +2025,12 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             rows[`${key}.feeds.${feed}.count`] = of.count;
             if (of.enabled !== null) rows[`${key}.feeds.${feed}.enabled`] = of.enabled;
         }
+        // (before now no count is known: the place's alerts give way to a word that says so)
+        const unrecorded = report.past && bars.length ? 'Alerts are not recorded' : null;
         consoles.set(consoleId, {
             ...mark,
             [`${key}.count`]: report.count,
+            [`${key}.waiting`]: report.waiting ?? 0,
             [`${key}.list.count`]: list.length,
             // (how many areas in force the list leaves out)
             [`${key}.list.more`]: Math.max(0, Number(report.listed ?? report.count ?? 0) - list.length),
@@ -2021,19 +2038,19 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             [`${key}.list.total`]: Number(report.listed ?? report.count ?? 0),
             ...rows,
             ...(here ? {
-                [`${key}.place.count`]: here.count,
-                [`${key}.place.title`]: here.title || null,
-                [`${key}.place.severity`]: here.count ? here.severity : null,
+                [`${key}.place.count`]: report.past ? null : here.count,
+                [`${key}.place.title`]: report.past ? unrecorded : here.title || null,
+                [`${key}.place.severity`]: here.count && !report.past ? here.severity : null,
                 // (of the most severe area the feed has over the place, in force at the scene's time or not)
                 [`${key}.place.from_h`]: hoursFromNow(here.from),
                 [`${key}.place.until_h`]: hoursFromNow(here.until),
                 // (and when it ends, in words: a band over the map says until when)
-                [`${key}.place.until`]: ends(here.ends) || null
+                [`${key}.place.until`]: report.past ? null : ends(here.ends) || null
             } : {}),
             // (each named place: how many areas in force cover it, and the most severe one's severity)
             ...Object.fromEntries(Object.entries(report.places ?? {}).flatMap(([name, at]) => [
-                [`${key}.places.${name}.count`, at.count],
-                [`${key}.places.${name}.severity`, at.count ? at.severity : null]
+                [`${key}.places.${name}.count`, report.past ? null : at.count],
+                [`${key}.places.${name}.severity`, at.count && !report.past ? at.severity : null]
             ]))
         }, { local: true });
     }
@@ -2211,7 +2228,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * @param {any[]} tags
      */
     _refreshLegend(tags) {
-        const field = [...tags].reverse().find((t) => t.kind === 'field' && t.state !== 'off' && t.state !== 'noservice' && (t.legend || t.unit));
+        // (one with no picture for the time has nothing to read: the scale is that of the field that does show)
+        const field = [...tags].reverse().find((t) => t.kind === 'field' && !['off', 'noservice', 'nodata'].includes(t.state) && (t.legend || t.unit));
         if (!field) { this._legend = null; return; }
         if (this._legend?.layer === field.layer) return;
         const legend = { layer: field.layer, name: field.name, unit: field.unit ?? '', url: /** @type {string | null} */ (null) };
@@ -2232,10 +2250,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const raw = this.config?.legend;
         if (!legend || raw === false) return '';
         const position = raw && typeof raw === 'object' && typeof raw.position === 'string' ? raw.position : 'bottom-right';
+        const height = raw && typeof raw === 'object' && Number(raw.height) > 0 ? Number(raw.height) : null;
         return html`
             <div class="astro-legend" data-pos=${position} data-layer=${legend.layer}>
                 <span>${`${legend.name}${legend.unit ? ` · ${legend.unit}` : ''}`.toUpperCase()}</span>
-                ${legend.url ? html`<img src=${legend.url} alt=${`Colour scale of ${legend.name}`} @load=${() => this._tellKeepOut()}>` : ''}
+                ${legend.url ? html`<img style=${height ? `height: ${height}px; max-height: none;` : ''} src=${legend.url} alt=${`Colour scale of ${legend.name}`} @load=${() => this._tellKeepOut()}>` : ''}
             </div>`;
     }
 
@@ -2314,7 +2333,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * and `<key>.count`: how many of the scene's layers show. `<key>.late.count`, and for each of the first of them
      * `<key>.late.<n>.name`, `.state` and `.status`: the layers and alert feeds that are out of date or failed to update. A layer that stops showing loses its keys.
      * For every catalogue layer of the scene, shown or not, `<key>.<layer id>.enabled`: whether the
-     * integration has it switched on. On this page only, as the tags are.
+     * integration has it switched on, and `<key>.<layer id>.source`: the id of the source chosen for it. The late
+     * ones come first in that list, then the layers with no picture for the scene's date (held, nodata). On this page only, as the tags are.
      * @private
      * @param {any[]} tags
      */
@@ -2332,8 +2352,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             next[`${key}.${t.id}.status`] = t.status || null;
         }
         // what is late, as a list: a layer whose picture is older than it should be, an alert feed that was not
-        // received or fails (once, whatever object draws it)
-        const late = tags.filter((t, i) => t.id && (t.state === 'failing' || (t.state === 'ok' && t.stale)) && tags.findIndex((o) => o.layer === t.layer) === i);
+        // received or fails (once, whatever object draws it), and after those the layers that are switched on and
+        // have no picture for the scene's date
+        const once = tags.filter((t, i) => t.id && tags.findIndex((o) => o.layer === t.layer) === i);
+        const late = [...once.filter((t) => t.state === 'failing' || (t.state === 'ok' && t.stale)), ...once.filter((t) => t.state === 'held' || t.state === 'nodata')];
         next[`${key}.late.count`] = late.length;
         late.slice(0, LATE_ROWS).forEach((t, i) => {
             next[`${key}.late.${i + 1}.name`] = t.name || null;
@@ -2353,7 +2375,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             for (const l of cfgLayers) {
                 const info = typeof l?.layer === 'string' ? weather.layer(l.layer) : null;
                 const lid = l?.id ?? l?.layer;
-                if (info && typeof lid === 'string' && lid) next[`${key}.${lid}.enabled`] = info.enabled;
+                if (!info || typeof lid !== 'string' || !lid) continue;
+                next[`${key}.${lid}.enabled`] = info.enabled;
+                next[`${key}.${lid}.source`] = info.source;
             }
         }
         const now = Object.keys(next);
@@ -2373,8 +2397,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const failure = this._failure ? FAILURES[/** @type {keyof typeof FAILURES} */ (this._failure)] : null;
         return html`
             <div class="astro-card"
-                @pointermove=${this._wakeButtons} @pointerdown=${this._wakeButtons}
-                @wheel=${this._wakeButtons} @keydown=${this._wakeButtons} @focusin=${this._wakeButtons}>
+                @pointermove=${this._wakeButtons} @pointerdown=${this._touched}
+                @wheel=${this._touched} @keydown=${this._touched} @focusin=${this._wakeButtons}>
                 <div class="astro-bg"></div>
                 <div class="astro-warp"></div>
                 <div class="astro-host"></div>
@@ -2844,6 +2868,36 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     }
 
     /**
+     * The camera back to its view: the one a guided tour is at, else the first (`camera.view`). With
+     * several taps in one moment (a place writes three keys) once.
+     * @private
+     */
+    _cameraHome() {
+        if (this._homeQueued) return;
+        this._homeQueued = true;
+        queueMicrotask(() => {
+            this._homeQueued = false;
+            const tour = this._tour, camera = this._flatConfig()?.camera;
+            const view = tour ? this._runtime?.tourStop(tour, this._entityState(tour.entity))?.view
+                : typeof camera?.view === 'string' ? camera.view : Object.keys(camera?.views ?? {})[0];
+            if (view && this._scene) this._scene.flyTo(view, {});
+        });
+    }
+
+    /**
+     * A touch, the wheel or a key on the card (moving the pointer over it is not): with `camera.reset_after`
+     * the camera goes back to its view once the card has been left alone that long.
+     * @private
+     */
+    _touched = () => {
+        this._wakeButtons();
+        clearTimeout(this._homeTimer);
+        this._homeTimer = undefined;
+        const after = Number(this._flatConfig()?.camera?.reset_after);
+        if (after > 0) this._homeTimer = setTimeout(() => { this._homeTimer = undefined; this._cameraHome(); }, after * 1000);
+    };
+
+    /**
      * Input on the card: show the camera buttons (`hide: idle`) and fade them
      * out again after BUTTONS_IDLE_MS without input; never while one is held
      * or has the keyboard focus.
@@ -2871,6 +2925,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     _onDisconnected() {
         clearTimeout(this._buttonsTimer);
         this._buttonsTimer = undefined;
+        clearTimeout(this._homeTimer);
+        this._homeTimer = undefined;
         unregisterAstrometricsCard(this);
         this._keepOutObserver?.disconnect();
         this._keepOutObserver = null;

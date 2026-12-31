@@ -106,3 +106,33 @@ test('a selected alert takes the camera: its middle is a point, the map pans to 
     await page.screenshot({ path: 'test-results/astro-focus.png' });
     await expectNoErrors(page);
 });
+
+test('a globe that was turned goes back over the selected place: by a tap on the level or the place that is lit, and by itself once left alone', async ({ page }) => {
+    await mountCase(page, 'astro-focus', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    await set(page, { 'view.level': 0, 'place.point': 'toronto' });
+    await page.waitForTimeout(300);
+    const yaw = async () => turn((await keys(page)).yaw);
+    const turned = async () => {
+        await page.mouse.move(300, 230);
+        await page.mouse.down();
+        await page.mouse.move(400, 250, { steps: 5 });
+        await page.mouse.up();
+        await expect.poll(async () => Math.abs((await yaw()) + 79.4), { timeout: 5_000 }).toBeGreaterThan(5);
+    };
+    // (the keys keep their values: a tap on what is lit already)
+    await turned();
+    await set(page, { 'view.level': 0 });
+    await expect.poll(yaw, { timeout: 10_000 }).toBeCloseTo(-79.4, 1);
+    await turned();
+    await set(page, { place: 'toronto', 'place.point': 'toronto' });
+    await expect.poll(yaw, { timeout: 10_000 }).toBeCloseTo(-79.4, 1);
+    // without `reset_after` it stays as it was left; with it, that long after the last touch it goes back
+    await page.evaluate(() => { const w = /** @type {any} */ (window), raw = JSON.parse(JSON.stringify(w.__card._rawConfig ?? w.__card.config)); w.__reconfigure({ ...raw, camera: { ...raw.camera, reset_after: 2 } }); });
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    await turned();
+    await page.waitForTimeout(800);
+    expect(Math.abs((await yaw()) + 79.4)).toBeGreaterThan(5);
+    await expect.poll(yaw, { timeout: 10_000 }).toBeCloseTo(-79.4, 1);
+    await expectNoErrors(page);
+});

@@ -61,6 +61,9 @@ ADDED_USE = 45.0
 ZONES_AT_A_TIME = 10
 ZONE_APART = 2.0
 ZONES_TELL_EVERY = 120.0
+# answers that mean "not now", for every zone; and how many zones may fail one after the other before all of them wait
+ZONE_REFUSED = (401, 403, 429, 503)
+ZONES_FAIL_MOST = 3
 
 
 def _areas_file(root: str, fid: str) -> str | None:
@@ -164,6 +167,7 @@ class WeatherManager:
         self._zones: dict = {}         # zone -> {"shape", "at", "fetched"}: the outlines alerts name (the United States)
         self._zones_next = 0.0         # when zones may be asked for again after the source refused
         self._zones_failed = 0
+        self._zones_aside: dict = {}   # zone -> (when it may be asked for again, how often it failed)
         self._zones_told = 0.0
         self._zones_busy = False
         self._entity_unsub = None      # the watch on the entities whose alerts are a feed
@@ -416,7 +420,7 @@ class WeatherManager:
         now = time.time()
         outcome = None
         expires = None
-        mark = self._count(stats.feed_key(stats.AREAS, fid))
+        mark = self._count(stats.feed_key(stats.AREAS, fid), check=True)
         try:
             request = {"url": feed["url"], "params": self._area_params(fid, feed), "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}
             # (asked only for what changed, while the answer it was given for is still the one held)
@@ -478,17 +482,20 @@ class WeatherManager:
                 self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
 
     def _zones_due(self, fid: str, now: float) -> dict:
-        """The zones a feed's alerts name that are not here (or are months old)."""
-        return areas.zones_wanted(self._ast(fid)["read"], self._zones, now)
+        """The zones a feed's alerts name that are not here (or are months old), without those set aside for now."""
+        wanted = areas.zones_wanted(self._ast(fid)["read"], self._zones, now)
+        return {key: severity for key, severity in wanted.items() if self._zones_aside.get(key, (0.0, 0))[0] <= now}
 
     async def _fetch_zones(self, fid: str, feed: dict) -> None:
         """A few of the zones a feed's alerts name: each is fetched once and kept.
 
         They are asked for a few at a time inside the host's budget, those near home first
         (areas.zone_order; where home is stays here), and only while a display shows the feed.
+        A zone that fails is set aside and the next one asked for, so one the source cannot give
+        does not hold up the rest. All of them wait when the source refuses, or fails several in a row.
         """
         self._count(stats.feed_key(stats.AREAS, fid))
-        got = 0
+        got = in_a_row = 0
         try:
             home = (self.hass.config.latitude, self.hass.config.longitude)
             order = areas.zone_order(self._zones_due(fid, time.time()), self._zones, home)
@@ -497,11 +504,26 @@ class WeatherManager:
                 url = areas.zone_url(key)
                 if not self._spend(url, now):
                     break
-                async with self._slots:
-                    status, _headers, body = await self._send({"source": feed["source"]}, {"url": url, "params": {}, "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}, areas.MAX_BYTES)
+                problem = None
+                try:
+                    async with self._slots:
+                        status, _headers, body = await self._send({"source": feed["source"]}, {"url": url, "params": {}, "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}, areas.MAX_BYTES)
+                    if status not in (200, 404):
+                        problem = f"status {status}"
+                except FetchError as err:
+                    status, problem = None, str(err)
+                if problem is not None:
+                    failed = self._zones_aside.get(key, (0.0, 0))[1] + 1
+                    self._zones_aside[key] = (now + policy.retry_delay(failed), failed)
+                    in_a_row += 1
+                    _LOGGER.debug("LCARdS: the zone %s of weather areas %s: %s", key, fid, problem)
+                    if status in ZONE_REFUSED or in_a_row >= ZONES_FAIL_MOST:
+                        raise FetchError(problem)
+                    await asyncio.sleep(ZONE_APART)
+                    continue
+                in_a_row = 0
+                self._zones_aside.pop(key, None)
                 zone = await self.hass.async_add_executor_job(areas.read_zone, body) if status == 200 else None
-                if status not in (200, 404):
-                    raise FetchError(f"status {status}")
                 # (one the source does not have, or has no outline for, is not asked for again for a week)
                 self._zones[key] = {**(zone or {"shape": []}), "fetched": now}
                 got += 1
@@ -510,7 +532,8 @@ class WeatherManager:
         except FetchError as err:
             self._zones_failed += 1
             self._zones_next = time.time() + policy.retry_delay(self._zones_failed)
-            _LOGGER.debug("LCARdS: the zones of weather areas %s: %s", fid, err)
+            if self._zones_failed == 1:
+                _LOGGER.warning("LCARdS: the outlines of weather areas %s are paused, the source answers: %s", fid, policy.redact(err, self._keys()))
         finally:
             self._zones_busy = False
         if not got:
@@ -714,7 +737,7 @@ class WeatherManager:
         # Counted here, the one place every request passes: what the host was asked, and for which feed
         mark = None if trial else _COUNTING.get()
         now = time.time()
-        stats.add_host(self.stats, policy.host_of(request["url"]), now, requests=1, alerts=1 if mark and mark["key"].startswith(f"{stats.AREAS}|") else 0)
+        stats.add_host(self.stats, policy.host_of(request["url"]), now, requests=1, alerts=1 if mark and mark["check"] else 0)
         if mark:
             mark["requests"] += 1
             # (whose host this is, for the page: a layer's key names its source, an area feed has one)
@@ -774,9 +797,13 @@ class WeatherManager:
         if send in self._stats_watchers:
             send(payload)
 
-    def _count(self, key: str) -> dict:
-        """Requests sent from here on, in this task, belong to this feed (stats.feed_key)."""
-        mark = {"key": key, "requests": 0, "stored": 0}
+    def _count(self, key: str, check: bool = False) -> dict:
+        """Requests sent from here on, in this task, belong to this feed (stats.feed_key).
+
+        ``check``: they are checks of an area feed, which have a daily limit of their own. The
+        outlines an alert names are the same feed's requests, and not checks.
+        """
+        mark = {"key": key, "check": check, "requests": 0, "stored": 0}
         _COUNTING.set(mark)
         return mark
 
@@ -1195,6 +1222,11 @@ class WeatherManager:
         frame = policy.choose_frame(frames, when, policy.max_gap_of(feed))
         if frame is not None:
             self._renew(layer, feed, frame, now)
+            # A forecast has a picture for every step: with a nearer one offered, that is fetched too.
+            held = self._caps.get((layer, feed["source"]))
+            target = policy.nearer_hour(feed, held["data"] if held else None, frames, frame, when, now)
+            if target is not None and self._ask(layer, feed, target):
+                return {"state": "fetching"}
             return {"state": "cached", "time": policy.iso(frame["time"])}
         if not frames and not self._st(layer)["failures"]:
             self._tick()

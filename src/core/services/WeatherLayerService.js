@@ -75,6 +75,7 @@ export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerC
  * @property {string | null} [error] - why its last fetch failed (the areas are then the ones before it)
  * @property {string} [language] @property {string} [name] - the feed's name
  * @property {number} [refresh] - seconds between checks @property {any} [credit] - its source's catalogue entry
+ * @property {number} [waiting] - how many of its alerts have no outline yet
  */
 
 /**
@@ -412,7 +413,7 @@ export class WeatherLayerService extends BaseService {
                 // (a text is sent once: each area gets its own words back here)
                 const areas = (Array.isArray(body.areas) ? body.areas : []).map((/** @type {any} */ a) => ({ ...a, text: typeof a.text === 'number' ? texts[a.text] ?? '' : a.text ?? '' }));
                 next = { status: 'ok', areas, tag: reply.headers.get('ETag'), // (the header's time: an unchanged set comes out of the browser's own cache, with the time it was first received)
-                    fetched: reply.headers.get('X-LCARdS-Fetched') || (body.fetched ?? null), error: body.error ?? null, language: body.language, name: body.name, refresh: body.refresh, credit: body.credit ?? null };
+                    fetched: reply.headers.get('X-LCARdS-Fetched') || (body.fetched ?? null), error: body.error ?? null, language: body.language, name: body.name, refresh: body.refresh, credit: body.credit ?? null, waiting: Number(body.waiting) || 0 };
             }
         } catch (error) {
             lcardsLog.debug(`[WeatherLayerService] no areas for ${feed}`, /** @type {any} */ (error)?.message ?? error);

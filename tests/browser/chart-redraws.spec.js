@@ -325,5 +325,26 @@ test('count_key counts names: a record and its forecast are one, and the arrows 
     await expect.poll(count, { timeout: 15_000 }).toBe(2);
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('count_test', { 'show.2': false }));
     await expect.poll(count, { timeout: 5000 }).toBe(1);
+    // (and since when: the first value drawn, in hours from now)
+    const from = await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('count_test', 'chart.shown.from_h'));
+    expect(from).toBeLessThan(0);
+    expect(from).toBeGreaterThan(-24 * 30);
+    await expectNoErrors(page);
+});
+
+test('the one note a plot has is drawn (ECharts threw on the other one, which was never there, and drew neither)', async ({ page }) => {
+    await mountCase(page, 'chart-four-series', { width: '600', height: '300' });
+    await page.waitForFunction(() => window.__card?._chartReady && window.__card?._dataArrived, null, { timeout: 15000 });
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        const raw = JSON.parse(JSON.stringify(w.__card._rawConfig ?? w.__card.config));
+        w.__reconfigure({ ...raw, console: 'note_test', cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } } });
+        w.lcards.core.consoleStateService.set('note_test', { 'time.offset_h': 5 });
+    });
+    // (what ECharts draws, not what its option says)
+    const drawn = () => page.evaluate(() => (/** @type {any} */ (window).__card._chart?.chart?.getZr().storage.getDisplayList(true) ?? []).map((/** @type {any} */ d) => d.parent?.style?.text ?? '').filter((/** @type {string} */ t) => /^NO DATA PAST/.test(t)).length);
+    await expect.poll(drawn, { timeout: 10_000 }).toBe(1);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('note_test', { 'time.offset_h': -1 }));
+    await expect.poll(drawn, { timeout: 5000 }).toBe(0);
     await expectNoErrors(page);
 });

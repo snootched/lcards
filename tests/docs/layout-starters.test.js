@@ -13,7 +13,7 @@ import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter, knownPlaces } from '../../src/core/layout-starters/index.js';
 import { consoleTokenKeys } from '../../src/core/templates/console-tokens.js';
 import { AREA_COLORS } from '../../src/core/astrometrics/names.js';
-import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, consoleRings, feedCovering, readingText, eventLook, consoleIdProblem, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, consoleTrackers, consoleZones, consoleInstruments, consoleRings, feedCovering, readingText, eventLook, layerShort, consoleIdProblem, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 // an alert's colour by its severity: the map's own (yellow, orange, red), the resting colour without a level
@@ -32,6 +32,8 @@ const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterPa
 const reticles = (globe) => (globe['points'] ?? []).filter((p) => !p.card && p.marker !== 'none' && !/_named$/.test(p.id));
 /** A text's script as a card runs it: with the console's keys, before the {console:key} tokens are filled in @param {string} text @param {Record<string, any>} keys */
 const inScript = (text, keys) => new Function('config', 'window', text.slice(3, -3))({ console: 'wx' }, { lcards: { core: { consoleStateService: { get: (/** @type {string} */ id, /** @type {string} */ key) => (id === 'wx' ? keys[key] : undefined) } } } });
+/** A text of a card: its script run with these keys, else as it is */
+const says = (/** @type {any} */ text, /** @type {Record<string, any>} */ keys = {}) => (typeof text === 'string' && text.startsWith('[[[') ? inScript(text, keys) : text);
 const flat = (cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
 // the rail's deep blocks (a level that is not the selected one, a switch that is off)
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
@@ -376,7 +378,12 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // the days: the timeline's own day names carry the selected place's sky, high and low
     assert.deepEqual(cards.find((c) => c.id === 'wx_timeline').style.gauge.scale.labels.forecast, { entity: 'weather.home', entity_key: 'place.weather', color: 'var(--primary-text-color)' });
     assert.equal(cards.find((c) => c.id === 'wx_charts').layout['grid-template-areas'], '"forecast"\n"panes"\n"shown"\n"compare"\n"history"\n"sky"');
-    assert.match(paneBlock.layout['grid-template-areas'], /^"t_temperature j_temperature"\n"b_temperature p_temperature"\n"b_temperature p_feels_like"\n"\. p_precipitation_chance"\n"\. p_precipitation"\n"\. p_wind"\n"t_humidity j_humidity"\n"b_humidity p_humidity"\n"b_humidity p_cloud"\n"\. p_pressure"$/);
+    assert.match(paneBlock.layout['grid-template-areas'], /^"t_temperature j_temperature"\n"b_temperature p_temperature"\n"b_temperature p_feels_like"\n"\. p_precipitation_chance"\n"\. p_precipitation"\n"\. p_wind"\n"t_humidity j_humidity"\n"b_humidity p_humidity"\n"b_humidity p_cloud"\n"\. p_pressure"\n"\. none"$/);
+    // (every tile off: a line, not a black block)
+    assert.equal(cards.find((c) => c.id === 'wx_panes_none').text.label.content, 'PICK A READING');
+    const off = paneBlock.layout.areas.none.visible.when;
+    assert.deepEqual(off.map((w) => [w.key, w.state, w.default]).slice(0, 2), [['deck.temperature', false, false], ['deck.feels_like', false, true]]);
+    assert.ok(off.length >= 8);
     for (const c of panes) assert.deepEqual([c.sync_group, c.graph_span, c.cursor], [chart.sync_group, chart.graph_span, chart.cursor]);
     // (a wide console has a span control: the chart's window follows the span's name, a time span for each)
     assert.equal(chart.console, 'wx');
@@ -565,11 +572,20 @@ test('the header: a bar, how old the map is, and three words that are taps; a li
     // no title, day or clock: nothing while all is well, and a yellow plate for each layer or feed that is late
     assert.equal(cards.some((c) => /_chip_/.test(c.id ?? '')), false);
     const late = cards.find((c) => c.id === 'wx_late');
-    assert.deepEqual(late.layout.areas, Object.fromEntries([1, 2, 3].map((n) => [`late_${n}`, { visible: { when: { key: `layer.late.${n}.name`, not_state: '', default: false } } }])));
-    const says = (/** @type {string} */ name, /** @type {string} */ status) => inScript(late.cards[0].text.label.content, { 'layer.late.1.name': name, 'layer.late.1.status': status });
-    assert.deepEqual(consoleTokenKeys(late.cards[0].text.label.content).sort(), ['layer.late.1.name', 'layer.late.1.status'], 'the plate follows both keys');
-    assert.deepEqual([says('Clouds', '30 DEC 03:00 · STALE'), says('Alerts, Canada', 'RECEIVED 30 DEC 03:10 · UPDATE FAILED'), says('Wind', 'UPDATE FAILED')],
-        ['CLOUDS: LAST PICTURE 30 DEC 03:00', 'ALERTS: NOT RECEIVED SINCE 30 DEC 03:10', 'WIND: UPDATE FAILED']);
+    assert.deepEqual(late.layout.areas, { ...Object.fromEntries([1, 2, 3].map((n) => [`late_${n}`, { visible: { when: { key: `layer.late.${n}.name`, not_state: '', default: false } } }])), late_more: { visible: { when: { key: 'layer.late.count', above: 3, default: false } } } });
+    const plate = (/** @type {string} */ name, /** @type {string} */ status, state = 'stale') => inScript(late.cards[0].text.label.content, { 'layer.late.1.name': name, 'layer.late.1.status': status, 'layer.late.1.state': state });
+    assert.deepEqual(consoleTokenKeys(late.cards[0].text.label.content).sort(), ['layer.late.1.name', 'layer.late.1.state', 'layer.late.1.status'], 'the plate follows its keys');
+    assert.deepEqual([plate('Clouds', '30 DEC 03:00 · STALE'), plate('Wind', 'UPDATE FAILED', 'failing'), plate('Radar, snow, North America', '30 DEC 03:00 · STALE')],
+        ['CLOUDS: LAST PICTURE 30 DEC 03:00', 'WIND: UPDATE FAILED', 'RADAR, SNOW: LAST PICTURE 30 DEC 03:00']);
+    // (a feed says which it is: whose country's alerts, or an entity's whole name)
+    assert.deepEqual([plate('Weather alerts, Canada', 'RECEIVED 30 DEC 03:10 · UPDATE FAILED', 'failing'), plate('Weather alerts, Norway', 'UPDATE FAILED', 'failing'), plate('Environment Canada, Vancouver', 'RECEIVED 30 DEC 03:10', 'stale')],
+        ['CANADA ALERTS: NOT RECEIVED SINCE 30 DEC 03:10', 'NORWAY ALERTS: UPDATE FAILED', 'ENVIRONMENT CANADA, VANCOUVER: NOT RECEIVED SINCE 30 DEC 03:10']);
+    // (a layer with nothing for the timeline's time; and how many more are late than there are plates)
+    assert.deepEqual(['held', 'nodata'].map((state) => plate('Sea surface temperature', '29 DEC 00:00 · HELD', state)), Array(2).fill('SEA SURFACE TEMPERATURE: NO PICTURE FOR THIS TIME'));
+    assert.equal(inScript(late.cards[3].text.label.content, { 'layer.late.count': 6 }), '+3 MORE');
+    // (the time is the display's own, and says its zone)
+    assert.match(says(cards.find((c) => c.id === 'wx_when_moved').text.zone.content), /^[A-Z]{2,5}([+-][0-9:]+)?$/);
+    assert.equal(cards.find((c) => c.id === 'wx_when').text.zone, undefined);
     // the place: a tap opens the list of places (a key of this display, never saved, that returns with the drawers)
     assert.deepEqual(cards.find((c) => c.id === 'wx_showing').tap_action, { action: 'set-state', key: 'list.places', toggle: true, default: false });
     assert.deepEqual(out.declaration.keys['list.places'], { type: 'boolean', default: false, saved: false });
@@ -580,7 +596,7 @@ test('the header: a bar, how old the map is, and three words that are taps; a li
     assert.deepEqual([0, 1].map((n) => header.layout.areas[`level_${n}`].visible.when), [{ key: 'view.level', state: 0, default: true }, { key: 'view.level', state: 1, default: false }]);
     const px = header.layout['grid-template-columns'].match(/\d+(?=px)/g).map(Number).slice(-8);
     // (showing, orbit, region, area, local, now, moved, end)
-    assert.ok(px[1] < px[2] && px[3] < px[2] && px[5] < px[1] && px[6] < 5 * 48, `the words' cells ${px}`);
+    assert.ok(px[1] < px[2] && px[3] < px[2] && px[5] < px[1] && px[6] < 6 * 48, `the words' cells ${px}`);
     // (a tap with no block behind the word, on hover either)
     for (const i of ['wx_showing', 'wx_word_level_0', 'wx_when', 'wx_when_moved']) assert.deepEqual(cards.find((c) => c.id === i).style.card.color.background, { default: 'transparent', hover: 'transparent', pressed: 'transparent' });
     // the time: NOW in a narrow cell and the day and hour in a wide one, in the map's orange; the time shows one of
@@ -756,7 +772,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     // every key a control writes or a display follows is declared (the play flag is the service's own)
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
     // (and how many lines a group's chart draws, and what is late: the chart and the map write them, on this page only)
-    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || /^(deck\.(shown|data)|layer\.late)\.|^layer\.count$/.test(key), `${key} is declared`);
+    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || /^(deck\.(shown|data)|layer\.late)\.|^layer\.(count|[a-z_]+\.state)$/.test(key), `${key} is declared`);
     // the span control: three blocks write the span's name, lit while it is the one in use; a display opens on three days
     assert.deepEqual(out.declaration.keys['time.span'], { type: 'string', default: '3d', saved: false });
     assert.deepEqual(['24h', '3d', '10d'].map((n) => cards.find((c) => c.id === `wx_span_${n}`)).map((c) => [c.text.label.content, c.tap_action]), [
@@ -843,10 +859,14 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(['fields', 'overlays'].map((g) => column.cards.find((c) => c.id === `wx_layers_${g}`).text.label.content), ['FIELDS', 'OVERLAYS']);
     // (a layer's block and its source's cell both switch it)
     const cloudsRow = ['wx_layer_clouds', 'wx_source_clouds'].map((cardId) => column.cards.find((c) => c.id === cardId));
-    assert.deepEqual(cloudsRow.map((c) => [c.text.label.content, c.tap_action]), [
+    assert.deepEqual(cloudsRow.map((c) => [says(c.text.label.content), c.tap_action]), [
         ['CLOUDS', { action: 'set-state', key: 'layer.clouds.on', toggle: true, default: true }], ['EUMETSAT', { action: 'set-state', key: 'layer.clouds.on', toggle: true, default: true }]
     ]);
-    assert.deepEqual(['air_temperature', 'precipitation', 'radar_north_america'].map((l) => column.cards.find((c) => c.id === `wx_source_${l}`).text.label.content), ['ECCC', 'NASA', 'ECCC']);
+    assert.deepEqual(['air_temperature', 'precipitation', 'radar_north_america'].map((l) => column.cards.find((c) => c.id === `wx_source_${l}`).text.label.content).map((t) => says(t)), ['ECCC', 'NASA', 'ECCC']);
+    // (the source chosen in LCARdS Config now, which the map card says, and not the one this console was made with)
+    assert.deepEqual(['cloudy_marble', 'my_own'].map((source) => says(cloudsRow[1].text.label.content, { 'layer.clouds.source': source })), ['MARBLE', 'MY OWN']);
+    // (two radar layers are told apart, and a name's area or detail is left out)
+    assert.deepEqual(['Radar, North America', 'Radar, snow, North America', 'Lightning, Canada', 'Clouds'].map(layerShort), ['Radar', 'Radar, snow', 'Lightning', 'Clouds']);
     // (at the local level the street map shows no layers: the cell says so)
     assert.deepEqual(cloudsRow[1].text.local, { content: 'NOT AT LOCAL', position: 'center', font_size: 16, fit: true, color: 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', show: { when: { key: 'view.level', above: 1.5, default: false } } });
     // (a field is switched on and off on its own row: there is no row to clear the fields)
@@ -854,8 +874,13 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(column.cards.find((c) => c.id === 'wx_layer_air_temperature').tap_action, { action: 'set-state', key: 'layer.air_temperature.on', toggle: true, default: false });
     // (the lit block says what its source says, under the name; the level is in the structure's light grey, not the block's own colour)
     const lit = column.cards.find((c) => c.id === 'wx_layer_on_clouds');
-    assert.deepEqual([lit.view_layout['grid-area'], lit.text.label.position, lit.style.card.color.background, lit.tap_action], ['B_clouds', 'top-left', 'theme:colors.card.buttonOn', cloudsRow[0].tap_action]);
-    assert.deepEqual(lit.text.status, { color: 'var(--lcars-ui-tertiary-text, black)', content: '{console:layer.clouds.status}', show: true, position: 'bottom-left', font_size: 16, padding: { bottom: 20 }, fit: { min_font_size: 11 } });
+    assert.deepEqual([lit.view_layout['grid-area'], lit.text.label.position, lit.style.card.color.background, lit.tap_action], ['B_clouds', 'top-left', 'transparent', cloudsRow[0].tap_action]);
+    // (its ground is a card under it: lit, and half lit while the layer has no picture for the timeline's time)
+    const ground = column.cards.find((c) => c.id === 'wx_layer_lit_clouds');
+    const half = ground.style.card.color.background.map_range;
+    assert.deepEqual([ground.view_layout['grid-area'], half.key, half.default, half.held === half.nodata && half.held !== half.default], ['B_clouds', 'layer.clouds.state', 'theme:colors.card.buttonOn', true]);
+    assert.ok(column.cards.indexOf(ground) < column.cards.indexOf(lit));
+    assert.deepEqual(lit.text.status, { color: { map_range: { key: 'layer.clouds.state', held: 'var(--primary-text-color)', nodata: 'var(--primary-text-color)', default: 'var(--lcars-ui-tertiary-text, black)' } }, content: '{console:layer.clouds.status}', show: true, position: 'bottom-left', font_size: 16, padding: { bottom: 20 }, fit: { min_font_size: 11 } });
     // (a strip at the lit row's foot: solid to now, hatched after it where the layer has a forecast)
     const slashes = (id) => (column.cards.find((c) => c.id === `wx_layer_on_${id}`).svg.content.match(/<path /g) ?? []).length;
     assert.deepEqual([slashes('clouds'), slashes('air_temperature')], [0, 11]);
@@ -886,7 +911,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     const large = flat(build({ console_id: 'wx', places: PLACES, text_size: 'large' }).view.cards);
     assert.equal(large.find((c) => c.id === 'wx_layers').layout['grid-template-rows'].split(' ')[1], '56px');
     assert.deepEqual(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points[0].marker, { shape: 'corners', size: 48, border: true });
-    assert.equal(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.card).card.card.cards[1].text.value.font_size, 68);
+    assert.equal(large.find((c) => c.type === 'custom:lcards-astrometrics-card').points.find((p) => p.card).card.card.cards[1].text.value.font_size, 60);
     // with no place there is no deck and no glance, and the console still builds
     const bare = build({ places: [], layers: '' });
     assert.equal(flat(bare.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points, undefined);
@@ -930,9 +955,9 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     const marks = cards.find((c) => c.id === 'wx_marks');
     assert.equal(marks.view_layout['grid-area'], 'marks');
     const toggles = (key) => ({ action: 'set-state', key, toggle: true, default: true });
-    const markRows = marks.cards.filter((c) => /^wx_mark_/.test(c.id)).map((c) => [c.id, c.text.label?.content, c.tap_action.key]);
+    const markRows = marks.cards.filter((c) => /^wx_mark_/.test(c.id)).map((c) => [c.id, says(c.text.label?.content, { 'alert.feeds.alerts_canada.count': 0 }), c.tap_action.key]);
     assert.deepEqual(markRows, [
-        ['wx_mark_areas_alerts_canada', 'CANADA · {console:alert.feeds.alerts_canada.count}', 'alerts.alerts_canada.on'], ['wx_mark_areas_alerts_canada_c', 'ECCC', 'alerts.alerts_canada.on'],
+        ['wx_mark_areas_alerts_canada', 'CANADA · 0', 'alerts.alerts_canada.on'], ['wx_mark_areas_alerts_canada_c', 'ECCC', 'alerts.alerts_canada.on'],
         ['wx_mark_events_blitzortung_g', undefined, 'events.blitzortung.on'], ['wx_mark_events_blitzortung', 'LIGHTNING · {console:events.blitzortung.count}', 'events.blitzortung.on'], ['wx_mark_events_blitzortung_c', 'BLITZ', 'events.blitzortung.on'],
         ['wx_mark_events_usgs_earthquakes_feed_g', undefined, 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed', 'EARTHQUAKES · {console:events.usgs_earthquakes_feed.count}', 'events.usgs_earthquakes_feed.on'], ['wx_mark_events_usgs_earthquakes_feed_c', 'USGS', 'events.usgs_earthquakes_feed.on'],
         ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
@@ -965,7 +990,8 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     });
     // (with the number of alerts in force in its own cell, as the areas object counts them, in the alert colour while there is one)
     const count = cards.find((c) => c.id === 'wx_drawer_alert_count');
-    assert.equal(count.text.label.content, '{console:alert.count}');
+    // (a 0 is a count; - is not known: a feed that never answered, or before now)
+    assert.deepEqual([{}, { 'alert.count': 0 }, { 'alert.count': 12 }].map((keys) => says(count.text.label.content, keys)), ['-', '0', '12']);
     assert.deepEqual(count.style.card.color.background, { map_range: { key: 'alert.count', non_zero: 'base(colors.status.error)', default: 'theme:colors.card.topColor' } });
     // the feed is drawn on the globe and on the regional map, where a tap on either writes the same keys, and on
     // the street map, where it takes no tap
@@ -978,12 +1004,13 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     // (both watch the place: their lists start with the alerts over it, in one order)
     assert.deepEqual(areas.filter((o) => o.select_key).map((o) => o.place), [{ point_key: 'place.point', point: 'wx_place_home' }, { point_key: 'place.point', point: 'wx_place_home' }]);
     // (and closed while the place deck is open: the deck is about the place already)
-    assert.deepEqual(out.view.layout.areas.band, { visible: { when: [{ key: 'alert.place.count', above: 0, default: false }, { key: 'drawer.place', state: false, default: true }] } });
+    assert.deepEqual(out.view.layout.areas.band, { visible: { when: [{ key: 'alert.place.title', not_state: '', default: false }, { key: 'drawer.place', state: false, default: true }] } });
     const band = out.view.cards.find((c) => c.id === 'wx_band');
     assert.deepEqual([band.view_layout['grid-area'], band.text.label.content, band.text.label.font_size], ['band', '{console:alert.place.title}', 28]);
-    assert.deepEqual(band.style.card.color.background, severity('alert.place.severity'));
+    // (and quiet while it only says that alerts are not recorded)
+    assert.deepEqual(band.style.card.color.background, severity('alert.place.severity', 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))'));
     // (until when, while that is known)
-    assert.deepEqual([{}, { 'alert.place.until': 'WED 18:00' }].map((keys) => inScript(band.text.more.content, keys)), ['{console:alert.place.count} OVER {console:place.name} ▸', '{console:alert.place.count} OVER {console:place.name} · UNTIL WED 18:00 ▸']);
+    assert.deepEqual([{ 'alert.place.count': 2 }, { 'alert.place.count': 2, 'alert.place.until': 'WED 18:00' }, {}].map((keys) => inScript(band.text.more.content, keys)), ['2 OVER {console:place.name} ▸', '2 OVER {console:place.name} · UNTIL WED 18:00 ▸', '{console:place.name} ▸']);
     // (a tap opens the alerts on the place's own alert: the list's first row)
     assert.deepEqual(band.tap_action, { action: 'set-state', values: { 'drawer.alert': true, 'alert.feed': null, 'alert.index': 'place' } });
     // each shows with what it stands on: the same opacity on the level as the globe and the map have
@@ -1040,7 +1067,7 @@ test('alert areas and lightning: a toggle each, the feed on the globe and on the
     ]);
     // every other key a control writes or a display follows is declared
     const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
-    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('alert.') || /^(deck\.(shown|data)|layer\.late)\.|^layer\.count$/.test(key), `${key} is declared`);
+    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('alert.') || /^(deck\.(shown|data)|layer\.late)\.|^layer\.(count|[a-z_]+\.state)$/.test(key), `${key} is declared`);
     // clean in the config checker, and with the globe alone
     assert.deepEqual(issues({ views: [build({ places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung' }).view] }), []);
     const orbit = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', zoom: 'none' });
@@ -1373,8 +1400,8 @@ test('the starter\'s own defaults: four levels, and at rest only the drawers ret
     assert.deepEqual(railAreas.slice(-4), ['fill', '.', 'c_alert d_alert', 'cap_b']);
     // (no small squares in the blocks' corners: the maintainer, 2026-12-28)
     assert.ok(flat(out.view.cards).every((c) => !Object.values(c.text ?? {}).some((f) => /^■$/.test(f?.content ?? '') && f.position !== 'center')));
-    assert.deepEqual(flat(out.view.cards).filter((c) => /^wx_mark_[a-z_]+$/.test(c.id) && !/_[cg]$|_events_/.test(c.id)).map((c) => [c.id, c.text.label.content, c.tap_action.key]), [
-        ['wx_mark_areas_alerts_canada', 'CANADA · {console:alert.feeds.alerts_canada.count}', 'alerts.alerts_canada.on'], ['wx_mark_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
+    assert.deepEqual(flat(out.view.cards).filter((c) => /^wx_mark_[a-z_]+$/.test(c.id) && !/_[cg]$|_events_/.test(c.id)).map((c) => [c.id, says(c.text.label.content), c.tap_action.key]), [
+        ['wx_mark_areas_alerts_canada', 'CANADA · -', 'alerts.alerts_canada.on'], ['wx_mark_trackers', 'TRACKERS · 1', 'trackers.on'], ['wx_mark_places', 'PLACES · 3', 'places.on'], ['wx_mark_cards', 'PLACE CARDS', 'cards.on']
     ]);
     // (the master and the places' switch are keys of their own: off, the master hides every mark and leaves each switch as it was)
     assert.deepEqual([out.declaration.keys['marks.on'], out.declaration.keys['places.on']], [{ type: 'boolean', default: true }, { type: 'boolean', default: true }]);
@@ -1440,6 +1467,12 @@ test('the alert list: a row is tall enough for its title over two lines of where
         assert.equal(more.text.label.content, '{console:alert.list.more} MORE ON THE MAP');
         assert.deepEqual(list.layout.areas.more, { visible: { when: { key: 'alert.list.more', above: 0, default: false } } });
         assert.match(list.layout['grid-template-areas'], /"r_24"\n"more"\n"\."$/);
+        // the head: how many, and before now that nothing says what was in force then
+        const head = list.cards.find((c) => c.id === 'wx_alert_list_head').text;
+        assert.match(says(head.label.content, { 'alert.count': 4 }), /^4 IN FORCE((?!NOT PLACED).)*$/);
+        // (and how many have no outline yet: those are in no count)
+        assert.match(says(head.label.content, { 'alert.count': 4, 'alert.waiting': 610 }), /^4 IN FORCE.* · 610 NOT PLACED YET$/);
+        assert.equal(says(head.label.content, { 'time.offset_h': -5 }), 'NOT RECORDED · THESE HAD BEGUN');
     }
 });
 
@@ -1550,6 +1583,12 @@ test('places of LCARdS Config: ticked by their id, read by it on every card and 
         ['column', { func: 'max', duration: '1d', fill: 'null' }, undefined, 'deck.data.days', { end: 'day', offset: '-1min' }, '10079min']]);
     assert.equal(cards.find((c) => c.id === 'wx_pick_precipitation')?.tap_action.values['deck.reading.days'] ?? 'highest', 'highest');
     assert.deepEqual(cards.find((c) => c.id === 'wx_history_forms').layout.areas.unrecorded, { visible: { when: { key: 'deck.data.days', below: 0.5, default: false } } });
+    // (a record of one or two days: when it began and what a week needs, in place of a landscape that is axes alone)
+    const forms = cards.find((c) => c.id === 'wx_history_forms').layout.areas;
+    assert.deepEqual([forms.short.visible.when[1], forms.landscape.visible.when[2]], [{ key: 'deck.data.days.from_h', at_least: -48, default: false }, { key: 'deck.data.days.from_h', below: -48, default: true }]);
+    assert.match(says(cards.find((c) => c.id === 'wx_short').text.label.content, { 'deck.data.days.from_h': -30 }), /^RECORD BEGAN [A-Z]{3} \d+: A WEEK NEEDS THREE DAYS$/);
+    // (both pictures of a reading leave out what was not recorded)
+    assert.deepEqual([...days7, ...cards.filter((c) => /^wx_chart_days_/.test(c.id))].map((c) => c.sources[0].group_by.fill), Array(4).fill('null'));
     // SKY: the place's own sky at the timeline's hour; a tap on a reading there opens its chart
     const sky = cards.find((c) => c.type === 'custom:lcards-sky');
     assert.deepEqual([sky.place_key, sky.place, sky.cursor.offset], ['place', 'toronto', { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } }]);
@@ -1658,9 +1697,12 @@ test('the rail counts the alerts in force: a row for each feed, over ALERTS; the
     const { view } = starter.build(layoutStarterParams(starter, params), { areas });
     const cards = flat(view.cards), fill = cards.find((c) => c.id === 'wx_rail_fill');
     const rows = fill.cards.filter((c) => c.text?.count);
-    assert.deepEqual(rows.map((c) => [c.text.label.content, c.text.count.content]), [
-        ['CANADA', '{console:alert.feeds.alerts_canada.count}'], ['NORWAY', '{console:alert.feeds.alerts_norway.count}'],
-        ['OTHER FEEDS', '{console:alert.feeds.enabled.count}']]);
+    assert.deepEqual(rows.map((c) => [c.text.label.content, says(c.text.count.content, { 'alert.feeds.alerts_canada.count': 3 })]), [
+        ['CANADA', '3'], ['NORWAY', '-'], ['OTHER FEEDS', '-']]);
+    // (the number is quiet while the feed's outlines are hidden, by its own switch or the one over every mark: one of the three texts shows)
+    assert.deepEqual([rows[0].text.count.show.when, rows[0].text.count_hidden.show.when.map((w) => [w.key, w.state]), rows[0].text.count_unmarked.show.when.map((w) => [w.key, w.state])], [
+        [{ key: 'alerts.alerts_canada.on', state: true, default: true }, { key: 'marks.on', state: true, default: true }],
+        [['alerts.alerts_canada.on', false]], [['alerts.alerts_canada.on', true], ['marks.on', false]]]);
     assert.equal(cards.find((c) => c.id === 'wx_mark_events_blitzortung').text.label.content, 'LIGHTNING · {console:events.blitzortung.count}');
     // (a feed's row while it is switched on in LCARdS Config; the one for the others while any of theirs is in force)
     assert.deepEqual(fill.layout.areas, {

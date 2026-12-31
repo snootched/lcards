@@ -193,8 +193,14 @@ export class LayoutAreaVisible {
             if (!byConsole.has(s.console)) byConsole.set(s.console, new Set());
             byConsole.get(s.console)?.add(s.when.key);
         }
-        // (a key that changes, by a button here or from elsewhere, also starts the idle time again)
-        if (service) this._offs = [...byConsole].map(([id, keys]) => service.subscribe(id, [...keys], () => { this._armReset(); this._onChange(); }));
+        // (something opened from elsewhere stays as long as something opened here: a key that leaves its default starts
+        // the idle time again. One that returns to it does not, nor one that `reset_keys` leaves out: a timeline that
+        // goes back by itself, or a feed's own keys, would else keep the drawers open)
+        if (service) this._offs = [...byConsole].map(([id, keys]) => service.subscribe(id, [...keys], (/** @type {string[]} */ changed) => {
+            const returns = this._resetKeys;
+            if ((changed ?? []).some((k) => keys.has(k) && !service.atDefault(id, k) && (!returns || (returns.console === id && returns.keys.includes(k))))) this._armReset();
+            this._onChange();
+        }));
         this._entityStates = this._readEntityStates();
     }
 
@@ -228,7 +234,7 @@ export class LayoutAreaVisible {
         this._armReset();
     }
 
-    /** Count the idle time again from now (a touch, or one of the keys changed). @private */
+    /** Count the idle time from now (a touch, or a key that left its default). @private */
     _armReset() {
         clearTimeout(this._resetTimer);
         this._resetTimer = null;

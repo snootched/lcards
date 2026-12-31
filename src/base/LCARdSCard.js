@@ -330,6 +330,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._placeWait = null;
         /** @type {string[] | null} the console keys the config's text reads ({console:key}) */
         this._consoleTokenKeys = null;
+        /** whether one of them writes a time of day (hours_from_now), which moves on by itself */
+        this._consoleTokenClock = false;
+        /** @type {any} */
+        this._consoleTokenTimer = undefined;
         /** @type {(() => void) | null} */
         this._consoleTokenOff = null;
         this._singletons = null;
@@ -2312,12 +2316,26 @@ export class LCARdSCard extends LCARdSNativeCard {
      * @protected
      */
     _followConsoleTokens() {
+        clearTimeout(this._consoleTokenTimer);
         this._consoleTokenOff?.();
         this._consoleTokenOff = null;
         const service = window.lcards?.core?.consoleStateService;
         const consoleId = this.config?.console;
         if (!this._consoleTokenKeys || !service || !this.isConnected || typeof consoleId !== 'string' || !consoleId) return;
         this._consoleTokenOff = service.subscribe(consoleId, this._consoleTokenKeys, () => this._scheduleTemplateUpdate());
+        if (this._consoleTokenClock) this._followTokenClock();
+    }
+
+    /**
+     * A token that writes a time of day (`{console:key:hours_from_now}`) moves on with the clock while its
+     * key stands: run a template pass as each minute begins. Stopped with the tokens.
+     * @private
+     */
+    _followTokenClock() {
+        this._consoleTokenTimer = setTimeout(() => {
+            this._scheduleTemplateUpdate();
+            this._followTokenClock();
+        }, 60000 - (Date.now() % 60000) + 20);
     }
 
     /**
@@ -3412,7 +3430,9 @@ export class LCARdSCard extends LCARdSNativeCard {
         // unreliable for dynamic entity keys; use `triggers_update` instead.
         /** @type {Set<string>} the console keys the config's text reads ({console:key}) */
         const tokenKeys = new Set();
+        this._consoleTokenClock = false;
         this._extractAllConfigStrings(this.config).forEach(str => {
+            if (str.includes(':hours_from_now}')) this._consoleTokenClock = true;
             TemplateParser.extractJinja2Entities(str).forEach(entityId => {
                 trackedEntities.add(entityId);
             });
@@ -4912,6 +4932,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._offPage = true;
         this._unfollowConsoleKeys();
         this._unfollowEntityKey();
+        clearTimeout(this._consoleTokenTimer);
         this._consoleTokenOff?.();
         this._consoleTokenOff = null;
         this._forecastOff?.();

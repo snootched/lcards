@@ -445,3 +445,79 @@ test('an alert keeps its source\'s own word for its level, in the page\'s langua
     assert.equal(read({ title: 'A', level: 3 }, 'geojson'), null, 'a number is no word');
     assert.equal(read({ title: 'A', severity: 'Unknown' }, 'nws'), null);
 });
+
+/** The manager's own code, with stand-ins for Home Assistant and aiohttp: nothing is sent anywhere */
+function manager(body, data = {}) {
+    const script = `
+import asyncio, json, sys, types
+from importlib.machinery import ModuleSpec
+from unittest.mock import MagicMock
+sys.dont_write_bytecode = True
+class Stand(types.ModuleType):
+    def __getattr__(self, name):
+        if name.startswith("__"): raise AttributeError(name)
+        made = type(name, (Exception,), {}) if name.endswith("Error") else (lambda f: f) if name == "callback" else type(name, (), {"__init__": lambda self, *a, **k: None, "__class_getitem__": classmethod(lambda c, k: c)}) if name in ("Store", "HomeAssistant") else MagicMock()
+        setattr(self, name, made); return made
+class Find:
+    def find_spec(self, name, path=None, target=None):
+        return ModuleSpec(name, self, is_package=True) if name.split(".")[0] in ("homeassistant", "aiohttp", "voluptuous", "yarl") else None
+    def create_module(self, spec): m = Stand(spec.name); m.__path__ = []; return m
+    def exec_module(self, module): pass
+sys.meta_path.insert(0, Find())
+root = types.ModuleType("lcards_test"); root.__path__ = [sys.argv[1]]; sys.modules["lcards_test"] = root
+from lcards_test.weather_layers import areas, manager, policy, stats
+data = json.loads(sys.stdin.read())
+manager.ZONE_APART = 0
+asked, told, warned = [], [], []
+manager._LOGGER = types.SimpleNamespace(warning=lambda *a: warned.append(a[0] % a[1:]), debug=lambda *a, **k: None, exception=lambda *a: warned.append(repr(a)))
+manager._write_zones = lambda *a: None
+class Hass:
+    config = types.SimpleNamespace(latitude=41.0, longitude=-82.0)
+    bus = types.SimpleNamespace(async_fire=lambda kind, what: told.append(what["feed"]))
+    async def async_add_executor_job(self, fn, *args): return fn(*args)
+def make(read, answer):
+    m = manager.WeatherManager(Hass(), {"layers": {}, "sources": {}, "areas": {}}, "/nowhere")
+    m._slots = asyncio.Semaphore(2)
+    m.__class__ = type("Tested", (manager.WeatherManager,), {"feeds": {"us": {"source": "nws", "reader": "nws"}}})
+    m._ast("us")["read"] = read
+    m._keys = lambda: []
+    async def settle(fid): pass
+    m._settle = settle
+    async def get(session, request, limit):
+        key = request["url"].split("/zones/")[1]; asked.append(key)
+        return answer(key)
+    manager.async_get = get
+    return m
+out = None
+${body}
+print(json.dumps(out))`;
+    const r = spawnSync('python3', ['-c', script, PKG], { input: JSON.stringify(data), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+}
+
+test('a zone the source cannot give is set aside: the outlines behind it still come, and none of them counts as an alert check', { skip }, () => {
+    const read = Array.from({ length: 14 }, (_, i) => ({ id: `a${i}`, severity: 2, zones: [`county/OHC${String(i).padStart(3, '0')}`] }));
+    const zone = JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [square(-83, 40, -82, 41)] }, properties: { name: 'X' } });
+    const run = (/** @type {string} */ answer) => manager(`
+m = make(data["read"], lambda key: (${answer}))
+for _ in range(3):
+    m._zones_busy = True; m._zones_next = 0
+    asyncio.run(m._fetch_zones("us", m.feeds["us"]))
+host = m.stats["hosts"]["api.weather.gov"]["hours"]
+out = {"asked": asked, "held": sorted(m._zones), "aside": sorted(m._zones_aside), "warned": warned, "counts": [sum(c) for c in zip(*host.values())], "busy": m._zones_busy, "paused": m._zones_next > 0}`, { read, zone });
+    // one bad zone at the front: asked once, the other thirteen are here after two rounds
+    const one = run('500, {}, b"") if key.endswith("000") else (200, {}, data["zone"].encode()');
+    assert.equal(one.asked.filter((/** @type {string} */ k) => k.endsWith('000')).length, 1);
+    assert.equal(one.held.length, 13);
+    assert.deepEqual([one.aside, one.warned, one.busy], [['county/OHC000'], [], false]);
+    // (requests, alert checks): outlines are requests of the feed and no checks of it
+    assert.deepEqual(one.counts, [14, 0]);
+    // the source refuses: one question a round and one warning in the log
+    const refused = run('429, {}, b""');
+    assert.deepEqual([refused.asked.length, refused.held.length, refused.paused], [3, 0, true]);
+    assert.equal(refused.warned.length, 1);
+    assert.match(refused.warned[0], /outlines of weather areas us are paused, the source answers: status 429/);
+    // everything fails: three in a row and the round ends
+    assert.equal(run('500, {}, b""').asked.length, 9);
+});

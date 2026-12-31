@@ -451,7 +451,7 @@ export function getChartSchema(options = {}) {
             count_key: {
                 type: 'string',
                 pattern: '^[a-z0-9_.-]{1,64}$',
-                description: 'A console key that gets how many names the chart draws now: the series whose visible holds and that have a value in the window. Series of one name (a record and its forecast) count once, and arrows under a line do not count. With it a layout can close the chart\'s row while it has none. It belongs to this page: it is not saved. Needs console on the card.',
+                description: 'A console key that gets how many names the chart draws now: the series whose visible holds and that have a value in the window. Series of one name (a record and its forecast) count once, and arrows under a line do not count. With it a layout can close the chart\'s row while it has none. The key with .from_h after it gets the time of the first value drawn, in hours from now. It belongs to this page: it is not saved. Needs console on the card.',
                 examples: ['deck.shown.temperature'],
                 'x-ui-hints': { label: 'Count key', helper: 'A key of the card\'s console that gets how many names are drawn', selector: { text: {} } }
             },

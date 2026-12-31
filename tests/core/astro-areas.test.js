@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseAreas, areaSpan, feedState, areaHolds, areaCentre, mergeAreas, areasReport, areasInOrder, areaInView, areasByFeed, AREAS_LIST_MAX } from '../../src/core/astrometrics/overlays/areas.js';
+import { chooseAreas, areaSpan, feedState, areaHolds, areaCentre, mergeAreas, areasReport, areasInOrder, areaInView, areasByFeed, AREAS_LIST_MAX, foldAreas, areaEnd } from '../../src/core/astrometrics/overlays/areas.js';
 import { emptyAreaDraft, areaDraftProblems } from '../../src/panels/components/weather-user-layer-form.js';
 
 const box = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
@@ -169,7 +169,7 @@ test('feed: enabled draws every feed that is on but those it excludes, and follo
     const host = { id: 'region', node: new Group(), shapeOnPlane: () => ({ lines: [], fill: [] }) };
     /** @type {any} */ let report = null;
     const ctx = /** @type {any} */ ({
-        color: () => [1, 1, 1, 1], objects: () => new Map([['region', host]]), requestFrame() {}, layersChanged() {}, date: () => NOW, objectPoints() {}, areasReport: (/** @type {any} */ _c, /** @type {any} */ r) => { report = r; },
+        color: () => [1, 1, 1, 1], objects: () => new Map([['region', host]]), requestFrame() {}, layersChanged() {}, date: () => Date.now(), objectPoints() {}, areasReport: (/** @type {any} */ _c, /** @type {any} */ r) => { report = r; },
         weather: {
             available: true, onAreaFeeds: () => on, watchAreaFeeds: (/** @type {() => void} */ f) => { told = f; return () => {}; },
             areas: (/** @type {string} */ f) => ({ status: 'ok', areas: sets[f], name: f }), watchAreas: (/** @type {string} */ f) => { held.add(f); return () => held.delete(f); }
@@ -232,4 +232,54 @@ test('the list by feed: feed after feed, the rows shared out so that each has so
     const inForce = [...all].reverse();
     assert.deepEqual(areasReport(inForce, null, inForce, null, inForce, 'feed').list.map((r, i) => (r.first ? i : -1)).filter((i) => i >= 0), [0, 11, 22]);
     assert.ok(areasReport(inForce, null).list.every((r) => r.first === false));
+});
+
+test('an alert of an entity: it holds to the end of today, and one that a feed draws over the same place is counted once', () => {
+    const now = Date.parse('2026-12-30T15:00:00'), H = 3600000;
+    const open = { id: 'e1', feed: 'entity_vancouver', title: 'Coastal Flooding Warning', severity: 2, shape: [], at: [-123.1, 49.3], open: true };
+    // no end of its own: in force to midnight, and not 187 hours ahead
+    assert.equal(areaEnd(open, now), Date.parse('2026-12-31T00:00:00'));
+    assert.ok(Number.isNaN(areaEnd({ title: 'no end, and not an entity' }, now)));
+    const at = (/** @type {number} */ hours) => chooseAreas([open], { kinds: [], minSeverity: 0, at: Date.now() + hours * H }).length;
+    assert.deepEqual([at(0), at(187)], [1, 0]);
+    // the same warning from the country's feed, whose outline holds the place: one alert
+    const drawn = { id: 'f1', feed: 'alerts_canada', title: 'coastal flooding warning', short: 'coastal flooding', severity: 2, shape: [[box(-124, 49, -122, 50)]] };
+    assert.deepEqual(foldAreas([open, drawn]).map((a) => a.id), ['f1']);
+    assert.deepEqual(mergeAreas([[open], [drawn]]).map((a) => a.id), ['f1']);
+    // another alert, or the same one somewhere else, stays
+    assert.equal(foldAreas([{ ...open, title: 'Wind Warning' }, drawn]).length, 2);
+    assert.equal(foldAreas([open, { ...drawn, shape: [[box(-80, 43, -79, 44)]] }]).length, 2);
+});
+
+test('counts that are not known are none: before now, and while a feed never answered', async () => {
+    const { buildAreas } = await import('../../src/core/astrometrics/overlays/areas.js');
+    const { Group } = await import('three');
+    const area = { id: 'a', kind: 'warning', severity: 1, title: 'x', from: new Date(Date.now() - 20 * 3600000).toISOString(), shape: [[box(0, 45, 1, 46)]] };
+    const host = { id: 'region', node: new Group(), shapeOnPlane: () => ({ lines: [], fill: [] }) };
+    /** @type {any} */ let report = null;
+    let offset = 0, set = /** @type {any} */ ({ status: 'ok', fetched: new Date().toISOString(), waiting: 594, areas: [area], name: 'Weather alerts, X' });
+    const ctx = /** @type {any} */ ({
+        color: () => [1, 1, 1, 1], objects: () => new Map([['region', host]]), requestFrame() {}, layersChanged() {}, date: () => Date.now() + offset * 3600000, objectPoints() {}, areasReport: (/** @type {any} */ _c, /** @type {any} */ r) => { report = r; },
+        weather: { available: true, areas: () => set, watchAreas: (/** @type {string} */ _f, /** @type {() => void} */ f) => { changed.push(f); return () => {}; } }
+    });
+    /** @type {(() => void)[]} */ const changed = [];
+    const o = /** @type {any} */ (buildAreas({ type: 'areas', id: 'x', object: 'region', feed: 'alerts_x', select_key: 'alert' }, ctx));
+    // (the same feed on a second map: nothing counts twice)
+    const twin = /** @type {any} */ (buildAreas({ type: 'areas', id: 'y', object: 'region', feed: 'alerts_x', select_key: 'alert' }, ctx));
+    const now = () => { for (const f of changed) f(); twin.lod(); o.lod(); return [report.count, report.feeds.alerts_x.count, report.past, report.waiting]; };
+    assert.deepEqual(now(), [1, 1, false, 594]);
+    offset = -19;
+    assert.deepEqual(now(), [null, null, true, 594]);
+    offset = 30;
+    assert.deepEqual(now(), [1, 1, false, 594]);
+    offset = 0;
+    // it fails and was never received: not 0. With its last areas in hand, those still count
+    set = { status: 'error', areas: [], name: 'Weather alerts, X' };
+    assert.deepEqual(now(), [null, null, false, 0]);
+    set = { status: 'error', fetched: new Date().toISOString(), areas: [area], name: 'Weather alerts, X' };
+    assert.deepEqual(now(), [1, 1, false, 0]);
+    set = { status: 'ok', fetched: new Date().toISOString(), areas: [], name: 'Weather alerts, X' };
+    assert.deepEqual(now(), [0, 0, false, 0]);
+    o.dispose();
+    twin.dispose();
 });

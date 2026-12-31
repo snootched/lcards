@@ -119,6 +119,19 @@ test('a refused tile is tried once more with a new token; another failure gives 
     assert.equal(missing.fetched.length, 1, 'a tile that is not there is not asked for again');
 });
 
+test('a request that breaks off names the connection only when Home Assistant\'s own is gone', async () => {
+    let connected = true;
+    const tiles = createMapTiles({
+        hass: () => ({ connected, config: { components: ['map_tiles'] }, connection: { sendMessagePromise: async () => ({ token: 't' }) } }),
+        store: { get: async () => null, put: async () => {} }, fetch: async () => { throw new TypeError('Failed to fetch'); }
+    });
+    await tiles.vectorTile({ z: 6, x: 17, y: 23 });
+    assert.equal(tiles.failure(), 'The map tiles did not arrive');
+    connected = false;
+    await tiles.vectorTile({ z: 6, x: 17, y: 23 });
+    assert.equal(tiles.failure(), 'No connection to Home Assistant');
+});
+
 test('the credit is OpenStreetMap\'s', () => {
     assert.equal(MAP_CREDIT, '© OpenStreetMap contributors');
     // the tag a map shows, and what the credits panel links: OpenStreetMap's copyright page

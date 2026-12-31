@@ -135,6 +135,16 @@ test('heatmap: every row on one scale when asked; a synced plot writes its range
     assert.notEqual(shared[0][0], shared[1][0]);
     assert.equal(shared[1][1], own[1][1]);
     assert.deepEqual([heat({}).yAxis[1].axisLabel.inside, heat({}, { sync_group: 'x' }).yAxis[1].axisLabel.inside], [undefined, true]);
+    // a row's range: a dash beside a value below zero reads as a minus, so it is said in words there and on one scale
+    const ranges = (/** @type {number[]} */ values, /** @type {any} */ style = {}) => build([{ name: 'A' }], [values.map((v, n) => ({ t: n * 3600000, v }))], { config: { chart_type: 'heatmap', sync_group: 'g' }, style: { colors: { series: ['#ff0000'] }, ...style } }).yAxis.find((/** @type {any} */ y) => /\d/.test(String(y.data?.[0] ?? '')))?.data[0];
+    assert.deepEqual([ranges([-9, 2.4]), ranges([3, 12]), ranges([3, 12], { heatmap: { same_scale: true } })], ['-9 TO 2.4', '3–12', '3 TO 12']);
+    // and where its places have an hourly forecast and the chart a cursor, what it says after the last hour
+    const now = Date.now(), hours = [{ t: now, v: 1 }, { t: now + 30 * 3600000, v: 2 }];
+    const notes = (/** @type {any} */ config) => build([{ name: 'A' }], [hours], { config: { chart_type: 'heatmap', ...config }, style: {} }).lcardsNotes;
+    const told = notes({ cursor: { offset: 0 }, sources: [{ place: 'home', forecast: { type: 'hourly' } }] });
+    assert.match(told.ends(told.last), /^HOURLY FORECAST ENDS [A-Z]{3} \d+$/);
+    assert.ok(told.last > hours[1].t);
+    assert.deepEqual([notes({ cursor: { offset: 0 }, sources: [{ entity: 'sensor.a' }] }), notes({ sources: [{ place: 'home', forecast: {} }] })], [undefined, undefined]);
 });
 
 test('3D charts: colours low to high of your own, and a camera nearer or further', () => {

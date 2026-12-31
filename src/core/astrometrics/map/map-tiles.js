@@ -145,7 +145,8 @@ export function createMapTiles({ hass, fetch: fetchFn = (...args) => globalThis.
                 if (bytes) store.put(key, bytes);
                 return bytes;
             }).catch((/** @type {any} */ err) => {
-                reason = 'No connection to Home Assistant';
+                // (a request that throws did not reach Home Assistant, or was cut off: only its own connection says which)
+                reason = hass()?.connected === false ? 'No connection to Home Assistant' : 'The map tiles did not arrive';
                 lcardsLog.debug(`[MapTiles] vector tile ${key} failed`, err);
                 return null;
             });

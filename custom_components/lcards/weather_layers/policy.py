@@ -1048,6 +1048,21 @@ def choose_frame(frames: list, time: float | None, max_gap: float | None):
     return best
 
 
+def nearer_hour(feed: dict, caps: dict | None, frames: list, frame: dict, time: float | None, now: float):
+    """The forecast time between a cached frame and ``time`` that the source offers and the cache lacks, or None.
+
+    ``choose_frame`` takes a frame up to ``max_gap`` old, so a display has something at once. For a
+    forecast that is not the best there is: the source has every step. A frame that came back empty
+    is in the cache too, and is not asked for again.
+    """
+    if time is None or feed["time"]["mode"] != "forecast":
+        return None
+    target = snap(feed, caps, time, now)
+    if target is None or target <= frame["time"] or any(f["time"] == target for f in frames):
+        return None
+    return target
+
+
 def nearest_frame(frames: list, time: float):
     usable = [f for f in frames if not f.get("empty")]
     return min(usable, key=lambda f: abs(f["time"] - time)) if usable else None

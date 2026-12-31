@@ -15,7 +15,7 @@ const scene = (page) => page.evaluate(() => {
     const s = /** @type {any} */ (document.querySelector('#mount > *'))?._scene?.debug?.();
     return s ? { ready: s.ready, frames: s.frames, builds: s.builds, objectBuilds: s.objectBuilds } : null;
 });
-const layers = (page) => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world?.objects.get('earth')?.layers?.debug() ?? null);
+const layers = (page) => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene?.debug().world?.objects.get('earth')?.layers?.debug() ?? null);
 const tags = (page) => page.evaluate(() => [.../** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelectorAll('.astro-tags span')].map((el) => el.textContent.trim()));
 const calls = (page) => page.evaluate(() => /** @type {any} */ (window).__weather.calls.map((c) => ({ ...c })));
 const frames = (page, layer) => page.evaluate((l) => /** @type {any} */ (window).__weather.frames(l).frames.map((f) => f.time), layer);

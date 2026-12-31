@@ -598,7 +598,7 @@ export class LCARdSChart extends LCARdSCard {
 
   /**
    * `count_key`: how many names the chart draws now: the series whose `visible` holds and that have a value
-   * in the window, those of one name (a record and its forecast) as one, arrows under a line not counted. Written to the card's console on this page only, so a layout can close the chart's row
+   * in the window, those of one name (a record and its forecast) as one, arrows under a line not counted. `<count_key>.from_h`: when the first of them has its first value, in hours from now. Written to the card's console on this page only, so a layout can close the chart's row
    * while it has none.
    * @private
    */
@@ -611,9 +611,16 @@ export class LCARdSChart extends LCARdSCard {
     const drawn = this._normalizedSeries().filter((s, i) => !this._bare[i] && this._sourceShown(s));
     const lines = drawn.filter((s) => s.type !== 'arrows');
     const count = new Set((lines.length ? lines : drawn).map((s) => s.name ?? s)).size;
-    if (count === this._shownCount) return;
-    this._shownCount = count;
-    service.set(consoleId, { [key]: count }, { local: true });
+    // (and since when: the first value in the window, in hours from now)
+    let first = Infinity;
+    this._series.forEach((s, i) => {
+      const t = this._bare[i] || !this._sourceShown(s) ? NaN : this._seriesPoints[i]?.find((/** @type {any} */ p) => p.v !== null && p.v !== undefined)?.t ?? NaN;
+      if (t < first) first = t;
+    });
+    const said = `${count}|${first}`;
+    if (said === this._shownCount) return;
+    this._shownCount = said;
+    service.set(consoleId, { [key]: count, [`${key}.from_h`]: Number.isFinite(first) ? Math.round((first - Date.now()) / 360000) / 10 : null }, { local: true });
   }
 
   /** `compare.count_key`: how many weather sources the place has for that source's reading, written as `count_key` is @private */
@@ -661,6 +668,8 @@ export class LCARdSChart extends LCARdSCard {
     }
     if (!empty && this._noData) { this._noData = false; this.requestUpdate(); }
     if (empty === this._noData && bare.every((b, i) => b === !!this._bare[i])) {
+      // (the same lines, and perhaps their first values only now: since when)
+      this._writeShownCount();
       clearTimeout(this._emptyTimer);
       this._emptyTimer = undefined;
       return;

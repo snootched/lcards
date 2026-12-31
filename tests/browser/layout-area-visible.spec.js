@@ -248,5 +248,17 @@ for (const kind of ['view', 'card']) {
         await expect.poll(() => page.evaluate(() => window.lcards.core.consoleStateService.get('drawers_test', 'drawer.layers')), { timeout: 5000 }).not.toBe(true);
         await page.waitForTimeout(600);
         expect(await page.evaluate(() => { const s = window.lcards.core.consoleStateService; return [s.get('drawers_test', 'drawer.alert'), s.get('drawers_test', 'view.level')]; })).toEqual([false, 1]);
+        // a key the areas follow that changes by itself (a feed's, a timeline's) does not keep the drawer open
+        const open = () => page.evaluate(() => window.lcards.core.consoleStateService.get('drawers_test', 'drawer.layers') === true);
+        await write(page, { 'drawer.layers': true });
+        for (let i = 0; i < 9; i++) { await page.waitForTimeout(250); await write(page, { 'view.level': i % 2 }); }
+        expect(await open()).toBe(false);
+        // one of the listed keys opened from elsewhere, a second after the last touch: it gets its whole time
+        await page.mouse.click(500, 300);
+        await page.waitForTimeout(900);
+        await write(page, { 'drawer.layers': true });
+        await page.waitForTimeout(700);
+        expect(await open()).toBe(true);
+        await expect.poll(open, { timeout: 5000 }).toBe(false);
     });
 }

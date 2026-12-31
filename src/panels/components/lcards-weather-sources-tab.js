@@ -1753,8 +1753,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             const feed = this._areaFeeds[id];
             if (!feed) return nothing;
             const chip = word(feed);
-            const at = (this._stats?.feed_fields ?? ['requests']).indexOf('requests');
-            const checks = Number(this._stats?.feeds?.[`areas|${id}`]?.last_day?.[at] ?? 0) || 0;
+            // (a check ends as new alerts, nothing new or a failure; the outlines it then asks for are no checks)
+            const lastDay = this._stats?.feeds?.[`areas|${id}`]?.last_day ?? [];
+            const checks = ['stored', 'unchanged', 'failed'].reduce((sum, field) => sum + (Number(lastDay[(this._stats?.feed_fields ?? []).indexOf(field)]) || 0), 0);
             const limit = this._stats?.limits?.alert_checks_per_day;
             const minutes = Math.round((feed.refresh ?? 600) / 60);
             // (an integration from before the look says nothing of a feed's use: those facts stay away)

@@ -135,7 +135,7 @@ export class LCARdSForecast extends LCARdSCard {
                     .name { padding: 0 var(--ha-space-1); font-size: calc(var(--forecast-day) * 0.85); line-height: 1.76; }
                     .more { display: none; }
                 }
-                .none { flex: none; color: var(--forecast-color-label); }
+                .none { flex: none; color: var(--forecast-color-label); white-space: normal; line-height: 1.2; }
                 .message { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--forecast-color-label); text-transform: uppercase; }
             `
         ];
