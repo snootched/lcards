@@ -1847,7 +1847,16 @@ test('the place deck asks which views, in which order, and how many days ahead',
     assert.equal(two.cards.find((c) => c.id === 'wx_sky_wind').tap_action.values['deck.view'], 'sky');
     assert.deepEqual(issues({ views: [two.out.view] }), []);
     // the questions are in the deck's section, which says where the cards' own settings are
-    assert.deepEqual(starter.params.filter((p) => p.group === 'deck').map((p) => [p.key, p.type]), [['views', 'choices'], ['forecast_days', 'number'], ['readings', 'choices']]);
+    assert.deepEqual(starter.params.filter((p) => p.group === 'deck').map((p) => [p.key, p.type]), [['views', 'choices'], ['pane_entrance', 'text'], ['forecast_days', 'number'], ['readings', 'choices']]);
+    // How a view comes on: it glides open (as it was), or it is there at once and its tiles come on with a layout entrance
+    const layoutOf = (/** @type {any} */ m, /** @type {string} */ cardId) => m.cards.find((c) => c.id === cardId).layout;
+    assert.deepEqual([layoutOf(all, 'wx_charts').glide_changes, layoutOf(all, 'wx_charts').entrance, layoutOf(all, 'wx_reading_views').glide_changes, layoutOf(all, 'wx_day_tiles').entrance], [undefined, undefined, undefined, undefined]);
+    const tube = made({ pane_entrance: 'crt' });
+    assert.deepEqual([layoutOf(tube, 'wx_charts').glide_changes, layoutOf(tube, 'wx_reading_views').glide_changes], [false, false]);
+    assert.deepEqual(layoutOf(tube, 'wx_charts').entrance, { preset: 'crt', order: 'reading', step: 0 });
+    for (const tiles of ['wx_day_tiles', 'wx_picks', 'wx_sky_tiles']) assert.deepEqual(layoutOf(tube, tiles).entrance, { preset: 'crt', order: 'reading', step: 30 }, tiles);
+    // (an effect the layout does not have is no answer: it glides)
+    assert.equal(layoutOf(made({ pane_entrance: 'sparkle' }), 'wx_charts').entrance, undefined);
     assert.match(starter.groups.find((g) => g.id === 'deck').note, /FORECAST and SKY/);
 });
 

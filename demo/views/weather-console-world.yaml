@@ -28476,6 +28476,7 @@ cards:
                   key: deck.view
                   state: sky
                   default: false
+          glide_changes: false
         cards:
           - type: custom:lcards-layout-card
             id: weather_world_readings
@@ -28501,6 +28502,10 @@ cards:
                 "r_air_quality r_rain_rate"
                 "r_snow_rate r_snow_rate"
                 "own own"
+              entrance:
+                preset: crt
+                order: reading
+                step: 30
             cards:
               - type: custom:lcards-button
                 id: weather_world_place_status
@@ -31956,6 +31961,10 @@ cards:
                 "r_visibility r_uv"
                 "r_air_quality r_rain_rate"
                 "r_snow_rate r_snow_rate"
+              entrance:
+                preset: crt
+                order: reading
+                step: 30
             cards:
               - type: custom:lcards-button
                 id: weather_world_days_status
@@ -34604,6 +34613,10 @@ cards:
                 "r_visibility r_uv"
                 "r_air_quality r_rain_rate"
                 "r_snow_rate r_snow_rate"
+              entrance:
+                preset: crt
+                order: reading
+                step: 30
             cards:
               - type: custom:lcards-button
                 id: weather_world_picks_status
@@ -36427,6 +36440,10 @@ cards:
                 "r_visibility r_uv"
                 "r_air_quality r_rain_rate"
                 "r_snow_rate r_snow_rate"
+              entrance:
+                preset: crt
+                order: reading
+                step: 30
             cards:
               - type: custom:lcards-button
                 id: weather_world_sky_status
@@ -37710,6 +37727,11 @@ cards:
                   key: deck.view
                   state: sky
                   default: false
+          glide_changes: false
+          entrance:
+            preset: crt
+            order: reading
+            step: 0
         cards:
           - type: custom:lcards-forecast
             id: weather_world_days
@@ -49182,8 +49204,9 @@ starter:
       - history
       - compare
       - sky
+    pane_entrance: crt
     forecast_days: 8
     readings: >-
       temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
       snow_rate
-  built: gr8sq6
+  built: imr8ac

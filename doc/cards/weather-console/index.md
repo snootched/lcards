@@ -83,6 +83,7 @@ The place deck shows the selected place in the views you asked for, each with a 
 | Alerts, events and trackers | Lightning and other events | The lightning sources your Home Assistant has; else none | The `geo_location` sources to mark, each in its own colour |
 | Alerts, events and trackers | People and devices | none | People and device trackers to mark on the maps |
 | The place deck | Views | All five | Which views the deck has, and in which order. The first is the one a display opens on |
+| The place deck | How a view comes on | It glides open | What you see when the deck goes to another view: it glides open like a drawer, or it is there at once and its tiles come on one after another with an [entrance](../layout-view/#entrance) effect |
 | The place deck | Days ahead | 8 | How many days FORECAST has a column for, 1 to 14 |
 | The place deck | Readings | Temperature, feels like, chance and amount of rain, wind, humidity, pressure, cloud | The readings the deck lists, in this order |
 | When it is left alone | Resting level, Resting place | Orbit, the first place | The level and place a display opens on and returns to |

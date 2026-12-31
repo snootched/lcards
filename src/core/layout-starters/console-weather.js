@@ -65,6 +65,8 @@ const ALERT_BAR = 6;
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 /** The ways the Place deck shows the selected place, in the order of their buttons: the first is the one a display opens on */
 const VIEWS = ['forecast', 'charts', 'history', 'compare', 'sky'];
+/** The entrances a view of the deck can come on with (the layout entrance's presets), as the Starter's question offers them @type {[string, string][]} */
+const PANE_ENTRANCES = [['fade', 'Fade'], ['slide', 'Slide'], ['scale', 'Scale'], ['flicker', 'Flicker'], ['power-fluctuation', 'Power fluctuation'], ['glitch', 'Glitch'], ['crt', 'Picture tube switching on']];
 /** The views' names, as the Starter's question offers them */
 const VIEW_LABELS = /** @type {Record<string, string>} */ ({ forecast: 'Forecast: the days ahead', charts: 'Charts: readings on the timeline\'s hours', history: 'History: a reading over the week behind', compare: 'Compare: a reading at every place', sky: 'Sky: the sun, the moon and the night' });
 /** How many days FORECAST has a column for: as far as a weather service's daily forecast goes */
@@ -834,6 +836,7 @@ export default {
     { key: 'lightning', group: 'marks', label: 'Lightning and other events', type: 'sources', default: '', helper: 'A mark for every geo_location entity of these sources, each source in its own colour with its own switch: blitzortung (lightning), usgs_earthquakes_feed and others. Tick the sources your Home Assistant has now, or type their names, comma separated (a source that has no event at the moment is not listed). Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'trackers', group: 'marks', label: 'People and devices', type: 'entities', domain: ['person', 'device_tracker'], default: '', helper: 'People and device trackers to mark on the maps. Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them' },
     { key: 'views', group: 'deck', label: 'Views', type: 'choices', choices: VIEWS.map((value) => ({ value, label: VIEW_LABELS[value] })), default: [...VIEWS], helper: 'The ways the place deck shows the selected place, each with a button, in this order. The first is the one a display opens on' },
+    { key: 'pane_entrance', group: 'deck', label: 'How a view comes on', type: 'text', default: 'none', options: [{ value: 'none', label: 'It glides open' }, ...PANE_ENTRANCES.map(([value, label]) => ({ value, label }))], helper: 'What you see when the deck goes to another view. It glides open: the view opens like a drawer. Any other: the view is there at once and its tiles come on one after another with that effect, the entrance a layout can have' },
     { key: 'forecast_days', group: 'deck', label: 'Days ahead', type: 'number', default: FORECAST_DAYS, helper: 'How many days FORECAST has a column for, 1 to 14. The columns stay that many from place to place; a day a place\'s forecast does not reach says so' },
     { key: 'readings', group: 'deck', label: 'Readings', type: 'choices', choices: Object.entries(READINGS).map(([value, r]) => ({ value, label: r.label })), default: READINGS_DEFAULT, helper: 'The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. A reading the place\'s weather entity does not report stays empty' }
   ],
@@ -2479,6 +2482,15 @@ export default {
       },
       cards: [daysAhead, panes, readingName('shown'), placesChart, history, sky]
     };
+    // A view that comes on with an entrance is there at once (no glide), and its tiles come on in turn
+    // (the layout card plays a layout's entrance for an area that opens, and tells the layouts in it)
+    const paneEntrance = PANE_ENTRANCES.some(([value]) => value === params.pane_entrance) ? String(params.pane_entrance) : null;
+    if (paneEntrance) {
+      const entrance = { preset: paneEntrance, order: 'reading', step: 30 };
+      readingViews.layout = /** @type {any} */ ({ ...readingViews.layout, glide_changes: false });
+      readingViews.cards = readingViews.cards.map((/** @type {any} */ c) => ({ ...c, layout: { ...c.layout, entrance } }));
+      charts.layout = /** @type {any} */ ({ ...charts.layout, glide_changes: false, entrance: { ...entrance, step: 0 } });
+    }
     const deck = !places.length ? null : {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, view_layout: { 'grid-area': 'deck', margin: `0 0 0 ${OFF_RAIL}px` },
       layout: {

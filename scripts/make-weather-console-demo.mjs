@@ -59,7 +59,8 @@ const WORLD = [...PLACES.filter((p) => p.id !== 'home').map((p) => (p.id === 'to
     ...[['tromso', 'Tromsø', '69_6496_18_9558585'], ['hamburg', 'Hamburg', '53_5501721_9_9937'], ['hamburg_mitte', 'Hamburg Mitte', '53_5501721_9_9937'], ['oklahoma_city', 'Oklahoma City', '35_4729886_97_5170536'], ['wellington', 'Wellington', '41_2235474_174_7756'], ['suva', 'Suva', '18_1415884_178_4421662']]
         .map(([id, name, at]) => ({ id, name, weather: `weather.engineering_met_no_${at}`, sources: 1 }))];
 // (its answers are kept in the view, as the Layout Studio keeps them: the Studio opens on them, and Use again builds from them)
-const worldAnswers = layoutStarterParams(starter, { console_id: 'weather_world', ...COMMON, lightning: 'blitzortung, usgs_earthquakes_feed, gdacs',
+// (its deck's views come on with an entrance, to try it beside the other two consoles, which glide: the user, 2026-12-31)
+const worldAnswers = layoutStarterParams(starter, { console_id: 'weather_world', ...COMMON, pane_entrance: 'crt', lightning: 'blitzortung, usgs_earthquakes_feed, gdacs',
     readings: 'temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate, snow_rate',
     places: WORLD.map((p) => ({ place: p.id })) }, { catalogue, areas, places: WORLD });
 const world = starter.build(worldAnswers, { catalogue, areas, places: WORLD });
