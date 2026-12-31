@@ -406,6 +406,8 @@ Relays an event from one browser to every subscribed browser: it fires `lcards_e
 
 Global (`storage/*`) and scoped (`storage/user/*`, `users/*`, `device/*`, `devices/*`) commands are in the table above. Since 2026-11 (D3a) every global write, the full read and `dump` are admin-only, and `storage/get` refuses non-admins for `_user_*` keys; non-admins keep their own user record and device records. Layer C: "global storage is admin-only; a non-admin keeps their own user and device storage" and "storage/delete_many removes the given keys with one call and leaves the rest" in `tests/ha/ha.spec.js`. Details: [Persistent Storage](internals/storage).
 
+Device records are tidied at setup (`device_access.stale_device_ids()`, 2026-12-31): a record that holds nothing but who the device is (`display_name`, `last_seen`, `user_agent`, `owner_user_id`) and was last seen more than 90 days ago is removed, in one save. Every new browser profile, private window and test run leaves such a record, and every write saves the whole file. A record with any setting in it is kept however old; a browser that comes back writes its record again on its next page load.
+
 ### Font Manager
 
 The fonts the user adds (LCARdS Config > Fonts) live in two places: the files in `<config>/www/lcards/fonts/` (served without login at `/lcards-user/fonts/`, no cache headers), and the fonts record in LCARdS storage under the key `fonts`, which says which file is which font:

@@ -99,6 +99,24 @@ def _add(group: dict, name: str, fields: tuple, now: float, most: int, **amounts
         numbers[fields.index(field)] += int(amount)
 
 
+def wire_bytes(headers: dict, body: bytes) -> int:
+    """What a reply took on the line: the length the source declares for a packed body, else the body's.
+
+    The body arrives unpacked. A text feed is packed about thirteen to one (the United States
+    alert list: 3.78 MB of 296 KB, 2026-12-31), so counting the body said 665 MB a day where
+    52 MB were received. *headers* has lower-case names. A packed reply sent in pieces
+    declares no length: the body's is counted, which is then too much.
+    """
+    if headers.get("content-encoding"):
+        try:
+            declared = int(headers.get("content-length") or 0)
+        except (TypeError, ValueError):
+            declared = 0
+        if 0 < declared <= len(body):
+            return declared
+    return len(body)
+
+
 def add_feed(stats: dict, key: str, now: float, **amounts) -> None:
     """Add to a feed's numbers of the hour: ``add_feed(stats, key, now, requests=1, bytes=5120)``."""
     _add(stats["feeds"], key, FEED_FIELDS, now, MAX_FEEDS, **amounts)

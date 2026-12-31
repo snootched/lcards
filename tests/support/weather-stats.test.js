@@ -91,6 +91,22 @@ out = {"sent": len(sent), "alerts": len(alerts), "newest": max(sent) <= now, "al
     assert.deepEqual(out.old, { version: 1, feeds: {}, hosts: {} });
 });
 
+test('a feed\'s bytes are what came over the line: the declared length of a packed reply, else the body\'s', { skip }, () => {
+    const got = py(`
+body = b"x" * 3000
+out = [
+    stats.wire_bytes({"content-encoding": "gzip", "content-length": "250"}, body),
+    stats.wire_bytes({"content-length": "3000"}, body),
+    stats.wire_bytes({"content-encoding": "gzip"}, body),
+    stats.wire_bytes({"content-encoding": "gzip", "content-length": "many"}, body),
+    stats.wire_bytes({"content-encoding": "gzip", "content-length": "9000"}, body),
+    stats.wire_bytes({}, b""),
+]
+`);
+    // (packed: 250; not packed: the body; packed in pieces, an unreadable or an impossible length: the body)
+    assert.deepEqual(got, [250, 3000, 3000, 3000, 3000, 0]);
+});
+
 test('the counters import nothing from Home Assistant', () => {
     const r = spawnSync('grep', ['-n', 'homeassistant', `${PKG}weather_layers/stats.py`], { encoding: 'utf8' });
     assert.equal(r.stdout.trim(), '');

@@ -48,7 +48,9 @@ async function open(page, path) {
     await page.goto(path);
     await page.waitForFunction(() => {
         const ha = document.querySelector('home-assistant');
-        return !!(ha?.shadowRoot && ha.hass?.states && window.lcards?.core?.portalOverlayManager);
+        // (and listening to the integration's events: an action sent before the page subscribed is not shown.
+        // On a page with no card that takes a moment longer, and the portal card test sent its card in it: 2026-12-31)
+        return !!(ha?.shadowRoot && ha.hass?.states && window.lcards?.core?.portalOverlayManager && /** @type {any} */ (window).lcards.core.integrationService?._eventUnsubscribe);
     }, null, { timeout: 30_000 });
     return problems;
 }

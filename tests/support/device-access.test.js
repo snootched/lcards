@@ -63,3 +63,22 @@ test('a device write makes a non-admin the owner; an admin only claims an unowne
     const got = run('m.device_write_data(a[0], a[1], a[2], a[3], a[4])', cases);
     assert.deepEqual(got, cases.map((c) => c[5]));
 });
+
+test('device records that hold only who they are and were not seen for 90 days are the ones to drop', { skip: python.status !== 0 && 'python3 not available' }, () => {
+    const now = Date.parse('2026-12-31T12:00:00Z') / 1000, day = (n) => new Date((now - n * 86400) * 1000).toISOString();
+    const records = {
+        gone: { display_name: 'Chrome-Linux', last_seen: day(91), user_agent: 'HeadlessChrome', owner_user_id: 'u' },
+        recent: { display_name: 'Chrome-Linux', last_seen: day(89), user_agent: 'Chrome' },
+        // (a setting in it: kept however old)
+        kiosk: { display_name: 'Kitchen', last_seen: day(400), user_agent: 'wv', sound_volume: 0.4 },
+        // (nothing says when it was seen: kept)
+        undated: { display_name: 'Old' },
+        unreadable: { display_name: 'Old', last_seen: 'yesterday' },
+        zulu: { last_seen: '2026-06-01T00:00:00.000Z' },
+        'not a record': 'text',
+    };
+    const [stale, sooner, none] = run('m.stale_device_ids(a[0], a[1], a[2]) if len(a) > 2 else m.stale_device_ids(a[0], a[1])', [[records, now], [records, now, 30], ['x', now]]);
+    assert.deepEqual(stale.sort(), ['gone', 'zulu']);
+    assert.deepEqual(sooner.sort(), ['gone', 'recent', 'zulu']);
+    assert.deepEqual(none, []);
+});

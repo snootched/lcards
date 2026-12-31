@@ -29,13 +29,17 @@ class FetchError(Exception):
     """A request that got no usable reply (the text is safe to store once keys are taken out)."""
 
 
+class TooLarge(FetchError):
+    """The reply is larger than the caller allows: asking again gives the same."""
+
+
 async def _read(reply, limit: int) -> bytes:
     body = bytearray()
     async for chunk in reply.content.iter_chunked(256 * 1024):
         body.extend(chunk)
         if len(body) > limit:
             # (rounded, not cut: a limit of 2,000,000 bytes is 2 MB, not 1)
-            raise FetchError(f"the reply is larger than {max(1, round(limit / (1024 * 1024)))} MB")
+            raise TooLarge(f"the reply is larger than {max(1, round(limit / (1024 * 1024)))} MB")
     return bytes(body)
 
 

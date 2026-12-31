@@ -18,6 +18,7 @@ No configuration.yaml changes required. Everything is automatic once the
 integration is installed and set up via the HA integrations UI.
 """
 import logging
+import time
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
@@ -32,6 +33,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import (
     DOMAIN,
+    STORAGE_NS_DEVICE,
     MIN_HA_VERSION,
     CONF_SHOW_PANEL, DEFAULT_SHOW_PANEL,
     CONF_SIDEBAR_TITLE, DEFAULT_SIDEBAR_TITLE,
@@ -45,6 +47,7 @@ from .frontend import (
     async_remove_frontend_script_resource,
 )
 from .storage import LCARdSStorage
+from .device_access import STALE_AFTER_DAYS, stale_device_ids
 from .websocket_api import async_setup_ws
 from .font_views import async_register_font_views
 from .services import async_setup_services, async_remove_services
@@ -152,6 +155,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Initialise persistent storage (loads from .storage/lcards if it exists).
     storage = await LCARdSStorage(hass).async_load()
     hass.data.setdefault(DOMAIN, {})["storage"] = storage
+
+    # Device records of browser profiles that are gone (device_access.stale_device_ids): every
+    # write saves the whole file, and nothing else ever removed them.
+    try:
+        stale = stale_device_ids(storage.get_namespaced_entities(STORAGE_NS_DEVICE), time.time())
+        if stale:
+            removed = await storage.async_delete_many([f"{STORAGE_NS_DEVICE}_{device_id}" for device_id in stale])
+            _LOGGER.info("LCARdS: removed %d device records that held no settings and were not seen for %d days", removed, STALE_AFTER_DAYS)
+    except Exception:  # noqa: BLE001 - tidying up must never stop the cards from loading
+        _LOGGER.debug("LCARdS: device records could not be tidied", exc_info=True)
 
     # Weather layers: the catalogue, the cache and the fetch schedule. Nothing is
     # fetched until an administrator enables a layer and a display shows it.

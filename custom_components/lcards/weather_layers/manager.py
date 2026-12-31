@@ -26,7 +26,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 
 from ..const import DOMAIN, DOMAIN_VERSION
 from . import areas, cache, policy, reproject, stats
-from .fetcher import FetchError, async_get, async_get_guarded, guarded_session
+from .fetcher import FetchError, TooLarge, async_get, async_get_guarded, guarded_session
 from .store import WeatherStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -502,6 +502,8 @@ class WeatherManager:
         try:
             home = (self.hass.config.latitude, self.hass.config.longitude)
             order = areas.zone_order(self._zones_due(fid, time.time()), self._zones, home)
+            # (as large as the feed's own answer may be: a zone is asked for once and kept thinned for months)
+            most = int(feed["max_mb"]) * 1_000_000 if feed.get("max_mb") else areas.MAX_BYTES
             for key in order[:ZONES_AT_A_TIME]:
                 now = time.time()
                 url = areas.zone_url(key)
@@ -510,9 +512,14 @@ class WeatherManager:
                 problem = None
                 try:
                     async with self._slots:
-                        status, _headers, body = await self._send({"source": feed["source"]}, {"url": url, "params": {}, "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}, areas.MAX_BYTES)
+                        status, _headers, body = await self._send({"source": feed["source"]}, {"url": url, "params": {}, "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}, most)
                     if status not in (200, 404):
                         problem = f"status {status}"
+                except TooLarge as err:
+                    # (an outline too large to take stays so: kept as a zone without one, like one the source
+                    # does not have, and no failure of the source. Three of them in a row paused every outline)
+                    _LOGGER.debug("LCARdS: the zone %s of weather areas %s: %s", key, fid, err)
+                    status, body = 404, b""
                 except FetchError as err:
                     status, problem = None, str(err)
                 if problem is not None:
@@ -758,7 +765,7 @@ class WeatherManager:
             secret = (auth["name"],) if auth.get("in") == "header" and auth.get("name") else ()
             reply = await async_get_guarded(self._guarded, request, bool(self.settings["allow_local_sources"]), limit, secret)
         if mark:
-            stats.add_feed(self.stats, mark["key"], time.time(), bytes=len(reply[2]))
+            stats.add_feed(self.stats, mark["key"], time.time(), bytes=stats.wire_bytes(reply[1], reply[2]))
         self._stats_changed()
         return reply
 

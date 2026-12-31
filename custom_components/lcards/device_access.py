@@ -20,9 +20,15 @@ from that browser and knowing its id are the same thing:
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 OWNER_KEY = "owner_user_id"
+
+# What every record has from the heartbeat of each page load: who the device is, nothing it was set to.
+IDENTITY_KEYS = frozenset({"display_name", "last_seen", "user_agent", OWNER_KEY})
+# A record of only those, not seen for this long, is a browser profile that is gone.
+STALE_AFTER_DAYS = 90
 
 
 def record_owner(record: Any) -> str | None:
@@ -59,4 +65,31 @@ def device_write_data(record: Any, data: dict, user_id: str, is_admin: bool, own
     unowned = record_owner(record) is None or not owner_exists
     if not is_admin or unowned:
         out[OWNER_KEY] = user_id
+    return out
+
+
+def stale_device_ids(records: Any, now: float, days: int = STALE_AFTER_DAYS) -> list[str]:
+    """The device records to drop: nothing in them but who they are, and last seen over *days* ago.
+
+    *records* maps a device id to its record, *now* is seconds since the epoch. A record
+    with any setting in it is kept however old, and so is one whose ``last_seen`` cannot
+    be read: a browser that comes back writes its record again on its next page load, so
+    dropping an identity-only one loses nothing. (Every new browser profile, private
+    window and test run leaves one: 4,832 of 4,860 on the dev instance, 2026-12-31.)
+    """
+    out = []
+    if not isinstance(records, dict):
+        return out
+    for device_id, record in records.items():
+        if not isinstance(record, dict) or any(key not in IDENTITY_KEYS for key in record):
+            continue
+        seen = record.get("last_seen")
+        if not isinstance(seen, str):
+            continue
+        try:
+            at = datetime.fromisoformat(seen.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if now - at > days * 86400:
+            out.append(device_id)
     return out

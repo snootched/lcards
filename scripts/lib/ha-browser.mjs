@@ -17,9 +17,20 @@ export function launchChromium({ headless = true } = {}) {
     });
 }
 
-/** A browser context logged in with the token. */
-export async function newHAContext(browser, token, { width = 1600, height = 1000, scale = 1 } = {}) {
+/**
+ * The LCARdS device id of every page these tools open: a new browser profile would otherwise
+ * make a device record of its own in Home Assistant on each run (4,832 of them in 65 days,
+ * found 2026-12-31). One record, which nothing else uses.
+ */
+export const TOOLS_DEVICE_ID = '1c4d5e57-0000-4000-8000-000000700150';
+
+/**
+ * A browser context logged in with the token.
+ * @param {{ width?: number, height?: number, scale?: number, deviceId?: string | null }} [options] - deviceId: null leaves the profile to make its own
+ */
+export async function newHAContext(browser, token, { width = 1600, height = 1000, scale = 1, deviceId = TOOLS_DEVICE_ID } = {}) {
     const context = await browser.newContext({ baseURL: HA_URL, viewport: { width, height }, deviceScaleFactor: scale, serviceWorkers: 'block' });
+    if (deviceId) await context.addInitScript((id) => { if (!localStorage.getItem('lcards_device_id')) localStorage.setItem('lcards_device_id', id); }, deviceId);
     await context.addInitScript(({ token, hassUrl }) => {
         localStorage.setItem('hassTokens', JSON.stringify({
             access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,

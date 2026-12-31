@@ -37,6 +37,9 @@ The commands are in CLAUDE.md ("Build workflow"); every npm script and layer is 
 - `npm run test:ha` drives the dev Home Assistant at `localhost:8123` with a long-lived token in `$HA_TOKEN` or `.ha-token` (gitignored). The config pins one worker (shared state): never pass `--workers`.
 - It creates only `lcards_test_*` helpers and the `lcards-test` dashboard (`tests/ha/dashboard.yaml`); helpers and labels come from `tests/ha/ha-client.mjs`.
 - The wall tablet in the lab watches the same Home Assistant: odd tablet behaviour during a run is the tests. After a stopped run, clear any alert mode it left.
+- **Every open page of that Home Assistant hears the run too**, and it cannot be made silent on a shared server: a browser left open on a dashboard logs what the tests broadcast (`places.spec.js` deletes and restores the stored places, so an open console rebuilds its scene and warns `point ... has no position`; `split-chart: no chart with id 'lcards_test_split'`; alert modes and sounds). Read a console log taken during a run with that in mind (2026-12-31: 208 such warnings were chased as a load problem).
+- A Home Assistant restart drops the demo's own states (`ensureDemoTrackers`, `ensureDemoGeo`: `demo:push` makes them): until then the demo consoles warn `Entity ... not found`. `console-quiet.spec.js` makes the trackers first and then expects no LCARdS warning.
+- Pages opened by a spec share one LCARdS device id (`storageState` in `playwright.ha.config.js`); a spec that needs its own sets `lcards_device_id` itself. Picture scripts share `TOOLS_DEVICE_ID` (`scripts/lib/ha-browser.mjs`). The teardown removes identity-only headless records of the run. Never open the dev Home Assistant from a new profile without one of these: each left a device record (4,832 by 2026-12-31).
 - Python changes need a Home Assistant restart before Layer C sees them.
 
 ## Docs site (`tests/docs-site/`)
