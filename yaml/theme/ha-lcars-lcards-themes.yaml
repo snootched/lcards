@@ -79,9 +79,7 @@ LCARS Picard [LCARdS Red Accent]:
   lcards-yellow-60: "#fdf6b9"
   lcards-yellow-95: "#fbfbe2"
 
-  <<: *lcars-variables
-  <<: *base
-  <<: *card-mod-css
+  <<: [*card-mod-css, *base, *lcars-variables]
   # UI Colors
   lcars-ui-primary: var(--lcards-gray-medium-light)
   lcars-ui-primary-text: var(--lcars-text-dark)
@@ -525,9 +523,7 @@ LCARS Picard [LCARdS Blue Accent]:
   lcards-yellow-60: "#fdf6b9"
   lcards-yellow-95: "#fbfbe2"
 
-  <<: *lcars-variables
-  <<: *base
-  <<: *card-mod-css
+  <<: [*card-mod-css, *base, *lcars-variables]
   # UI Colors
   lcars-ui-primary: var(--lcards-gray-medium-light)
   lcars-ui-primary-text: var(--lcars-text-dark)

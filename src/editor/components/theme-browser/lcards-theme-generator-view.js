@@ -39,7 +39,7 @@ import {
   TONE_ORDER, HA_PALETTE_ROLES, ROLE_TO_SLOT, SEMANTIC_ROLES, BORDER_ROLES, SEMANTIC_TIERS, SURFACE, FILL, ON,
   toneKey, lcardsToneVarName, computeFullScale, computeHaDefaultScale, hexToRgb, lerpOklch,
   resolveOnEntry, resolveFillEntry, resolveBorderEntry, resolveSurfaceEntry, resolveFormBackgroundEntry,
-  DOMAIN_STATES, formatThemeYaml, WA_COLOR_ALIAS_VARS, HA_CORE_DEFAULTS,
+  DOMAIN_STATES, formatThemeYaml, stripMergeLines, WA_COLOR_ALIAS_VARS, HA_CORE_DEFAULTS,
 } from '../../../core/themes/themeGeneratorCore.js';
 // @ts-expect-error — Vite ?raw suffix is a build-time import; TypeScript cannot resolve relative ?raw paths
 import allHaLcarsThemesRaw from '../../../../yaml/theme/ha-lcars-all-themes.yaml?raw';
@@ -2746,12 +2746,9 @@ Global Fallback: --state-active-color / -inactive-color   the final floor (plus 
       return;
     }
 
-    // Strip merge-key lines (<<: *anchor) — those pull in another file's
-    // shared HA-LCARS anchors (&lcars-variables/&base/&card-mod-css), not
-    // resolvable from a standalone paste (unlike the bundled library above,
-    // which is a self-contained document with those anchors defined earlier
-    // in the same file, resolved natively by js-yaml).
-    const stripped = text.replace(/^\s*<<:\s*\*\S+\s*$/gm, '');
+    // The merge lines pull in HA-LCARS's shared anchors, which a standalone paste does not
+    // carry (the bundled library above does, so js-yaml resolves them there).
+    const stripped = stripMergeLines(text);
 
     let parsed;
     try {

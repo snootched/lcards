@@ -134,8 +134,31 @@ test('formatThemeYaml: name, card-mod-theme first, merge keys', () => {
     const lines = yaml.split('\n');
     assert.match(lines[0], /^"?My Theme"?:$/);
     assert.match(lines[1], /card-mod-theme:/);
-    assert.equal(lines[2], '  <<: *base');
+    assert.equal(lines[2], '  <<: [*base]');
     assert.ok(yaml.includes('primary-color'));
+});
+
+// PyYAML 6.0.5 (Home Assistant 2027.1) keeps only the last `<<:` line of a mapping: a theme
+// written with three of them lost its palette and base variables (2026-12-31).
+test('formatThemeYaml: the anchors are one merge list, a later one wins, the theme\'s own keys win over all', async () => {
+    const yaml = (await import('js-yaml')).default;
+    const text = G.formatThemeYaml({ name: 'T', mergeKeys: ['vars', 'base', 'css'], flat: { own: 'theme' }, modes: {} });
+    assert.equal(text.match(/<<:/g)?.length, 1);
+    const anchors = 'v: &vars { only-vars: v, shared: v, own: v }\nb: &base { only-base: b, shared: b }\nc: &css { only-css: c, shared: c }\n';
+    assert.deepEqual(yaml.load(anchors + text).T, { 'card-mod-theme': 'T', 'only-vars': 'v', 'only-base': 'b', 'only-css': 'c', shared: 'c', own: 'theme' });
+    assert.ok(!G.formatThemeYaml({ name: 'T', flat: {}, modes: {} }).includes('<<'));
+});
+
+test('the paste-in Picard themes have one merge line each', async () => {
+    const { readFileSync } = await import('node:fs');
+    const text = readFileSync(new URL('../../yaml/theme/ha-lcars-lcards-themes.yaml', import.meta.url), 'utf8');
+    const themes = text.split(/^(?=LCARS )/m).slice(1);
+    assert.equal(themes.length, 2);
+    for (const theme of themes) assert.deepEqual(theme.match(/^ *<<:.*$/gm), ['  <<: [*card-mod-css, *base, *lcars-variables]']);
+});
+
+test('stripMergeLines: drops both ways to write a merge, nothing else', () => {
+    assert.equal(G.stripMergeLines('T:\n  <<: *base\n  <<: [*css, *base]\n  a: 1\n').replace(/\n+/g, '\n'), 'T:\n  a: 1\n');
 });
 
 // CodeQL js/incomplete-sanitization (2026-11-18): quotes were escaped but backslashes

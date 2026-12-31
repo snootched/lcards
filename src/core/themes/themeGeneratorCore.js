@@ -701,13 +701,25 @@ function yamlScalar(value) {
 }
 
 /**
+ * Pasted theme YAML without its merge lines (`<<: *anchor`, or a list of them): they point at
+ * HA-LCARS anchors that a pasted theme does not carry, so it would not parse with them.
+ * @param {string} text
+ * @returns {string}
+ */
+export function stripMergeLines(text) {
+  return text.replace(/^[ \t]*<<:[ \t]*(?:\*\S+|\[[^\]\n]*\])[ \t]*$/gm, '');
+}
+
+/**
  * Serializes a generated theme profile to pasteable HA theme YAML: a single
  * top-level `<name>:` block of flat key/value pairs, plus a `modes: {light,
  * dark}` block for anything mode-specific — matching the convention already
  * used by `yaml/theme/ha-lcars-lcards-themes.yaml`.
  * @param {{name: string, mergeKeys?: string[], flat: Object<string,string>, modes?: {light?: Object<string,string>, dark?: Object<string,string>}}} model
- *   `mergeKeys` are YAML anchor names (e.g. 'lcars-variables', 'base', 'card-mod-css') emitted as
- *   `<<: *name` lines — real ha-lcars themes always merge these in; explicit keys below still win.
+ *   `mergeKeys` are YAML anchor names (e.g. 'lcars-variables', 'base', 'card-mod-css'), a later one
+ *   winning over an earlier one; explicit keys below win over all of them. Written as ONE merge
+ *   list, never as several `<<:` lines: PyYAML 6.0.5 (Home Assistant 2027.1) keeps only the last
+ *   such line and drops the rest of the theme. In a list the first entry wins, so it is reversed.
  * @returns {string}
  */
 export function formatThemeYaml({ name, mergeKeys, flat, modes }) {
@@ -716,8 +728,8 @@ export function formatThemeYaml({ name, mergeKeys, flat, modes }) {
   // ha-lcars's card-mod-*-yaml CSS blocks depend on) uses it to scope that CSS to this specific
   // theme. Always first, before the merge-key anchors, matching every bundled theme's own ordering.
   lines.push(`  card-mod-theme: ${yamlScalar(name)}`);
-  for (const anchor of mergeKeys || []) {
-    lines.push(`  <<: *${anchor}`);
+  if (mergeKeys?.length) {
+    lines.push(`  <<: [${[...mergeKeys].reverse().map((anchor) => `*${anchor}`).join(', ')}]`);
   }
   for (const [key, value] of Object.entries(flat || {})) {
     lines.push(`  ${key}: ${yamlScalar(value)}`);

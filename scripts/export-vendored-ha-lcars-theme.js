@@ -105,6 +105,16 @@ function spliceInPalette(themeBlock, paletteBlock) {
   return themeBlock.slice(0, idx) + '\n' + paletteBlock + '\n' + themeBlock.slice(idx);
 }
 
+/**
+ * Several `<<: *anchor` lines in a row become one merge list. PyYAML 6.0.5 (Home Assistant
+ * 2027.1) keeps only the last such line of a mapping. The last line won before, the first
+ * entry of a list wins, hence the reversed order. Does nothing once ha-lcars writes lists.
+ */
+function joinMergeLines(themeBlock) {
+  return themeBlock.replace(/^( +)<<: \*[\w-]+\n(?:\1<<: \*[\w-]+\n)+/gm, (lines, indent) =>
+    `${indent}<<: [${[...lines.matchAll(/<<: (\*[\w-]+)/g)].map((m) => m[1]).reverse().join(', ')}]\n`);
+}
+
 // ─── Main ───────────────────────────────────────────────────────────────
 
 const generatedSource = readFileSync(GENERATED_LCARS_YAML, 'utf-8');
@@ -118,7 +128,7 @@ const output = [
 ];
 
 for (const themeName of THEME_NAMES) {
-  const block = extractThemeBlock(generatedSource, themeName);
+  const block = joinMergeLines(extractThemeBlock(generatedSource, themeName));
   output.push(spliceInPalette(block, paletteBlock));
 }
 
