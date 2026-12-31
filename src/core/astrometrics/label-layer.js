@@ -22,7 +22,7 @@ import { markerSvg } from './markers.js';
 import { prefersReducedMotion } from '../../utils/reduced-motion.js';
 import { viewDepth, depthNear } from './depth-occlusion.js';
 import { distanceAlpha, easeAlpha, HIDDEN_ALPHA } from './distance-fade.js';
-import { BUILTIN_LABEL_STYLES, LABEL_POSITIONS, fieldCss } from './label-text.js';
+import { BUILTIN_LABEL_STYLES, LABEL_POSITIONS, fieldCss, POINTER_FIELD } from './label-text.js';
 
 /** Built-in label styles: font size (px) and default priority */
 export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tiny', { size: number, priority: number }>} */ (
@@ -74,6 +74,7 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {boolean} overlap - never hidden by a collision (shown where it is when no side is free)
  * @property {boolean} spread - like overlap, but its text moves off what it would cover, on a line from its point; the marker stays
  * @property {number[]} [move] - spread: how far (CSS px) its text stands from where it is configured, this frame's target [x, y]
+ * @property {boolean} [bare] - spread: it has no text now (a name that shows at times): its mark alone, nothing to move and no line
  * @property {boolean} [apart] - spread: the text left all four sides of its point (it has a line)
  * @property {number[] | null} [moved] - spread: `move` as drawn, eased toward the target [x, y]; null: not drawn yet
  * @property {string} group - labels of one group say the same: where they touch one stands for them, and a label of another group never hides one (empty for none)
@@ -481,11 +482,11 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
         && !placed.some((p) => meets(p, b, m + SPREAD_ROOM)) && !others.some((p) => meets(p, b, m)) && !keepOut.some((p) => meets(p, b, m));
       const piled = others.filter((p) => meets(p, own));
       const lean = piled.length ? it.sy - piled.reduce((sum, p) => sum + (p[1] + p[3]) / 2, 0) / piled.length : 0;
-      const { move, apart } = spreadMove(it, free, lean);
+      const { move, apart } = it.bare ? { move: [0, 0], apart: false } : spreadMove(it, free, lean);
       it.move = move;
       it.apart = apart;
       it.flip = 0;
-      placed.push(spreadBox(it, move));
+      if (!it.bare) placed.push(spreadBox(it, move));
       if (own[2] > own[0]) placed.push(own);
       it.visible = true;
       it.reason = 'ok';
@@ -674,6 +675,8 @@ const CSS = `
 .astro-label .mk.edge { filter: drop-shadow(0 0 1px var(--primary-background-color, black)) drop-shadow(0 0 1.5px var(--primary-background-color, black)) drop-shadow(0 0 2px var(--primary-background-color, black)); }
 .astro-label.edge .f { text-shadow: 0 0 2px var(--primary-background-color, black), 0 0 3px var(--primary-background-color, black), 0 0 5px var(--primary-background-color, black); }
 .astro-label.sel .mk { transform: scale(var(--astro-selected-scale, 1)); }
+/* (a larger mark takes its room in the label too, so the text beside it moves out with it) */
+.astro-labels.sel-larger .astro-label.sel .mk { margin: calc(var(--astro-mark, 0px) * (var(--astro-selected-scale, 1) - 1) / 2); }
 .astro-label.lead .cell.c3 { padding-left: var(--astro-lead); }
 .astro-label.lead .cell.c1 { padding-right: var(--astro-lead); }
 .astro-label.lead.fx .cell.c3 { padding-left: 0; padding-right: var(--astro-lead); }
@@ -710,6 +713,8 @@ const CSS = `
 /* a dart, notched at its tail, so that it says which end is the front at any turn */
 .astro-pointer .arrow > span { display: block; width: 1.1em; height: 1.1em; background: currentColor; clip-path: polygon(0 8%, 100% 50%, 0 92%, 26% 50%); }
 .astro-pointer .away, .astro-pointer .more { opacity: 0.75; font-size: 0.8em; }
+/* labels.pointer.font_size: the name, the distance and "+n" in one size */
+.astro-labels.pointer-size .astro-pointer .name, .astro-labels.pointer-size .astro-pointer .away, .astro-labels.pointer-size .astro-pointer .more { font-size: var(--astro-pointer-size) !important; }
 .astro-pointer .away:empty, .astro-pointer .more:empty { display: none; }
 /* labels.pointer.shape: block. The references' paired blocks: the arrow in a darker cell of its own at the left, the name and
    the distance on a block in the pointer's colour, with the page's colour for its text */
@@ -720,6 +725,7 @@ const CSS = `
   display: flex; align-items: center; background: currentColor !important; -webkit-text-fill-color: var(--primary-background-color, black);
   padding: var(--ha-space-1) var(--ha-space-2) !important; margin-left: calc(var(--ha-space-1) * -1); }
 .astro-labels.pointer-block .astro-pointer .name { margin-left: 0; }
+.astro-labels.pointer-block .astro-pointer .away:empty, .astro-labels.pointer-block .astro-pointer .more:empty { display: none; }
 .astro-labels.pointer-block .astro-pointer .away, .astro-labels.pointer-block .astro-pointer .more { opacity: 1; }
 `;
 
@@ -798,6 +804,8 @@ export class LabelLayer {
     this._els = new Map();
     /** @type {Set<string>} */
     this._dirty = new Set();
+    /** @private a selected point's mark is drawn larger than it is */
+    this._selectedLarger = false;
     this._dirtyAll = true;
     this.stats = { visible: 0, culled: 0, occluded: 0, fading: 0, measured: 0 };
   }
@@ -951,6 +959,8 @@ export class LabelLayer {
     const e = this._els.get(it.id);
     if (!e) return;
     const sel = it.selected;
+    // (a selected mark that is drawn larger takes more room: the label is measured again)
+    if (this._selectedLarger && e.mk && e.el.classList.contains('sel') !== !!sel) this._dirty.add(it.id);
     e.el.classList.toggle('sel', sel);
     const main = (sel ? it.selectedColor : it.color) ?? '';
     if (main !== e.color) { e.el.style.color = main; e.ld.style.color = main; e.color = main; }
@@ -1001,6 +1011,11 @@ export class LabelLayer {
     }
     if (fields) {
       for (const [name, v] of Object.entries(fields)) {
+        // (the pointer's own words, when they are a template)
+        if (name === POINTER_FIELD) {
+          if (it.pointer && v.text !== undefined) it.pointer = { ...it.pointer, label: v.text };
+          continue;
+        }
         const f = it.fields.find((x) => x.name === name);
         const fe = e.fields.get(name);
         if (!f || !fe) continue;
@@ -1028,6 +1043,8 @@ export class LabelLayer {
       if (!all && !this._dirty.has(it.id)) continue;
       const e = this._els.get(it.id);
       if (!e) continue;
+      // (a selected mark's margin is worked out from its own size)
+      if (this._selectedLarger && e.mk) e.el.style.setProperty('--astro-mark', `${e.mk.offsetWidth}px`);
       it.w = e.el.offsetWidth;
       it.h = e.el.offsetHeight;
       const a = e.mk ?? e.center;
@@ -1062,6 +1079,7 @@ export class LabelLayer {
           tb = tb ? [Math.min(tb[0], fx), Math.min(tb[1], fy), Math.max(tb[2], fx + f.offsetWidth), Math.max(tb[3], fy + f.offsetHeight)] : [fx, fy, fx + f.offsetWidth, fy + f.offsetHeight];
         }
         it.textBox = tb;
+        it.bare = !tb;
         it.markRadius = e.mk ? Math.max(e.mk.offsetWidth, e.mk.offsetHeight) / 2 : 0;
       } else it.textBox = null;
       n++;
@@ -1133,6 +1151,8 @@ export class LabelLayer {
    * @param {LabelItem} it @param {LabelEls} e @param {number} dt - ms
    */
   _moveText(it, e, dt) {
+    // (no text: the next one appears at its place)
+    if (it.bare) { it.moved = null; return; }
     const [tx, ty] = it.move ?? [0, 0];
     const at = it.moved;
     if (at && Number.isFinite(dt) && Math.hypot(tx - at[0], ty - at[1]) > 0.5) {
@@ -1243,16 +1263,22 @@ export class LabelLayer {
    * How a pointer at the frame's edge is drawn (`labels.pointer.shape`): `plate`, an outlined plate with
    * the arrow, the name and the distance in it; or `block`, the arrow in a cell of its own beside a block.
    * `color`: their colour while the point is not selected (a CSS value; none: the point's own).
-   * @param {{ shape?: string, color?: string | null }} [pointer]
+   * `font_size`: the name, the distance and "+n" in this size, px (none: the name in its label's type, the rest a step smaller).
+   * @param {{ shape?: string, color?: string | null, font_size?: number }} [pointer]
    */
-  setPointerLook({ shape = 'plate', color = null } = {}) {
+  setPointerLook({ shape = 'plate', color = null, font_size } = {}) {
     this._pointerColor = color;
+    const size = Number(font_size) > 0 ? Number(font_size) : 0;
+    this.root.classList.toggle('pointer-size', size > 0);
+    if (size) this.root.style.setProperty('--astro-pointer-size', `${size}px`);
     this.root.classList.toggle('pointer-block', shape === 'block');
   }
 
   setSelectedLook({ scale = 1, hairlines = false } = {}) {
     const s = Number.isFinite(Number(scale)) ? Math.min(4, Math.max(0.25, Number(scale))) : 1;
     this.root.style.setProperty('--astro-selected-scale', String(s));
+    this._selectedLarger = s > 1;
+    this.root.classList.toggle('sel-larger', s > 1);
     this._hairlines = hairlines === true;
   }
 

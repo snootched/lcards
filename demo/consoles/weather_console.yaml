@@ -178,6 +178,9 @@ keys:
   cards.on:
     type: boolean
     default: true
+  names.on:
+    type: boolean
+    default: false
   places.on:
     type: boolean
     default: true

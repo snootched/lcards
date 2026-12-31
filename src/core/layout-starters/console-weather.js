@@ -85,6 +85,8 @@ const LEAD = 5;
 // (with black beside it, as the pointers at the map's edge have: under HA-LCARS the variable alone is not
 // usable inside the map's labels, and a plate without it is see-through)
 const PAGE = 'var(--primary-background-color, black)';
+/** What a card on the map stands on: a dark smoke, the map faintly through it (the maintainer, 2026-12-30) */
+const SMOKE = 'alpha(var(--primary-background-color, black), 0.8)';
 /** How many late layers and feeds the header has room for */
 const LATE = 3;
 /** What shows data: its values on the page itself, with a bar at its left @param {any} color - the bar's */
@@ -388,6 +390,18 @@ const weatherKey = (p) => p.weather || (p.central ? PLACE_WEATHER : NO_WEATHER);
 const placeName = (p, before = '') => (p.central
   ? `[[[ return ${JSON.stringify(before)} + (entity && entity.entity_id === 'weather.place_${p.id}' ? String(entity.attributes.friendly_name) : ${JSON.stringify(p.name)}).toUpperCase(); ]]]`
   : `${before}${p.name.toUpperCase()}`);
+/**
+ * (JavaScript, a template) the name beside a mark of the map. A place's or a tracker's card says the name itself, so the mark
+ * does not while its card shows; on the globe places near each other are one spot and their names piled up, so there only the
+ * selected one has its name, or every one of them while PLACE NAMES is on.
+ * @param {string} name - what the name is: a text, or a template of its own ([[[ ]]])
+ * @param {{ selected: string, card: string, names?: string | null }} when - scripts: the mark is the selected one, its card shows; and on the globe every name shows
+ */
+const markName = (name, { selected, card, names = null }) => {
+  const own = /^\[\[\[([\s\S]*)\]\]\]$/.exec(name);
+  const says = own ? own[1] : ` return ${JSON.stringify(name)}; `;
+  return `[[[ const sel = ${selected}, card = sel && ${card}; if (${names ? `!(${names}) && (!sel || card)` : 'card'}) return '';${says}]]]`;
+};
 /** The selected place's name, on a card that follows the place's key: a place of LCARdS Config as it is called now, another one as its reticle wrote it */
 const SELECTED_NAME = "(entity && String(entity.entity_id).startsWith('weather.place_') ? String(entity.attributes.friendly_name).toUpperCase() : '{console:place.name}')";
 /**
@@ -550,7 +564,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display, unless `extras.place` names another
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alertPoint?: boolean, feeds?: string[], events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], views?: boolean, own?: boolean, compared?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers (all start closed)
+ * @param {{ alertPoint?: boolean, feeds?: string[], events?: string[], layersOn?: boolean, placeList?: boolean, trackers?: boolean, cards?: boolean, names?: boolean, marks?: boolean, level?: number, place?: any, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], views?: boolean, own?: boolean, compared?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); feeds: a toggle for each feed of alert areas; alertPoint: alerts can be selected; the drawers (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -591,6 +605,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   if (extras.layersOn) keys['layers.on'] = { type: 'boolean', default: true };
   // (the places' cards on the map: a switch on the rail takes them off for a clear map)
   if (extras.cards) keys['cards.on'] = { type: 'boolean', default: true };
+  // (every place's and tracker's name on the globe: off, only the selected one has its name there)
+  if (extras.names) keys['names.on'] = { type: 'boolean', default: false };
   // (the places' reticles, and the master switch over every mark of the map: off, the map is bare; on, each is as its own switch says)
   if (extras.marks) {
     if (places.length) keys['places.on'] = { type: 'boolean', default: true };
@@ -647,8 +663,6 @@ const ZOOMS = /** @type {Record<string, ('region' | 'area' | 'local')[]>} */ ({ 
 /** How wide the map of the area level is, km: the radar shows a cell of rain and which side of the town it is on */
 /** The Earth's air, seen from outside: a blue every HA-LCARS theme has as it is */
 const AIR = 'var(--lcars-sky-blue, var(--lcards-blue-light))';
-/** The same on the globe while the place cards show: places near each other are one spot there, and their names piled up. Only the selected one has its plate */
-const quietPlate = (/** @type {string} */ position) => ({ label: { ...plate(position, '').label, icon: undefined, background: { default: 'transparent', selected: MARK }, color: { default: 'transparent', selected: PAGE } } });
 const AREA_SPAN = 150;
 
 /**
@@ -927,7 +941,12 @@ export default {
     const placesShown = places.length ? marked('places.on') : [];
     /** While the cards on the map show: a place's, and a tracker's open one */
     const cardsShown = places.length ? [{ key: 'cards.on', state: true, default: true }] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alertPoint: feed, feeds: feeds.map((f) => f.id), events: sources, layersOn: layers.length > 0, trackers: trackers.length > 0, cards: places.length > 0, marks: hasMarks, placeList: places.length > 1, level: rest, place: resting ?? undefined, drawers: [...drawers, ...(layers.length ? ['times'] : [])], span: true, readings: places.some((p) => p.weather) ? consoleReadings(params.readings) : [], views: places.some((p) => p.weather || p.central) && consoleReadings(params.readings).length > 0, own: places.some((p) => p.central) && consoleReadings(params.readings).length > 0, compared: places.some((p) => p.central) ? consoleReadings(params.readings).filter((name) => /** @type {any} */ (READINGS[name]).type !== 'blocks') : [], point: pointOf });
+    /** There are names to show or to leave out on the globe: beside the selected place's own */
+    const hasNames = places.length > 1 || (places.length > 0 && trackers.length > 0);
+    const namesOn = hasNames ? `${keyText('names.on')} === 'true'` : null;
+    /** (JavaScript) the rail's PLACE CARDS switch is on */
+    const CARDS_ON = `${keyText('cards.on')} !== 'false'`;
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alertPoint: feed, feeds: feeds.map((f) => f.id), events: sources, layersOn: layers.length > 0, trackers: trackers.length > 0, cards: places.length > 0, names: hasNames, marks: hasMarks, placeList: places.length > 1, level: rest, place: resting ?? undefined, drawers: [...drawers, ...(layers.length ? ['times'] : [])], span: true, readings: places.some((p) => p.weather) ? consoleReadings(params.readings) : [], views: places.some((p) => p.weather || p.central) && consoleReadings(params.readings).length > 0, own: places.some((p) => p.central) && consoleReadings(params.readings).length > 0, compared: places.some((p) => p.central) ? consoleReadings(params.readings).filter((name) => /** @type {any} */ (READINGS[name]).type !== 'blocks') : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -1164,18 +1183,18 @@ export default {
     const trackerPoints = trackers.flatMap((t) => {
       const at = { entity: t.entity, latlon: { entity: t.entity } };
       const on = (/** @type {number} */ level, /** @type {string} */ object, /** @type {Record<string, any>} */ extra = {}) => [
-        // (on the globe one of two, by PLACE CARDS, as the places)
-        ...(level === 0 && cardsShown.length ? [true, false] : [null]).map((/** @type {boolean | null} */ cards) => ({
-          id: `${id}_tracker_${level}_${t.id}${cards === false ? '_named' : ''}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4), border: true }, label: whoOnMap(t), style: 'place', text: cards ? quietPlate('bottom-right') : plate('bottom-right', TRACKER_ICON), overlap: cards ? true : 'spread',
+        {
+          id: `${id}_tracker_${level}_${t.id}`, ...at, object, ...extra, marker: { shape: 'dot', size: Math.round(T.reticle / 2.4), border: true },
+          label: markName(whoOnMap(t), { selected: `${keyText('tracker')} === '${t.id}'`, card: cardsShown.length ? CARDS_ON : 'true', names: level === 0 ? namesOn : null }), style: 'place', text: plate('bottom-right', TRACKER_ICON), overlap: 'spread',
           // (on a map, a pointer at the frame's edge while it is outside the frame)
-          ...(level > 0 ? { pointer: true } : {}),
+          ...(level > 0 ? { pointer: { label: whoOnMap(t) } } : {}),
           // (the one whose card is open in the orange of a selected place: the lit colour is the map's own)
           color: { default: LIGHT, selected: MARK },
           selected: { when: { key: 'tracker', state: t.id, default: false } },
-          visible: { when: allOf(trackersShown, levels ? [atLevel(level)] : [], cards === null ? [] : [{ key: 'cards.on', state: cards, default: cards }]) },
+          visible: { when: allOf(trackersShown, levels ? [atLevel(level)] : []) },
           // (and its point, which the camera goes to)
           tap_action: selectTracker(t)
-        })),
+        },
         {
           id: `${id}_tcard_${level}_${t.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: ON,
           // (its card: while it is the open one, the trackers show and the rail's CARDS switch is on)
@@ -1192,7 +1211,7 @@ export default {
                 value: { content: WHERE, show: true, position: 'center-left', font_size: T.tcard, color: LIGHT, fit: true },
                 more: { content: FAR, show: true, text_transform: 'none', position: 'bottom-left', font_size: T.fine, color: OFF }
               },
-              style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
+              style: { card: { color: { background: SMOKE } }, border: { color: ON } },
               // (the card goes and the camera lets go of the tracker: it looks at what is marked, the selected place)
               tap_action: { action: 'set-state', values: { tracker: null, 'tracker.point': null } },
               ...MORE
@@ -1261,7 +1280,7 @@ export default {
       // the selected place: its reticle larger, in its selected colour, with hairlines through it;
       // the places' names in the size of a control
       // (the selected one's brackets half as large again, which thickens their strokes with them)
-      labels: { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block', color: OFF }, styles: { place: { font_size: T.name } } },
+      labels: { selected: { scale: 1.5, hairlines: true }, pointer: { shape: 'block', color: OFF, font_size: T.control }, styles: { place: { font_size: T.name } } },
       // a reticle for each place: a tap selects it (its id, its weather entity and its name in one
       // write) and a hold goes one level down (back to orbit from the last)
       ...(places.length || trackerPoints.length ? {
@@ -1277,7 +1296,12 @@ export default {
           const colours = { color: { default: LIGHT, selected: MARK } };
           // corner brackets with the name up and to the right on a line
           // (its name on a plate against the brackets: no thin line between them)
-          const reticle = { marker: { shape: 'corners', size: T.reticle, border: true }, label: placeName(p, ''), style: 'place', text: plate('top-right', PLACE_ICON), overlap: 'spread', ...colours };
+          const reticle = (/** @type {number} */ level) => ({
+            marker: { shape: 'corners', size: T.reticle, border: true }, style: 'place', text: plate('top-right', PLACE_ICON), overlap: 'spread', ...colours,
+            label: markName(placeName(p), { selected: places.length > 1 ? `(${keyText('place')} || '${resting?.id ?? ''}') === '${p.id}'` : 'true', card: `(${CARDS_ON} && ${keyText('drawer.place')} === 'false')`, names: level === 0 ? namesOn : null })
+          });
+          // (its name at the frame's edge too, whether it shows beside the reticle or not)
+          const pointer = places.length > 1 ? { pointer: { label: placeName(p) } } : {};
           // (a hold goes one level closer, at this place: it selects it too, so the map never goes to what was tapped before)
           const hold = (/** @type {number} */ level) => (levels ? { hold_action: { action: 'set-state', ...(places.length > 1 ? { values: { ...selectPlace(p).values, 'view.level': level < levels ? level + 1 : 0 } } : { key: 'view.level', value: level < levels ? level + 1 : 0 }) } } : {});
           // The place's card: the selected place's name, its reading in large text and a
@@ -1334,15 +1358,15 @@ export default {
                         none: { content: 'NO WEATHER ENTITY', show: true, position: 'center-left', font_size: T.fine, color: OFF }
                       })
                     },
-                    // (on the page's own background, so it reads over the map; framed in the head's colour)
-                    style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { radius: 0, color: ON, ...(inWords ? { width: FRAME } : {}) } },
+                    // (on a dark smoke of the page's own background: the map shows through a little, and the words read over any of it; framed in the head's colour)
+                    style: { card: { color: { background: SMOKE } }, border: { radius: 0, color: ON, ...(inWords ? { width: FRAME } : {}) } },
                     tap_action: openDeck, ...(p.weather ? MORE : {})
                   },
                   ...(inWords ? [{
                     // (over the frame's lower edge, so one frame goes round both, with a thin line between them)
                     type: 'custom:lcards-button', id: `${id}_pcard_words_${level}_${p.id}`, console: id, place: p.id, preset: 'outline', min_height: 0, height: Math.round(T.fine * 5.9), view_layout: { 'grid-area': 'words', margin: `-${FRAME}px 0 0 0`, 'z-index': 1 },
                     text: { name: { show: false }, words: { content: '{entity.attributes.summary}', show: true, text_transform: 'none', position: 'top-left', font_size: T.fine, color: LIGHT, padding: { top: 6, left: 8, right: 8 }, fit: { max_lines: 5, min_font_size: 11 } } },
-                    style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { radius: 0, color: ON, width: { top: 0, right: FRAME, bottom: FRAME, left: FRAME } } },
+                    style: { card: { color: { background: SMOKE } }, border: { radius: 0, color: ON, width: { top: 0, right: FRAME, bottom: FRAME, left: FRAME } } },
                     tap_action: openDeck
                   }, {
                     type: 'custom:lcards-button', id: `${id}_pcard_line_${level}_${p.id}`, console: id, preset: 'filled', min_height: 0, height: 1, view_layout: { 'grid-area': 'words', margin: `-${FRAME}px ${FRAME}px 0 ${FRAME}px`, 'align-self': 'start', 'z-index': 2 },
@@ -1356,18 +1380,17 @@ export default {
           return [
             // on the globe (with zoom levels: while the globe shows)
             // (the globe turns to the selected place, so another one can leave the frame of a short card: it has a pointer too)
-            // (one of two, by PLACE CARDS: with the cards the names are in them and in the strip, without them every name shows)
-            ...(cardsShown.length && places.length > 1 ? [true, false] : [null]).map((/** @type {boolean | null} */ cards) => ({
-              id: cards === false ? `${pointOf(p)}_named` : pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...(cards ? { text: quietPlate('top-right'), overlap: true } : {}), ...select, ...hold(0), ...(places.length > 1 ? { pointer: true } : {}),
-              ...(levels || placesShown.length ? { visible: { when: allOf(levels ? [atLevel(0)] : [], placesShown, cards === null ? [] : [{ key: 'cards.on', state: cards, default: cards }]) } } : {})
-            })),
+            {
+              id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle(0), ...select, ...hold(0), ...pointer,
+              ...(levels || placesShown.length ? { visible: { when: allOf(levels ? [atLevel(0)] : [], placesShown) } } : {})
+            },
             // the same place on the regional map and the street map, each while its map shows. On the street map it
             // is a position mark with its zone's radius and no name: the map names the town itself, larger than a
             // reticle's label, and a reticle over streets hides what it marks
             // (outside the frame a place has a pointer at the frame's edge, with how far it is: a tap selects it, and the map goes there)
-            ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, ...hold(1), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: allOf(atLevel(1), placesShown) } }] : []),
+            ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle(1), ...select, ...hold(1), ...pointer, visible: { when: allOf(atLevel(1), placesShown) } }] : []),
             // (the area's map: a reticle as on the regional map)
-            ...(hasArea ? [{ id: `${id}_area_${p.id}`, ...at, object: `${id}_area`, ...reticle, ...select, ...hold(LV.area), ...(places.length > 1 ? { pointer: true } : {}), visible: { when: allOf(atLevel(LV.area), placesShown) } }] : []),
+            ...(hasArea ? [{ id: `${id}_area_${p.id}`, ...at, object: `${id}_area`, ...reticle(LV.area), ...select, ...hold(LV.area), ...pointer, visible: { when: allOf(atLevel(LV.area), placesShown) } }] : []),
             ...(hasLocal ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, marker: { shape: 'dot', size: Math.round(T.reticle / 3), border: true }, overlap: true, ...colours, ...select, ...hold(LV.local), ...(places.length > 1 ? { pointer: p.central ? true : { label: p.name.toUpperCase() } } : {}), ...(p.central || p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: allOf(atLevel(LV.local), placesShown) } }] : []),
             // (the place's card, on each level's own map)
             ...cardOn(0, `${id}_earth`, { alt: 0.3 }),
@@ -1475,22 +1498,24 @@ export default {
     ] : [];
 
     // The marks drawer's rows: [the row's cards, its areas, its height]. A row is a block lit while its switch is on
-    /** @type {{ cards: any[], areas: string, height: string, when: any }[]} */
+    /** @type {{ cards: any[], areas: string, height: string, when: any, orbit: boolean }[]} */
     const markRows = [];
-    const markRow = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ key, /** @type {{ short?: string, color?: string, shape?: string, when?: any }} */ more = {}) => {
-      const follow = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key, active: lit, inactive: quiet, default: lit } });
-      const tap_action = { action: 'set-state', key, toggle: true, default: true };
-      const cell = (/** @type {string} */ part, /** @type {Record<string, any>} */ text, /** @type {any} */ background, /** @type {Record<string, any>} */ edge = {}) => ({ type: 'custom:lcards-button', id: `${id}_mark_${name}${part}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `m_${name}${part}` }, text: { name: { show: false }, ...text }, style: { card: { color: { background } }, ...edge }, tap_action });
+    const markRow = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ key, /** @type {{ short?: string, color?: string, shape?: string, when?: any, off?: boolean, orbit?: boolean }} */ more = {}) => {
+      // (`off`: the switch is off until it is tapped)
+      const follow = (/** @type {string} */ lit, /** @type {string} */ quiet) => ({ map_range: { key, active: lit, inactive: quiet, default: more.off ? quiet : lit } });
+      const tap_action = { action: 'set-state', key, toggle: true, default: !more.off };
+      const cell = (/** @type {string} */ part, /** @type {Record<string, any>} */ text, /** @type {any} */ background) => ({ type: 'custom:lcards-button', id: `${id}_mark_${name}${part}`, console: id, preset: 'filled', min_height: 0, view_layout: { 'grid-area': `m_${name}${part}` }, text: { name: { show: false }, ...text }, style: { card: { color: { background } } }, tap_action });
       markRows.push({
         cards: [
           // (the mark as the map draws it, in its source's colour)
           ...(more.color ? [{ ...cell('_g', {}, DEEP), icon: SHAPE_ICONS[more.shape ?? 'dot'] ?? SHAPE_ICONS.dot, show_icon: true, icon_area: 'none', icon_style: { color: more.color, size: Math.round(T.control * (more.shape && more.shape !== 'dot' ? 1 : 0.6)), position: 'center' } }] : []),
-          cell('', { label: { content: text, show: true, position: 'center-left', font_size: T.control, fit: true } }, follow(ON, OFF), { border: { width: 2, color: follow(LIGHT, OFF), radius: 0 } }),
+          cell('', { label: { content: text, show: true, position: 'center-left', font_size: T.control, fit: true } }, follow(ON, OFF)),
           ...(more.short ? [cell('_c', { label: { content: more.short, show: true, position: 'center', font_size: T.fine, color: LIGHT, fit: true } }, follow(LIT_CELL, DARK))] : [])
         ],
         areas: `${more.color ? `m_${name}_g` : `m_${name}`} m_${name} ${more.short ? `m_${name}_c` : `m_${name}`}`,
         height: `${T.row}px`,
-        when: more.when ?? null
+        when: more.when ?? null,
+        orbit: more.orbit === true
       });
     };
     /** @type {{ name: string, text: string, at: number }[]} the drawer's headings, each before the row it was added at */
@@ -1504,7 +1529,7 @@ export default {
       for (const e of events) markRow(`events_${e.id}`, `${e.name} · {console:events.${e.id}.count}`, `events.${e.id}.on`, { short: e.short, color: e.color, shape: e.shape });
       if (trackers.length || places.length) markHead('map', 'ON THE MAP');
       if (trackers.length) markRow('trackers', `TRACKERS · ${trackers.length}`, 'trackers.on');
-      if (places.length) { markRow('places', `PLACES · ${places.length}`, 'places.on'); markRow('cards', 'PLACE CARDS', 'cards.on'); }
+      if (places.length) { markRow('places', `PLACES · ${places.length}`, 'places.on'); if (hasNames) markRow('names', 'PLACE NAMES', 'names.on', { off: true, ...(levels ? { when: atLevel(0), orbit: true } : {}) }); markRow('cards', 'PLACE CARDS', 'cards.on'); }
     }
     /** The drawer's grid rows, the headings in their places */
     const markTracks = markRows.flatMap((r, n) => [...markHeads.filter((h) => h.at === n).map((h) => [`mh_${h.name} mh_${h.name} mh_${h.name}`, `${T.fine + 10}px`]), [r.areas, r.height]]);
@@ -1515,12 +1540,16 @@ export default {
 
     // ── The rail at the left of the map: a block for each drawer with its count in a cell of its own
     // (lit while the drawer is open), a switch for the events, and the level ──
+    // (PLACE NAMES has its row on the globe only: the maps show their names)
+    const orbitOnly = markRows.some((r) => r.orbit) ? 1 : 0;
+    const marksListed = markRows.filter((r) => !r.orbit && r.when?.default !== false).length;
+    const markCount = orbitOnly ? `[[[ return ${marksListed} + (Number(${keyText('view.level')}) < 0.5 ? 1 : 0); ]]]` : String(marksListed);
     /** @type {Record<string, { text: string, count: string }>} */
     const drawerNames = {
       // (how many layers show: the globe counts them, beside each layer's state)
       layers: { text: 'Layers', count: '{console:layer.count}' },
       // (how many kinds of mark the drawer has a switch for)
-      marks: { text: 'Marks', count: String(markRows.filter((r) => r.when?.default !== false).length) },
+      marks: { text: 'Marks', count: markCount },
       place: { text: 'Places', count: String(places.length) },
       // (how many alerts are in force: the areas object counts them)
       alert: { text: 'Alerts', count: `[[[ return ${countText('alert.count')}; ]]]` }

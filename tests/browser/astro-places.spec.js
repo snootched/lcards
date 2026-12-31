@@ -94,14 +94,19 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_showing=')) ?? '').toContain('COAST');
     // the tap was taken: the place's mark (or its pointer at the frame's edge) flashed
     expect((await deep(page, 'lcards-astrometrics-card', (c) => [...c._scene.debug().labelLayer._flashed.keys()]))[0]).toContain('wx_place_coast');
-    // the selected place stands out by its name on a plate, not by dimming the others: with the places' cards on, the
-    // others are their marks alone (their cards name them), all at full strength
-    const plates = async () => (await deep(page, '.astro-label', (el) => { const f = el.querySelector('.f'); return f ? { id: el.dataset.id, box: getComputedStyle(f).backgroundColor, text: getComputedStyle(f).color } : null; })).filter(Boolean);
-    await expect.poll(async () => {
-        const all = await plates();
-        const coast = all.find((x) => x.id === 'wx_place_coast'), home = all.find((x) => x.id === 'wx_place_home');
-        return !!coast && !!home && coast.box !== 'rgba(0, 0, 0, 0)' && coast.text !== coast.box && home.box === 'rgba(0, 0, 0, 0)' && home.text === 'rgba(0, 0, 0, 0)';
-    }, { timeout: 10_000 }).toBe(true);
+    // the selected place's card says its name, so no reticle has one beside it; with PLACE CARDS off the selected one has
+    // its name on a plate, the others are their marks alone, all at full strength; with PLACE NAMES on every one has it
+    const names = async () => Object.fromEntries((await deep(page, '.astro-label', (el) => { const f = el.querySelector('.f'); return f ? [el.dataset.id, f.textContent] : null; })).filter((/** @type {any} */ n) => /^wx_place_/.test(n?.[0])));
+    // (the harness declares no keys: a card shows once the place drawer is known to be shut)
+    await write(page, { 'drawer.place': false });
+    await expect.poll(names, { timeout: 10_000 }).toEqual({ wx_place_home: '', wx_place_coast: '', wx_place_camp: '' });
+    await write(page, { 'cards.on': false });
+    await expect.poll(names, { timeout: 10_000 }).toEqual({ wx_place_home: '', wx_place_coast: 'COAST', wx_place_camp: '' });
+    await write(page, { 'cards.on': true, 'names.on': true });
+    await expect.poll(names, { timeout: 10_000 }).toEqual({ wx_place_home: 'HOME', wx_place_coast: 'COAST', wx_place_camp: 'CAMP' });
+    const plates = Object.fromEntries((await deep(page, '.astro-label', (el) => { const f = el.querySelector('.f'); return f ? [el.dataset.id, getComputedStyle(f).backgroundColor] : null; })).filter(Boolean));
+    expect(plates.wx_place_coast).not.toBe(plates.wx_place_home);
+    await write(page, { 'names.on': false });
     await expect.poll(async () => [(await point(page, 'wx_place_coast')).opacity > 0.9, (await point(page, 'wx_place_home')).opacity > 0.9, (await point(page, 'wx_place_camp')).opacity > 0.9]).toEqual([true, true, true]);
     // the place deck opens from the rail, on the charts: from here a place is picked on its strip
     await press(page, 'wx_drawer_place');

@@ -9,8 +9,10 @@
  */
 import { TemplateDetector } from '../templates/TemplateDetector.js';
 import { templateRefs } from '../templates/template-refs.js';
+import { consoleTokenKeys } from '../templates/console-tokens.js';
+import { followSource, consoleSource } from './follow-walk.js';
 import { pointBinding } from './placements.js';
-import { resolveLabel } from './label-text.js';
+import { resolveLabel, POINTER_FIELD } from './label-text.js';
 
 /** Attribute names per bindable form, by default (`state` reads the entity's state) */
 export const BINDING_DEFAULTS = /** @type {const} */ ({
@@ -88,8 +90,8 @@ const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /**
  * What a label field depends on.
  * @typedef {Object} FieldDeps
- * @property {Set<string>} entities - by id (the point's entity when the template reads `entity`)
- * @property {boolean} js - a JavaScript template (may read any state: re-run on every tracked change)
+ * @property {Set<string>} entities - by id (the point's entity when the template reads `entity`); a console key as a followSource() id
+ * @property {boolean} js - a JavaScript template (may read any state: re-run on every tracked entity's change, not on a console key it does not name)
  * @property {boolean} sky - reads sky
  * @property {boolean} ds - reads a data source
  */
@@ -115,14 +117,27 @@ const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
  */
 
 /**
+ * What a template depends on. A console key it reads (`{console:key}`, in a script's comment too) is one of its
+ * `entities`, as a followSource() id; one written as a time of day also moves on with the card's template updates.
+ * @param {string} content @param {string | null} entityId @param {string | null} cardConsole
+ * @returns {FieldDeps}
+ */
+function templateDeps(content, entityId, cardConsole) {
+  const refs = templateRefs(content, { entityId: entityId ?? undefined });
+  const keys = [...consoleTokenKeys(content)].map((key) => followSource({ key }, cardConsole)).filter((/** @type {string | null} */ id) => id !== null);
+  return { entities: new Set([...refs.entities, ...keys]), js: content.includes('[[['), sky: /\bsky\./.test(content), ds: refs.datasources.length > 0 || content.includes(':hours_from_now}') };
+}
+
+/**
  * The points whose labels the card must resolve: templates in content,
  * state colour maps (on the point, a field's colour or background). Others
  * the runtime draws on its own.
  * @param {any[]} points
  * @param {any} labelsCfg
+ * @param {string | null} [cardConsole] - the console the card's `{console:key}` tokens read
  * @returns {LabelSource[]}
  */
-export function labelSources(points, labelsCfg) {
+export function labelSources(points, labelsCfg, cardConsole = null) {
   /** @type {LabelSource[]} */
   const out = [];
   for (const point of Array.isArray(points) ? points : []) {
@@ -137,18 +152,14 @@ export function labelSources(points, labelsCfg) {
       const background = isMap(f.background) ? f.background : null;
       if (!templated && !color && !background) continue;
       /** @type {FieldDeps} */
-      const deps = { entities: new Set(), js: false, sky: false, ds: false };
-      if (templated) {
-        const refs = templateRefs(f.content, { entityId: entityId ?? undefined });
-        refs.entities.forEach((e) => deps.entities.add(e));
-        deps.js = f.content.includes('[[[');
-        deps.sky = /\bsky\./.test(f.content);
-        deps.ds = refs.datasources.length > 0;
-      }
+      const deps = templated ? templateDeps(f.content, entityId, cardConsole) : { entities: new Set(), js: false, sky: false, ds: false };
       // A state map follows the point's entity
       if ((color || background) && entityId) deps.entities.add(entityId);
       fields.push({ name: f.name, content: f.content, templated, ...(f.display_format !== undefined ? { displayFormat: f.display_format } : {}), color, background, deps });
     }
+    // the pointer's own words, when they are a template
+    const words = point.pointer?.label;
+    if (typeof words === 'string' && TemplateDetector.hasTemplates(words)) fields.push({ name: POINTER_FIELD, content: words, templated: true, color: null, background: null, deps: templateDeps(words, entityId, cardConsole) });
     const color = isMap(point.color) ? point.color : null;
     if (!fields.length && !color) continue;
     out.push({ id: String(point.id), point, entityId, color, fields });
@@ -166,7 +177,7 @@ export function fieldNeedsUpdate(deps, change) {
   if (change.sky && deps.sky) return true;
   if (change.ds && deps.ds) return true;
   if (change.entities?.size) {
-    if (deps.js) return true;
+    if (deps.js) for (const e of change.entities) if (!consoleSource(e)) return true;
     for (const e of deps.entities) if (change.entities.has(e)) return true;
   }
   return false;

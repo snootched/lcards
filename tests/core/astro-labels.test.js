@@ -507,6 +507,19 @@ test('overlap: spread: alone a text stands as configured, at the card\'s edge on
   assert.ok(b[2] <= edge.sx && b[0] >= 0);
 });
 
+test('overlap: spread: a mark whose name does not show has no line and its name takes no room', () => {
+  const at = (/** @type {string} */ id, /** @type {number} */ x, /** @type {Record<string, any>} */ extra) => Object.assign(item(id, [x, 0, 0], { overlap: true, spread: true }), { w: 160, h: 90, ax: 45, ay: 45, textBox: [66, 0, 160, 26], markRadius: 20 }, extra);
+  // a mark at the left of another, whose name would stand where the other's does
+  const both = [at('a', -7, {}), at('b', 0, {})];
+  layoutLabels(both, camera(), 800, 600);
+  assert.notDeepEqual(both.map((it) => it.move), [[0, 0], [0, 0]], 'with both names one of them moves');
+  // (hidden while its text stood on a line)
+  const hidden = at('a', -7, { w: 40, h: 40, ax: 20, ay: 20, textBox: null, bare: true, move: [90, -60], apart: true }), other = at('b', 0, {});
+  layoutLabels([hidden, other], camera(), 800, 600);
+  assert.deepEqual([hidden.move, hidden.apart, hidden.visible, spreadLine(hidden, spreadBox(hidden, hidden.move))], [[0, 0], false, true, null]);
+  assert.deepEqual([other.move, other.apart], [[0, 0], false]);
+});
+
 test('overlap: spread: with no free place the text stays as configured and is shown', () => {
   const at = (id) => Object.assign(item(id, [0, 0, 0], { overlap: true, spread: true }), { w: 160, h: 90, ax: 45, ay: 45, textBox: [66, 0, 160, 26], markRadius: 20 });
   const items = [at('a'), at('b')];

@@ -49,6 +49,19 @@ test('Placements: a bound point waits (no position, dynamic), then setPosition p
   assert.deepEqual(places.get('k')?.toArray(), [9, 0, 0]);
 });
 
+test('labelSources: a label that reads a console key runs again with that key and no other; a pointer\'s own words can be a template', () => {
+  const src = labelSources([
+    { id: 'key', label: "[[[ return 1 /* {console:names.on} */ ]]]" },
+    { id: 'ptr', entity: 'person.a', label: 'A', pointer: { label: '{entity.state}' } },
+    { id: 'still', label: 'B', pointer: { label: 'B' } },
+  ], {}, 'wx');
+  assert.deepEqual(src.map((s) => s.id), ['key', 'ptr']);
+  // (the timeline's key changes many times a second while it plays: no label script runs for it)
+  const runs = (/** @type {string} */ id) => fieldNeedsUpdate(src[0].fields[0].deps, { entities: new Set([id]) });
+  assert.deepEqual(['console!wx!names.on', 'console!wx!time.offset_h', 'sensor.any'].map(runs), [true, false, true]);
+  assert.deepEqual(src[1].fields.map((f) => [f.name, f.content, [...f.deps.entities]]), [['@pointer', '{entity.state}', ['person.a']]]);
+});
+
 test('labelSources: only labels with templates or state maps; dependencies per field', () => {
   const src = labelSources([
     { id: 'plain', xyz: [0, 0, 0], label: 'PLAIN', color: 'red' },

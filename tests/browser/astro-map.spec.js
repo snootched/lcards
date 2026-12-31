@@ -352,6 +352,46 @@ test('labels.pointer.shape: block draws a pointer as an arrow cell beside a bloc
     await expectNoErrors(page);
 });
 
+test('labels: a pointer in one text size with its own templated words, a label that follows a switch, and room beside a larger selected mark', async ({ page }) => {
+    await mountCase(page, 'astro-map-pan');
+    await expect.poll(async () => (await info(page))?.known, { timeout: 30_000 }).toBe(true);
+    const reconfigure = (/** @type {any} */ labels, /** @type {Record<string, any>} */ points = {}) => page.evaluate(({ labels, points }) => {
+        const card = /** @type {any} */ (document.querySelector('#mount > *')), raw = JSON.parse(JSON.stringify(card._rawConfig ?? card.config));
+        /** @type {any} */ (window).__reconfigure({ ...raw, labels, points: raw.points.map((/** @type {any} */ p) => ({ ...p, ...(points[p.id] ?? {}) })) });
+    }, { labels, points });
+    const mount = page.locator('#mount > *');
+    // (a script with the key it follows in its comment, as the weather console writes one)
+    const NAMED = "[[[ return String(window.lcards.core.consoleStateService.get(config.console, 'names.on') ?? '' /* {console:names.on} */) === 'true' ? 'VAN' : ''; ]]]";
+    const mark = { toronto: { selected: true, text: { label: { position: 'top-right' } } }, vancouver: { label: NAMED, pointer: { label: "[[[ return 'VAN' + 'COUVER'; ]]]" } } };
+    await reconfigure({ pointer: { shape: 'block', font_size: 21 } }, mark);
+    const pointer = mount.locator('.astro-pointer[data-pointer="vancouver"]');
+    await expect(pointer).toHaveCSS('opacity', '1', { timeout: 15_000 });
+    // (its label is empty: the pointer says its own words)
+    await expect(pointer.locator('.name')).toHaveText('VANCOUVER');
+    await expect(pointer.locator('.away')).toHaveText(/km/i);
+    // (it stands for no other point: no empty cell at its end)
+    await expect(pointer.locator('.more')).toBeHidden();
+    expect(await pointer.evaluate((el) => ['.name', '.away', '.more'].map((q) => getComputedStyle(/** @type {Element} */ (el.querySelector(q))).fontSize))).toEqual(['21px', '21px', '21px']);
+    // the label follows the key its script reads, which nothing else of the card does
+    const label = mount.locator('.astro-label[data-id="vancouver"] .f');
+    await expect(label).toHaveText('');
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('pn', { 'names.on': true }));
+    await expect(label).toHaveText('VAN');
+    // the selected mark at its own size, then half as large again: the text beside it moves out by what the mark grew
+    const gap = () => mount.locator('.astro-label[data-id="toronto"]').evaluate((el) => {
+        const m = /** @type {Element} */ (el.querySelector('.mk')).getBoundingClientRect(), f = /** @type {Element} */ (el.querySelector('.f')).getBoundingClientRect();
+        return { right: Math.round(f.left - m.right), up: Math.round(m.top - f.bottom), w: Math.round(m.width), x: m.left + m.width / 2 };
+    });
+    await expect.poll(async () => (await gap()).w).toBeGreaterThan(5);
+    const plain = await gap();
+    await reconfigure({ selected: { scale: 1.5 } }, mark);
+    await expect.poll(async () => (await gap()).w, { timeout: 15_000 }).toBe(Math.round(plain.w * 1.5));
+    await expect.poll(async () => { const g = await gap(); return [g.right - plain.right, g.up - plain.up].every((d) => Math.abs(d) <= 1); }).toBe(true);
+    // (and the mark still stands on its place)
+    expect(Math.abs((await gap()).x - plain.x)).toBeLessThan(1);
+    await expectNoErrors(page);
+});
+
 test('levels: the globe and the map trade places, the map centres on the selected place, a zone shows its radius', async ({ page }) => {
     await mountCase(page, 'astro-map-levels');
     const set = (values) => page.evaluate((values) => /** @type {any} */ (window).lcards.core.consoleStateService.set('lv', values), values);

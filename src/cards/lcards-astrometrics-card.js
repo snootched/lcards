@@ -1174,7 +1174,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (!runtime) return;
         const flat = this._flatConfig();
         const points = this._withScenePatches({ points: Array.isArray(flat?.points) ? flat.points : [] }).points;
-        this._labelSources = runtime.labelSources(points, this.config?.labels);
+        this._labelSources = runtime.labelSources(points, this.config?.labels, typeof this.config?.console === 'string' ? this.config.console : null);
         this._labelValues.clear();
         this._labelSeq.clear();
         this._bindings = [];
@@ -1392,7 +1392,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     _relabelPoints(points, keep = false) {
         const ids = new Set(Object.keys(points));
         if (!ids.size || !this._runtime) return;
-        const fresh = this._runtime.labelSources(Object.values(points), this.config?.labels);
+        const fresh = this._runtime.labelSources(Object.values(points), this.config?.labels, typeof this.config?.console === 'string' ? this.config.console : null);
         this._labelSources = [...this._labelSources.filter((src) => !ids.has(src.id)), ...fresh];
         /** @type {Record<string, import('../core/astrometrics/scene-runtime.js').AstroLabelValues>} */
         const kept = {};
@@ -1591,11 +1591,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             if (only) { consoleSources.add(only); this._centreSources.push(only); }
         }
         for (const z of this._zonePoints) tracked.add(z.entityId);
+        for (const src of this._labelSources) for (const f of src.fields) f.deps.entities.forEach((e) => (this._runtime?.consoleSource(e) ? consoleSources : tracked).add(e));
         this._consoleSources = [...consoleSources];
         if (this._lookEntity) tracked.add(this._lookEntity.entity);
         if (this._warpEntity) tracked.add(this._warpEntity.entity);
         if (this._flightWarpEntity) tracked.add(this._flightWarpEntity.entity);
-        for (const src of this._labelSources) for (const f of src.fields) f.deps.entities.forEach((e) => tracked.add(e));
         // (a place is no entity of Home Assistant: the places service says when it changes)
         this._trackedEntities = [...tracked].filter((id) => !placeOfEntity(id));
         this._subscribeEntities();

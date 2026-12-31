@@ -761,7 +761,7 @@ const pointSchema = {
                     additionalProperties: false,
                     properties: {
                         distance: { type: 'boolean', default: true, description: 'Say how far the point is from the middle of the view, kilometres over the ground. On a map only.' },
-                        label: { type: 'string', description: 'The pointer\'s own words, for a point that has no label. Default: the label\'s first text.' }
+                        label: { type: 'string', description: 'The pointer\'s own words, a text or a template, for a point that has no label or whose label is empty at times. Default: the label\'s first text.' }
                     }
                 }
             ]
@@ -2002,7 +2002,8 @@ export const astrometricsSchema = {
                     description: 'How the pointers at the frame\'s edge are drawn (a point\'s pointer: true).',
                     properties: {
                         shape: { type: 'string', enum: ['plate', 'block'], default: 'plate', description: 'plate: the arrow, the name and the distance in one outlined plate. block: the arrow in a dark cell of its own beside a block in the pointer\'s colour that holds the name and the distance. Default plate.', enumDescriptions: { plate: 'One outlined plate', block: 'An arrow cell beside a block' } },
-                        color: color('The pointers\' colour while their point is not selected. Default: the point\'s own.')
+                        color: color('The pointers\' colour while their point is not selected. Default: the point\'s own.'),
+                        font_size: { type: 'number', minimum: 6, maximum: 96, description: 'One text size, px, for everything a pointer says: the name, the distance and "+1". Default: the name in its label\'s type, the distance a step smaller.' }
                     }
                 }
             }

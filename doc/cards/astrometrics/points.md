@@ -583,7 +583,7 @@ objects:
 
 **One point at a time is the selected one: it takes the `selected` key of its colours, and the card can draw its marker larger and run hairlines through it.** A tap selects a point; a point's own `selected` setting selects it by an entity or a [console key](../../core/console-state) in place of the tap, so every card that shows a place marks the same one.
 
-- `labels.selected` on the card sets the look: `scale` enlarges the selected point's marker, `hairlines` draws a thin line across and one down the card through it.
+- `labels.selected` on the card sets the look: `scale` enlarges the selected point's marker (its label moves out with it), `hairlines` draws a thin line across and one down the card through it.
 - A point whose tap runs an action of its own (such as `set-state`) is not selected by the tap. Give it `selected` with a `when` on the key the action writes.
 
 ```yaml live
@@ -655,7 +655,7 @@ objects:
 - Points that lie the same way (within about 20 degrees, or where their pointers would cover each other) share one pointer: the nearer point keeps the spot and says `+1` for the one behind it.
 - A pointer stays clear of the card's legend: it slides along the edge to the nearest free spot.
 - The distance is over the ground from the middle of the view, in kilometres, on a map. `pointer: { distance: false }` leaves it out.
-- A point without a label names its pointer with `pointer.label`.
+- A point without a label names its pointer with `pointer.label`, a text or a template.
 - A point that is hidden (its `visible` is off) has no pointer.
 - `labels.pointer.shape: block` on the card draws every pointer as two blocks: the arrow in a dark cell of its own at the left, the name and the distance on a block in the pointer's colour.
 
@@ -704,9 +704,10 @@ objects:
 |---|---|---|---|
 | `pointer` | boolean / object | `false` | A pointer at the frame's edge while the point is outside the frame |
 | `pointer.distance` | boolean | `true` | Say how far the point is from the middle of the view, km. On a map only |
-| `pointer.label` | string | the label's first text | The pointer's own words, for a point that has no label |
+| `pointer.label` | string / template | the label's first text | The pointer's own words, for a point that has no label, or whose label is empty at times |
 | `labels.pointer.shape` | string | `plate` | On the card: `plate` (the arrow, the name and the distance in one outlined plate) or `block` (an arrow cell beside a block in the pointer's colour) |
 | `labels.pointer.color` | string | the point's | On the card: the pointers' colour while their point is not selected |
+| `labels.pointer.font_size` | number | the label's type | On the card: one text size, px, for the name, the distance and `+1`. Left out, the name is in its label's type and the distance a step smaller |
 
 ## Visibility
 

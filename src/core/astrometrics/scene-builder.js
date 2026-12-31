@@ -198,7 +198,7 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
     leader: def.leader !== false,
     // pointer: outside the frame, the point has a pointer at the frame's edge (how far it is: on, unless switched off)
     pointer: def.pointer === true ? { distance: true } : def.pointer && typeof def.pointer === 'object'
-      ? { distance: def.pointer.distance !== false, ...(typeof def.pointer.label === 'string' && def.pointer.label ? { label: def.pointer.label } : {}) } : null,
+      ? { distance: def.pointer.distance !== false, ...(typeof def.pointer.label === 'string' && def.pointer.label && !TemplateDetector.hasTemplates(def.pointer.label) ? { label: def.pointer.label } : {}) } : null,
     // leader: { length }: with a marker, the text stands that far off it on a line (clamped to 80 px)
     lead: def.leader && typeof def.leader === 'object' ? Math.min(80, Math.max(0, num(def.leader.length, 14))) : 0
   });

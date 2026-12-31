@@ -5777,7 +5777,7 @@ cards:
       scroll: true
       grid-gap: 3px
       grid-template-columns: 30px minmax(0, 5fr) minmax(0, 3fr)
-      grid-template-rows: 26px 48px 48px 48px 48px 48px 26px 48px 48px 26px 48px 48px 48px minmax(0, 1fr)
+      grid-template-rows: 26px 48px 48px 48px 48px 48px 26px 48px 48px 26px 48px 48px 48px 48px minmax(0, 1fr)
       grid-template-areas: |-
         "mh_areas mh_areas mh_areas"
         "m_areas_alerts_canada m_areas_alerts_canada m_areas_alerts_canada_c"
@@ -5791,6 +5791,7 @@ cards:
         "mh_map mh_map mh_map"
         "m_trackers m_trackers m_trackers"
         "m_places m_places m_places"
+        "m_names m_names m_names"
         "m_cards m_cards m_cards"
         ". . ."
       areas:
@@ -5854,6 +5855,12 @@ cards:
               key: alert.feeds.enabled.enabled
               state: true
               default: false
+        m_names:
+          visible:
+            when:
+              key: view.level
+              below: 0.5
+              default: true
     cards:
       - type: custom:lcards-button
         id: weather_console_marks_areas
@@ -5933,15 +5940,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: alerts.alerts_canada.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_canada.on
@@ -6016,15 +6014,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: alerts.alerts_germany.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_germany.on
@@ -6099,15 +6088,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: alerts.alerts_norway.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_norway.on
@@ -6182,15 +6162,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: alerts.alerts_united_states.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: alerts.alerts_united_states.on
@@ -6265,15 +6236,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: alerts.enabled.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: alerts.enabled.on
@@ -6372,15 +6334,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: events.lcards_demo_lightning.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: events.lcards_demo_lightning.on
@@ -6479,15 +6432,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: events.blitzortung.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: events.blitzortung.on
@@ -6560,15 +6504,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: trackers.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: trackers.on
@@ -6605,20 +6540,47 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: places.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: places.on
           toggle: true
           default: true
+      - type: custom:lcards-button
+        id: weather_console_mark_names
+        console: weather_console
+        preset: filled
+        min_height: 0
+        view_layout:
+          grid-area: m_names
+        text:
+          name:
+            show: false
+          label:
+            content: PLACE NAMES
+            show: true
+            position: center-left
+            font_size: 20
+            fit: true
+            color:
+              map_range:
+                key: names.on
+                active: var(--lcars-ui-tertiary-text, black)
+                inactive: var(--lcars-ui-secondary-text, black)
+                default: var(--lcars-ui-secondary-text, black)
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  key: names.on
+                  active: theme:colors.card.buttonOn
+                  inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+                  default: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+        tap_action:
+          action: set-state
+          key: names.on
+          toggle: true
+          default: false
       - type: custom:lcards-button
         id: weather_console_mark_cards
         console: weather_console
@@ -6650,15 +6612,6 @@ cards:
                   active: theme:colors.card.buttonOn
                   inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
                   default: theme:colors.card.buttonOn
-          border:
-            width: 2
-            color:
-              map_range:
-                key: cards.on
-                active: var(--primary-text-color)
-                inactive: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
-                default: var(--primary-text-color)
-            radius: 0
         tap_action:
           action: set-state
           key: cards.on
@@ -7078,6 +7031,7 @@ cards:
       pointer:
         shape: block
         color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+        font_size: 20
       styles:
         place:
           font_size: 24
@@ -7092,75 +7046,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: TORONTO
-        style: place
-        text:
-          label:
-            position: top-right
-            background:
-              default: transparent
-              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-            background_padding: 5
-            background_radius: 0
-            color:
-              default: transparent
-              selected: var(--primary-background-color, black)
-        overlap: true
-        color:
-          default: var(--primary-text-color)
-          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-        selected:
-          when:
-            key: place
-            state: toronto
-            default: true
-        tap_action:
-          action: set-state
-          values:
-            place: toronto
-            place.weather: weather.toronto
-            place.name: TORONTO
-            place.point: weather_console_place_toronto
-            tracker: null
-            tracker.point: null
-            alert.point: null
-        hold_action:
-          action: set-state
-          values:
-            place: toronto
-            place.weather: weather.toronto
-            place.name: TORONTO
-            place.point: weather_console_place_toronto
-            tracker: null
-            tracker.point: null
-            alert.point: null
-            view.level: 1
-        pointer: true
-        visible:
-          when:
-            - key: view.level
-              below: 0.5
-              default: true
-            - key: places.on
-              state: true
-              default: true
-            - key: marks.on
-              state: true
-              default: true
-            - key: cards.on
-              state: true
-              default: true
-      - id: weather_console_place_toronto_named
-        latlon:
-          - 43.7
-          - -79.4
-        object: weather_console_earth
-        alt: 0.3
-        marker:
-          shape: corners
-          size: 40
-          border: true
-        label: TORONTO
         style: place
         text:
           label:
@@ -7178,6 +7063,12 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'toronto', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !== 'false'
+          && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if
+          (!(String(window.lcards?.core?.consoleStateService?.get(config.console, 'names.on') ?? '' /* {console:names.on} */) === 'true') && (!sel || card))
+          return ''; return "TORONTO"; ]]]
         selected:
           when:
             key: place
@@ -7204,7 +7095,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 1
-        pointer: true
+        pointer:
+          label: TORONTO
         visible:
           when:
             - key: view.level
@@ -7216,9 +7108,6 @@ cards:
             - key: marks.on
               state: true
               default: true
-            - key: cards.on
-              state: false
-              default: false
       - id: weather_console_region_toronto
         latlon:
           - 43.7
@@ -7228,7 +7117,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: TORONTO
         style: place
         text:
           label:
@@ -7246,6 +7134,11 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'toronto', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !== 'false'
+          && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if (card)
+          return ''; return "TORONTO"; ]]]
         selected:
           when:
             key: place
@@ -7272,7 +7165,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 2
-        pointer: true
+        pointer:
+          label: TORONTO
         visible:
           when:
             - key: view.level
@@ -7294,7 +7188,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: TORONTO
         style: place
         text:
           label:
@@ -7312,6 +7205,11 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'toronto', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !== 'false'
+          && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if (card)
+          return ''; return "TORONTO"; ]]]
         selected:
           when:
             key: place
@@ -7338,7 +7236,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 3
-        pointer: true
+        pointer:
+          label: TORONTO
         visible:
           when:
             - key: view.level
@@ -7533,7 +7432,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -7676,7 +7575,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -7819,7 +7718,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -7961,7 +7860,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -7984,75 +7883,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: VANCOUVER
-        style: place
-        text:
-          label:
-            position: top-right
-            background:
-              default: transparent
-              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-            background_padding: 5
-            background_radius: 0
-            color:
-              default: transparent
-              selected: var(--primary-background-color, black)
-        overlap: true
-        color:
-          default: var(--primary-text-color)
-          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-        selected:
-          when:
-            key: place
-            state: vancouver
-            default: false
-        tap_action:
-          action: set-state
-          values:
-            place: vancouver
-            place.weather: weather.engineering_vancouver_forecast
-            place.name: VANCOUVER
-            place.point: weather_console_place_vancouver
-            tracker: null
-            tracker.point: null
-            alert.point: null
-        hold_action:
-          action: set-state
-          values:
-            place: vancouver
-            place.weather: weather.engineering_vancouver_forecast
-            place.name: VANCOUVER
-            place.point: weather_console_place_vancouver
-            tracker: null
-            tracker.point: null
-            alert.point: null
-            view.level: 1
-        pointer: true
-        visible:
-          when:
-            - key: view.level
-              below: 0.5
-              default: true
-            - key: places.on
-              state: true
-              default: true
-            - key: marks.on
-              state: true
-              default: true
-            - key: cards.on
-              state: true
-              default: true
-      - id: weather_console_place_vancouver_named
-        latlon:
-          - 49.3
-          - -123.1
-        object: weather_console_earth
-        alt: 0.3
-        marker:
-          shape: corners
-          size: 40
-          border: true
-        label: VANCOUVER
         style: place
         text:
           label:
@@ -8070,6 +7900,12 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'vancouver', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !==
+          'false' && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if
+          (!(String(window.lcards?.core?.consoleStateService?.get(config.console, 'names.on') ?? '' /* {console:names.on} */) === 'true') && (!sel || card))
+          return ''; return "VANCOUVER"; ]]]
         selected:
           when:
             key: place
@@ -8096,7 +7932,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 1
-        pointer: true
+        pointer:
+          label: VANCOUVER
         visible:
           when:
             - key: view.level
@@ -8108,9 +7945,6 @@ cards:
             - key: marks.on
               state: true
               default: true
-            - key: cards.on
-              state: false
-              default: false
       - id: weather_console_region_vancouver
         latlon:
           - 49.3
@@ -8120,7 +7954,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: VANCOUVER
         style: place
         text:
           label:
@@ -8138,6 +7971,11 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'vancouver', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !==
+          'false' && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if
+          (card) return ''; return "VANCOUVER"; ]]]
         selected:
           when:
             key: place
@@ -8164,7 +8002,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 2
-        pointer: true
+        pointer:
+          label: VANCOUVER
         visible:
           when:
             - key: view.level
@@ -8186,7 +8025,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: VANCOUVER
         style: place
         text:
           label:
@@ -8204,6 +8042,11 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'vancouver', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !==
+          'false' && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if
+          (card) return ''; return "VANCOUVER"; ]]]
         selected:
           when:
             key: place
@@ -8230,7 +8073,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 3
-        pointer: true
+        pointer:
+          label: VANCOUVER
         visible:
           when:
             - key: view.level
@@ -8425,7 +8269,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -8568,7 +8412,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -8711,7 +8555,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -8853,7 +8697,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -8876,75 +8720,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: HALIFAX
-        style: place
-        text:
-          label:
-            position: top-right
-            background:
-              default: transparent
-              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-            background_padding: 5
-            background_radius: 0
-            color:
-              default: transparent
-              selected: var(--primary-background-color, black)
-        overlap: true
-        color:
-          default: var(--primary-text-color)
-          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-        selected:
-          when:
-            key: place
-            state: halifax
-            default: false
-        tap_action:
-          action: set-state
-          values:
-            place: halifax
-            place.weather: none
-            place.name: HALIFAX
-            place.point: weather_console_place_halifax
-            tracker: null
-            tracker.point: null
-            alert.point: null
-        hold_action:
-          action: set-state
-          values:
-            place: halifax
-            place.weather: none
-            place.name: HALIFAX
-            place.point: weather_console_place_halifax
-            tracker: null
-            tracker.point: null
-            alert.point: null
-            view.level: 1
-        pointer: true
-        visible:
-          when:
-            - key: view.level
-              below: 0.5
-              default: true
-            - key: places.on
-              state: true
-              default: true
-            - key: marks.on
-              state: true
-              default: true
-            - key: cards.on
-              state: true
-              default: true
-      - id: weather_console_place_halifax_named
-        latlon:
-          - 44.6
-          - -63.6
-        object: weather_console_earth
-        alt: 0.3
-        marker:
-          shape: corners
-          size: 40
-          border: true
-        label: HALIFAX
         style: place
         text:
           label:
@@ -8962,6 +8737,12 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'halifax', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !== 'false'
+          && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if
+          (!(String(window.lcards?.core?.consoleStateService?.get(config.console, 'names.on') ?? '' /* {console:names.on} */) === 'true') && (!sel || card))
+          return ''; return "HALIFAX"; ]]]
         selected:
           when:
             key: place
@@ -8988,7 +8769,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 1
-        pointer: true
+        pointer:
+          label: HALIFAX
         visible:
           when:
             - key: view.level
@@ -9000,9 +8782,6 @@ cards:
             - key: marks.on
               state: true
               default: true
-            - key: cards.on
-              state: false
-              default: false
       - id: weather_console_region_halifax
         latlon:
           - 44.6
@@ -9012,7 +8791,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: HALIFAX
         style: place
         text:
           label:
@@ -9030,6 +8808,11 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'halifax', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !== 'false'
+          && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if (card)
+          return ''; return "HALIFAX"; ]]]
         selected:
           when:
             key: place
@@ -9056,7 +8839,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 2
-        pointer: true
+        pointer:
+          label: HALIFAX
         visible:
           when:
             - key: view.level
@@ -9078,7 +8862,6 @@ cards:
           shape: corners
           size: 40
           border: true
-        label: HALIFAX
         style: place
         text:
           label:
@@ -9096,6 +8879,11 @@ cards:
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
+        label: >-
+          [[[ const sel = (String(window.lcards?.core?.consoleStateService?.get(config.console, 'place') ?? '' /* {console:place} */) || 'toronto') ===
+          'halifax', card = sel && (String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */) !== 'false'
+          && String(window.lcards?.core?.consoleStateService?.get(config.console, 'drawer.place') ?? '' /* {console:drawer.place} */) === 'false'); if (card)
+          return ''; return "HALIFAX"; ]]]
         selected:
           when:
             key: place
@@ -9122,7 +8910,8 @@ cards:
             tracker.point: null
             alert.point: null
             view.level: 3
-        pointer: true
+        pointer:
+          label: HALIFAX
         visible:
           when:
             - key: view.level
@@ -9285,7 +9074,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -9394,7 +9183,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -9503,7 +9292,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -9611,7 +9400,7 @@ cards:
                 style:
                   card:
                     color:
-                      background: var(--primary-background-color)
+                      background: alpha(var(--primary-background-color, black), 0.8)
                   border:
                     radius: 0
                     color: theme:colors.card.buttonOn
@@ -9633,62 +9422,11 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          SHUTTLE').toUpperCase(); ]]]
-        style: place
-        text:
-          label:
-            position: bottom-right
-            background:
-              default: transparent
-              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-            background_padding: 5
-            background_radius: 0
-            color:
-              default: transparent
-              selected: var(--primary-background-color, black)
-        overlap: true
-        color:
-          default: var(--primary-text-color)
-          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-        selected:
-          when:
-            key: tracker
-            state: lcards_demo_shuttle
-            default: false
-        visible:
-          when:
-            - key: trackers.on
-              state: true
-              default: true
-            - key: marks.on
-              state: true
-              default: true
-            - key: view.level
-              below: 0.5
-              default: true
-            - key: cards.on
-              state: true
-              default: true
-        tap_action:
-          action: set-state
-          values:
-            tracker: lcards_demo_shuttle
-            tracker.point: weather_console_tracker_0_lcards_demo_shuttle
-            alert.point: null
-      - id: weather_console_tracker_0_lcards_demo_shuttle_named
-        entity: device_tracker.lcards_demo_shuttle
-        latlon:
-          entity: device_tracker.lcards_demo_shuttle
-        object: weather_console_earth
-        alt: 0.3
-        marker:
-          shape: dot
-          size: 17
-          border: true
-        label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          SHUTTLE').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_shuttle', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (!(String(window.lcards?.core?.consoleStateService?.get(config.console, 'names.on') ?? '' /* {console:names.on} */) === 'true') &&
+          (!sel || card)) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS
+          DEMO SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -9722,9 +9460,6 @@ cards:
             - key: view.level
               below: 0.5
               default: true
-            - key: cards.on
-              state: false
-              default: false
         tap_action:
           action: set-state
           values:
@@ -9818,7 +9553,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -9838,8 +9573,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          SHUTTLE').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_shuttle', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -9854,7 +9591,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+            SHUTTLE').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -9968,7 +9708,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -9988,8 +9728,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          SHUTTLE').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_shuttle', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -10004,7 +9746,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+            SHUTTLE').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -10118,7 +9863,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -10138,8 +9883,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          SHUTTLE').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_shuttle', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO SHUTTLE').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -10154,7 +9901,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+            SHUTTLE').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -10266,7 +10016,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -10287,62 +10037,11 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
-          TEAM').toUpperCase(); ]]]
-        style: place
-        text:
-          label:
-            position: bottom-right
-            background:
-              default: transparent
-              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-            background_padding: 5
-            background_radius: 0
-            color:
-              default: transparent
-              selected: var(--primary-background-color, black)
-        overlap: true
-        color:
-          default: var(--primary-text-color)
-          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-        selected:
-          when:
-            key: tracker
-            state: lcards_demo_away_team
-            default: false
-        visible:
-          when:
-            - key: trackers.on
-              state: true
-              default: true
-            - key: marks.on
-              state: true
-              default: true
-            - key: view.level
-              below: 0.5
-              default: true
-            - key: cards.on
-              state: true
-              default: true
-        tap_action:
-          action: set-state
-          values:
-            tracker: lcards_demo_away_team
-            tracker.point: weather_console_tracker_0_lcards_demo_away_team
-            alert.point: null
-      - id: weather_console_tracker_0_lcards_demo_away_team_named
-        entity: device_tracker.lcards_demo_away_team
-        latlon:
-          entity: device_tracker.lcards_demo_away_team
-        object: weather_console_earth
-        alt: 0.3
-        marker:
-          shape: dot
-          size: 17
-          border: true
-        label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
-          TEAM').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_away_team', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on}
+          */) !== 'false'; if (!(String(window.lcards?.core?.consoleStateService?.get(config.console, 'names.on') ?? '' /* {console:names.on} */) === 'true') &&
+          (!sel || card)) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS
+          DEMO AWAY TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -10376,9 +10075,6 @@ cards:
             - key: view.level
               below: 0.5
               default: true
-            - key: cards.on
-              state: false
-              default: false
         tap_action:
           action: set-state
           values:
@@ -10472,7 +10168,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -10492,8 +10188,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
-          TEAM').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_away_team', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on}
+          */) !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO AWAY TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -10508,7 +10206,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+            TEAM').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -10622,7 +10323,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -10642,8 +10343,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
-          TEAM').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_away_team', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on}
+          */) !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO AWAY TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -10658,7 +10361,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+            TEAM').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -10772,7 +10478,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -10792,8 +10498,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
-          TEAM').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_away_team', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on}
+          */) !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO AWAY TEAM').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -10808,7 +10516,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO AWAY
+            TEAM').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -10920,7 +10631,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -10941,62 +10652,11 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          RUNABOUT').toUpperCase(); ]]]
-        style: place
-        text:
-          label:
-            position: bottom-right
-            background:
-              default: transparent
-              selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-            background_padding: 5
-            background_radius: 0
-            color:
-              default: transparent
-              selected: var(--primary-background-color, black)
-        overlap: true
-        color:
-          default: var(--primary-text-color)
-          selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
-        selected:
-          when:
-            key: tracker
-            state: lcards_demo_runabout
-            default: false
-        visible:
-          when:
-            - key: trackers.on
-              state: true
-              default: true
-            - key: marks.on
-              state: true
-              default: true
-            - key: view.level
-              below: 0.5
-              default: true
-            - key: cards.on
-              state: true
-              default: true
-        tap_action:
-          action: set-state
-          values:
-            tracker: lcards_demo_runabout
-            tracker.point: weather_console_tracker_0_lcards_demo_runabout
-            alert.point: null
-      - id: weather_console_tracker_0_lcards_demo_runabout_named
-        entity: device_tracker.lcards_demo_runabout
-        latlon:
-          entity: device_tracker.lcards_demo_runabout
-        object: weather_console_earth
-        alt: 0.3
-        marker:
-          shape: dot
-          size: 17
-          border: true
-        label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          RUNABOUT').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_runabout', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (!(String(window.lcards?.core?.consoleStateService?.get(config.console, 'names.on') ?? '' /* {console:names.on} */) === 'true') &&
+          (!sel || card)) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS
+          DEMO RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -11030,9 +10690,6 @@ cards:
             - key: view.level
               below: 0.5
               default: true
-            - key: cards.on
-              state: false
-              default: false
         tap_action:
           action: set-state
           values:
@@ -11126,7 +10783,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -11146,8 +10803,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          RUNABOUT').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_runabout', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -11162,7 +10821,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+            RUNABOUT').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -11276,7 +10938,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -11296,8 +10958,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          RUNABOUT').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_runabout', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -11312,7 +10976,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+            RUNABOUT').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -11426,7 +11093,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -11446,8 +11113,10 @@ cards:
           size: 17
           border: true
         label: >-
-          [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
-          RUNABOUT').toUpperCase(); ]]]
+          [[[ const sel = String(window.lcards?.core?.consoleStateService?.get(config.console, 'tracker') ?? '' /* {console:tracker} */) ===
+          'lcards_demo_runabout', card = sel && String(window.lcards?.core?.consoleStateService?.get(config.console, 'cards.on') ?? '' /* {console:cards.on} */)
+          !== 'false'; if (card) return ''; return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name :
+          'LCARDS DEMO RUNABOUT').toUpperCase(); ]]]
         style: place
         text:
           label:
@@ -11462,7 +11131,10 @@ cards:
               default: var(--primary-text-color)
               selected: var(--primary-background-color, black)
         overlap: spread
-        pointer: true
+        pointer:
+          label: >-
+            [[[ return String(entity && entity.attributes && entity.attributes.friendly_name ? entity.attributes.friendly_name : 'LCARDS DEMO
+            RUNABOUT').toUpperCase(); ]]]
         color:
           default: var(--primary-text-color)
           selected: base(var(--lcars-orange, var(--lcards-orange-medium)))
@@ -11574,7 +11246,7 @@ cards:
             style:
               card:
                 color:
-                  background: var(--primary-background-color)
+                  background: alpha(var(--primary-background-color, black), 0.8)
               border:
                 color: theme:colors.card.buttonOn
             tap_action:
@@ -16019,7 +15691,9 @@ cards:
           name:
             show: false
           label:
-            content: '7'
+            content: >-
+              [[[ return 7 + (Number(String(window.lcards?.core?.consoleStateService?.get(config.console, 'view.level') ?? '' /* {console:view.level} */)) < 0.5
+              ? 1 : 0); ]]]
             show: true
             x_percent: 50
             y_percent: 53.9

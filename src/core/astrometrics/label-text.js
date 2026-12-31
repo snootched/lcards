@@ -243,4 +243,7 @@ export function fieldCss(f) {
   return out.join(';');
 }
 
+/** The name a pointer's templated words (`pointer.label`) go by among a point's label fields */
+export const POINTER_FIELD = '@pointer';
+
 export { LABEL_STYLE_NAMES };
