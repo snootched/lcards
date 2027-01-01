@@ -568,13 +568,20 @@ test('no card with an entity is left to a button\'s default tap, which toggles: 
     }
 });
 
-test('the header: a bar, how old the map is, and three words that are taps; a list of places drops from the first', () => {
+test('the header: a bar, how old the map is, and three words that are taps; a list of places drops from the place, the title by the end cap', () => {
     const out = build({ console_id: 'wx', places: PLACES, zoom: 'area' });
     const cards = flat(out.view.cards);
     const header = cards.find((c) => c.id === 'wx_header');
     // a cap, a bar that takes what the words leave, a thin rule under it and how old the map is under that; a square cap at the end
     const rows = header.layout['grid-template-areas'].split('\n').map((r) => r.replace(/"/g, '').split(' '));
-    assert.deepEqual(rows, [['cap', 'bar'], ['.', 'rule'], ['.', 'late']].map((left) => [...left, 'showing', 'level_0', 'level_1', 'level_2', 'level_3', 'when_now', 'when_moved', 'end']));
+    // (the time, the level, then the place by the end cap: the time's width changes, and before the others it moves only the bar's end. Q184, 2027-01-01)
+    const ids = header.layout['grid-template-areas'].split('\n')[0].match(/showing_\w+/g);
+    assert.deepEqual(rows, [['cap', 'bar'], ['.', 'rule'], ['.', 'late']].map((left) => [...left, 'when_now', 'when_moved', 'level_0', 'level_1', 'level_2', 'level_3', ...ids, 'end']));
+    // (a cell as wide as each place's name, of which the selected place's is open; the title's one card lies across them)
+    assert.equal(ids.length, PLACES.length);
+    assert.deepEqual(ids.map((a) => header.layout.areas[a].visible.when.key), ids.map(() => 'place'));
+    assert.equal(ids.filter((a) => header.layout.areas[a].visible.when.default).length, 1);
+    assert.deepEqual(cards.find((c) => c.id === 'wx_showing').view_layout, { 'grid-row': '1 / -1', 'grid-column': `9 / ${9 + PLACES.length}` });
     assert.equal(header.layout['grid-template-columns'].split(' ').filter((t) => t === 'minmax(0,' ).length, 1, 'one track takes the rest: the bar');
     // no title, day or clock: nothing while all is well, and a yellow plate for each layer or feed that is late
     assert.equal(cards.some((c) => /_chip_/.test(c.id ?? '')), false);
@@ -601,16 +608,20 @@ test('the header: a bar, how old the map is, and three words that are taps; a li
     assert.deepEqual(cards.filter((c) => /^wx_word_level_\d$/.test(c.id)).map((c) => [c.text.label.content, c.tap_action.value, c.console]), [['· ORBIT ·', 1, 'wx'], ['· REGION ·', 2, 'wx'], ['· AREA ·', 3, 'wx'], ['· LOCAL ·', 0, 'wx']]);
     // (each word in a cell as wide as it is, of which the level shows one: the words stand evenly, 2026-12-28)
     assert.deepEqual([0, 1].map((n) => header.layout.areas[`level_${n}`].visible.when), [{ key: 'view.level', state: 0, default: true }, { key: 'view.level', state: 1, default: false }]);
-    const px = header.layout['grid-template-columns'].match(/\d+(?=px)/g).map(Number).slice(-8);
-    // (showing, orbit, region, area, local, now, moved, end)
-    assert.ok(px[1] < px[2] && px[3] < px[2] && px[5] < px[1] && px[6] < 6 * 48, `the words' cells ${px}`);
+    const px = header.layout['grid-template-columns'].match(/\d+(?=px)/g).map(Number).slice(1);
+    // (now, moved, orbit, region, area, local, a place each, end)
+    assert.ok(px[2] < px[3] && px[4] < px[3] && px[0] < px[2] && px[1] < 6 * 48, `the words' cells ${px}`);
+    // the place is the one title, in the palette's yellow; the level and NOW are its state, in the quiet grey (Q185)
+    assert.deepEqual([cards.find((c) => c.id === 'wx_showing').text.place.color, cards.find((c) => c.id === 'wx_word_level_0').text.label.color], ['var(--lcards-yellow)', 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))']);
+    // (the list of places drops under the place: its right edge is the word's, by the end cap)
+    assert.match(cards.find((c) => c.id === 'wx_places_list').view_layout.margin, new RegExp(`^0 ${px[px.length - 1]}px 0 `));
     // (a tap with no block behind the word, on hover either)
     for (const i of ['wx_showing', 'wx_word_level_0', 'wx_when', 'wx_when_moved']) assert.deepEqual(cards.find((c) => c.id === i).style.card.color.background, { default: 'transparent', hover: 'transparent', pressed: 'transparent' });
     // the time: NOW in a narrow cell and the day and hour in a wide one, in the map's orange; the time shows one of
     // the two and a tap on either returns the timeline to now
     assert.deepEqual(Object.fromEntries(Object.entries(header.layout.areas).filter(([name]) => /^when/.test(name))), { when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } });
     assert.deepEqual(['wx_when', 'wx_when_moved'].map((i) => { const c = cards.find((x) => x.id === i); return [c.text.shown.content, c.text.shown.color, c.tap_action]; }), [
-        ['{console:time.offset_h:hours_from_now}', 'theme:colors.card.buttonOn', { action: 'set-state', key: 'time.offset_h', value: 0 }],
+        ['{console:time.offset_h:hours_from_now}', 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))', { action: 'set-state', key: 'time.offset_h', value: 0 }],
         ['{console:time.offset_h:hours_from_now}', 'base(var(--lcars-orange, var(--lcards-orange-medium)))', { action: 'set-state', key: 'time.offset_h', value: 0 }]
     ]);
     // The list: in the map's own cell, over its corner. A row for each place (its reading now, the selected one

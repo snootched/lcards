@@ -108,13 +108,31 @@ cards:
       grid-area: header
     layout:
       grid-gap: 6px 0px
-      grid-template-columns: 67px minmax(0, 1fr) 179px 133px 156px 125px 138px 83px 253px 28px
+      grid-template-columns: 67px minmax(0, 1fr) 83px 253px 133px 156px 125px 138px 136px 179px 127px 28px
       grid-template-rows: 19px 3px minmax(0, 1fr)
       grid-template-areas: |-
-        "cap bar showing level_0 level_1 level_2 level_3 when_now when_moved end"
-        ". rule showing level_0 level_1 level_2 level_3 when_now when_moved end"
-        ". late showing level_0 level_1 level_2 level_3 when_now when_moved end"
+        "cap bar when_now when_moved level_0 level_1 level_2 level_3 showing_toronto showing_vancouver showing_halifax end"
+        ". rule when_now when_moved level_0 level_1 level_2 level_3 showing_toronto showing_vancouver showing_halifax end"
+        ". late when_now when_moved level_0 level_1 level_2 level_3 showing_toronto showing_vancouver showing_halifax end"
       areas:
+        showing_toronto:
+          visible:
+            when:
+              key: place
+              state: toronto
+              default: true
+        showing_vancouver:
+          visible:
+            when:
+              key: place
+              state: vancouver
+              default: false
+        showing_halifax:
+          visible:
+            when:
+              key: place
+              state: halifax
+              default: false
         level_0:
           visible:
             when:
@@ -370,7 +388,8 @@ cards:
         preset: text-only
         min_height: 0
         view_layout:
-          grid-area: showing
+          grid-row: 1 / -1
+          grid-column: 9 / 12
         text:
           place:
             content: '{console:place.name}'
@@ -379,12 +398,12 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
-            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+            color: var(--lcards-yellow)
           first:
             content: TORONTO
             position: center-right
             font_size: 40
-            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+            color: var(--lcards-yellow)
             show:
               when:
                 key: place
@@ -417,6 +436,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -443,6 +463,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -469,6 +490,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -495,6 +517,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -521,7 +544,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
-            color: theme:colors.card.buttonOn
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -13393,7 +13416,7 @@ cards:
       grid-area: globe
       align-self: start
       z-index: '3'
-      margin: 0 244px 0 max(0px, calc(100% - 503px))
+      margin: 0 28px 0 max(0px, calc(100% - 287px))
     layout:
       height: auto
       grid-gap: 0px

@@ -199,6 +199,8 @@ const LIT_CELL = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-
 const LIGHT = 'var(--primary-text-color)';
 /** A selected place's reticle: an orange that stands off a map drawn in the lit colour (the maintainer, 2026-12-27) */
 const MARK = 'base(var(--lcars-orange, var(--lcards-orange-medium)))';
+/** The console's one title, the selected place in the header: the palette's yellow (the maintainer, 2027-01-01: the place is the title, as the references have one, and Picard's screens set theirs in yellow) */
+const TITLE = 'var(--lcards-yellow)';
 /** How thick the line from a point to its card is, px */
 const LEAD = 5;
 /** The page's own background: a name's plate on the map, and the text on a selected (orange) one */
@@ -1914,7 +1916,8 @@ export default {
     const ZONE_ROOM = Math.round(T.fine * 2.6);
     // (moved: the widest day and hour there is, and the zone)
     const HEAD = { level: levels ? wordWidth(levelWord(levelNames[rest])) : 0, now: wordWidth('NOW'), moved: wordWidth('MON 30 00:00') + ZONE_ROOM, end: Math.round(T.row * 0.45), gap: 6 };
-    const listRight = HEAD.end + HEAD.gap + HEAD.now + (levels ? HEAD.level : 0);
+    // (the place is the last word, by the end cap: the list's right edge is the word's)
+    const listRight = HEAD.end + HEAD.gap;
     const placesList = places.length > 1 ? {
       type: 'custom:lcards-layout-card', id: `${id}_places_list`, console: id,
       // (as wide as LIST_WIDTH, its right edge under the header's place: the margin at its left is the rest of the map's cell)
@@ -1955,7 +1958,7 @@ export default {
 
     // The console's header, as the references' (Titan.DS): a short cap, a long bar with a thin rule under it,
     // small chips under the bar (the console's name, the date, the clock), and where the references have their
-    // title, what the map shows in large text: the place, the level and the time. Each of the three is a tap: the
+    // title, what the map shows in large text: the time, the level and the place, which is the title. Each of the three is a tap: the
     // place opens the list of places (or, with one place, its deck), the level steps to the next and round again,
     // the time returns to now. A square cap ends it.
     /**
@@ -1974,7 +1977,7 @@ export default {
       // (in the map's orange while the timeline is away from now: a tap returns it)
       type: 'custom:lcards-button', id: `${id}_when${name === 'moved' ? '_moved' : ''}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `when_${name}` },
       // (a time is the display's own, whichever place is selected: its zone stands beside it)
-      text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-left', font_size: T.place, fit: ONE_LINE, color: name === 'moved' ? MARK : ON, ...(name === 'moved' ? { padding: { right: ZONE_ROOM } } : {}) }, ...(name === 'moved' ? { zone: { content: ZONE, show: true, position: 'center-right', font_size: T.fine, color: MARK } } : {}) }, ...bare,
+      text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-left', font_size: T.place, fit: ONE_LINE, color: name === 'moved' ? MARK : OFF, ...(name === 'moved' ? { padding: { right: ZONE_ROOM } } : {}) }, ...(name === 'moved' ? { zone: { content: ZONE, show: true, position: 'center-right', font_size: T.fine, color: MARK } } : {}) }, ...bare,
       tap_action: { action: 'set-state', key: 'time.offset_h', value: 0 }
     });
     const beside = `0 ${HEAD.gap}px`;
@@ -1983,11 +1986,15 @@ export default {
       layout: {
         // (no gap between the columns: each closed word would leave its own behind. The bar and the end cap have a margin)
         'grid-gap': '6px 0px',
-        'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr)${places.length ? ` ${Math.max(...places.map((p) => wordWidth(p.name)))}px` : ''}${levels ? levelNames.map((name) => ` ${wordWidth(levelWord(name))}px`).join('') : ''} ${HEAD.now}px ${HEAD.moved}px ${HEAD.gap + HEAD.end}px`,
+        // (the time first, then the level, then the place by the end cap: the time is the word whose width changes,
+        // and before the others it moves nothing but the bar's end. The maintainer's pick, Q184, 2027-01-01)
+        'grid-template-columns': `${Math.round(T.row * 1.4)}px minmax(0, 1fr) ${HEAD.now}px ${HEAD.moved}px${levels ? levelNames.map((name) => ` ${wordWidth(levelWord(name))}px`).join('') : ''}${places.map((p) => ` ${wordWidth(p.name)}px`).join('')} ${HEAD.gap + HEAD.end}px`,
         'grid-template-rows': `${Math.round(T.row * 0.4)}px 3px minmax(0, 1fr)`,
-        'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'late']].map((left) => `"${[...left, ...(places.length ? ['showing'] : []), ...(levels ? levelNames.map((_, n) => `level_${n}`) : []), 'when_now', 'when_moved', 'end'].join(' ')}"`).join('\n'),
+        'grid-template-areas': [['cap', 'bar'], ['.', 'rule'], ['.', 'late']].map((left) => `"${[...left, 'when_now', 'when_moved', ...(levels ? levelNames.map((_, n) => `level_${n}`) : []), ...places.map((p) => `showing_${p.id}`), 'end'].join(' ')}"`).join('\n'),
         // (a cell for each word the level and the time can show, each as wide as its word: the one shown is open)
-        areas: { ...(levels ? Object.fromEntries(levelNames.map((_, n) => [`level_${n}`, { visible: { when: { key: 'view.level', state: n, default: n === rest } } }])) : {}), when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
+        // (and a cell as wide as each place's name, of which the selected place's is open: the title stands close
+        // to the level's word whatever its length; its one card lies across them all)
+        areas: { ...Object.fromEntries(places.map((p) => [`showing_${p.id}`, { visible: { when: { key: 'place', state: p.id, default: p === resting } } }])), ...(levels ? Object.fromEntries(levelNames.map((_, n) => [`level_${n}`, { visible: { when: { key: 'view.level', state: n, default: n === rest } } }])) : {}), when_now: { visible: { when: { key: 'time.offset_h', state: 0, default: true } } }, when_moved: { visible: { when: { key: 'time.offset_h', not_state: 0, default: false } } } }
       },
       cards: [
         { type: 'custom:lcards-button', id: `${id}_bar`, preset: 'filled', min_height: 0, view_layout: { 'grid-area': 'bar', margin: beside }, style: { card: { color: { background: SWEEP } }, border: { radius: 0 } } },
@@ -2019,14 +2026,14 @@ export default {
           }]
         },
         ...(places.length ? [{
-          type: 'custom:lcards-button', id: `${id}_showing`, console: id, ...named, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': 'showing' },
-          text: { place: { content: nameNow, show: true, position: 'center-right', font_size: T.place, fit: ONE_LINE, color: OFF }, ...firstName('center-right', T.place, { color: OFF }) }, ...bare,
+          type: 'custom:lcards-button', id: `${id}_showing`, console: id, ...named, preset: 'text-only', min_height: 0, view_layout: { 'grid-row': '1 / -1', 'grid-column': `${5 + (levels ? levelNames.length : 0)} / ${5 + (levels ? levelNames.length : 0) + places.length}` },
+          text: { place: { content: nameNow, show: true, position: 'center-right', font_size: T.place, fit: ONE_LINE, color: TITLE }, ...firstName('center-right', T.place, { color: TITLE }) }, ...bare,
           tap_action: hasList ? { action: 'set-state', key: 'list.places', toggle: true, default: false } : { action: 'set-state', values: { 'drawer.place': true, ...shutForDeck } }
         }] : []),
         // (a word for each level, of which the level shows its own: a tap goes to the next, and from the last to the first)
         ...(levels ? levelNames.map((name, n) => ({
           type: 'custom:lcards-button', id: `${id}_word_level_${n}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `level_${n}` },
-          text: { label: { content: levelWord(name), show: true, position: 'center', font_size: T.place, fit: ONE_LINE } }, ...bare,
+          text: { label: { content: levelWord(name), show: true, position: 'center', font_size: T.place, fit: ONE_LINE, color: OFF } }, ...bare,
           tap_action: { action: 'set-state', key: 'view.level', value: (n + 1) % levelNames.length }
         })) : []),
         whenWord('now'), whenWord('moved')

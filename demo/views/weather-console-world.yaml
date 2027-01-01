@@ -105,13 +105,72 @@ cards:
       grid-area: header
     layout:
       grid-gap: 6px 0px
-      grid-template-columns: 67px minmax(0, 1fr) 238px 133px 156px 125px 138px 83px 253px 28px
+      grid-template-columns: 67px minmax(0, 1fr) 83px 253px 133px 156px 125px 138px 179px 123px 136px 128px 154px 238px 232px 185px 88px 28px
       grid-template-rows: 19px 3px minmax(0, 1fr)
-      grid-template-areas: |-
-        "cap bar showing level_0 level_1 level_2 level_3 when_now when_moved end"
-        ". rule showing level_0 level_1 level_2 level_3 when_now when_moved end"
-        ". late showing level_0 level_1 level_2 level_3 when_now when_moved end"
+      grid-template-areas: >-
+        "cap bar when_now when_moved level_0 level_1 level_2 level_3 showing_vancouver showing_ottawa showing_toronto_islands showing_tromso showing_hamburg
+        showing_hamburg_mitte showing_oklahoma_city showing_wellington showing_suva end"
+
+        ". rule when_now when_moved level_0 level_1 level_2 level_3 showing_vancouver showing_ottawa showing_toronto_islands showing_tromso showing_hamburg
+        showing_hamburg_mitte showing_oklahoma_city showing_wellington showing_suva end"
+
+        ". late when_now when_moved level_0 level_1 level_2 level_3 showing_vancouver showing_ottawa showing_toronto_islands showing_tromso showing_hamburg
+        showing_hamburg_mitte showing_oklahoma_city showing_wellington showing_suva end"
       areas:
+        showing_vancouver:
+          visible:
+            when:
+              key: place
+              state: vancouver
+              default: true
+        showing_ottawa:
+          visible:
+            when:
+              key: place
+              state: ottawa
+              default: false
+        showing_toronto_islands:
+          visible:
+            when:
+              key: place
+              state: toronto_islands
+              default: false
+        showing_tromso:
+          visible:
+            when:
+              key: place
+              state: tromso
+              default: false
+        showing_hamburg:
+          visible:
+            when:
+              key: place
+              state: hamburg
+              default: false
+        showing_hamburg_mitte:
+          visible:
+            when:
+              key: place
+              state: hamburg_mitte
+              default: false
+        showing_oklahoma_city:
+          visible:
+            when:
+              key: place
+              state: oklahoma_city
+              default: false
+        showing_wellington:
+          visible:
+            when:
+              key: place
+              state: wellington
+              default: false
+        showing_suva:
+          visible:
+            when:
+              key: place
+              state: suva
+              default: false
         level_0:
           visible:
             when:
@@ -369,7 +428,8 @@ cards:
         preset: text-only
         min_height: 0
         view_layout:
-          grid-area: showing
+          grid-row: 1 / -1
+          grid-column: 9 / 18
         text:
           place:
             content: >-
@@ -380,7 +440,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
-            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
+            color: var(--lcards-yellow)
         style:
           card:
             color:
@@ -408,6 +468,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -434,6 +495,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -460,6 +522,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -486,6 +549,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -512,7 +576,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
-            color: theme:colors.card.buttonOn
+            color: var(--lcars-ui-secondary, var(--lcards-gray-medium-light))
         style:
           card:
             color:
@@ -21741,7 +21805,7 @@ cards:
       grid-area: globe
       align-self: start
       z-index: '3'
-      margin: 0 244px 0 max(0px, calc(100% - 503px))
+      margin: 0 28px 0 max(0px, calc(100% - 287px))
     layout:
       height: auto
       grid-gap: 0px
@@ -49287,4 +49351,4 @@ starter:
     readings: >-
       temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
       snow_rate
-  built: 10asog
+  built: g3nhi6
