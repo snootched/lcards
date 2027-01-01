@@ -311,7 +311,7 @@ const limitsSchema = (description) => ({
                     type: 'object',
                     additionalProperties: false,
                     properties: {
-                        radius: number('Sphere radius, scene units.', { exclusiveMinimum: 0 }),
+                        radius: number('Sphere radius, scene units. 0: the point stays at the centre, so a pan does nothing (a globe that only turns).', { minimum: 0 }),
                         center: tuple(3, 'Sphere centre [x, y, z], scene units. Default: the centre of the scene.'),
                         x: tuple(2, 'Box: lowest and highest x, scene units.'),
                         y: tuple(2, 'Box: lowest and highest y, scene units.'),

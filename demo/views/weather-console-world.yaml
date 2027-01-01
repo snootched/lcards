@@ -9042,7 +9042,7 @@ cards:
                 - 0
                 - 0
                 - 0
-              radius: 10
+              radius: 0
         region:
           target: weather_world_focus_alert
           yaw: 0
@@ -9082,7 +9082,7 @@ cards:
                 - 0
                 - 0
                 - 0
-              radius: 10
+              radius: 0
     backdrop:
       stars:
         count: 1000
@@ -49287,4 +49287,4 @@ starter:
     readings: >-
       temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
       snow_rate
-  built: 58uteq
+  built: 10asog

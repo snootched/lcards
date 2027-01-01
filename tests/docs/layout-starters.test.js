@@ -1778,6 +1778,8 @@ test('the globe holds the camera outside itself and near; the maps are not held 
   for (const view of [views.orbit, views.close]) {
     // (the globe's radius is 20: the camera is never inside it, wherever its target is moved to)
     assert.ok(view.limits.distance[0] - view.limits.target.radius > 20 && view.distance > view.limits.distance[0] && view.distance < view.limits.distance[1]);
+    // (the globe is not moved aside: it turns round its centre)
+    assert.deepEqual(view.limits.target, { center: [0, 0, 0], radius: 0 });
   }
   const maps = Object.keys(views).filter((v) => views[v].drag === 'pan' && v !== 'north');
   assert.ok(maps.length >= 2, `maps: ${maps}`);

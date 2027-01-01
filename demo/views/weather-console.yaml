@@ -7011,7 +7011,7 @@ cards:
                 - 0
                 - 0
                 - 0
-              radius: 10
+              radius: 0
         region:
           target: weather_console_focus_alert
           yaw: 0
@@ -7051,7 +7051,7 @@ cards:
                 - 0
                 - 0
                 - 0
-              radius: 10
+              radius: 0
     backdrop:
       stars:
         count: 1000

@@ -1395,7 +1395,9 @@ export default {
     const overId = focusId ? (hasRegion ? `${id}_focus_earth` : focusId) : null;
 
     // (the camera stays outside the globe and near it: the wheel or a pinch would else take it inside, or out among the stars)
-    const globeLimits = { distance: [Math.round(R * 1.6), R * 10], target: { center: [0, 0, 0], radius: R / 2 } };
+    // (the globe turns and is not moved aside: with its target off the centre every turn to a place or an alert swung
+    // the globe across the card, and two fingers that pinch, or a sideways swipe on a touchpad, moved it there unasked)
+    const globeLimits = { distance: [Math.round(R * 1.6), R * 10], target: { center: [0, 0, 0], radius: 0 } };
 
     // ── The globe ──
     const globe = {

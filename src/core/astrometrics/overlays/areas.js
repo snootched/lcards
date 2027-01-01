@@ -309,12 +309,27 @@ export function areaInView(area, { w, s, e, n }) {
   });
 }
 
-/** The middle of an area's box: [lat, lon] (where its label stands); the place it speaks for when it has no outline */
+/**
+ * The middle of an area's box: [lat, lon] (where its label stands, and where the camera goes when it is
+ * selected); the place it speaks for when it has no outline. The box is the narrower way round the globe:
+ * an area with pieces on both sides of the date line (a warning for the Bering Sea) is some degrees wide
+ * there, not the whole way round with its middle at Greenwich (the globe turned to the far side of the
+ * Earth when one was tapped, 2027-01-01).
+ */
 export function areaCentre(area) {
   if (!area.shape?.length && Array.isArray(area.at)) return [area.at[1], area.at[0]];
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   for (const polygon of area.shape ?? []) for (const [lon, lat] of polygon[0] ?? []) { w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); }
-  return Number.isFinite(w) ? [(s + n) / 2, (w + e) / 2] : null;
+  if (!Number.isFinite(w)) return null;
+  if (e - w <= 180) return [(s + n) / 2, (w + e) / 2];
+  // wider than half the globe as the numbers stand: the widest gap between its longitudes is where it is not
+  const lons = [];
+  for (const polygon of area.shape ?? []) for (const [lon] of polygon[0] ?? []) lons.push(((((lon + 180) % 360) + 360) % 360) - 180);
+  lons.sort((a, b) => a - b);
+  let gap = lons[0] + 360 - lons[lons.length - 1], from = lons[0];
+  for (let i = 1; i < lons.length; i++) if (lons[i] - lons[i - 1] > gap) { gap = lons[i] - lons[i - 1]; from = lons[i]; }
+  const middle = from + (360 - gap) / 2;
+  return [(s + n) / 2, ((((middle + 180) % 360) + 360) % 360) - 180];
 }
 
 /**

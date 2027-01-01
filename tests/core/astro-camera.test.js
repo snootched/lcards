@@ -230,6 +230,8 @@ test('target limits: default sphere round the scene, explicit sphere and box, fa
   assert.equal(parseLimits({ target: false }, scene).target, null);
   assert.equal(parseLimits(null).target, null, 'no scene, no default');
   assert.deepEqual(parseLimits({ target: { radius: 50 } }, scene).target, { center: [10, 0, 0], radius: 50 });
+  // (0 is a limit too: the target stays at the centre, a globe that only turns)
+  assert.deepEqual(parseLimits({ target: { radius: 0, center: [0, 0, 0] } }, scene).target, { center: [0, 0, 0], radius: 0 });
   assert.deepEqual(parseLimits({ target: { radius: 50, center: [1, 2, 3] } }, scene).target, { center: [1, 2, 3], radius: 50 });
   const box = parseLimits({ target: { x: [20, -20], y: [0, 0] } }, scene);
   assert.deepEqual(box.target, { x: [-20, 20], y: [0, 0] });

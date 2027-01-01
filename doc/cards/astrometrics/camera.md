@@ -309,7 +309,7 @@ objects:
 | `camera.limits.distance` | `[min, max]` | `[1, 100000]` | Nearest and farthest distance, scene units. A scene at true scale widens it: down to half its smallest object, out to 20 times its size |
 | `camera.limits.yaw` | `[min, max]` | no limit | Yaw range, degrees |
 | `camera.limits.target` | object / `false` | a sphere 1.5 times the scene | Where the point the camera looks at may go. `false`: anywhere |
-| `camera.limits.target.radius` | number | - | A sphere this big, scene units |
+| `camera.limits.target.radius` | number | - | A sphere this big, scene units. `0`: the point stays at the centre, so a pan does nothing (a globe that only turns) |
 | `camera.limits.target.center` | `[x, y, z]` | the scene's centre | The sphere's centre |
 | `camera.limits.target.x` | `[min, max]` | free | A box: its x range. Also `y` and `z` |
 

@@ -280,7 +280,8 @@ export function parseLimits(cfg, scene) {
   const t = cfg?.target;
   /** @type {TargetLimit | null} */
   let target = null;
-  if (t && typeof t === 'object' && Number.isFinite(t.radius) && t.radius > 0) {
+  // (a radius of 0: the target stays at the centre, so a pan does nothing and a turn is always round the centre)
+  if (t && typeof t === 'object' && Number.isFinite(t.radius) && t.radius >= 0) {
     const c = Array.isArray(t.center) && t.center.length === 3 && t.center.every(Number.isFinite) ? t.center : scene?.center ?? [0, 0, 0];
     target = { center: /** @type {[number, number, number]} */ ([...c]), radius: t.radius };
   } else if (t && typeof t === 'object' && ['x', 'y', 'z'].some((a) => t[a] !== undefined)) {

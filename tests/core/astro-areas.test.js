@@ -39,6 +39,14 @@ test('a place is inside an area when it is inside its outline and in none of its
     assert.equal(areaHolds({ shape: [] }, 0, 0), false);
     assert.deepEqual(areaCentre({ shape: [[box(-82, 42, -78, 46)]] }), [44, -80]);
     assert.equal(areaCentre({ shape: [] }), null);
+    // An area with pieces on both sides of the date line (a warning for the Bering Sea, 1 January 2027): its box
+    // is the narrower way round, not the whole way with its middle at Greenwich, where the globe turned to
+    assert.deepEqual(areaCentre({ shape: [[box(170, 52, 180, 58)], [box(-180, 52, -170, 58)]] }), [55, -180]);
+    assert.deepEqual(areaCentre({ shape: [[box(176, 50, 180, 54)], [box(-180, 50, -168, 54)]] }), [52, -176]);
+    // (one outline that runs over the line, its longitudes written on both sides of it)
+    assert.deepEqual(areaCentre({ shape: [[[[178, -18], [-178, -18], [-178, -14], [178, -14], [178, -18]]]] }), [-16, -180]);
+    // (wide, and not over the line: as before)
+    assert.deepEqual(areaCentre({ shape: [[box(-140, 50, -60, 70)]] }), [60, -100]);
 });
 
 test('an area feed of your own: what the form asks for', () => {
