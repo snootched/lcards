@@ -121,7 +121,7 @@ test('a hidden cell stays hidden even when something inside it sets visibility: 
     await expectNoErrors(page);
 });
 
-test('an area that opens: its cards come on with the layout\'s entrance, and a layout card in it plays its own for its cells', async ({ page }) => {
+test('an area that opens in a layout that does not glide: its cards come on with the layout\'s entrance, and a layout card in it plays its own for its cells', async ({ page }) => {
     // (the user, 2026-12-31: the panes of a deck should come on like a layout does, not glide open)
     await page.setViewportSize({ width: 900, height: 700 });
     await mountCase(page, 'button-lozenge');
@@ -174,5 +174,94 @@ test('an area that opens: its cards come on with the layout\'s entrance, and a l
     expect(first.at.t2).toBeGreaterThan(first.at.t1 + 80);
     expect(first.at.t3).toBeGreaterThan(first.at.t2 + 80);
     expect(first.at.map).toBeLessThan(60);
+    await expectNoErrors(page);
+});
+
+/** A lozenge button for a layout in these tests @param {string} id @param {string} [area] */
+const BUTTON = `(id, area) => ({ type: 'custom:lcards-button', preset: 'lozenge', id, ...(area ? { view_layout: { 'grid-area': area } } : {}) })`;
+
+test('a layout card with an entrance of its own waits for its cell\'s turn and comes on with its own; the layout above plays nothing on it', async ({ page }) => {
+    // (the user, 2027-01-01: a console comes on piece after piece, the large parts fading and the buttons one after another)
+    await page.setViewportSize({ width: 900, height: 700 });
+    await mountCase(page, 'button-lozenge');
+    const seen = await page.evaluate(async (BUTTON) => {
+        const w = /** @type {any} */ (window), button = (0, eval)(BUTTON);
+        const outer = await w.__mountExtra({
+            type: 'custom:lcards-layout-card',
+            layout: { 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': '240px', 'grid-template-areas': '"large buttons"', 'grid-gap': '0px', height: '240px', entrance: { preset: 'fade', order: 'reading', step: 500 } },
+            cards: [
+                button('large', 'large'),
+                { type: 'custom:lcards-layout-card', id: 'piece', view_layout: { 'grid-area': 'buttons' },
+                    layout: { 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'repeat(3, minmax(0, 1fr))', height: '100%', entrance: { preset: 'fade', order: 'reading', step: 150 } },
+                    cards: [button('b1'), button('b2'), button('b3')] },
+            ],
+        });
+        const shows = (/** @type {Element} */ el) => { const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05; };
+        /** @type {Record<string, number>} */ const at = {}; const t0 = performance.now(); let least = 1, held = false;
+        while (performance.now() - t0 < 2200) {
+            await new Promise((r) => requestAnimationFrame(r));
+            const piece = outer._cardElements?.[1];
+            if (!piece) continue;
+            held = held || piece._entranceHeld === true;
+            const cells = { large: outer._cardElements[0], piece, b1: piece._cardElements?.[0], b2: piece._cardElements?.[1], b3: piece._cardElements?.[2] };
+            // (the piece itself: once its turn came, the layout above leaves its opacity alone)
+            if (getComputedStyle(piece).visibility !== 'hidden') least = Math.min(least, Number(getComputedStyle(piece).opacity));
+            for (const [name, el] of Object.entries(cells)) if (el && !(name in at) && shows(el) && (name === 'large' || name === 'piece' || shows(piece))) at[name] = Math.round(performance.now() - t0);
+        }
+        return { at, least, held, after: outer._cardElements[1]._entranceHeld, left: [...outer._cardElements, ...outer._cardElements[1]._cardElements].filter((el) => el.style.visibility || el.style.opacity).length };
+    }, BUTTON);
+    // the piece waited for its turn, a step after the large part, and its buttons came on a step apart from then
+    expect(seen.held).toBe(true);
+    expect(Object.keys(seen.at).sort()).toEqual(['b1', 'b2', 'b3', 'large', 'piece']);
+    expect(seen.at.piece).toBeGreaterThan(seen.at.large + 350);
+    expect(seen.at.b1).toBeGreaterThanOrEqual(seen.at.piece);
+    expect(seen.at.b2).toBeGreaterThan(seen.at.b1 + 80);
+    expect(seen.at.b3).toBeGreaterThan(seen.at.b2 + 80);
+    // the layout above played nothing on the piece itself, and nothing is left held or hidden
+    expect(seen.least).toBeGreaterThan(0.99);
+    expect([seen.after, seen.left]).toEqual([false, 0]);
+    await expectNoErrors(page);
+});
+
+test('a layout that glides its changes does not play its entrance for an area of its own that opens; a layout card in the area still plays its own', async ({ page }) => {
+    // (areas that swap two states of one thing, a word for another, would play the effect at every change)
+    await page.setViewportSize({ width: 900, height: 700 });
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate(async (BUTTON) => {
+        const w = /** @type {any} */ (window), button = (0, eval)(BUTTON);
+        w.__outer = await w.__mountExtra({
+            type: 'custom:lcards-layout-card', console: 'entrance_glide',
+            layout: {
+                'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', 'grid-template-rows': '240px', 'grid-template-areas': '"map word drawer"', 'grid-gap': '0px', height: '240px',
+                areas: { word: { visible: { when: { key: 'open', state: 'on' } } }, drawer: { visible: { when: { key: 'open', state: 'on' } } } },
+                entrance: { preset: 'fade', step: 0 },
+            },
+            cards: [
+                button('map', 'map'), button('word', 'word'),
+                { type: 'custom:lcards-layout-card', view_layout: { 'grid-area': 'drawer' },
+                    layout: { 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': 'repeat(3, minmax(0, 1fr))', height: '100%', entrance: { preset: 'fade', order: 'reading', step: 150 } },
+                    cards: [button('r1'), button('r2'), button('r3')] },
+            ],
+        });
+        await w.__outer.updateComplete;
+    }, BUTTON);
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__outer._cardElements[2]._cardElements?.length ?? 0), { timeout: 8000 }).toBe(3);
+    await page.waitForTimeout(1200);
+    const seen = await page.evaluate(async () => {
+        const w = /** @type {any} */ (window), outer = w.__outer, inner = outer._cardElements[2];
+        const shows = (/** @type {Element} */ el) => { const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05; };
+        w.lcards.core.consoleStateService.set('entrance_glide', { open: true });
+        const hiddenOnce = { word: false, drawer: false, r3: false }; const t0 = performance.now();
+        while (performance.now() - t0 < 1500) {
+            await new Promise((r) => requestAnimationFrame(r));
+            if (!shows(outer._cardElements[1])) hiddenOnce.word = true;
+            if (!shows(inner)) hiddenOnce.drawer = true;
+            if (!shows(inner._cardElements[2])) hiddenOnce.r3 = true;
+        }
+        return { hiddenOnce, all: [outer._cardElements[1], inner, ...inner._cardElements].every(shows) };
+    });
+    // the word and the drawer were uncovered by the glide alone; the drawer's own rows came on in turn
+    expect(seen.hiddenOnce).toEqual({ word: false, drawer: false, r3: true });
+    expect(seen.all).toBe(true);
     await expectNoErrors(page);
 });

@@ -16,6 +16,10 @@
  *   preset: a card animation preset with entrance defaults (from hidden to shown,
  *   once). The anime.js instance is reverted when it ends, leaving the cell as it was.
  * - Reduced motion: no entrance. `when: first` plays once per page load.
+ * - A cell that holds a layout card with an entrance of its own comes on with that one, at
+ *   its cell's turn: the layout above does not play its own effect on it. It holds the card's
+ *   entrance (`holdEntrance()`) and lets it go at the turn (`releaseEntrance(true)`), so a
+ *   console comes on piece after piece, each piece its own way.
  *
  * The ordering is pure (`orderEntranceGroups`) and tested in node
  * (tests/layout/layout-entrance.test.js).
@@ -39,6 +43,16 @@ export const ENTRANCE_PRESETS = {
 };
 export const ENTRANCE_ORDERS = /** @type {const} */ (['reading', 'columns', 'outward', 'random']);
 export const ENTRANCE_DEFAULTS = { preset: 'fade', order: 'reading', step: 60, when: 'always' };
+
+/**
+ * The layout card in a grid item that comes on with an entrance of its own, or null.
+ * @param {HTMLElement} el - a grid item: the card, or what Home Assistant wraps it in
+ * @returns {any}
+ */
+export function ownEntranceIn(el) {
+    const card = /** @type {any} */ (el.localName === 'lcards-layout-card' ? el : el.querySelector?.('lcards-layout-card'));
+    return card && typeof card.holdEntrance === 'function' && entranceConfig(card._config?.layout) ? card : null;
+}
 
 /** Pages a `when: first` entrance has already played on (per host element). */
 const played = new WeakSet();
@@ -176,18 +190,23 @@ export class LayoutEntrance {
         this.cancel();
 
         // groups: one per area, one per card without an area
-        /** @type {Map<string, { els: HTMLElement[], order: number|null, skip: boolean }>} */
+        /** @type {Map<string, { els: HTMLElement[], own: any[], order: number|null, skip: boolean }>} */
         const groups = new Map();
         items.forEach(({ el, area, entrance }, i) => {
             const key = area ? `area:${area}` : `item:${i}`;
-            const g = groups.get(key) ?? { els: [], order: null, skip: false };
+            const g = groups.get(key) ?? { els: [], own: [], order: null, skip: false };
             const own = { ...(area ? layout?.areas?.[area]?.entrance : null), ...(entrance ?? {}) };
             if (Number.isFinite(Number(own.order)) && own.order !== null && own.order !== '') g.order = Number(own.order);
             if (own.skip === true) g.skip = true;
             g.els.push(el);
+            const card = ownEntranceIn(el);
+            if (card) g.own.push(card);
             groups.set(key, g);
         });
         const shown = [...groups.values()].filter((g) => !g.skip).flatMap((g) => g.els);
+        // (a layout card with an entrance of its own waits for its cell's turn, and comes on with its own then)
+        const held = new Set([...groups.values()].filter((g) => !g.skip).flatMap((g) => g.own));
+        for (const card of held) card.holdEntrance();
         // visibility keeps taps off a hidden cell; opacity because a descendant can set
         // `visibility: visible` and show through (Home Assistant's light card ring did)
         const hide = (/** @type {HTMLElement} */ el) => { el.style.visibility = 'hidden'; el.style.opacity = '0'; };
@@ -207,6 +226,9 @@ export class LayoutEntrance {
             timers.forEach(clearTimeout);
             for (const inst of instances) { try { inst.revert?.(); } catch (_) { /* gone */ } }
             for (const el of shown) unhide(el);
+            // (stopped before its turn: it is simply there)
+            for (const card of held) card.releaseEntrance(false);
+            held.clear();
         };
         this._cancel = finish;
 
@@ -223,18 +245,17 @@ export class LayoutEntrance {
             let pending = order.length;
             const settle = () => { if (--pending <= 0) { this._cancel = null; finish(); } };
             /**
-             * Start group i, then the next one `step` ms after this one really started:
-             * chained, not all timed from the start, so a busy main thread (Home
-             * Assistant building its cards on the first load) delays the sequence
-             * instead of letting several late timers fire at once.
+             * Start group i.
              * @param {number} i
              */
             const startGroup = (i) => {
                 if (done || i >= order.length) return;
-                const els = /** @type {{ els: HTMLElement[] }} */ (groups.get(order[i])).els;
-                for (const el of els) unhide(el);
-                if (i + 1 < order.length) timers.push(setTimeout(() => startGroup(i + 1), cfg.step));
-                if (typeof animate !== 'function') { settle(); return; }
+                const group = /** @type {{ els: HTMLElement[], own: any[] }} */ (groups.get(order[i]));
+                for (const el of group.els) unhide(el);
+                for (const card of group.own) { held.delete(card); card.releaseEntrance(true); }
+                // (what comes on with its own entrance is not played on a second time)
+                const els = group.els.filter((el) => !group.own.some((card) => card === el || el.contains(card)));
+                if (typeof animate !== 'function' || !els.length) { settle(); return; }
                 const { duration, ease, ...params } = cfg.params;
                 let left = els.length;
                 const ended = () => { if (--left <= 0) settle(); };
@@ -250,7 +271,25 @@ export class LayoutEntrance {
                     ended();
                 });
             };
-            startGroup(0);
+            /**
+             * Start the groups from i on, each lot `step` ms after the one before really
+             * started: chained, not all timed from the start, so a busy main thread (Home
+             * Assistant building its cards on the first load) delays the sequence instead
+             * of letting several late timers fire at once. A step shorter than a frame
+             * cannot be kept cell by cell (a timer fires once a frame at best): the cells
+             * of one frame start together, so many cells with a short step (a drawer of a
+             * hundred, 4 ms apart) take the time their steps add up to, not a frame each.
+             * A step of 0 starts them all at once.
+             * @param {number} i
+             */
+            const lot = cfg.step <= 0 ? order.length : Math.max(1, Math.round(16 / cfg.step));
+            const startFrom = (i) => {
+                if (done || i >= order.length) return;
+                const end = Math.min(order.length, i + lot);
+                if (end < order.length) timers.push(setTimeout(() => startFrom(end), cfg.step * lot));
+                for (let k = i; k < end; k++) startGroup(k);
+            };
+            startFrom(0);
             if (!order.length) finish();
         });
     }

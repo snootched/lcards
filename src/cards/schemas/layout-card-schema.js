@@ -30,7 +30,7 @@ const spacing = (what) => ({
 export const entranceSchema = {
     type: 'object',
     additionalProperties: false,
-    description: 'Entrance: when the view opens (or the layout card is shown) its grid cells come on one after another, any card in them included. Everything in one grid area enters together. Off under reduced motion and while editing.',
+    description: 'Entrance: when the view opens (or the layout card is shown) its grid cells come on one after another, any card in them included. Everything in one grid area enters together. A layout card in a cell that has an entrance of its own comes on with that one, at its cell\'s turn. Off under reduced motion and while editing.',
     properties: {
         preset: {
             type: 'string',

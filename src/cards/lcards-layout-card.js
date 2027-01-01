@@ -97,6 +97,8 @@ export class LCARdSLayoutCard extends LitElement {
             this._visibilityRaf = requestAnimationFrame(() => this._applyVisibilityTracks());
         };
         this._entrance = new LayoutEntrance(this);
+        /** The layout above plays this card's entrance at its cell's turn (holdEntrance()) */
+        this._entranceHeld = false;
         this._areaTargets = new LayoutAreaTargets();
         // Areas that open and close by a console key or an entity (layout.areas.<area>.visible)
         this._areaVisible = new LayoutAreaVisible(() => this._onCardVisibilityChanged());
@@ -131,6 +133,7 @@ export class LCARdSLayoutCard extends LitElement {
         this.removeEventListener('card-visibility-changed', this._onCardVisibilityChanged);
         cancelAnimationFrame(this._visibilityRaf);
         this._entrance.cancel();
+        this._entranceHeld = false;
         this._areaTargets.clear();
         this._areaVisible.clear();
         this._scroll.clear();
@@ -169,21 +172,54 @@ export class LCARdSLayoutCard extends LitElement {
      * Play the entrance now (the Layout Studio's Play button), whatever `when` says
      * it played already.
      */
-    playEntrance() {
+    /**
+     * @param {Record<string, any> | null} [entrance] - an entrance to play in place of the layout's own (the Studio tries an answer)
+     * @param {string[] | null} [only] - the ids of the cards to play it on (the others stay as they are)
+     */
+    playEntrance(entrance = null, only = null) {
+        this._entranceHeld = false;
         this._entrance.arm({ force: true });
-        this._runEntrance();
+        this._runEntrance(entrance ? { ...(this._config?.layout ?? {}), entrance } : null, only);
+    }
+
+    /**
+     * The layout above plays its entrance and this card has one of its own: it waits for its
+     * cell's turn there (LayoutEntrance), so a console comes on piece after piece.
+     */
+    holdEntrance() {
+        this._entranceHeld = true;
+        this._entrance.cancel();
+    }
+
+    /**
+     * Its cell's turn came (`play`), or the layout above stopped before it: it is simply there.
+     * @param {boolean} play
+     */
+    releaseEntrance(play) {
+        if (!this._entranceHeld) return;
+        this._entranceHeld = false;
+        if (play) this.shownAgain();
     }
 
     /**
      * Play the entrance (layout.entrance) once every child is in the grid.
+     * @param {Record<string, any> | null} [layout] - in place of the layout's own config
+     * @param {string[] | null} [only] - the ids of the cards to play it on
      * @private
      */
-    _runEntrance() {
+    _runEntrance(layout = null, only = null) {
         const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
         const cards = this._cardElements ?? [];
         if (!grid || !cards.length || cards.some((c) => c.parentElement !== grid)) return;
+        // (the layout above plays it at this card's turn: it stays armed until then)
+        if (this._entranceHeld) return;
         // (in a closed area nobody sees it come on: it stays armed for when the area opens, shownAgain())
         if (this._closedAbove()) return;
+        if (only) {
+            const chosen = cards.map((el, i) => ({ el, area: null, id: this._config?.cards?.[i]?.id })).filter((item) => only.includes(item.id));
+            this._entrance.run(layout ?? this._config?.layout, chosen.map(({ el, area }) => ({ el, area })), grid);
+            return;
+        }
         const items = [
             ...[...grid.querySelectorAll(':scope > .area-surface')].map((el) => ({ el: /** @type {HTMLElement} */ (el), area: /** @type {HTMLElement} */ (el).dataset.area ?? null })),
             ...cards.map((el, i) => {
@@ -191,7 +227,7 @@ export class LCARdSLayoutCard extends LitElement {
                 return { el, area: vl['grid-area'] ?? null, entrance: vl.entrance };
             }),
         ];
-        this._entrance.run(this._config?.layout, items, grid);
+        this._entrance.run(layout ?? this._config?.layout, items, grid);
     }
 
     /**
@@ -228,8 +264,11 @@ export class LCARdSLayoutCard extends LitElement {
 
     /**
      * Areas of this layout opened: what is in them comes on as the layout does when it is shown.
-     * With `layout.entrance` their cells play it, and a layout card in one of them is told that it
-     * shows again (shownAgain()), so its own cells come on with its own entrance.
+     * A layout card in one of them is told that it shows again (shownAgain()), so its own cells
+     * come on with its own entrance. The cells themselves play this layout's entrance only when
+     * the layout does not glide its changes (`glide_changes: false`): with the glide an opening
+     * area is uncovered already, and areas that only swap two states of one thing (a word for
+     * another, a row lit or not) would play the effect at every change.
      * @param {string[]} areas
      * @private
      */
@@ -239,7 +278,7 @@ export class LCARdSLayoutCard extends LitElement {
         const cards = this._cardElements ?? [];
         const inThem = cards.map((el, i) => ({ el, area: this._config?.cards?.[i]?.view_layout?.['grid-area'] ?? null, entrance: this._config?.cards?.[i]?.view_layout?.entrance }))
             .filter((item) => item.area && areas.includes(item.area) && item.el.parentElement === grid);
-        if (grid && inThem.length && this._config?.layout?.entrance) {
+        if (grid && inThem.length && this._config?.layout?.entrance && this._config.layout.glide_changes === false) {
             this._entrance.arm();
             this._entrance.run(this._config.layout, [
                 ...[...grid.querySelectorAll(':scope > .area-surface')].map((el) => ({ el: /** @type {HTMLElement} */ (el), area: /** @type {HTMLElement} */ (el).dataset.area ?? null })).filter((item) => item.area && areas.includes(item.area)),
