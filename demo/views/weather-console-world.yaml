@@ -440,7 +440,7 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
-            color: var(--lcards-yellow)
+            color: var(--primary-text-color)
         style:
           card:
             color:
@@ -599,7 +599,7 @@ cards:
           shown:
             content: '{console:time.offset_h:hours_from_now}'
             show: true
-            position: center-left
+            position: center-right
             font_size: 40
             fit:
               max_lines: 1
@@ -49351,4 +49351,4 @@ starter:
     readings: >-
       temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
       snow_rate
-  built: g3nhi6
+  built: jeexld

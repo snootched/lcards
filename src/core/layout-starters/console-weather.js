@@ -199,8 +199,8 @@ const LIT_CELL = 'color-mix(in srgb, var(--lcars-ui-tertiary, var(--lcards-gray-
 const LIGHT = 'var(--primary-text-color)';
 /** A selected place's reticle: an orange that stands off a map drawn in the lit colour (the maintainer, 2026-12-27) */
 const MARK = 'base(var(--lcars-orange, var(--lcards-orange-medium)))';
-/** The console's one title, the selected place in the header: the palette's yellow (the maintainer, 2027-01-01: the place is the title, as the references have one, and Picard's screens set theirs in yellow) */
-const TITLE = 'var(--lcards-yellow)';
+/** The console's one title, the selected place in the header: the theme's own text colour (the maintainer, 2027-01-01: the place is the title, as the references have one; a yellow was tried and taken back the same day) */
+const TITLE = LIGHT;
 /** How thick the line from a point to its card is, px */
 const LEAD = 5;
 /** The page's own background: a name's plate on the map, and the text on a selected (orange) one */
@@ -1977,7 +1977,9 @@ export default {
       // (in the map's orange while the timeline is away from now: a tap returns it)
       type: 'custom:lcards-button', id: `${id}_when${name === 'moved' ? '_moved' : ''}`, console: id, preset: 'text-only', min_height: 0, view_layout: { 'grid-area': `when_${name}` },
       // (a time is the display's own, whichever place is selected: its zone stands beside it)
-      text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-left', font_size: T.place, fit: ONE_LINE, color: name === 'moved' ? MARK : OFF, ...(name === 'moved' ? { padding: { right: ZONE_ROOM } } : {}) }, ...(name === 'moved' ? { zone: { content: ZONE, show: true, position: 'center-right', font_size: T.fine, color: MARK } } : {}) }, ...bare,
+      // (a moved time stands against its zone, at the right of its cell: the cell is as wide as the widest day and hour,
+      // and a shorter one left a gap before the zone)
+      text: { shown: { content: '{console:time.offset_h:hours_from_now}', show: true, position: name === 'moved' ? 'center-right' : 'center-left', font_size: T.place, fit: ONE_LINE, color: name === 'moved' ? MARK : OFF, ...(name === 'moved' ? { padding: { right: ZONE_ROOM } } : {}) }, ...(name === 'moved' ? { zone: { content: ZONE, show: true, position: 'center-right', font_size: T.fine, color: MARK } } : {}) }, ...bare,
       tap_action: { action: 'set-state', key: 'time.offset_h', value: 0 }
     });
     const beside = `0 ${HEAD.gap}px`;

@@ -611,8 +611,8 @@ test('the header: a bar, how old the map is, and three words that are taps; a li
     const px = header.layout['grid-template-columns'].match(/\d+(?=px)/g).map(Number).slice(1);
     // (now, moved, orbit, region, area, local, a place each, end)
     assert.ok(px[2] < px[3] && px[4] < px[3] && px[0] < px[2] && px[1] < 6 * 48, `the words' cells ${px}`);
-    // the place is the one title, in the palette's yellow; the level and NOW are its state, in the quiet grey (Q185)
-    assert.deepEqual([cards.find((c) => c.id === 'wx_showing').text.place.color, cards.find((c) => c.id === 'wx_word_level_0').text.label.color], ['var(--lcards-yellow)', 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))']);
+    // the place is the one title, in the theme's text colour; the level and NOW are its state, in the quiet grey (Q185)
+    assert.deepEqual([cards.find((c) => c.id === 'wx_showing').text.place.color, cards.find((c) => c.id === 'wx_word_level_0').text.label.color], ['var(--primary-text-color)', 'var(--lcars-ui-secondary, var(--lcards-gray-medium-light))']);
     // (the list of places drops under the place: its right edge is the word's, by the end cap)
     assert.match(cards.find((c) => c.id === 'wx_places_list').view_layout.margin, new RegExp(`^0 ${px[px.length - 1]}px 0 `));
     // (a tap with no block behind the word, on hover either)

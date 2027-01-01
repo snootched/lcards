@@ -398,12 +398,12 @@ cards:
             font_size: 40
             fit:
               max_lines: 1
-            color: var(--lcards-yellow)
+            color: var(--primary-text-color)
           first:
             content: TORONTO
             position: center-right
             font_size: 40
-            color: var(--lcards-yellow)
+            color: var(--primary-text-color)
             show:
               when:
                 key: place
@@ -567,7 +567,7 @@ cards:
           shown:
             content: '{console:time.offset_h:hours_from_now}'
             show: true
-            position: center-left
+            position: center-right
             font_size: 40
             fit:
               max_lines: 1
