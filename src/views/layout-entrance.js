@@ -41,6 +41,7 @@ export const ENTRANCE_PRESETS = {
     glitch: { preset: 'glitch', params: { intensity: 6, frequency: 6, duration: 400 } },
     crt: { preset: 'crt', params: { mode: 'power_on', duration: 450 } },
 };
+export { ENTRANCE_LABELS } from './layout-entrance-labels.js';
 export const ENTRANCE_ORDERS = /** @type {const} */ (['reading', 'columns', 'outward', 'random']);
 export const ENTRANCE_DEFAULTS = { preset: 'fade', order: 'reading', step: 60, when: 'always' };
 

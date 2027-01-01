@@ -1861,6 +1861,8 @@ test('how the pieces come on: a set in one answer, or piece by piece, each piece
     const place = { places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto', weather: 'weather.toronto' }], alerts: 'alerts_canada' };
     assert.deepEqual(starter.params.filter((p) => p.group === 'movement').map((p) => [p.key, p.type, p.default]), [['entrances', 'text', 'powering_up'], ['entrance_pieces', 'entrances', {}]]);
     assert.deepEqual(starter.params.find((p) => p.key === 'entrance_pieces').when, { key: 'entrances', equals: 'own' });
+    // (the effects by the names the Layout Studio's own Entrance section has for them)
+    assert.deepEqual(starter.params.find((p) => p.key === 'entrance_pieces').effects.map((e) => e.label), ['None', 'Fade', 'Slide', 'Grow', 'Flicker', 'Power surge', 'Glitch', 'CRT power on']);
     // Powering up, a new console's answer: the large parts fade in one piece, the buttons come on one after another
     const up = made(place);
     assert.deepEqual(layoutOf(up, 'wx_header').entrance, { preset: 'fade', order: 'reading', step: 0 });

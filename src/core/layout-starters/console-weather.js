@@ -26,6 +26,7 @@
  */
 
 import { AREA_COLORS } from '../astrometrics/names.js';
+import { ENTRANCE_LABELS } from '../../views/layout-entrance-labels.js';
 
 /** The Earth's radius in scene units */
 const R = 20;
@@ -65,8 +66,8 @@ const ALERT_BAR = 6;
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 /** The ways the Place deck shows the selected place, in the order of their buttons: the first is the one a display opens on */
 const VIEWS = ['forecast', 'charts', 'history', 'compare', 'sky'];
-/** The effects a piece of the console can come on with (the layout entrance's presets), as the Starter offers them @type {[string, string][]} */
-const ENTRANCE_EFFECTS = [['fade', 'Fade'], ['slide', 'Slide'], ['scale', 'Scale'], ['flicker', 'Flicker'], ['power-fluctuation', 'Power fluctuation'], ['glitch', 'Glitch'], ['crt', 'Picture tube']];
+/** The effects a piece of the console can come on with: the layout entrance's presets, by the names the Layout Studio's own Entrance section has for them */
+const ENTRANCE_EFFECTS = /** @type {[string, string][]} */ (Object.entries(ENTRANCE_LABELS));
 /**
  * The pieces of the console that can come on with an effect of their own, as the Starter lists them.
  * `whole`: it comes on in one piece (its cells together); the others one cell after another.

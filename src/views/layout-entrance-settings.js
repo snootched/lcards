@@ -5,7 +5,7 @@
  */
 import { html, css, nothing } from 'lit';
 import { getAreaNames } from './layout-grid-utils.js';
-import { ENTRANCE_PRESETS } from './layout-entrance.js';
+import { ENTRANCE_PRESETS, ENTRANCE_LABELS, ENTRANCE_DEFAULTS } from './layout-entrance.js';
 import { NAMED_EASE_OPTIONS } from '../cards/schemas/schema-options.js';
 import { ANIMATION_PRESET_PARAMS_SCHEMAS } from '../cards/schemas/animation-preset-params-schemas.js';
 import './lcards-entrance-area-order.js';
@@ -169,7 +169,7 @@ export function renderEntranceSettings({ layout, hass, areas, cards = [], rects 
                     .required=${false}
                     .hass=${hass}
                     .label=${'Effect'}
-                    .selector=${select([['fade', 'Fade (default)'], ['slide', 'Slide'], ['scale', 'Grow'], ['flicker', 'Flicker'], ['power-fluctuation', 'Power surge'], ['glitch', 'Glitch'], ['crt', 'CRT power on']])}
+                    .selector=${select(Object.entries(ENTRANCE_LABELS).map(([value, label]) => [value, value === ENTRANCE_DEFAULTS.preset ? `${label} (default)` : label]))}
                     .value=${e.preset ?? 'fade'}
                     @value-changed=${(/** @type {any} */ ev) => {
                         const preset = !ev.detail.value || ev.detail.value === 'fade' ? undefined : ev.detail.value;   // cleared: the default
