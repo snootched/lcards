@@ -197,7 +197,7 @@ sequenceDiagram
 
 ### Starting the scene
 
-`_startScene()` bumps `_sceneGeneration` (a load that finishes after a disconnect or a newer start is dropped), awaits `loadRuntime()` and `updateComplete`, finds `.astro-host` and calls `createAstroScene(host, config, options)`:
+`_startScene()` bumps `_sceneGeneration` (a load that finishes after a disconnect or a newer start is dropped), waits for a layout above that is coming on (`entrancesOver()`, `src/views/layout-entrance.js`: at once when no entrance is to come, at most 3 s; see the layout view's page, Entrance), awaits `loadRuntime()` and `updateComplete`, finds `.astro-host` and calls `createAstroScene(host, config, options)`:
 
 - `config` is `_sceneConfig()`: only `SCENE_KEYS` (`camera`, `backdrop`, `labels`, `points`, `objects`, `units`, `time_scale`, `clock`, `look`, `model_scale`) of the flattened config (`_flatConfig()` caches `flattenSystems(this.config)` per config object), with rule patches and setting values merged (`_withScenePatches`).
 - `options` carries `hass`, `resolveColor`, `onTap`, `onHold`, `onFail`, `onSky`, `onClock`, `onModelScale`, `mountCard` and `setCardHass` (`AstroSceneOptions` in `scene-runtime.js`).

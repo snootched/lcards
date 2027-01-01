@@ -593,6 +593,7 @@ cards:
 - `preset` is the effect: `fade`, `slide`, `scale`, `flicker`, `power-fluctuation`, `glitch`, or `crt`, an old picture tube switching on from a bright line. They are the card animation presets of the same names, made to start hidden and end shown.
 - A layout card with an entrance of its own, in a cell of a layout that has one, waits for its cell's turn and comes on with its own effect: the layout above plays nothing on it. So a screen can come on piece after piece, each piece its own way (a large part fades, a block of buttons comes on one after another).
 - It plays again for an area that [opens](#areas-that-open-and-close), when the layout has `glide_changes: false`: the area is there at once and its cards come on with the layout's entrance. With the glide, the opening area is uncovered by the glide alone. Either way, a layout card in the area plays its own entrance for its cells.
+- A map (an Astrometrics card) in the layout draws its scene once the entrance is over, so the entrance plays smoothly; the map's cell is empty until then.
 - When the device asks for reduced motion, and while you edit the layout, there is no entrance.
 
 ```yaml live

@@ -37,6 +37,7 @@ import { html, svg, css } from 'lit';
 import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { entrancesOver } from '../views/layout-entrance.js';
 import { loadChunk } from '../utils/update-notice.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { BackgroundAnimationRenderer } from '../core/packs/backgrounds/BackgroundAnimationRenderer.js';
@@ -941,6 +942,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      */
     async _startScene() {
         const generation = ++this._sceneGeneration;
+        // A layout above that is coming on (layout.entrance) plays first: the scene is a second and a half of
+        // work, and an entrance that plays through it stutters. Nothing to come: no wait
+        await entrancesOver(this);
+        if (generation !== this._sceneGeneration || !this.isConnected) return;
         let runtime;
         try {
             runtime = await loadRuntime();

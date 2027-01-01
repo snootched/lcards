@@ -57,6 +57,43 @@ export function ownEntranceIn(el) {
 /** Pages a `when: first` entrance has already played on (per host element). */
 const played = new WeakSet();
 
+/** The entrances that are playing now @type {Set<LayoutEntrance>} */
+const playing = new Set();
+
+/**
+ * Whether a layout above `el` is about to play its entrance (armed, or held for its turn).
+ * @param {Element} el
+ * @returns {boolean}
+ */
+function entranceToCome(el) {
+    for (let node = /** @type {Element | null} */ (el); node;) {
+        const root = node.getRootNode();
+        const host = /** @type {any} */ (node.parentElement ?? (root instanceof ShadowRoot ? root.host : null));
+        if (host?._entrance instanceof LayoutEntrance && host._entrance.toCome()) return true;
+        node = host;
+    }
+    return false;
+}
+
+/**
+ * Resolves once no entrance is to come above `el` and none plays on the page, at most `maxMs` later:
+ * what is heavy waits for it (a map's scene is a second and a half of work on the main thread, and an
+ * entrance that plays through it stutters; measured 2027-01-01). Nothing to come: at once.
+ * @param {Element} el
+ * @param {number} [maxMs]
+ * @returns {Promise<void>}
+ */
+export function entrancesOver(el, maxMs = 3000) {
+    return new Promise((resolve) => {
+        const t0 = performance.now();
+        const look = () => {
+            if (!el.isConnected || performance.now() - t0 >= maxMs || !(playing.size || entranceToCome(el))) resolve();
+            else setTimeout(look, 100);
+        };
+        look();
+    });
+}
+
 /**
  * The entrance config with its defaults, or null when there is none.
  * @param {any} layout - the view's or card's `layout`
@@ -164,6 +201,19 @@ export class LayoutEntrance {
         this._force = force;
     }
 
+    /**
+     * Whether this entrance is about to play: armed with an effect to play, where it is seen (not while its
+     * layout is edited, not in a closed area, not under reduced motion, not a `when: first` one that played).
+     * @returns {boolean}
+     */
+    toCome() {
+        const host = /** @type {any} */ (this._host);
+        if (!this._armed || !host.isConnected || host._editMode || host.editing || host.preview || host._inPicker || prefersReducedMotion()) return false;
+        const cfg = entranceConfig(host._config?.layout);
+        if (!cfg || (cfg.when === 'first' && played.has(host) && !this._force)) return false;
+        return !(typeof host._closedAbove === 'function' && host._closedAbove());
+    }
+
     /** Stop a running entrance and show every cell. */
     cancel() {
         this._cancel?.();
@@ -222,6 +272,7 @@ export class LayoutEntrance {
         const finish = () => {
             if (done) return;
             done = true;
+            playing.delete(this);
             cancelAnimationFrame(raf);
             timers.forEach(clearTimeout);
             for (const inst of instances) { try { inst.revert?.(); } catch (_) { /* gone */ } }
@@ -231,6 +282,7 @@ export class LayoutEntrance {
             held.clear();
         };
         this._cancel = finish;
+        playing.add(this);
 
         raf = requestAnimationFrame(() => {
             const box = container.getBoundingClientRect();
