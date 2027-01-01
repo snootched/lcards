@@ -140,6 +140,25 @@ export class LCARdSLayoutCard extends LitElement {
         this._watchClosed?.disconnect();
         this._watchClosed = null;
         buildLater.delete(this);
+        this._parkCards();
+    }
+
+    /**
+     * Leaving the page while it sits in a closed area: its cards come out of the grid. Home Assistant takes a
+     * view off the page and puts it back (another view and back, a lost connection), and every card in it
+     * connects again: it registers for rules, resolves its style and draws. On a console of drawers three
+     * cards in four do that for nobody to see (778 cards, 173 showing, 2027-01-01), and it was most of the
+     * pause before a view is drawn again. The cards stay made; they are placed again when the area opens or
+     * in idle turns, as when they were first built (_settleBuild()).
+     * @private
+     */
+    _parkCards() {
+        const cards = this._cardElements ?? [];
+        if (!cards.length || this._buildPending() || !this._closedAbove()) return;
+        const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
+        if (!grid) return;
+        for (const el of cards) if (el.parentElement === grid) el.remove();
+        this._placeUpTo = 0;
     }
 
     /** `layout.scroll`: the marks at the edges and the cards that come into view; not in the picker or the Layout Studio's grid editor. */
