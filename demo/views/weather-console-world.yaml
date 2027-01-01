@@ -1542,6 +1542,10 @@ cards:
               - key: layer.dust.on
                 state: true
                 default: false
+      entrance:
+        preset: crt
+        order: reading
+        step: 4
     cards:
       - type: custom:lcards-button
         id: weather_world_layers_fields
@@ -5885,6 +5889,10 @@ cards:
               key: view.level
               below: 0.5
               default: true
+      entrance:
+        preset: crt
+        order: reading
+        step: 17
     cards:
       - type: custom:lcards-button
         id: weather_world_marks_areas
@@ -45165,6 +45173,10 @@ cards:
                   key: alert.list.more
                   above: 0
                   default: false
+          entrance:
+            preset: crt
+            order: reading
+            step: 16
         cards:
           - type: custom:lcards-button
             id: weather_world_alert_list_head
@@ -49275,4 +49287,4 @@ starter:
     readings: >-
       temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
       snow_rate
-  built: ol0a9j
+  built: 58uteq

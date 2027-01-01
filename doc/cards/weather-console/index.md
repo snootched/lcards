@@ -85,7 +85,7 @@ The place deck shows the selected place in the views you asked for, each with a 
 | The place deck | Views | All five | Which views the deck has, and in which order. The first is the one a display opens on |
 | The place deck | Days ahead | 8 | How many days FORECAST has a column for, 1 to 14 |
 | The place deck | Readings | Temperature, feels like, chance and amount of rain, wind, humidity, pressure, cloud | The readings the deck lists, in this order |
-| How it comes on | Movement | Powering up | What the pieces of the console do when they come on. None: nothing moves in (the drawers still slide). Quiet: everything fades. Powering up: the large parts fade and the buttons come on one after another. Your own: an [entrance](../layout-view/#entrance) effect for each piece |
+| How it comes on | Movement | Powering up | What the pieces of the console do when they come on. None: nothing moves in (the drawers still slide). Quiet: everything fades. Powering up: the large parts fade and the buttons come on one after another, a drawer's rows once it has slid open. Your own: an [entrance](../layout-view/#entrance) effect for each piece |
 | How it comes on | Pieces | as the set before | Asked with Your own: the effect of each piece (header, rail, map, timeline and its buttons, the rows of each drawer, the three parts of the place deck). The pieces are marked in the preview, and a play button shows one coming on |
 | When it is left alone | Resting level, Resting place | Orbit, the first place | The level and place a display opens on and returns to |
 | When it is left alone | When it is left alone, After how many minutes | The drawers close, 5 | What returns once nobody has touched it |

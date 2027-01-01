@@ -1542,6 +1542,10 @@ cards:
               - key: layer.dust.on
                 state: true
                 default: false
+      entrance:
+        preset: crt
+        order: reading
+        step: 4
     cards:
       - type: custom:lcards-button
         id: weather_places_layers_fields
@@ -5884,6 +5888,10 @@ cards:
               key: view.level
               below: 0.5
               default: true
+      entrance:
+        preset: crt
+        order: reading
+        step: 20
     cards:
       - type: custom:lcards-button
         id: weather_places_marks_areas
@@ -38508,6 +38516,10 @@ cards:
                   key: alert.list.more
                   above: 0
                   default: false
+          entrance:
+            preset: crt
+            order: reading
+            step: 16
         cards:
           - type: custom:lcards-button
             id: weather_places_alert_list_head

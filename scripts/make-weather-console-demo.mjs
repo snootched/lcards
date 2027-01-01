@@ -33,8 +33,7 @@ const areas = Object.fromEntries(Object.entries(raw.areas).map(([id, f]) => [id,
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
 /** What both consoles ask for */
 const COMMON = { longitude: -100, latitude: 40, zoom: 'area', alerts: 'enabled', lightning: 'lcards_demo_lightning, blitzortung', trackers: 'device_tracker.lcards_demo_shuttle, device_tracker.lcards_demo_away_team, device_tracker.lcards_demo_runabout' };
-// (this one with the rows of its drawers coming on too, piece by piece, to look at beside the other two, which power up as a new console does: Q172, 2027-01-01)
-const typed = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', ...COMMON, entrances: 'own', entrance_pieces: { header: 'fade', rail: 'crt', map: 'fade', timeline: 'fade', timeline_buttons: 'crt', layers: 'crt', marks: 'crt', alerts: 'crt', deck_top: 'crt', deck_tiles: 'crt', deck_large: 'fade' },
+const typed = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', ...COMMON,
     // (the local level: home's zone on the street map, and test helpers as two places' own instruments: three in Toronto, two in Vancouver, none in Halifax)
     // (every reading the starter offers, so the deck has its groups: temperature with feels like and dew point, wind with gusts, humidity with cloud)
     readings: 'temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, uv',

@@ -448,7 +448,7 @@ test('how it comes on: a set in one answer, then piece by piece; the pieces are 
     await pick(`${STUDIO} ha-selector[data-param="entrances"]`, 'Your own');
     const rows = () => studio.locator('[data-piece]').evaluateAll((els) => Object.fromEntries(els.map((el) => [/** @type {HTMLElement} */ (el).dataset.piece, /** @type {any} */ (el.querySelector('ha-selector')).value])));
     await expect.poll(async () => Object.keys(await rows()).length).toBeGreaterThanOrEqual(5);
-    expect(await rows()).toMatchObject({ header: 'fade', rail: 'crt', map: 'fade', timeline: 'fade', timeline_buttons: 'crt', layers: 'none' });
+    expect(await rows()).toMatchObject({ header: 'fade', rail: 'crt', map: 'fade', timeline: 'fade', timeline_buttons: 'crt', layers: 'crt' });
     // the pieces that show are marked in the preview (a closed drawer's is not); a tap on one lights its row
     await expect(studio.locator('[data-piece-mark="rail"]')).toBeVisible({ timeout: 8000 });
     await expect(studio.locator('[data-piece-mark="layers"]')).toHaveCount(0);
@@ -458,7 +458,8 @@ test('how it comes on: a set in one answer, then piece by piece; the pieces are 
     await expect(studio.locator('[data-piece="map"]')).toHaveClass(/lit/);
     await expect(studio.locator('[data-piece="map"]')).toBeInViewport();
     // a piece with no effect has nothing to play; an effect chosen for it, and its play button shows it in the preview
-    await expect(studio.locator('[data-piece-play="layers"]')).toHaveAttribute('disabled', '');
+    await pick(`${STUDIO} ha-selector[data-piece-effect="marks"]`, 'None');
+    await expect(studio.locator('[data-piece-play="marks"]')).toHaveAttribute('disabled', '');
     await pick(`${STUDIO} ha-selector[data-piece-effect="rail"]`, 'Fade');
     expect((await rows()).rail).toBe('fade');
     const play = studio.locator('[data-piece-play="rail"]');
@@ -475,7 +476,7 @@ test('how it comes on: a set in one answer, then piece by piece; the pieces are 
     await play.click();
     expect(await hidden).toBeGreaterThan(3);
     // a drawer's rows: its play button opens the drawer in the preview first, and the drawer is marked then
-    await pick(`${STUDIO} ha-selector[data-piece-effect="layers"]`, 'Picture tube');
+    await pick(`${STUDIO} ha-selector[data-piece-effect="layers"]`, 'Glitch');
     await studio.locator('[data-piece-play="layers"]').click();
     await expect(studio.locator('[data-piece-mark="layers"]')).toBeVisible({ timeout: 8000 });
     await admin.call({ type: 'lcards/console/set', console: CONSOLE, values: { 'drawer.layers': false } }).catch(() => {});
@@ -486,9 +487,9 @@ test('how it comes on: a set in one answer, then piece by piece; the pieces are 
     await expect(studio).toHaveCount(0);
     await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
     const { held: card } = await held(page);
-    expect(card.starter.answers).toMatchObject({ entrances: 'own', entrance_pieces: { rail: 'fade', layers: 'crt', header: 'fade', map: 'fade' } });
+    expect(card.starter.answers).toMatchObject({ entrances: 'own', entrance_pieces: { rail: 'fade', layers: 'glitch', marks: 'none', header: 'fade', map: 'fade' } });
     const cards = flat(card.cards), of = (/** @type {string} */ suffix) => cards.find((c) => c.id === `${CONSOLE}_${suffix}`);
-    expect([of('rail').layout.entrance.preset, of('layers').layout.entrance.preset, of('header').layout.entrance]).toEqual(['fade', 'crt', { preset: 'fade', order: 'reading', step: 0 }]);
+    expect([of('rail').layout.entrance.preset, of('layers').layout.entrance.preset, of('marks').layout.entrance, of('header').layout.entrance]).toEqual(['fade', 'glitch', undefined, { preset: 'fade', order: 'reading', step: 0 }]);
     expect(card.layout.entrance).toEqual({ preset: 'fade', order: 'reading', step: 90 });
     expect([card.layout.areas.header.entrance, card.layout.areas.globe.entrance, card.layout.areas.layers.entrance]).toEqual([{ order: 1 }, { order: 2 }, { skip: true }]);
     await admin.call({ type: 'lcards/console/declare', console: CONSOLE, scope: null }).catch(() => {});

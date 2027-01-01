@@ -94,8 +94,9 @@ const ENTRANCE_SETS = {
   none: {},
   // (everything fades, each piece in one)
   quiet: { header: 'fade', rail: 'fade', map: 'fade', timeline: 'fade', timeline_buttons: 'fade', deck_top: 'fade', deck_tiles: 'fade', deck_large: 'fade' },
-  // (the large parts fade up, the buttons come on one after another: a console powering up)
-  powering_up: { header: 'fade', rail: 'crt', map: 'fade', timeline: 'fade', timeline_buttons: 'crt', deck_top: 'crt', deck_tiles: 'crt', deck_large: 'fade' }
+  // (the large parts fade up, the buttons come on one after another: a console powering up. A drawer slides open and
+  // its rows switch on then: the user's pick, 2027-01-01)
+  powering_up: { header: 'fade', rail: 'crt', map: 'fade', timeline: 'fade', timeline_buttons: 'crt', layers: 'crt', marks: 'crt', alerts: 'crt', deck_top: 'crt', deck_tiles: 'crt', deck_large: 'fade' }
 };
 const ENTRANCE_SET = 'powering_up';
 /** How long a piece takes to have all its cells started, ms, and the most between two of them */
@@ -934,7 +935,7 @@ export default {
     { key: 'trackers', group: 'marks', label: 'People and devices', type: 'entities', domain: ['person', 'device_tracker'], default: '', helper: 'People and device trackers to mark on the maps. Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them' },
     { key: 'views', group: 'deck', label: 'Views', type: 'choices', choices: VIEWS.map((value) => ({ value, label: VIEW_LABELS[value] })), default: [...VIEWS], helper: 'The ways the place deck shows the selected place, each with a button, in this order. The first is the one a display opens on' },
     { key: 'forecast_days', group: 'deck', label: 'Days ahead', type: 'number', default: FORECAST_DAYS, helper: 'How many days FORECAST has a column for, 1 to 14. The columns stay that many from place to place; a day a place\'s forecast does not reach says so' },
-    { key: 'entrances', group: 'movement', label: 'Movement', type: 'text', default: ENTRANCE_SET, options: [{ value: 'none', label: 'None' }, { value: 'quiet', label: 'Quiet' }, { value: 'powering_up', label: 'Powering up' }, { value: 'own', label: 'Your own' }], helper: 'What the pieces of the console do when they come on. None: nothing moves in, for a display that is short of power (the drawers still slide). Quiet: everything fades, each piece in one. Powering up: the large parts fade and the buttons come on one after another. Your own: choose for each piece' },
+    { key: 'entrances', group: 'movement', label: 'Movement', type: 'text', default: ENTRANCE_SET, options: [{ value: 'none', label: 'None' }, { value: 'quiet', label: 'Quiet' }, { value: 'powering_up', label: 'Powering up' }, { value: 'own', label: 'Your own' }], helper: 'What the pieces of the console do when they come on. None: nothing moves in, for a display that is short of power (the drawers still slide). Quiet: everything fades, each piece in one. Powering up: the large parts fade and the buttons come on one after another, a drawer\'s rows once it has slid open. Your own: choose for each piece' },
     { key: 'entrance_pieces', group: 'movement', when: { key: 'entrances', equals: 'own' }, label: 'Pieces', type: 'entrances', default: {}, effects: [{ value: 'none', label: 'None' }, ...ENTRANCE_EFFECTS.map(([value, label]) => ({ value, label }))], helper: 'None: the piece is simply there. A large piece comes on in one; buttons come on one after another, all within half a second. A large surface costs more than a button: on a display that is short of power, fade the large pieces or leave them out' },
     { key: 'readings', group: 'deck', label: 'Readings', type: 'choices', choices: Object.entries(READINGS).map(([value, r]) => ({ value, label: r.label })), default: READINGS_DEFAULT, helper: 'The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. A reading the place\'s weather entity does not report stays empty' }
   ],

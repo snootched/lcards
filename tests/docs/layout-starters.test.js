@@ -1871,8 +1871,8 @@ test('how the pieces come on: a set in one answer, or piece by piece, each piece
     for (const tiles of ['wx_readings', 'wx_day_tiles', 'wx_picks', 'wx_sky_tiles', 'wx_strip', 'wx_views']) assert.equal(layoutOf(up, tiles).entrance.preset, 'crt', tiles);
     // (a view of the deck is there at once and its large part comes on in one piece; a layout that does not glide plays for its own areas)
     assert.deepEqual([layoutOf(up, 'wx_charts').glide_changes, layoutOf(up, 'wx_reading_views').glide_changes, layoutOf(up, 'wx_charts').entrance], [false, false, { preset: 'fade', order: 'reading', step: 0 }]);
-    // (a drawer's rows are simply there in the sets: the drawer slides)
-    for (const drawer of ['wx_layers', 'wx_marks', 'wx_alert_list']) assert.equal(layoutOf(up, drawer).entrance, undefined, drawer);
+    // (a drawer slides open and its rows switch on; in Quiet they are simply there)
+    for (const drawer of ['wx_layers', 'wx_marks', 'wx_alert_list']) assert.equal(layoutOf(up, drawer).entrance.preset, 'crt', drawer);
     // the console opening: the view's own entrance gives the pieces their turn, the large parts first; every other cell is simply there
     const view = up.out.view.layout;
     assert.deepEqual(view.entrance, { preset: 'fade', order: 'reading', step: 90 });
@@ -1886,6 +1886,7 @@ test('how the pieces come on: a set in one answer, or piece by piece, each piece
     // Quiet: everything fades, each piece in one
     const quiet = made({ ...place, entrances: 'quiet' });
     for (const piece of ['wx_header', 'wx_rail', 'wx_transport', 'wx_strip', 'wx_day_tiles', 'wx_charts']) assert.deepEqual(layoutOf(quiet, piece).entrance, { preset: 'fade', order: 'reading', step: 0 }, piece);
+    for (const drawer of ['wx_layers', 'wx_marks', 'wx_alert_list']) assert.equal(layoutOf(quiet, drawer).entrance, undefined, drawer);
     // Your own: piece by piece; a piece that is not named is simply there, and an effect the layout does not have is none
     const own = made({ ...place, entrances: 'own', entrance_pieces: { map: 'scale', layers: 'crt', alerts: 'glitch', deck_large: 'sparkle' } });
     assert.deepEqual([own.out.view.layout.entrance.preset, own.out.view.layout.areas.globe.entrance, own.out.view.layout.areas.header.entrance, own.out.view.layout.areas.rail.entrance], ['scale', { order: 2 }, { skip: true }, { skip: true }]);
