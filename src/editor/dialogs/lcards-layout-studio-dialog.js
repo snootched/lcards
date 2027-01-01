@@ -53,7 +53,7 @@ import { cleanConsoleId } from '../utils/console-key.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import { starterGalleryStyles } from './starter-gallery-styles.js';
-import { renderStartersTab, buildStarter, answersText } from './layout-studio/starters-tab.js';
+import { renderStartersTab, buildStarter, answersText, piecesShown } from './layout-studio/starters-tab.js';
 import { LAYOUT_STARTERS, layoutMadeWith, layoutChangedSince } from '../../core/layout-starters/index.js';
 
 const ALIGN_V_OPTIONS = [
@@ -120,6 +120,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             _catalogue:     { state: true },
             _areaFeeds:     { state: true },
             _placesService: { state: true },
+            _litPiece:      { state: true },   // the piece of a console whose row is lit (Starters: how it comes on)
+            _pieceRects:    { state: true },
         };
     }
 
@@ -179,6 +181,15 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._tryTimer = undefined;
         /** @type {any} */
         this._clashTimer = undefined;
+        /** The pieces of a console, marked in the preview while the Starter lists them */
+        /** @type {ReturnType<typeof setInterval> | undefined} */
+        this._pieceTimer = undefined;
+        /** @type {string | null} */
+        this._litPiece = null;
+        /** @type {Record<string, { x: number, y: number, w: number, h: number }> | null} */
+        this._pieceRects = null;
+        /** @type {{ key: string, pieces: any[] } | null} */
+        this._piecesFor = null;
         this._previewEl = null;
         this._overlayEl = null;
         this._pickerDialog = null;
@@ -273,6 +284,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         super.disconnectedCallback();
         clearTimeout(this._tryTimer);
         clearTimeout(this._clashTimer);
+        clearInterval(this._pieceTimer);
+        this._pieceTimer = undefined;
         this._placesOff?.();
         this._placesOff = null;
         this._dockWidthUnsub?.();
@@ -295,6 +308,118 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             return;
         }
         this._syncCanvas();
+        this._syncPieceMarks();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Starters: the pieces of a console, marked in the preview
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * The preview's cards by their id, through the layout cards in it.
+     * @returns {Map<string, HTMLElement>}
+     */
+    _previewCards() {
+        /** @type {Map<string, HTMLElement>} */
+        const out = new Map();
+        const walk = (/** @type {any} */ card) => {
+            (card?._cardElements ?? []).forEach((/** @type {HTMLElement} */ el, /** @type {number} */ i) => {
+                const id = card._config?.cards?.[i]?.id;
+                if (typeof id === 'string') out.set(id, el);
+                const inner = el.localName === 'lcards-layout-card' ? el : el.querySelector?.('lcards-layout-card');
+                if (inner) walk(inner);
+            });
+        };
+        walk(this._previewEl);
+        return out;
+    }
+
+    /** Where each piece is in the preview (a piece in a closed drawer has no place), kept up while the rows show */
+    _syncPieceMarks() {
+        const shown = !this._editing && piecesShown(this);
+        if (!shown) {
+            clearInterval(this._pieceTimer);
+            this._pieceTimer = undefined;
+            if (this._pieceRects) this._pieceRects = null;
+            return;
+        }
+        const measure = () => {
+            const frame = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('.preview-container'))?.getBoundingClientRect();
+            const id = this._shown?.console;
+            if (!frame || !id) return;
+            const cards = this._previewCards();
+            /** @type {Record<string, { x: number, y: number, w: number, h: number }>} */
+            const rects = {};
+            for (const piece of shown.pieces) {
+                const boxes = piece.at.map((/** @type {string} */ suffix) => cards.get(`${id}_${suffix}`)?.getBoundingClientRect()).filter((/** @type {DOMRect | undefined} */ b) => b && b.width > 8 && b.height > 8);
+                if (!boxes.length) continue;
+                const x = Math.min(...boxes.map((/** @type {DOMRect} */ b) => b.left)), y = Math.min(...boxes.map((/** @type {DOMRect} */ b) => b.top));
+                rects[piece.id] = { x: Math.round(x - frame.left), y: Math.round(y - frame.top), w: Math.round(Math.max(...boxes.map((/** @type {DOMRect} */ b) => b.right)) - x), h: Math.round(Math.max(...boxes.map((/** @type {DOMRect} */ b) => b.bottom)) - y) };
+            }
+            if (JSON.stringify(rects) !== JSON.stringify(this._pieceRects ?? {})) this._pieceRects = rects;
+        };
+        measure();
+        // (a drawer that opens, a window that is resized: the marks follow)
+        clearInterval(this._pieceTimer);
+        this._pieceTimer = setInterval(measure, 500);
+    }
+
+    /** A piece tapped in the preview: its row is lit and brought into view @param {{ id: string }} piece */
+    _pickPiece(piece) {
+        this._litPiece = piece.id;
+        this.updateComplete.then(() => this.renderRoot?.querySelector(`[data-piece="${piece.id}"]`)?.scrollIntoView({ block: 'nearest' }));
+    }
+
+    /**
+     * Play a piece in the preview with the effect the answers give it now (the layout in the preview may
+     * still have another): its drawer is opened first.
+     * @param {any} starter
+     * @param {any} piece
+     */
+    async _playPiece(starter, piece) {
+        this._litPiece = piece.id;
+        const id = this._shown?.console;
+        if (!id || !this._previewEl || this._editing) return;
+        let built;
+        try { built = buildStarter(this, starter).built; } catch { return; }
+        /** @type {Map<string, any>} */
+        const made = new Map();
+        const walk = (/** @type {any[]} */ cards) => { for (const c of cards ?? []) { if (typeof c?.id === 'string') made.set(c.id.slice(built.console.length + 1), c); if (Array.isArray(c?.cards)) walk(c.cards); } };
+        walk(built.view.cards);
+        const layoutIn = (/** @type {HTMLElement | undefined} */ el) => /** @type {any} */ (!el ? null : el.localName === 'lcards-layout-card' ? el : el.querySelector?.('lcards-layout-card'));
+        const seen = (/** @type {HTMLElement | undefined} */ el) => { const b = el?.getBoundingClientRect(); return !!b && b.width > 8 && b.height > 8; };
+        if (piece.opens && !piece.at.some((/** @type {string} */ suffix) => seen(this._previewCards().get(`${id}_${suffix}`)))) {
+            window.lcards?.core?.consoleStateService?.set?.(id, piece.opens, { local: true });
+            // (the drawer glides open, and what is in it may be built only now)
+            await new Promise((resolve) => setTimeout(resolve, 900));
+        }
+        const cards = this._previewCards();
+        if (piece.plays) {
+            for (const suffix of piece.plays) {
+                const entrance = made.get(suffix)?.layout?.entrance, el = layoutIn(cards.get(`${id}_${suffix}`));
+                if (entrance && el && seen(el)) el.playEntrance?.(entrance);
+            }
+        } else {
+            const entrance = piece.within ? made.get(piece.within)?.layout?.entrance : built.view.layout?.entrance;
+            const host = piece.within ? layoutIn(cards.get(`${id}_${piece.within}`)) : /** @type {any} */ (this._previewEl);
+            if (entrance && host) host.playEntrance?.(entrance, (piece.on ?? []).map((/** @type {string} */ suffix) => `${id}_${suffix}`));
+        }
+    }
+
+    /** The pieces' marks over the preview: a chip on each, the lit one outlined */
+    _renderPieceMarks() {
+        const shown = !this._editing && piecesShown(this), rects = this._pieceRects;
+        if (!shown || !rects) return nothing;
+        return html`
+            <div class="piece-marks" data-piece-marks>
+                ${shown.pieces.filter((/** @type {any} */ piece) => rects[piece.id]).map((/** @type {any} */ piece) => {
+                    const r = rects[piece.id], lit = this._litPiece === piece.id;
+                    return html`
+                        ${lit ? html`<div class="piece-box" style=${`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`}></div>` : nothing}
+                        <ha-button class="piece-chip" size="s" variant=${lit ? 'brand' : 'neutral'} appearance=${lit ? 'accent' : 'filled'} data-piece-mark=${piece.id}
+                            style=${`left:${r.x + r.w / 2}px;top:${r.y + r.h / 2}px`} @click=${() => this._pickPiece(piece)}>${piece.label}</ha-button>`;
+                })}
+            </div>`;
     }
 
     /**
@@ -696,6 +821,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                                 </div>` : nothing}
                             <div class="preview-container">
                                 <div id="canvas" class="canvas"></div>
+                                ${this._renderPieceMarks()}
                             </div>
                         </div>
                     </div>
@@ -1311,6 +1437,15 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 .starter-places-note a { color: var(--primary-color); }
                 .starter-sources { display: grid; gap: var(--ha-space-2); }
                 .starter-chips { display: flex; flex-wrap: wrap; gap: var(--ha-space-2); }
+                .starter-pieces { display: grid; gap: var(--ha-space-2); }
+                .starter-pieces-head { margin-top: var(--ha-space-2); }
+                .starter-piece { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ha-space-1); border-radius: var(--ha-border-radius-sm); outline: var(--ha-border-width-md) solid transparent; }
+                .starter-piece.lit { outline-color: var(--primary-color); }
+                /* The pieces of a console marked in the preview: a chip on each, the lit one outlined */
+                .preview-container { position: relative; }
+                .piece-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+                .piece-chip { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; white-space: nowrap; }
+                .piece-box { position: absolute; box-sizing: border-box; border: var(--ha-border-width-md) solid var(--primary-color); border-radius: var(--ha-border-radius-sm); }
                 .starter-detail lcards-message { display: block; margin-bottom: var(--ha-space-3); }
 
                 .layout-tab { display: flex; flex-direction: column; gap: 12px; }

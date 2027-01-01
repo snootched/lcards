@@ -35,30 +35,40 @@ layout:
           key: drawer.layers
           state: true
           default: false
+      entrance:
+        skip: true
     marks:
       visible:
         when:
           key: drawer.marks
           state: true
           default: false
+      entrance:
+        skip: true
     inst:
       visible:
         when:
           - key: view.level
             above: 2.5
             default: false
+      entrance:
+        skip: true
     deck:
       visible:
         when:
           key: drawer.place
           state: true
           default: false
+      entrance:
+        skip: true
     alert:
       visible:
         when:
           key: drawer.alert
           state: true
           default: false
+      entrance:
+        skip: true
     band:
       visible:
         when:
@@ -68,6 +78,24 @@ layout:
           - key: drawer.place
             state: false
             default: true
+      entrance:
+        skip: true
+    rail:
+      entrance:
+        order: 4
+    header:
+      entrance:
+        order: 1
+    globe:
+      entrance:
+        order: 2
+    time:
+      entrance:
+        order: 3
+  entrance:
+    preset: fade
+    order: reading
+    step: 90
   min-height: 640px
 cards:
   - type: custom:lcards-layout-card
@@ -120,6 +148,10 @@ cards:
               key: time.offset_h
               not_state: 0
               default: false
+      entrance:
+        preset: fade
+        order: reading
+        step: 0
     cards:
       - type: custom:lcards-button
         id: weather_world_bar
@@ -22710,6 +22742,8 @@ cards:
       align-self: end
       z-index: '2'
       margin: 0 0 0 calc(100% - 120px)
+      entrance:
+        skip: true
     layout:
       height: auto
       glide_changes: false
@@ -22774,6 +22808,8 @@ cards:
       align-self: end
       z-index: '3'
       margin: 0 0 0 calc(clamp(190px, (100% - 16px) * 0.212, 300px) + 24px)
+      entrance:
+        skip: true
     layout:
       height: auto
       grid-gap: 0px
@@ -24602,6 +24638,10 @@ cards:
               key: view.level
               above: 0.5
               default: false
+      entrance:
+        preset: crt
+        order: reading
+        step: 26
     cards:
       - type: custom:lcards-button
         id: weather_world_layers_all
@@ -25940,6 +25980,10 @@ cards:
       grid-template-columns: minmax(0, 1fr) 83px
       grid-template-rows: minmax(0, 1fr)
       grid-template-areas: '"arm bend"'
+      entrance:
+        preset: crt
+        order: reading
+        step: 0
     cards:
       - type: custom:lcards-elbow
         id: weather_world_corner_arm
@@ -26005,6 +26049,10 @@ cards:
                 260px) clamp(170px, 22%, 260px) clamp(170px, 22%, 260px) clamp(170px, 22%, 260px) 8px clamp(140px, 18%, 220px) clamp(140px, 18%, 220px)
                 clamp(140px, 18%, 220px)
               grid-template-rows: minmax(0, 1fr)
+              entrance:
+                preset: crt
+                order: reading
+                step: 15
             cards:
               - type: custom:lcards-button
                 id: weather_world_strip_vancouver
@@ -28174,6 +28222,10 @@ cards:
               grid-gap: 4px
               grid-template-columns: repeat(5, minmax(0, 1fr))
               grid-template-rows: minmax(0, 1fr)
+              entrance:
+                preset: crt
+                order: reading
+                step: 30
             cards:
               - type: custom:lcards-button
                 id: weather_world_view_forecast
@@ -28505,7 +28557,7 @@ cards:
               entrance:
                 preset: crt
                 order: reading
-                step: 30
+                step: 26
             cards:
               - type: custom:lcards-button
                 id: weather_world_place_status
@@ -31964,7 +32016,7 @@ cards:
               entrance:
                 preset: crt
                 order: reading
-                step: 30
+                step: 28
             cards:
               - type: custom:lcards-button
                 id: weather_world_days_status
@@ -34616,7 +34668,7 @@ cards:
               entrance:
                 preset: crt
                 order: reading
-                step: 30
+                step: 28
             cards:
               - type: custom:lcards-button
                 id: weather_world_picks_status
@@ -36443,7 +36495,7 @@ cards:
               entrance:
                 preset: crt
                 order: reading
-                step: 30
+                step: 28
             cards:
               - type: custom:lcards-button
                 id: weather_world_sky_status
@@ -37729,7 +37781,7 @@ cards:
                   default: false
           glide_changes: false
           entrance:
-            preset: crt
+            preset: fade
             order: reading
             step: 0
         cards:
@@ -48328,6 +48380,10 @@ cards:
       grid-gap: 8px
       grid-template-columns: clamp(190px, 21.2%, 300px) minmax(0, 1fr)
       grid-template-rows: minmax(0, 1fr)
+      entrance:
+        preset: fade
+        order: reading
+        step: 150
     cards:
       - type: custom:lcards-layout-card
         id: weather_world_transport
@@ -48338,6 +48394,10 @@ cards:
           grid-template-areas: |-
             "play play play now now now loop loop loop rate rate rate"
             "span_24h span_24h span_24h span_24h span_3d span_3d span_3d span_3d span_10d span_10d span_10d span_10d"
+          entrance:
+            preset: crt
+            order: reading
+            step: 30
         cards:
           - type: custom:lcards-layout-card
             id: weather_world_play_states
@@ -48941,6 +49001,9 @@ cards:
                   value: 1
             view_layout:
               grid-area: rate
+        view_layout:
+          entrance:
+            order: 2
       - type: custom:lcards-slider
         id: weather_world_timeline
         console: weather_world
@@ -48948,6 +49011,8 @@ cards:
         min_height: 0
         view_layout:
           margin: 34px 16px 0 52px
+          entrance:
+            order: 1
         control:
           key: time.offset_h
           min:
@@ -49204,9 +49269,10 @@ starter:
       - history
       - compare
       - sky
-    pane_entrance: crt
     forecast_days: 8
+    entrances: powering_up
+    entrance_pieces: {}
     readings: >-
       temperature, feels_like, dew_point, precipitation_chance, precipitation, wind, gusts, humidity, cloud, pressure, visibility, uv, air_quality, rain_rate,
       snow_rate
-  built: imr8ac
+  built: ol0a9j

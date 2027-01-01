@@ -25,7 +25,8 @@ const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
 // (the chosen layers, unless a test asks for the console that follows the Weather page: every layer of the catalogue)
 // (three levels unless a test asks for the area: the starter's own default is four, tested on its own)
-const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, { layer_set: 'chosen', zoom: 'local', ...typed }), ctx);
+// (built with nothing moving in, so these tests say what the console holds; how its pieces come on has a test of its own)
+const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, { layer_set: 'chosen', zoom: 'local', entrances: 'none', ...typed }), ctx);
 /** Every card in a layout, nested layout cards included */
 /** A globe's reticles: its points without the ones that only carry a place's card */
 // (a place's or a tracker's own marks: not a card's carrier, and not one of the points the camera looks at)
@@ -46,7 +47,7 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
     for (const s of LAYOUT_STARTERS) {
         assert.match(s.id, /^[a-z0-9_]+$/);
         assert.ok(LAYOUT_STARTER_KINDS.some((k) => k.kind === s.kind), `${s.id}: a kind the gallery has a group for`);
-        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'entities', 'choices', 'layers', 'places', 'area_feed', 'sources'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
+        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'entities', 'choices', 'layers', 'places', 'area_feed', 'sources', 'entrances'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         // (questions in groups: every one is in a group the starter names, and one that hangs on another's answer names a real question)
         if (s.groups) for (const p of s.params) assert.ok(s.groups.some((g) => g.id === p.group), `${s.id}.${p.key}: in a group`);
         // (or it is a function of the answers)
@@ -647,8 +648,9 @@ test('text sizes: one table, on Home Assistant\'s steps where one fits, and ever
 });
 
 test('the questions in sections: the places open first, and every section says its answers', () => {
-    // (one section is open at a time in the Studio, and a closed one shows its summary: the console is read in seven lines)
-    assert.deepEqual(starter.groups.map((g) => [g.id, g.expanded === true]), [['places', true], ['map', false], ['layers', false], ['marks', false], ['deck', false], ['rest', false], ['advanced', false]]);
+    // (one section is open at a time in the Studio, and a closed one shows its summary: the console is read in eight lines)
+    assert.deepEqual(starter.groups.map((g) => [g.id, g.expanded === true]), [['places', true], ['map', false], ['layers', false], ['marks', false], ['deck', false], ['movement', false], ['rest', false], ['advanced', false]]);
+    assert.deepEqual(['none', 'quiet', 'powering_up', 'own'].map((entrances) => starter.groups.find((g) => g.id === 'movement').summary({ entrances })), ['nothing moves in', 'quiet', 'powering up', 'your own']);
     for (const p of starter.params) assert.ok(starter.groups.some((g) => g.id === p.group), `${p.key} is in a section`);
     // what nobody needs for a first console is under Advanced; the places have a section to themselves
     const of = (group) => starter.params.filter((p) => p.group === group).map((p) => p.key);
@@ -1847,17 +1849,58 @@ test('the place deck asks which views, in which order, and how many days ahead',
     assert.equal(two.cards.find((c) => c.id === 'wx_sky_wind').tap_action.values['deck.view'], 'sky');
     assert.deepEqual(issues({ views: [two.out.view] }), []);
     // the questions are in the deck's section, which says where the cards' own settings are
-    assert.deepEqual(starter.params.filter((p) => p.group === 'deck').map((p) => [p.key, p.type]), [['views', 'choices'], ['pane_entrance', 'text'], ['forecast_days', 'number'], ['readings', 'choices']]);
-    // How a view comes on: it glides open (as it was), or it is there at once and its tiles come on with a layout entrance
-    const layoutOf = (/** @type {any} */ m, /** @type {string} */ cardId) => m.cards.find((c) => c.id === cardId).layout;
-    assert.deepEqual([layoutOf(all, 'wx_charts').glide_changes, layoutOf(all, 'wx_charts').entrance, layoutOf(all, 'wx_reading_views').glide_changes, layoutOf(all, 'wx_day_tiles').entrance], [undefined, undefined, undefined, undefined]);
-    const tube = made({ pane_entrance: 'crt' });
-    assert.deepEqual([layoutOf(tube, 'wx_charts').glide_changes, layoutOf(tube, 'wx_reading_views').glide_changes], [false, false]);
-    assert.deepEqual(layoutOf(tube, 'wx_charts').entrance, { preset: 'crt', order: 'reading', step: 0 });
-    for (const tiles of ['wx_day_tiles', 'wx_picks', 'wx_sky_tiles']) assert.deepEqual(layoutOf(tube, tiles).entrance, { preset: 'crt', order: 'reading', step: 30 }, tiles);
-    // (an effect the layout does not have is no answer: it glides)
-    assert.equal(layoutOf(made({ pane_entrance: 'sparkle' }), 'wx_charts').entrance, undefined);
+    assert.deepEqual(starter.params.filter((p) => p.group === 'deck').map((p) => [p.key, p.type]), [['views', 'choices'], ['forecast_days', 'number'], ['readings', 'choices']]);
     assert.match(starter.groups.find((g) => g.id === 'deck').note, /FORECAST and SKY/);
+});
+
+test('how the pieces come on: a set in one answer, or piece by piece, each piece in a layout of its own', () => {
+    const flat = (/** @type {any[]} */ cards) => cards.flatMap((/** @type {any} */ c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
+    const made = (typed = {}) => { const out = starter.build(layoutStarterParams(starter, { console_id: 'wx', ...typed }), { catalogue }); return { out, cards: flat(out.view.cards) }; };
+    const layoutOf = (/** @type {any} */ m, /** @type {string} */ cardId) => m.cards.find((c) => c.id === cardId).layout;
+    const cell = (/** @type {any} */ m, /** @type {string} */ cardId) => m.cards.find((c) => c.id === cardId).view_layout?.entrance;
+    const place = { places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto', weather: 'weather.toronto' }], alerts: 'alerts_canada' };
+    assert.deepEqual(starter.params.filter((p) => p.group === 'movement').map((p) => [p.key, p.type, p.default]), [['entrances', 'text', 'powering_up'], ['entrance_pieces', 'entrances', {}]]);
+    assert.deepEqual(starter.params.find((p) => p.key === 'entrance_pieces').when, { key: 'entrances', equals: 'own' });
+    // Powering up, a new console's answer: the large parts fade in one piece, the buttons come on one after another
+    const up = made(place);
+    assert.deepEqual(layoutOf(up, 'wx_header').entrance, { preset: 'fade', order: 'reading', step: 0 });
+    assert.equal(layoutOf(up, 'wx_rail').entrance.preset, 'crt');
+    assert.ok(layoutOf(up, 'wx_rail').entrance.step >= 4 && layoutOf(up, 'wx_rail').entrance.step <= 30);
+    assert.deepEqual([layoutOf(up, 'wx_transport').entrance.preset, cell(up, 'wx_transport'), cell(up, 'wx_timeline')], ['crt', { order: 2 }, { order: 1 }]);
+    assert.equal(layoutOf(up, 'wx_time').entrance.preset, 'fade');
+    for (const tiles of ['wx_readings', 'wx_day_tiles', 'wx_picks', 'wx_sky_tiles', 'wx_strip', 'wx_views']) assert.equal(layoutOf(up, tiles).entrance.preset, 'crt', tiles);
+    // (a view of the deck is there at once and its large part comes on in one piece; a layout that does not glide plays for its own areas)
+    assert.deepEqual([layoutOf(up, 'wx_charts').glide_changes, layoutOf(up, 'wx_reading_views').glide_changes, layoutOf(up, 'wx_charts').entrance], [false, false, { preset: 'fade', order: 'reading', step: 0 }]);
+    // (a drawer's rows are simply there in the sets: the drawer slides)
+    for (const drawer of ['wx_layers', 'wx_marks', 'wx_alert_list']) assert.equal(layoutOf(up, drawer).entrance, undefined, drawer);
+    // the console opening: the view's own entrance gives the pieces their turn, the large parts first; every other cell is simply there
+    const view = up.out.view.layout;
+    assert.deepEqual(view.entrance, { preset: 'fade', order: 'reading', step: 90 });
+    assert.deepEqual(['header', 'globe', 'time', 'rail'].map((a) => view.areas[a].entrance), [{ order: 1 }, { order: 2 }, { order: 3 }, { order: 4 }]);
+    for (const a of ['layers', 'marks', 'deck', 'alert']) assert.deepEqual(view.areas[a].entrance, { skip: true }, a);
+    assert.equal(view.areas.layers.visible.when.key, 'drawer.layers');
+    assert.deepEqual(up.out.card.layout.entrance, view.entrance);
+    // None: nothing moves in, and a view of the deck glides open as the drawers do
+    const none = made({ ...place, entrances: 'none' });
+    assert.deepEqual([none.out.view.layout.entrance, layoutOf(none, 'wx_rail').entrance, layoutOf(none, 'wx_charts').entrance, layoutOf(none, 'wx_charts').glide_changes, none.out.view.layout.areas.layers.entrance], [undefined, undefined, undefined, undefined, undefined]);
+    // Quiet: everything fades, each piece in one
+    const quiet = made({ ...place, entrances: 'quiet' });
+    for (const piece of ['wx_header', 'wx_rail', 'wx_transport', 'wx_strip', 'wx_day_tiles', 'wx_charts']) assert.deepEqual(layoutOf(quiet, piece).entrance, { preset: 'fade', order: 'reading', step: 0 }, piece);
+    // Your own: piece by piece; a piece that is not named is simply there, and an effect the layout does not have is none
+    const own = made({ ...place, entrances: 'own', entrance_pieces: { map: 'scale', layers: 'crt', alerts: 'glitch', deck_large: 'sparkle' } });
+    assert.deepEqual([own.out.view.layout.entrance.preset, own.out.view.layout.areas.globe.entrance, own.out.view.layout.areas.header.entrance, own.out.view.layout.areas.rail.entrance], ['scale', { order: 2 }, { skip: true }, { skip: true }]);
+    assert.deepEqual([layoutOf(own, 'wx_layers').entrance.preset, layoutOf(own, 'wx_alert_list').entrance.preset, layoutOf(own, 'wx_rail').entrance, layoutOf(own, 'wx_charts').entrance], ['crt', 'glitch', undefined, undefined]);
+    // (a drawer with many rows has them all started within half a second)
+    assert.ok(layoutOf(own, 'wx_layers').entrance.step * new Set(own.cards.find((c) => c.id === 'wx_layers').cards.map((c) => c.view_layout['grid-area'])).size <= 700);
+    // "Your own" starts from the set the console had; answers of its own stay
+    assert.deepEqual(starter.answered('entrances', 'own', { entrances: 'quiet' }).entrance_pieces.rail, 'fade');
+    assert.deepEqual(starter.answered('entrances', 'own', { entrances: 'powering_up', entrance_pieces: {} }).entrance_pieces.rail, 'crt');
+    assert.deepEqual(starter.answered('entrances', 'own', { entrances: 'quiet', entrance_pieces: { rail: 'slide' } }), {});
+    assert.deepEqual(starter.answered('entrances', 'quiet', { entrances: 'own' }), {});
+    // the pieces a console has: all eleven here; none of the deck's without a place
+    assert.deepEqual(starter.pieces(up.out.view).map((p) => p.id), ['header', 'rail', 'map', 'timeline', 'timeline_buttons', 'layers', 'marks', 'alerts', 'deck_top', 'deck_tiles', 'deck_large']);
+    assert.ok(!starter.pieces(made({ places: [] }).out.view).some((p) => p.group === 'deck'));
+    for (const m of [up, none, quiet, own]) assert.deepEqual(issues({ views: [m.out.view] }), []);
 });
 
 test('a layout remembers the starter it was made with and its answers', () => {

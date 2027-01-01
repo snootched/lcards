@@ -413,6 +413,88 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     expect(errors).toEqual([]);
 });
 
+test('how it comes on: a set in one answer, then piece by piece; the pieces are marked in the preview, a row plays its piece, and the dialog saves the entrances', async () => {
+    await openDialog(page, { type: 'custom:lcards-layout-card', layout: {}, cards: [] }, 'lcards-layout-card-editor');
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    const studio = page.locator(STUDIO);
+    await clickOn(page, `${STUDIO} button[data-starter="weather_console"]`);
+    await openSection(page, 'advanced');
+    await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
+    /** A dropdown's option with the mouse: a click on the field itself (its helper text is part of its host), then on the option in the open list @param {string} selector @param {string} option */
+    const pick = async (selector, option) => {
+        const field = page.locator(`${selector} >> visible=true`).first();
+        await field.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        const box = await field.boundingBox();
+        if (!box) throw new Error(`no field ${selector}`);
+        await page.mouse.click(box.x + 90, box.y + 26);
+        await page.waitForTimeout(600);
+        // (the same words in another row's field are behind the list: the option is the div)
+        const at = await page.locator(`text="${option}" >> visible=true`).evaluateAll((els) => { const e = els.find((x) => x.localName === 'div'); const r = e?.getBoundingClientRect(); return r ? [r.x + 20, r.y + r.height / 2] : null; });
+        if (!at) throw new Error(`no option ${option}`);
+        await page.mouse.click(at[0], at[1]);
+        await page.waitForTimeout(600);
+    };
+    const movement = studio.locator('[data-question-group="movement"]').first();
+    // a new console powers up: the closed section says so, and open it asks the one answer (no rows yet)
+    expect(await movement.evaluate((el) => /** @type {any} */ (el).secondary)).toBe('powering up');
+    await openSection(page, 'movement');
+    expect(await studio.locator('ha-selector[data-param="entrances"]').evaluate((el) => /** @type {any} */ (el).value)).toBe('powering_up');
+    await expect(studio.locator('[data-piece]')).toHaveCount(0);
+    // tried in the preview: the console is there, and nothing is marked while a set is the answer
+    await clickOn(page, `${STUDIO} ha-button[data-action="try"]`);
+    await expect.poll(() => studio.evaluate((el) => /** @type {any} */ (el)._previewEl?._cardElements?.length ?? 0), { timeout: 15_000 }).toBeGreaterThanOrEqual(8);
+    await expect(studio.locator('[data-piece-mark]')).toHaveCount(0);
+    // Your own: a row a piece, filled in from the set it was
+    await pick(`${STUDIO} ha-selector[data-param="entrances"]`, 'Your own');
+    const rows = () => studio.locator('[data-piece]').evaluateAll((els) => Object.fromEntries(els.map((el) => [/** @type {HTMLElement} */ (el).dataset.piece, /** @type {any} */ (el.querySelector('ha-selector')).value])));
+    await expect.poll(async () => Object.keys(await rows()).length).toBeGreaterThanOrEqual(5);
+    expect(await rows()).toMatchObject({ header: 'fade', rail: 'crt', map: 'fade', timeline: 'fade', timeline_buttons: 'crt', layers: 'none' });
+    // the pieces that show are marked in the preview (a closed drawer's is not); a tap on one lights its row
+    await expect(studio.locator('[data-piece-mark="rail"]')).toBeVisible({ timeout: 8000 });
+    await expect(studio.locator('[data-piece-mark="layers"]')).toHaveCount(0);
+    const inside = await studio.evaluate((el) => { const frame = el.shadowRoot.querySelector('.preview-container').getBoundingClientRect(); return [...el.shadowRoot.querySelectorAll('[data-piece-mark]')].every((m) => { const r = m.getBoundingClientRect(); return r.left >= frame.left && r.right <= frame.right && r.top >= frame.top && r.bottom <= frame.bottom; }); });
+    expect(inside).toBe(true);
+    await studio.locator('[data-piece-mark="map"]').click();
+    await expect(studio.locator('[data-piece="map"]')).toHaveClass(/lit/);
+    await expect(studio.locator('[data-piece="map"]')).toBeInViewport();
+    // a piece with no effect has nothing to play; an effect chosen for it, and its play button shows it in the preview
+    await expect(studio.locator('[data-piece-play="layers"]')).toHaveAttribute('disabled', '');
+    await pick(`${STUDIO} ha-selector[data-piece-effect="rail"]`, 'Fade');
+    expect((await rows()).rail).toBe('fade');
+    const play = studio.locator('[data-piece-play="rail"]');
+    await play.scrollIntoViewIfNeeded();
+    // (the preview follows the answer a moment later, and its own entrance plays then: that is over first)
+    await page.waitForTimeout(3000);
+    const hidden = studio.evaluate(async (el) => {
+        const find = (/** @type {any} */ card, /** @type {string} */ suffix) => { for (const [i, c] of (card._config?.cards ?? []).entries()) { const inner = card._cardElements?.[i]; if (String(c.id).endsWith(suffix)) return inner?.localName === 'lcards-layout-card' ? inner : inner?.querySelector?.('lcards-layout-card'); } return null; };
+        // (the preview builds its cards again when an answer changes: the rail is looked up at each frame)
+        const t0 = performance.now(); let seen = 0;
+        while (performance.now() - t0 < 2500) { await new Promise((r) => requestAnimationFrame(r)); seen = Math.max(seen, (find(/** @type {any} */ (el)._previewEl, '_rail')?._cardElements ?? []).filter((/** @type {HTMLElement} */ c) => c.style.visibility === 'hidden').length); }
+        return seen;
+    });
+    await play.click();
+    expect(await hidden).toBeGreaterThan(3);
+    // a drawer's rows: its play button opens the drawer in the preview first, and the drawer is marked then
+    await pick(`${STUDIO} ha-selector[data-piece-effect="layers"]`, 'Picture tube');
+    await studio.locator('[data-piece-play="layers"]').click();
+    await expect(studio.locator('[data-piece-mark="layers"]')).toBeVisible({ timeout: 8000 });
+    await admin.call({ type: 'lcards/console/set', console: CONSOLE, values: { 'drawer.layers': false } }).catch(() => {});
+
+    // kept and saved: the answers stay with the layout, and each piece has its entrance where it is
+    await clickOn(page, `${STUDIO} ha-button[data-action="keep"]`);
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
+    const { held: card } = await held(page);
+    expect(card.starter.answers).toMatchObject({ entrances: 'own', entrance_pieces: { rail: 'fade', layers: 'crt', header: 'fade', map: 'fade' } });
+    const cards = flat(card.cards), of = (/** @type {string} */ suffix) => cards.find((c) => c.id === `${CONSOLE}_${suffix}`);
+    expect([of('rail').layout.entrance.preset, of('layers').layout.entrance.preset, of('header').layout.entrance]).toEqual(['fade', 'crt', { preset: 'fade', order: 'reading', step: 0 }]);
+    expect(card.layout.entrance).toEqual({ preset: 'fade', order: 'reading', step: 90 });
+    expect([card.layout.areas.header.entrance, card.layout.areas.globe.entrance, card.layout.areas.layers.entrance]).toEqual([{ order: 1 }, { order: 2 }, { skip: true }]);
+    await admin.call({ type: 'lcards/console/declare', console: CONSOLE, scope: null }).catch(() => {});
+    expect(errors).toEqual([]);
+});
+
 test('a frame: the gallery shows ten with pictures; one goes into a card with its heading and its empty, named areas', async () => {
     await openDialog(page, { type: 'custom:lcards-layout-card', layout: {}, cards: [] }, 'lcards-layout-card-editor');
     await clickOn(page, 'ha-button[data-action="studio"]');
@@ -466,7 +548,9 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
     expect(saved.layout['grid-template-areas']).toMatch(/rail layers marks (band|globe)/);
     // the drawers: areas of the view on the console's keys, with the view's own console named
     expect(saved.console).toBe(CONSOLE);
-    expect(saved.layout.areas.layers).toEqual({ visible: { when: { key: 'drawer.layers', state: true, default: false } } });
+    // (a new console powers up: the view gives its pieces their turn, and a drawer is simply there when it opens)
+    expect(saved.layout.areas.layers).toEqual({ visible: { when: { key: 'drawer.layers', state: true, default: false } }, entrance: { skip: true } });
+    expect([saved.layout.entrance, saved.layout.areas.header.entrance]).toEqual([{ preset: 'fade', order: 'reading', step: 90 }, { order: 1 }]);
     expect(saved.id).toBeUndefined();
     expect(flat(saved.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').console).toBe(CONSOLE);
     // and the view draws it: the button is the plain Studio one now

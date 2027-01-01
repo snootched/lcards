@@ -83,9 +83,10 @@ The place deck shows the selected place in the views you asked for, each with a 
 | Alerts, events and trackers | Lightning and other events | The lightning sources your Home Assistant has; else none | The `geo_location` sources to mark, each in its own colour |
 | Alerts, events and trackers | People and devices | none | People and device trackers to mark on the maps |
 | The place deck | Views | All five | Which views the deck has, and in which order. The first is the one a display opens on |
-| The place deck | How a view comes on | It glides open | What you see when the deck goes to another view: it glides open like a drawer, or it is there at once and its tiles come on one after another with an [entrance](../layout-view/#entrance) effect |
 | The place deck | Days ahead | 8 | How many days FORECAST has a column for, 1 to 14 |
 | The place deck | Readings | Temperature, feels like, chance and amount of rain, wind, humidity, pressure, cloud | The readings the deck lists, in this order |
+| How it comes on | Movement | Powering up | What the pieces of the console do when they come on. None: nothing moves in (the drawers still slide). Quiet: everything fades. Powering up: the large parts fade and the buttons come on one after another. Your own: an [entrance](../layout-view/#entrance) effect for each piece |
+| How it comes on | Pieces | as the set before | Asked with Your own: the effect of each piece (header, rail, map, timeline and its buttons, the rows of each drawer, the three parts of the place deck). The pieces are marked in the preview, and a play button shows one coming on |
 | When it is left alone | Resting level, Resting place | Orbit, the first place | The level and place a display opens on and returns to |
 | When it is left alone | When it is left alone, After how many minutes | The drawers close, 5 | What returns once nobody has touched it |
 | Advanced | Console id | `weather`, or the next id no console has yet | The name its controls and its map share. Two consoles with one id share their values |

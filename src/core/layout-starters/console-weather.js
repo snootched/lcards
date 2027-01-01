@@ -65,8 +65,104 @@ const ALERT_BAR = 6;
 const DEEP = 'color-mix(in srgb, var(--lcards-gray-medium-dark) 38%, var(--primary-background-color, black))';
 /** The ways the Place deck shows the selected place, in the order of their buttons: the first is the one a display opens on */
 const VIEWS = ['forecast', 'charts', 'history', 'compare', 'sky'];
-/** The entrances a view of the deck can come on with (the layout entrance's presets), as the Starter's question offers them @type {[string, string][]} */
-const PANE_ENTRANCES = [['fade', 'Fade'], ['slide', 'Slide'], ['scale', 'Scale'], ['flicker', 'Flicker'], ['power-fluctuation', 'Power fluctuation'], ['glitch', 'Glitch'], ['crt', 'Picture tube switching on']];
+/** The effects a piece of the console can come on with (the layout entrance's presets), as the Starter offers them @type {[string, string][]} */
+const ENTRANCE_EFFECTS = [['fade', 'Fade'], ['slide', 'Slide'], ['scale', 'Scale'], ['flicker', 'Flicker'], ['power-fluctuation', 'Power fluctuation'], ['glitch', 'Glitch'], ['crt', 'Picture tube']];
+/**
+ * The pieces of the console that can come on with an effect of their own, as the Starter lists them.
+ * `whole`: it comes on in one piece (its cells together); the others one cell after another.
+ * `at`: the cards (ids without the console's) that show where the piece is; `plays`: the layout cards whose
+ * entrance is the piece's, or `within` a layout the cards it is played `on`; `opens`: the key that opens its drawer.
+ * @type {{ id: string, label: string, group: 'open' | 'drawer' | 'deck', whole?: boolean, at: string[], plays?: string[], within?: string, on?: string[], opens?: Record<string, any> }[]}
+ */
+export const CONSOLE_PIECES = [
+  { id: 'header', label: 'Header', group: 'open', whole: true, at: ['header'], plays: ['header'] },
+  { id: 'rail', label: 'Rail', group: 'open', at: ['rail'], plays: ['rail', 'corner'] },
+  { id: 'map', label: 'Map', group: 'open', whole: true, at: ['globe'], within: '', on: ['globe'] },
+  { id: 'timeline', label: 'Timeline', group: 'open', whole: true, at: ['timeline'], within: 'time', on: ['timeline'] },
+  { id: 'timeline_buttons', label: 'Timeline buttons', group: 'open', at: ['transport'], plays: ['transport'] },
+  { id: 'layers', label: 'LAYERS rows', group: 'drawer', at: ['layers'], plays: ['layers'], opens: { 'drawer.layers': true } },
+  { id: 'marks', label: 'MARKS rows', group: 'drawer', at: ['marks'], plays: ['marks'], opens: { 'drawer.marks': true } },
+  { id: 'alerts', label: 'ALERTS rows', group: 'drawer', at: ['alert_list'], plays: ['alert_list'], opens: { 'drawer.alert': true } },
+  { id: 'deck_top', label: 'Places and views', group: 'deck', at: ['deck_top'], plays: ['strip', 'views'], opens: { 'drawer.place': true } },
+  { id: 'deck_tiles', label: 'Tiles of a view', group: 'deck', at: ['reading_views'], plays: ['readings', 'day_tiles', 'picks', 'sky_tiles'], opens: { 'drawer.place': true } },
+  { id: 'deck_large', label: 'Large part of a view', group: 'deck', at: ['charts'], plays: ['charts'], opens: { 'drawer.place': true } }
+];
+/** What the Starter's list calls its three groups of pieces */
+export const PIECE_GROUPS = { open: 'When the console opens', drawer: 'When a drawer opens', deck: 'The place deck' };
+/** The sets of effects the Starter offers in one answer: what each piece comes on with (a piece not named: none) @type {Record<string, Record<string, string>>} */
+const ENTRANCE_SETS = {
+  none: {},
+  // (everything fades, each piece in one)
+  quiet: { header: 'fade', rail: 'fade', map: 'fade', timeline: 'fade', timeline_buttons: 'fade', deck_top: 'fade', deck_tiles: 'fade', deck_large: 'fade' },
+  // (the large parts fade up, the buttons come on one after another: a console powering up)
+  powering_up: { header: 'fade', rail: 'crt', map: 'fade', timeline: 'fade', timeline_buttons: 'crt', deck_top: 'crt', deck_tiles: 'crt', deck_large: 'fade' }
+};
+const ENTRANCE_SET = 'powering_up';
+/** How long a piece takes to have all its cells started, ms, and the most between two of them */
+const PIECE_MS = 450, PIECE_STEP = 30;
+/**
+ * What each piece comes on with, from the answers: the set, or the answers piece by piece.
+ * @param {Record<string, any>} params
+ * @returns {Record<string, { preset: string, together: boolean } | null>} null: the piece is simply there
+ */
+export function consoleEntrances(params) {
+  const set = params?.entrances === 'own' || ENTRANCE_SETS[params?.entrances] ? String(params.entrances) : ENTRANCE_SET;
+  const chosen = set === 'own' ? (params.entrance_pieces && typeof params.entrance_pieces === 'object' ? params.entrance_pieces : {}) : ENTRANCE_SETS[set];
+  return Object.fromEntries(CONSOLE_PIECES.map((piece) => {
+    const preset = ENTRANCE_EFFECTS.some(([value]) => value === chosen[piece.id]) ? String(chosen[piece.id]) : '';
+    return [piece.id, preset ? { preset, together: set === 'quiet' || piece.whole === true } : null];
+  }));
+}
+/** What a set fills the pieces in with (the Starter shows them when the answer goes to "Your own") @param {unknown} set @returns {Record<string, string>} */
+export const entranceSet = (set) => Object.fromEntries(CONSOLE_PIECES.map((piece) => [piece.id, (ENTRANCE_SETS[String(set)] ?? ENTRANCE_SETS[ENTRANCE_SET])[piece.id] ?? 'none']));
+/**
+ * The console's cards and grid with the pieces' entrances.
+ * Every piece is a layout of its own, or the one card of its layout, so a layout's one effect is enough: a piece's
+ * layout gets `layout.entrance`, and the layout above gives its cell a turn (or leaves it out, `skip`). When the
+ * console opens the view's own entrance plays the pieces in turn, the large parts first; a layout with an entrance
+ * of its own comes on with that one at its turn (LayoutEntrance).
+ * @param {any[]} cards @param {Record<string, any>} layout - the view's @param {string} id - the console
+ * @param {ReturnType<typeof consoleEntrances>} come
+ * @returns {{ cards: any[], layout: Record<string, any> }}
+ */
+function withEntrances(cards, layout, id, come) {
+  const cells = (/** @type {any} */ c) => new Set((c.cards ?? []).map((/** @type {any} */ k, /** @type {number} */ i) => k.view_layout?.['grid-area'] ?? `#${i}`)).size;
+  /** A layout card with its piece's entrance @param {any} c @param {{ preset: string, together: boolean } | null} how @param {Record<string, any>} [more] */
+  const on = (c, how, more = {}) => (how ? { ...c, layout: { ...c.layout, entrance: { preset: how.preset, order: 'reading', step: how.together ? 0 : Math.max(4, Math.min(PIECE_STEP, Math.round(PIECE_MS / Math.max(1, cells(c))))), ...more } } } : c);
+  const cell = (/** @type {any} */ c, /** @type {Record<string, any>} */ entrance) => ({ ...c, view_layout: { ...c.view_layout, entrance } });
+  const views = come.deck_tiles || come.deck_large;
+  /** @type {Record<string, (c: any) => any>} */
+  const edits = {
+    header: (c) => on(c, come.header), rail: (c) => on(c, come.rail), corner: (c) => on(c, come.rail && { ...come.rail, together: true }),
+    // (the line and its buttons are the two cells of one layout: each has its turn there, or is simply there)
+    transport: (c) => (come.timeline || come.timeline_buttons ? cell(on(c, come.timeline_buttons), come.timeline_buttons ? { order: 2 } : { skip: true }) : c),
+    timeline: (c) => (come.timeline || come.timeline_buttons ? cell(c, come.timeline ? { order: 1 } : { skip: true }) : c),
+    // (the line first, then its buttons; the effect is the line's, the only card of this layout that is not a layout)
+    time: (c) => (come.timeline || come.timeline_buttons ? { ...c, layout: { ...c.layout, entrance: { preset: come.timeline?.preset ?? 'fade', order: 'reading', step: 150 } } } : c),
+    layers: (c) => on(c, come.layers), marks: (c) => on(c, come.marks), alert_list: (c) => on(c, come.alerts),
+    strip: (c) => on(c, come.deck_top), views: (c) => on(c, come.deck_top),
+    readings: (c) => on(c, come.deck_tiles), day_tiles: (c) => on(c, come.deck_tiles), picks: (c) => on(c, come.deck_tiles), sky_tiles: (c) => on(c, come.deck_tiles),
+    // A view that comes on with an effect is there at once (no glide), its tiles in turn and its large part in one piece
+    // (a layout that does not glide plays its entrance for an area of its own that opens)
+    reading_views: (c) => (views ? { ...c, layout: { ...c.layout, glide_changes: false } } : c),
+    charts: (c) => (views ? { ...c, layout: { ...c.layout, glide_changes: false, ...(come.deck_large ? { entrance: { preset: come.deck_large.preset, order: 'reading', step: 0 } } : {}) } } : c)
+  };
+  const edit = (/** @type {any[]} */ list) => list.map((c) => {
+    const own = typeof c?.id === 'string' && c.id.startsWith(`${id}_`) ? edits[c.id.slice(id.length + 1)] : null;
+    const next = Array.isArray(c?.cards) ? { ...c, cards: edit(c.cards) } : c;
+    return own ? own(next) : next;
+  });
+  let made = edit(cards);
+  // The console opening: the large parts first, then the buttons. Everything else is simply there (a drawer's own
+  // cells come on when it opens, told by the layout above)
+  const opening = { header: come.header ? 1 : 0, globe: come.map ? 2 : 0, time: come.timeline || come.timeline_buttons ? 3 : 0, rail: come.rail ? 4 : 0 };
+  if (!Object.values(opening).some(Boolean)) return { cards: made, layout };
+  const named = new Set(String(layout['grid-template-areas'] ?? '').match(/[A-Za-z_][\w-]*/g) ?? []);
+  const areas = { ...(layout.areas ?? {}) };
+  for (const name of named) areas[name] = { ...(areas[name] ?? {}), entrance: opening[/** @type {keyof typeof opening} */ (name)] ? { order: opening[/** @type {keyof typeof opening} */ (name)] } : { skip: true } };
+  made = made.map((c) => (c?.view_layout?.['grid-area'] ? c : cell(c, { skip: true })));
+  return { cards: made, layout: { ...layout, areas, entrance: { preset: come.map?.preset ?? 'fade', order: 'reading', step: 90 } } };
+}
 /** The views' names, as the Starter's question offers them */
 const VIEW_LABELS = /** @type {Record<string, string>} */ ({ forecast: 'Forecast: the days ahead', charts: 'Charts: readings on the timeline\'s hours', history: 'History: a reading over the week behind', compare: 'Compare: a reading at every place', sky: 'Sky: the sun, the moon and the night' });
 /** How many days FORECAST has a column for: as far as a weather service's daily forecast goes */
@@ -803,6 +899,7 @@ export default {
       }
     },
     { id: 'deck', title: 'The place deck', icon: 'mdi:chart-line', note: 'FORECAST and SKY have more settings of their own (the lines of a day, the facts, the strips, the colours): edit their cards in the layout once the console is there. Using the starter again builds them anew.', summary: (/** @type {Record<string, any>} */ v) => { const n = consoleReadings(v.readings).length, views = consoleViews(v.views); return `${views.length} ${views.length === 1 ? 'view' : 'views'} · ${consoleDays(v.forecast_days)} days ahead · ${n} ${n === 1 ? 'reading' : 'readings'}`; } },
+    { id: 'movement', title: 'How it comes on', icon: 'mdi:motion-play-outline', summary: (/** @type {Record<string, any>} */ v) => ({ none: 'nothing moves in', quiet: 'quiet', own: 'your own' })[String(v.entrances)] ?? 'powering up' },
     {
       id: 'rest', title: 'When it is left alone', icon: 'mdi:timer-outline',
       summary: (/** @type {Record<string, any>} */ v) => (v.rest === 'none' ? 'nothing returns' : `${v.rest === 'view' ? 'the drawers and the map return' : 'the drawers close'} after ${Number(v.rest_after) > 0 ? Number(v.rest_after) : 5} min`)
@@ -836,8 +933,9 @@ export default {
     { key: 'lightning', group: 'marks', label: 'Lightning and other events', type: 'sources', default: '', helper: 'A mark for every geo_location entity of these sources, each source in its own colour with its own switch: blitzortung (lightning), usgs_earthquakes_feed and others. Tick the sources your Home Assistant has now, or type their names, comma separated (a source that has no event at the moment is not listed). Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'trackers', group: 'marks', label: 'People and devices', type: 'entities', domain: ['person', 'device_tracker'], default: '', helper: 'People and device trackers to mark on the maps. Each is a dot with its name; a tap opens a card that says where it is, how far from home and how old the position is. A TRACKERS switch on the rail hides them' },
     { key: 'views', group: 'deck', label: 'Views', type: 'choices', choices: VIEWS.map((value) => ({ value, label: VIEW_LABELS[value] })), default: [...VIEWS], helper: 'The ways the place deck shows the selected place, each with a button, in this order. The first is the one a display opens on' },
-    { key: 'pane_entrance', group: 'deck', label: 'How a view comes on', type: 'text', default: 'none', options: [{ value: 'none', label: 'It glides open' }, ...PANE_ENTRANCES.map(([value, label]) => ({ value, label }))], helper: 'What you see when the deck goes to another view. It glides open: the view opens like a drawer. Any other: the view is there at once and its tiles come on one after another with that effect, the entrance a layout can have' },
     { key: 'forecast_days', group: 'deck', label: 'Days ahead', type: 'number', default: FORECAST_DAYS, helper: 'How many days FORECAST has a column for, 1 to 14. The columns stay that many from place to place; a day a place\'s forecast does not reach says so' },
+    { key: 'entrances', group: 'movement', label: 'Movement', type: 'text', default: ENTRANCE_SET, options: [{ value: 'none', label: 'None' }, { value: 'quiet', label: 'Quiet' }, { value: 'powering_up', label: 'Powering up' }, { value: 'own', label: 'Your own' }], helper: 'What the pieces of the console do when they come on. None: nothing moves in, for a display that is short of power (the drawers still slide). Quiet: everything fades, each piece in one. Powering up: the large parts fade and the buttons come on one after another. Your own: choose for each piece' },
+    { key: 'entrance_pieces', group: 'movement', when: { key: 'entrances', equals: 'own' }, label: 'Pieces', type: 'entrances', default: {}, effects: [{ value: 'none', label: 'None' }, ...ENTRANCE_EFFECTS.map(([value, label]) => ({ value, label }))], helper: 'None: the piece is simply there. A large piece comes on in one; buttons come on one after another, all within half a second. A large surface costs more than a button: on a display that is short of power, fade the large pieces or leave them out' },
     { key: 'readings', group: 'deck', label: 'Readings', type: 'choices', choices: Object.entries(READINGS).map(([value, r]) => ({ value, label: r.label })), default: READINGS_DEFAULT, helper: 'The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. A reading the place\'s weather entity does not report stays empty' }
   ],
   /**
@@ -872,6 +970,29 @@ export default {
     const sources = [...new Set(Object.entries(hass?.states ?? {}).filter(([id]) => id.startsWith('geo_location.')).map(([, st]) => String(/** @type {any} */ (st)?.attributes?.source ?? '')).filter((src) => /lightning|blitz/.test(src)))];
     if (sources.length) out.lightning = sources.join(', ');
     return out;
+  },
+  /** What the list of pieces calls its groups */
+  pieceGroups: PIECE_GROUPS,
+  /**
+   * Answers that follow from one: "Your own" starts from the set the console had, so the list opens on what is there.
+   * @param {string} key @param {any} value @param {Record<string, any>} before - the answers until now
+   * @returns {Record<string, any>}
+   */
+  answered(key, value, before) {
+    if (key !== 'entrances' || value !== 'own') return {};
+    const had = before?.entrance_pieces;
+    return had && typeof had === 'object' && Object.keys(had).length ? {} : { entrance_pieces: entranceSet(before?.entrances) };
+  },
+  /**
+   * The pieces a console has, of those that can come on with an effect (a console without places has no deck).
+   * @param {Record<string, any> | null | undefined} config - a layout this starter built (its view or card)
+   * @returns {typeof CONSOLE_PIECES}
+   */
+  pieces(config) {
+    const id = typeof config?.console === 'string' ? config.console : '', ids = new Set();
+    const walk = (/** @type {any[]} */ cards) => { for (const c of cards ?? []) { if (typeof c?.id === 'string') ids.add(c.id); if (Array.isArray(c?.cards)) walk(c.cards); } };
+    walk(config?.cards ?? []);
+    return CONSOLE_PIECES.filter((piece) => piece.at.some((suffix) => ids.has(`${id}_${suffix}`)));
   },
   /**
    * @param {Record<string, any>} params
@@ -2482,15 +2603,6 @@ export default {
       },
       cards: [daysAhead, panes, readingName('shown'), placesChart, history, sky]
     };
-    // A view that comes on with an entrance is there at once (no glide), and its tiles come on in turn
-    // (the layout card plays a layout's entrance for an area that opens, and tells the layouts in it)
-    const paneEntrance = PANE_ENTRANCES.some(([value]) => value === params.pane_entrance) ? String(params.pane_entrance) : null;
-    if (paneEntrance) {
-      const entrance = { preset: paneEntrance, order: 'reading', step: 30 };
-      readingViews.layout = /** @type {any} */ ({ ...readingViews.layout, glide_changes: false });
-      readingViews.cards = readingViews.cards.map((/** @type {any} */ c) => ({ ...c, layout: { ...c.layout, entrance } }));
-      charts.layout = /** @type {any} */ ({ ...charts.layout, glide_changes: false, entrance: { ...entrance, step: 0 } });
-    }
     const deck = !places.length ? null : {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, view_layout: { 'grid-area': 'deck', margin: `0 0 0 ${OFF_RAIL}px` },
       layout: {
@@ -3077,15 +3189,17 @@ export default {
         ] : [])
       ]
     };
-    const inkedCards = inked(cards);
+    // (how the pieces come on: the set, or the answers piece by piece)
+    const moving = withEntrances(cards, layout, id, consoleEntrances(params));
+    const inkedCards = inked(moving.cards);
     return {
       console: id,
       declaration,
       layers,
       places,
       // (left alone for five minutes the console is at rest again: the drawers close, as the timeline returns to now)
-      view: { type: 'custom:lcards-layout-view', title: 'Weather', path: id, console: id, ...atRest, layout: { height: 'calc(100dvh - var(--header-height, 56px))', ...layout }, cards: inkedCards },
-      card: { type: 'custom:lcards-layout-card', id: `${id}_console`, console: id, ...atRest, layout: { height: '720px', ...layout }, cards: inkedCards }
+      view: { type: 'custom:lcards-layout-view', title: 'Weather', path: id, console: id, ...atRest, layout: { height: 'calc(100dvh - var(--header-height, 56px))', ...moving.layout }, cards: inkedCards },
+      card: { type: 'custom:lcards-layout-card', id: `${id}_console`, console: id, ...atRest, layout: { height: '720px', ...moving.layout }, cards: inkedCards }
     };
   }
 };

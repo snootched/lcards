@@ -121,6 +121,7 @@ function renderField(studio, starter, p, values) {
     if (typeof p.when === 'function' ? !p.when(values) : p.when && (p.when.not !== undefined ? values[p.when.key] === p.when.not : Array.isArray(p.when.in) ? !p.when.in.includes(values[p.when.key]) : values[p.when.key] !== p.when.equals)) return nothing;
     if (p.type === 'places') return renderPlaces(studio, starter, p, values);
     if (p.type === 'sources') return renderSources(studio, starter, p, values);
+    if (p.type === 'entrances') return renderEntrances(studio, starter, p, values);
     const enabled = enabledLayers(studio._catalogue);
     let value = values[p.key];
     /** @type {Record<string, any>} */
@@ -216,6 +217,81 @@ function renderSources(studio, starter, p, values) {
 }
 
 /**
+ * The pieces of the console as it would be built from the answers now (a console without places has no
+ * deck), each with its group. Built once for a set of answers.
+ * @param {any} studio
+ * @param {any} starter
+ * @returns {any[]}
+ */
+export function starterPieces(studio, starter) {
+    if (typeof starter?.pieces !== 'function') return [];
+    const key = `${starter.id}:${answersText(studio, starter)}:${studio._catalogue ? 1 : 0}`;
+    if (studio._piecesFor?.key !== key) {
+        let pieces = [];
+        try { pieces = starter.pieces(buildStarter(studio, starter).built.view); } catch { /* an answer it cannot build with: its field says so */ }
+        studio._piecesFor = { key, pieces };
+    }
+    return studio._piecesFor.pieces;
+}
+
+/**
+ * The open starter and its pieces while their rows are shown (its list of pieces is asked and its section is
+ * open), else null: the Studio marks them in the preview then.
+ * @param {any} studio
+ * @returns {{ starter: any, pieces: any[] } | null}
+ */
+export function piecesShown(studio) {
+    if (studio._activeTab !== 'starters') return null;
+    const starter = /** @type {any} */ (LAYOUT_STARTERS.find((s) => s.id === studio._openStarter));
+    const p = starter?.params.find((/** @type {any} */ x) => x.type === 'entrances');
+    if (!p || openGroup(studio, starter) !== p.group) return null;
+    const values = layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, starterContext(studio));
+    if (p.when && values[p.when.key] !== p.when.equals) return null;
+    return { starter, pieces: starterPieces(studio, starter) };
+}
+
+/** The dropdown of a piece's effects, one object for a question: a new one at each render would build an open dropdown again @type {WeakMap<object, any>} */
+const effectSelectors = new WeakMap();
+/** @param {any} p */
+const effectSelector = (p) => effectSelectors.get(p) ?? effectSelectors.set(p, { select: { mode: 'dropdown', options: p.effects ?? [] } }).get(p);
+
+/**
+ * How each piece of the console comes on: a row a piece with its effect, in the groups of the moment
+ * they come on at, and a button that plays the piece in the preview. The preview marks the pieces
+ * (the Studio draws the marks); the row of the piece tapped there is lit.
+ * @param {any} studio
+ * @param {any} starter
+ * @param {any} p - the param
+ * @param {Record<string, any>} values
+ */
+function renderEntrances(studio, starter, p, values) {
+    /** @type {Record<string, string>} */
+    const chosen = values[p.key] && typeof values[p.key] === 'object' ? values[p.key] : {};
+    const pieces = starterPieces(studio, starter);
+    const groups = [...new Set(pieces.map((piece) => piece.group))];
+    const effect = (/** @type {any} */ piece) => ((p.effects ?? []).some((/** @type {any} */ e) => e.value === chosen[piece.id]) ? chosen[piece.id] : 'none');
+    return html`
+        <div class="starter-pieces" data-param=${p.key}>
+            ${groups.map((group) => html`
+                <div class="hint starter-pieces-head" data-piece-group=${group}>${starter.pieceGroups?.[group] ?? group}</div>
+                ${pieces.filter((piece) => piece.group === group).map((piece) => html`
+                    <div class="starter-piece ${studio._litPiece === piece.id ? 'lit' : ''}" data-piece=${piece.id}
+                        @pointerenter=${() => { studio._litPiece = piece.id; }} @focusin=${() => { studio._litPiece = piece.id; }}>
+                        <ha-selector .hass=${studio.hass} .label=${piece.label} .value=${effect(piece)} .selector=${effectSelector(p)} .required=${false}
+                            data-piece-effect=${piece.id}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setAnswer(studio, starter, p.key, { ...chosen, [piece.id]: e.detail.value || 'none' }); }}>
+                        </ha-selector>
+                        <ha-icon-button .label=${`Play ${piece.label} in the preview`} data-piece-play=${piece.id} ?disabled=${effect(piece) === 'none'}
+                            @click=${() => studio._playPiece(starter, piece)}>
+                            <ha-icon icon="mdi:play"></ha-icon>
+                        </ha-icon-button>
+                    </div>`)}`)}
+            <p class="hint">${p.helper ?? ''}</p>
+            <p class="hint">Tap a piece in the preview to find its row. The play button shows the piece coming on there, and opens its drawer first.</p>
+        </div>`;
+}
+
+/**
  * The places of a console: the ones of LCARdS Config to tick, each with what it links, and under
  * them the ones made only for this console, each a form: where it is (an entity that has a latitude
  * and longitude, or typed coordinates), its name and, when it has one, its weather entity.
@@ -298,7 +374,9 @@ function renderPlaces(studio, starter, p, values) {
  * @param {any} value
  */
 function setAnswer(studio, starter, key, value) {
-    studio._starterAnswers = { ...studio._starterAnswers, [starter.id]: { ...(studio._starterAnswers[starter.id] ?? {}), [key]: value } };
+    // (an answer another follows from, in the starter's own words: "Your own" starts from the set it was)
+    const more = typeof starter.answered === 'function' ? starter.answered(key, value, layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, starterContext(studio))) : {};
+    studio._starterAnswers = { ...studio._starterAnswers, [starter.id]: { ...(studio._starterAnswers[starter.id] ?? {}), ...more, [key]: value } };
     if (studio._trying?.id !== starter.id) return;
     clearTimeout(studio._tryTimer);
     studio._tryTimer = setTimeout(() => studio._tryStarter(starter), PREVIEW_DELAY);
